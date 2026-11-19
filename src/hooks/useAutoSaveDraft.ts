@@ -1,93 +1,39 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+/**
+ * Hook de Guardado Automático de Borradores Clínicos (NOM-004 / NOM-024)
+ * Persiste borradores locales en localStorage e IndexedDB usando exclusivamente
+ * `createTenantStorage(institutionId)` y la clave canónica `swift_doc_draft:${institutionId}:${patientId}:${docId}`.
+ */
+
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import {
+  createTenantStorage,
+  getDraftStorageKey,
+  normalizeInstitutionId,
+  type TenantDraftEnvelope,
+} from '../services/tenantStorage';
 
 export type AutoSaveStatus = 'idle' | 'saving' | 'saved' | 'offline_cached' | 'error';
 
-interface UseAutoSaveDraftOptions<T> {
-  key: string;
+export interface UseAutoSaveDraftOptions<T> {
+  institutionId?: string;
+  patientId?: string;
+  docId?: string;
+  key?: string; // Fallback para compatibilidad con llamadas existentes
   data: T;
   debounceMs?: number;
   onSyncOnline?: (data: T) => Promise<void>;
   enabled?: boolean;
 }
 
-const IDB_NAME = 'mediswift_offline_db';
-const IDB_STORE = 'clinical_drafts';
-const IDB_VERSION = 1;
-
-function openOfflineIdb(): Promise<IDBDatabase | null> {
-  if (typeof window === 'undefined' || !('indexedDB' in window)) {
-    return Promise.resolve(null);
-  }
-  return new Promise((resolve) => {
-    try {
-      const req = window.indexedDB.open(IDB_NAME, IDB_VERSION);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(IDB_STORE)) {
-          db.createObjectStore(IDB_STORE, { keyPath: 'key' });
-        }
-      };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-}
-
-async function saveDraftToIdb<T>(key: string, payload: { data: T; updatedAt: number; isOnline: boolean }): Promise<void> {
-  const db = await openOfflineIdb();
-  if (!db) return;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put({ key, ...payload });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
-}
-
-export async function readDraftFromIdb<T>(key: string): Promise<{ data: T; updatedAt: number } | null> {
-  const db = await openOfflineIdb();
-  if (!db) return null;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, 'readonly');
-      const req = tx.objectStore(IDB_STORE).get(key);
-      req.onsuccess = () => {
-        const res = req.result;
-        if (res && res.data && typeof res.updatedAt === 'number') {
-          resolve({ data: res.data as T, updatedAt: res.updatedAt });
-        } else {
-          resolve(null);
-        }
-      };
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-}
-
-async function removeDraftFromIdb(key: string): Promise<void> {
-  const db = await openOfflineIdb();
-  if (!db) return;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).delete(key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    } catch {
-      resolve();
-    }
-  });
+export interface StoredDraftResult<T> {
+  data: T;
+  updatedAt: number;
 }
 
 export function useAutoSaveDraft<T>({
+  institutionId,
+  patientId,
+  docId,
   key,
   data,
   debounceMs = 1200,
@@ -104,9 +50,29 @@ export function useAutoSaveDraft<T>({
   const dataRef = useRef<T>(data);
   dataRef.current = data;
 
-  const storageKey = `mediswift_draft_${key}`;
+  const effectiveInstId = useMemo(
+    () => normalizeInstitutionId(institutionId || 'mediswift-flagship'),
+    [institutionId],
+  );
 
-  // Monitor de conectividad de red y sincronización automática con Firestore al recuperar conexión
+  const tenantStorage = useMemo(
+    () => createTenantStorage(effectiveInstId),
+    [effectiveInstId],
+  );
+
+  // Resuelve la clave canónica según instrucción estricta:
+  // `swift_doc_draft:${institutionId}:${patientId}:${docId}`
+  const storageKey = useMemo(() => {
+    if (patientId && docId) {
+      return getDraftStorageKey(effectiveInstId, patientId, docId);
+    }
+    if (key) {
+      return key.startsWith('swift_doc_draft:') ? key : `swift_doc_draft:${effectiveInstId}:${key}`;
+    }
+    return `swift_doc_draft:${effectiveInstId}:anonymous:default`;
+  }, [effectiveInstId, patientId, docId, key]);
+
+  // Monitor de conectividad de red y sincronización automática al recuperar conexión
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
@@ -139,9 +105,9 @@ export function useAutoSaveDraft<T>({
     };
   }, [onSyncOnline]);
 
-  // Guardado automático local en localStorage + IndexedDB con debounce
+  // Guardado automático particionado en localStorage + IndexedDB vía tenantStorage con debounce
   useEffect(() => {
-    if (!enabled || !key) return;
+    if (!enabled || !storageKey) return;
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
@@ -151,21 +117,24 @@ export function useAutoSaveDraft<T>({
       try {
         setStatus('saving');
         const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
-        const payload = {
+        const payload: TenantDraftEnvelope<T> = {
           data: dataRef.current,
           updatedAt: Date.now(),
-          isOnline: online,
+          institutionId: effectiveInstId,
+          patientId: patientId || '',
+          docId: docId || '',
         };
-        try {
-          localStorage.setItem(storageKey, JSON.stringify(payload));
-        } catch {
-          /* Cuota excedida en localStorage; IndexedDB respalda el payload completo */
-        }
-        void saveDraftToIdb(storageKey, payload);
+
+        // Persistencia atómica en localStorage particionado
+        tenantStorage.setJSON(storageKey, payload);
+
+        // Respaldo asíncrono en IndexedDB particionado
+        void tenantStorage.idbSet(storageKey, payload);
+
         setLastSavedAt(new Date());
         setStatus(online ? 'saved' : 'offline_cached');
       } catch (err) {
-        console.warn('[AutoSaveDraft] Error guardando borrador local:', err);
+        console.warn('[AutoSaveDraft] Error guardando borrador en tenantStorage:', err);
         setStatus('error');
       }
     }, debounceMs);
@@ -175,37 +144,46 @@ export function useAutoSaveDraft<T>({
         clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [data, enabled, key, storageKey, debounceMs]);
+  }, [data, enabled, storageKey, debounceMs, tenantStorage, effectiveInstId, patientId, docId]);
 
-  // Recuperación síncrona desde localStorage
-  const getStoredDraft = useCallback((): { data: T; updatedAt: number } | null => {
+  // Recuperación síncrona desde localStorage de la institución activa
+  const getStoredDraft = useCallback((): StoredDraftResult<T> | null => {
     try {
-      const raw = localStorage.getItem(storageKey);
-      if (!raw) return null;
-      return JSON.parse(raw);
+      const envelope = tenantStorage.getJSON<TenantDraftEnvelope<T>>(storageKey);
+      if (envelope && envelope.data && typeof envelope.updatedAt === 'number') {
+        return { data: envelope.data, updatedAt: envelope.updatedAt };
+      }
+      return null;
     } catch {
       return null;
     }
-  }, [storageKey]);
+  }, [tenantStorage, storageKey]);
 
-  // Recuperación asíncrona con respaldo IndexedDB
-  const getStoredDraftAsync = useCallback(async (): Promise<{ data: T; updatedAt: number } | null> => {
+  // Recuperación asíncrona con respaldo en IndexedDB particionado
+  const getStoredDraftAsync = useCallback(async (): Promise<StoredDraftResult<T> | null> => {
     const local = getStoredDraft();
-    const idb = await readDraftFromIdb<T>(storageKey);
-    if (local && idb) {
-      return idb.updatedAt >= local.updatedAt ? idb : local;
-    }
-    return idb || local;
-  }, [getStoredDraft, storageKey]);
+    const idbEnvelope = await tenantStorage.idbGet<TenantDraftEnvelope<T>>(storageKey);
 
-  // Limpieza del borrador cuando el documento es cerrado
+    if (idbEnvelope && idbEnvelope.data && typeof idbEnvelope.updatedAt === 'number') {
+      const idbResult: StoredDraftResult<T> = {
+        data: idbEnvelope.data,
+        updatedAt: idbEnvelope.updatedAt,
+      };
+      if (local) {
+        return idbResult.updatedAt >= local.updatedAt ? idbResult : local;
+      }
+      return idbResult;
+    }
+
+    return local;
+  }, [getStoredDraft, tenantStorage, storageKey]);
+
+  // Limpieza del borrador cuando el documento es sellado o cerrado
   const clearDraft = useCallback(() => {
-    try {
-      localStorage.removeItem(storageKey);
-    } catch {}
-    void removeDraftFromIdb(storageKey);
+    tenantStorage.removeItem(storageKey);
+    void tenantStorage.idbRemove(storageKey);
     setStatus('idle');
-  }, [storageKey]);
+  }, [tenantStorage, storageKey]);
 
   // Forzar sincronización remota inmediata
   const syncNow = useCallback(async () => {

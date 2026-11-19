@@ -109,7 +109,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                     const displayName =
                       (t.name && t.name.trim()) ||
                       (t.shortName && t.shortName.trim()) ||
-                      (t.id === 'medicaciudad' ? 'MediSwift Sede Hospitalaria' : `Sede ${t.id}`);
+                      (t.id === 'medicaciudad' ? 'MediSwift' : `Sede ${t.id}`);
                     return (
                       <option key={t.id} value={t.id} className="bg-slate-900 text-white font-semibold py-1">
                         {displayName} {t.clues ? `(${t.clues})` : ''}

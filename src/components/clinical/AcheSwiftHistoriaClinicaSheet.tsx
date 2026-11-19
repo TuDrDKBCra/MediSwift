@@ -421,7 +421,13 @@ export function AcheSwiftHistoriaClinicaSheet({
 
   if (wrapWithCanvas) {
     return (
-      <LetterSheetCanvas id="print-area">
+      <LetterSheetCanvas
+        id="print-area"
+        docId="historia_clinica"
+        patientId={patient.id}
+        institutionId={activeTenantId}
+        enableInlineEdit={!readOnly}
+      >
         {documentContent}
       </LetterSheetCanvas>
     );

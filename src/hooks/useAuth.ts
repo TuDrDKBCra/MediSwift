@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
   signOut,
   updatePassword,
   reauthenticateWithCredential,
@@ -10,30 +9,30 @@ import {
   browserLocalPersistence,
   inMemoryPersistence,
   EmailAuthProvider,
+  getIdTokenResult,
   type User,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import type { UserProfile, UserRole } from '../types/auth';
+import type { PlatformAdminRecord } from '../types/tenant';
 import {
-  DEFAULT_BOOTSTRAP_ADMIN_EMAIL,
-  isInstitutionalEmail,
   usernameToInstitutionalEmail,
   emailToUsername,
 } from '../constants/institution';
-import { isDemoEmail } from '../constants/demo';
-import { stripUndefined } from '../utils/firestore';
 import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { createTenantStorage, normalizeInstitutionId } from '../services/tenantStorage';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'error';
 
-const rawBootstrap =
-  (import.meta.env.VITE_BOOTSTRAP_ADMIN_EMAIL as string | undefined)?.trim() || DEFAULT_BOOTSTRAP_ADMIN_EMAIL;
-const BOOTSTRAP_EMAIL = isInstitutionalEmail(rawBootstrap)
-  ? rawBootstrap.toLowerCase()
-  : DEFAULT_BOOTSTRAP_ADMIN_EMAIL;
-
 const AUTH_SYNC_CHANNEL = 'mediswift_auth_sync';
+
+interface ResolvedAuthClaims {
+  isSuperAdmin: boolean;
+  claimInstitutionId: string | null;
+  platformAdminData: Partial<PlatformAdminRecord> | null;
+}
 
 function broadcastAuthEvent(type: 'LOGIN' | 'LOGOUT', data?: unknown) {
   try {
@@ -52,10 +51,14 @@ function applyProfileTenantIsolation(profile: UserProfile): void {
     tenantService.setActiveTenant('mediswift-flagship');
     return;
   }
-  if (profile.tenantId && profile.tenantId.trim()) {
-    const currentId = tenantService.getActiveTenant().id;
-    if (currentId !== profile.tenantId.trim()) {
-      tenantService.setActiveTenant(profile.tenantId.trim());
+  if (profile.isSuperAdmin) {
+    return;
+  }
+  const targetInstitutionId = normalizeInstitutionId(profile.institutionId || profile.tenantId);
+  if (targetInstitutionId) {
+    const currentId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    if (currentId !== targetInstitutionId) {
+      tenantService.setActiveTenant(targetInstitutionId);
     }
   }
 }
@@ -63,26 +66,35 @@ function applyProfileTenantIsolation(profile: UserProfile): void {
 function persistSharedSession(profile: UserProfile | null, updateActivity = true) {
   try {
     if (profile) {
-      const activeClinicId = tenantService.getActiveTenant().id;
+      const activeClinicId = normalizeInstitutionId(
+        profile.isSuperAdmin
+          ? tenantService.getActiveTenant().id
+          : (profile.institutionId || tenantService.getActiveTenant().id),
+      );
       const sessionData = {
         uid: profile.uid,
         username: profile.username,
         nombre: profile.nombre,
         role: profile.role,
         email: profile.email,
+        institutionId: activeClinicId,
         tenantId: activeClinicId,
+        isSuperAdmin: profile.isSuperAdmin === true,
         cedula: profile.cedulaProfesional || '',
         especialidad: profile.especialidad || '',
         timestamp: Date.now(),
       };
       const json = JSON.stringify(sessionData);
+      const scopedStorage = createTenantStorage(activeClinicId);
+      scopedStorage.setJSON('auth_user', sessionData);
+      if (updateActivity) {
+        scopedStorage.setItem('last_activity', String(Date.now()));
+      }
+
       sessionStorage.setItem('mediswift_auth_user', json);
       sessionStorage.setItem('hc_staff_authenticated', 'true');
       sessionStorage.setItem('mediswift_session_tenant_id', activeClinicId);
-      sessionStorage.setItem(
-        'ache_swift_session_clinic_id',
-        activeClinicId === 'mediswift-flagship' ? 'mediswift-general' : activeClinicId,
-      );
+      sessionStorage.setItem('ache_swift_session_clinic_id', activeClinicId);
       if (updateActivity) {
         sessionStorage.setItem('mediswift_last_activity', String(Date.now()));
       }
@@ -94,6 +106,11 @@ function persistSharedSession(profile: UserProfile | null, updateActivity = true
       }
       broadcastAuthEvent('LOGIN', sessionData);
     } else {
+      const activeClinicId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const scopedStorage = createTenantStorage(activeClinicId);
+      scopedStorage.removeItem('auth_user');
+      scopedStorage.removeItem('last_activity');
+
       localStorage.removeItem('mediswift_auth_user');
       sessionStorage.removeItem('mediswift_auth_user');
       localStorage.removeItem('hc_staff_authenticated');
@@ -108,78 +125,158 @@ function persistSharedSession(profile: UserProfile | null, updateActivity = true
   }
 }
 
-async function createProfile(
-  firebaseUser: User,
-  role: UserRole = 'administradora',
-  nombre?: string,
-  isDemoAccount = false,
-): Promise<UserProfile> {
-  const ref = doc(db, 'users', firebaseUser.uid);
-  const email = (firebaseUser.email ?? '').toLowerCase();
-  const profile: UserProfile = {
-    uid: firebaseUser.uid,
-    email: firebaseUser.email ?? email,
-    username: emailToUsername(email),
-    nombre: nombre ?? firebaseUser.displayName ?? email.split('@')[0] ?? 'Usuario',
-    role,
-    activo: true,
-    isDemoAccount: !!isDemoAccount,
-    ...(isDemoAccount ? { tenantId: 'mediswift-flagship' } : {}),
-    createdAt: new Date().toISOString(),
-  };
-  await setDoc(ref, stripUndefined({ ...profile, updatedAt: serverTimestamp() }), { merge: true });
-  return profile;
-}
-
-async function loadOrCreateProfile(firebaseUser: User): Promise<UserProfile | null> {
-  const ref = doc(db, 'users', firebaseUser.uid);
-  const email = (firebaseUser.email ?? '').toLowerCase();
+async function resolveSuperAdminAndClaims(firebaseUser: User): Promise<ResolvedAuthClaims> {
+  let hasSuperAdminClaim = false;
+  let claimInstitutionId: string | null = null;
 
   try {
-    const snap = await getDoc(ref);
+    const tokenResult = await getIdTokenResult(firebaseUser);
+    const claims = tokenResult.claims as Record<string, unknown>;
+    hasSuperAdminClaim = claims.superadmin === true && claims.active === true;
 
-    if (snap.exists()) {
-      const data = snap.data() as UserProfile;
-      if (data.activo === false) return null;
-      return {
-        ...data,
-        uid: firebaseUser.uid,
-        username: data.username || emailToUsername(data.email || email),
-      };
+    if (typeof claims.institutionId === 'string' && claims.institutionId.trim()) {
+      claimInstitutionId = normalizeInstitutionId(claims.institutionId);
+    } else if (typeof claims.tenantId === 'string' && claims.tenantId.trim()) {
+      claimInstitutionId = normalizeInstitutionId(claims.tenantId);
     }
-  } catch (e) {
-    console.warn('[useAuth] Could not read users doc, trying fallback profile:', e);
+  } catch (err) {
+    console.warn('[useAuth] No se pudieron leer Custom Claims del token:', err);
   }
 
-  // Primer ingreso: crear perfil automáticamente
-  const isBootstrapAccount = !BOOTSTRAP_EMAIL || email === BOOTSTRAP_EMAIL || email.startsWith('admin@');
-  if (isBootstrapAccount) {
-    return createProfile(firebaseUser, 'administradora', 'Administrador del sistema');
+  // Respaldo preventivo contra `/platform_admins/{uid}` (evita bloqueo previo a Cloud Functions)
+  let hasPlatformAdminDoc = false;
+  let platformAdminData: Partial<PlatformAdminRecord> | null = null;
+  try {
+    const adminSnap = await getDoc(doc(db, 'platform_admins', firebaseUser.uid));
+    if (adminSnap.exists()) {
+      const raw = adminSnap.data() as Partial<PlatformAdminRecord>;
+      if (raw.active === true) {
+        hasPlatformAdminDoc = true;
+        platformAdminData = raw;
+      }
+    }
+  } catch {
+    // Lectura denegada o inexistente para cuentas estándar
   }
 
-  if (isDemoEmail(email)) {
-    return createProfile(firebaseUser, 'administradora', 'Exploración — Demostración', true);
+  return {
+    isSuperAdmin: hasSuperAdminClaim || hasPlatformAdminDoc,
+    claimInstitutionId,
+    platformAdminData,
+  };
+}
+
+function normalizeEmployeeProfile(
+  firebaseUser: User,
+  raw: Partial<UserProfile>,
+  institutionId: string,
+  isSuperAdmin: boolean,
+): UserProfile {
+  const email = (raw.email || firebaseUser.email || '').toLowerCase();
+  const normalizedInstId = normalizeInstitutionId(raw.institutionId || raw.tenantId || institutionId);
+  const role: UserRole = raw.role || 'recepcionista';
+
+  return {
+    ...raw,
+    uid: firebaseUser.uid,
+    email: raw.email || firebaseUser.email || email,
+    username: raw.username || emailToUsername(email),
+    nombre: raw.nombre || firebaseUser.displayName || emailToUsername(email) || 'Usuario',
+    role,
+    institutionId: normalizedInstId,
+    tenantId: normalizedInstId,
+    isSuperAdmin: isSuperAdmin === true,
+    activo: raw.activo !== false,
+  };
+}
+
+async function readCanonicalEmployeeDoc(
+  institutionId: string,
+  uid: string,
+): Promise<Partial<UserProfile> | null> {
+  try {
+    const employeesPath = tenantDatabaseBridge.getInstitutionCollectionPath('employees', institutionId);
+    const snap = await getDoc(doc(db, employeesPath, uid));
+    if (!snap.exists()) return null;
+    return snap.data() as Partial<UserProfile>;
+  } catch (err) {
+    console.warn(`[useAuth] No se pudo leer /institutions/${institutionId}/employees/${uid}:`, err);
+    return null;
+  }
+}
+
+async function loadVerifiedEmployeeProfile(firebaseUser: User): Promise<UserProfile | null> {
+  const email = (firebaseUser.email ?? '').toLowerCase();
+  const claims = await resolveSuperAdminAndClaims(firebaseUser);
+  const activeTenantId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+  const candidateInstitutionId = claims.claimInstitutionId || activeTenantId;
+
+  // 1. Ruta canónica: `/institutions/{institutionId}/employees/{uid}`
+  const canonicalData = await readCanonicalEmployeeDoc(candidateInstitutionId, firebaseUser.uid);
+  if (canonicalData) {
+    if (canonicalData.activo === false) return null;
+    return normalizeEmployeeProfile(
+      firebaseUser,
+      canonicalData,
+      candidateInstitutionId,
+      claims.isSuperAdmin,
+    );
   }
 
-  // Si el usuario es institucional (@mediswift.com), crear o recuperar perfil básico
-  if (isInstitutionalEmail(email)) {
-    const rawName = emailToUsername(email);
-    const inferredRole: UserRole = rawName.startsWith('dr') || rawName.startsWith('medico')
-      ? 'medico'
-      : rawName.startsWith('enf')
-      ? 'enfermeria'
-      : rawName.startsWith('seguros') || rawName.startsWith('coord')
-      ? 'coordinadora_seguros'
-      : rawName.startsWith('farm')
-      ? 'farmacia'
-      : rawName.startsWith('dir')
-      ? 'director'
-      : rawName === 'admin'
-      ? 'administradora'
-      : 'recepcionista';
+  // 2. Respaldo transicional de solo lectura en `/users/{uid}` antes de completar migración a `/institutions/{id}/employees/{uid}`
+  try {
+    const legacySnap = await getDoc(doc(db, 'users', firebaseUser.uid));
+    if (legacySnap.exists()) {
+      const legacyData = legacySnap.data() as Partial<UserProfile>;
+      if (legacyData.activo === false) return null;
 
-    const formattedName = rawName.charAt(0).toUpperCase() + rawName.slice(1).replace(/[._-]/g, ' ');
-    return createProfile(firebaseUser, inferredRole, formattedName);
+      const resolvedInstId = normalizeInstitutionId(
+        legacyData.institutionId || legacyData.tenantId || candidateInstitutionId,
+      );
+
+      if (resolvedInstId !== candidateInstitutionId) {
+        const migratedData = await readCanonicalEmployeeDoc(resolvedInstId, firebaseUser.uid);
+        if (migratedData) {
+          if (migratedData.activo === false) return null;
+          return normalizeEmployeeProfile(
+            firebaseUser,
+            migratedData,
+            resolvedInstId,
+            claims.isSuperAdmin,
+          );
+        }
+      }
+
+      return normalizeEmployeeProfile(
+        firebaseUser,
+        legacyData,
+        resolvedInstId,
+        claims.isSuperAdmin,
+      );
+    }
+  } catch (err) {
+    console.warn('[useAuth] No se pudo leer perfil transicional en /users:', err);
+  }
+
+  // 3. Super Administrador verificado por Custom Claim `{ superadmin: true, active: true }` o `/platform_admins/{uid}`
+  if (claims.isSuperAdmin) {
+    return {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email ?? email,
+      username: emailToUsername(email),
+      nombre:
+        claims.platformAdminData?.nombre ||
+        firebaseUser.displayName ||
+        'Super Administrador',
+      role: 'administradora',
+      institutionId: candidateInstitutionId,
+      tenantId: candidateInstitutionId,
+      isSuperAdmin: true,
+      activo: true,
+      canDeleteStaff: true,
+      canDeletePatient: true,
+      canAssignDoctor: true,
+    };
   }
 
   return null;
@@ -235,18 +332,18 @@ export function useAuth() {
       }
 
       // P0 AISLAMIENTO DE SESIÓN (0ms DATA LEAK):
-      // Jamás exponer `user` a los hooks de datos antes de validar `profile` y fijar la clínica activa.
+      // Jamás exponer `verifiedUser` / `user` antes de validar el empleado en `/institutions/{institutionId}/employees/{uid}` y fijar la clínica activa.
       setStatus('connecting');
       setProfileError(null);
 
       try {
-        const loaded = await loadOrCreateProfile(firebaseUser);
+        const loaded = await loadVerifiedEmployeeProfile(firebaseUser);
         if (!loaded) {
           setProfile(null);
           setUser(null);
           persistSharedSession(null);
           setProfileError(
-            'Su cuenta no tiene rol asignado. Pida a administración que lo registre en el módulo Usuarios.',
+            'Su cuenta no tiene un perfil activo asignado en esta institución. Pida a administración que lo registre en el módulo Usuarios.',
           );
           await signOut(auth);
           setStatus('connected');
@@ -271,7 +368,7 @@ export function useAuth() {
         const code = (err as { code?: string }).code;
         if (code === 'permission-denied') {
           setProfileError(
-            'Permisos de Firestore insuficientes. Ejecute desplegar-firebase.bat para actualizar las reglas.',
+            'Permisos de Firestore insuficientes. Verifique las reglas de seguridad institucionales.',
           );
         } else {
           setProfileError('No se pudo cargar su perfil. Verifique conexión a internet y Firebase.');
@@ -312,8 +409,6 @@ export function useAuth() {
     setError(null);
     setProfileError(null);
     const targetEmail = usernameToInstitutionalEmail(identifier);
-    const cleanId = identifier.trim().toLowerCase();
-    const isBootstrap = cleanId === 'admin' || targetEmail === BOOTSTRAP_EMAIL || targetEmail.startsWith('admin@');
 
     try {
       try {
@@ -337,24 +432,15 @@ export function useAuth() {
           }
         }
         if (!userCred) {
-          const code = (signInErr as { code?: string }).code;
-          if (isBootstrap && (code === 'auth/user-not-found' || code === 'auth/invalid-credential')) {
-            try {
-              userCred = await createUserWithEmailAndPassword(auth, targetEmail, password.trim());
-            } catch {
-              throw signInErr;
-            }
-          } else {
-            throw signInErr;
-          }
+          throw signInErr;
         }
       }
 
       let loaded: UserProfile | null = null;
       try {
-        loaded = await loadOrCreateProfile(userCred.user);
+        loaded = await loadVerifiedEmployeeProfile(userCred.user);
       } catch (profileErr) {
-        console.warn('[useAuth] loadOrCreateProfile durante login falló, onAuthStateChanged reintentará:', profileErr);
+        console.warn('[useAuth] loadVerifiedEmployeeProfile durante login falló, onAuthStateChanged reintentará:', profileErr);
       }
 
       if (loaded) {
@@ -433,7 +519,9 @@ export function useAuth() {
     }) => {
       const firebaseUser = auth.currentUser;
       if (!firebaseUser) throw new Error('No hay sesión activa.');
-      const ref = doc(db, 'users', firebaseUser.uid);
+      const instId = normalizeInstitutionId(
+        profile?.institutionId || tenantService.getActiveTenant().id,
+      );
       const patch: Record<string, unknown> = {
         updatedAt: serverTimestamp(),
       };
@@ -442,20 +530,31 @@ export function useAuth() {
       if (data.cedulaProfesional !== undefined)
         patch.cedulaProfesional = data.cedulaProfesional.trim() || null;
       if (data.especialidad !== undefined) patch.especialidad = data.especialidad.trim() || null;
-      await setDoc(ref, patch, { merge: true });
+
+      const employeesPath = tenantDatabaseBridge.getInstitutionCollectionPath('employees', instId);
+      const canonicalRef = doc(db, employeesPath, firebaseUser.uid);
+      await setDoc(canonicalRef, patch, { merge: true });
+
       setProfile((prev) => {
         const next = prev ? { ...prev, ...data } : null;
         persistSharedSession(next);
         return next;
       });
     },
-    [],
+    [profile?.institutionId],
   );
+
+  const isLoadingSession = status === 'connecting' || !authReady;
+  const isAuthenticated = !!user && !!profile;
+  const verifiedUser = !isLoadingSession && isAuthenticated ? user : null;
 
   return {
     user,
+    verifiedUser,
     profile,
     role: profile?.role ?? null,
+    institutionId: profile?.institutionId ?? null,
+    isSuperAdmin: profile?.isSuperAdmin === true,
     status,
     error,
     profileError,
@@ -463,7 +562,7 @@ export function useAuth() {
     logout,
     changePassword,
     updateOwnProfile,
-    isAuthenticated: !!user && !!profile,
-    isLoadingSession: status === 'connecting' || !authReady,
+    isAuthenticated,
+    isLoadingSession,
   };
 }

@@ -16,6 +16,118 @@ service firebase.storage {
       return isActiveUser() && userProfile().data.role == 'administradora';
     }
 
+    function canWritePatientDocs() {
+      return isActiveUser()
+        && userProfile().data.role in [
+          'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
+          'coordinadora_seguros', 'administradora', 'director'
+        ];
+    }
+
+    // ===============================================================
+    // Multi-Tenant Zero-Trust Helpers (/institutions/{institutionId})
+    // ===============================================================
+
+    function isSuperAdmin() {
+      return request.auth != null && (
+        ('superadmin' in request.auth.token
+          && request.auth.token.superadmin == true
+          && (!('active' in request.auth.token) || request.auth.token.active == true))
+        || (firestore.exists(/databases/(default)/documents/platform_admins/$(request.auth.uid))
+          && firestore.get(/databases/(default)/documents/platform_admins/$(request.auth.uid)).data.active == true)
+      );
+    }
+
+    function employeePath(institutionId) {
+      return /databases/(default)/documents/institutions/$(institutionId)/employees/$(request.auth.uid);
+    }
+
+    function employeeData(institutionId) {
+      return firestore.get(employeePath(institutionId)).data;
+    }
+
+    function isInstitutionEmployee(institutionId) {
+      return request.auth != null && (
+        isSuperAdmin()
+        || (firestore.exists(employeePath(institutionId))
+          && employeeData(institutionId).activo == true
+          && (!('institutionId' in employeeData(institutionId))
+            || employeeData(institutionId).institutionId == institutionId))
+        || (isActiveUser()
+          && (!('tenantId' in userProfile().data) || userProfile().data.tenantId == institutionId)
+          && (!('institutionId' in userProfile().data) || userProfile().data.institutionId == institutionId))
+      );
+    }
+
+    function institutionRole(institutionId) {
+      return firestore.exists(employeePath(institutionId))
+        ? employeeData(institutionId).role
+        : userProfile().data.role;
+    }
+
+    function isInstitutionAdmin(institutionId) {
+      return isSuperAdmin()
+        || (isInstitutionEmployee(institutionId)
+          && institutionRole(institutionId) in ['administradora', 'director']);
+    }
+
+    function canWriteInstitutionPatientDocs(institutionId) {
+      return isSuperAdmin()
+        || (isInstitutionEmployee(institutionId)
+          && institutionRole(institutionId) in [
+            'recepcion', 'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
+            'coordinadora_seguros', 'administradora', 'director'
+          ]);
+    }
+
+    function canUploadInstitutionDicom(institutionId) {
+      return isSuperAdmin()
+        || (isInstitutionEmployee(institutionId)
+          && institutionRole(institutionId) in [
+            'recepcion', 'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
+            'coordinadora_seguros', 'administradora', 'director', 'imagenologia'
+          ]);
+    }
+
+    // ===============================================================
+    // Canonical Isolated Storage Tree: /institutions/{institutionId}/...
+    // ===============================================================
+
+    match /institutions/{institutionId}/branding/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow create, update: if isInstitutionAdmin(institutionId)
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow delete: if isInstitutionAdmin(institutionId);
+    }
+
+    match /institutions/{institutionId}/pacientes/{patientId}/{allPaths=**} {
+      allow read: if isInstitutionEmployee(institutionId);
+      allow write: if canWriteInstitutionPatientDocs(institutionId)
+        && request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf');
+    }
+
+    match /institutions/{institutionId}/clinical_snapshots/{docId}/{allPaths=**} {
+      allow read: if isInstitutionEmployee(institutionId);
+      allow create: if canWriteInstitutionPatientDocs(institutionId)
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('application/pdf|application/json|image/.*');
+      allow update, delete: if false;
+    }
+
+    match /institutions/{institutionId}/dicom/{allPaths=**} {
+      allow read: if isInstitutionEmployee(institutionId);
+      allow create: if canUploadInstitutionDicom(institutionId)
+        && request.resource.size < 40 * 1024 * 1024
+        && request.resource.contentType.matches('application/dicom|application/octet-stream|application/zip|application/x-zip-compressed');
+      allow update, delete: if isInstitutionAdmin(institutionId);
+    }
+
+    // ===============================================================
+    // Legacy Paths (Transitional compatibility until data migration)
+    // ===============================================================
+
     match /aseguradoras/{allPaths=**} {
       allow read: if isActiveUser();
       allow write: if isActiveAdmin() || canWritePatientDocs();
@@ -24,14 +136,6 @@ service firebase.storage {
     match /plantillas_hc/{allPaths=**} {
       allow read: if isActiveUser();
       allow write: if canWritePatientDocs();
-    }
-
-    function canWritePatientDocs() {
-      return isActiveUser()
-        && userProfile().data.role in [
-          'recepcionista', 'enfermeria', 'medico', 'cirujano', 'especialista',
-          'coordinadora_seguros', 'administradora', 'director'
-        ];
     }
 
     match /pacientes/{patientId}/{docType}/{fileName} {
@@ -49,6 +153,7 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
       allow delete: if isActiveAdmin();
     }
+
     // Placas subidas por el puente de Orthanc (cuenta de servicio).
     // El navegador solo lee. La escritura desde la web queda cerrada.
     match /dicom/{allPaths=**} {
@@ -69,4 +174,3 @@ service firebase.storage {
     }
   }
 }
-

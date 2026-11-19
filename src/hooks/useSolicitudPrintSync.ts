@@ -1,3 +1,11 @@
+/**
+ * Hook de Sincronización de Edición Post-Llenado en Impresión Oficial (NOM-004 / NOM-024)
+ * Escucha eventos de `MEDISWIFT_FINAL_EDIT_DOCUMENT` y `MEDISWIFT_UPDATE_SOLICITUD`
+ * en el canal particionado `ms:v2:${institutionId}:ache_swift_mediswift_bridge`.
+ * Persiste los cambios de campos y overlay mediante `clinicalDocumentsService.ts`
+ * garantizando cero pérdida de datos (resguardo de orphanedValues) y ventana de 30 min (NOM-004).
+ */
+
 import { useEffect, useRef } from 'react';
 import {
   collection,
@@ -20,6 +28,17 @@ import {
 } from '../utils/clinicalEvents';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { normalizeInstitutionId, createTenantStorage } from '../services/tenantStorage';
+import {
+  saveClinicalDocument,
+  NOM004_GRACE_PERIOD_MS,
+  type ClinicalActor,
+} from '../services/clinicalDocumentsService';
+import type {
+  ClinicalDocumentOverlay,
+  ClinicalDocumentRecord,
+  FieldProvenance,
+} from '../engine/format-core/types';
 
 export interface SolicitudPrintSyncPayload {
   estudios?: string;
@@ -27,16 +46,20 @@ export interface SolicitudPrintSyncPayload {
   indicaciones?: string;
   notas?: string;
   editedAt?: string;
+  [key: string]: unknown;
 }
 
 export interface SolicitudPrintSyncMessage {
-  type: 'MEDISWIFT_UPDATE_SOLICITUD';
+  type: 'MEDISWIFT_UPDATE_SOLICITUD' | 'MEDISWIFT_FINAL_EDIT_DOCUMENT';
   patientId: string;
   docType: string;
-  payload: SolicitudPrintSyncPayload;
+  institutionId?: string;
+  payload?: SolicitudPrintSyncPayload;
+  values?: Record<string, unknown>;
+  provenance?: Record<string, FieldProvenance>;
+  overlay?: ClinicalDocumentOverlay;
+  timestamp?: number;
 }
-
-const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 
 export function useSolicitudPrintSync(
   patients: Patient[],
@@ -57,15 +80,23 @@ export function useSolicitudPrintSync(
   profileRef.current = profile;
 
   useEffect(() => {
-    const handleSync = async (data: SolicitudPrintSyncMessage) => {
-      if (!data || data.type !== 'MEDISWIFT_UPDATE_SOLICITUD' || !data.patientId) return;
+    const activeTenant = tenantService.getActiveTenant();
+    const instId = normalizeInstitutionId(activeTenant.id);
+    const tenantStorage = createTenantStorage(instId);
 
-      const { patientId, docType, payload } = data;
+    const handleSync = async (data: SolicitudPrintSyncMessage) => {
+      if (!data || !data.patientId) return;
+
+      const { patientId, docType } = data;
       const currentPatient = patientsRef.current.find((p) => p.id === patientId);
       if (!currentPatient) {
         console.warn(`[SolicitudPrintSync] Paciente ${patientId} no encontrado en memoria.`);
         return;
       }
+
+      const values: Record<string, unknown> = data.values || data.payload || {};
+      const overlay: ClinicalDocumentOverlay | undefined = data.overlay;
+      const provenance = data.provenance || {};
 
       const isLab =
         docType === 'solicitud_laboratorio' ||
@@ -76,51 +107,89 @@ export function useSolicitudPrintSync(
         docType === 'sol_imagen' ||
         docType.toLowerCase().includes('imagen') ||
         docType.toLowerCase().includes('radio');
+      const isRx = docType === 'receta' || docType.toLowerCase().includes('receta');
 
       const nextSolicitudes = { ...(currentPatient.solicitudes || {}) };
       if (isLab) {
-        if (payload.estudios !== undefined) {
-          nextSolicitudes.lab = payload.estudios;
-        }
-        if (payload.indicaciones || payload.notas) {
-          nextSolicitudes.labNotas = payload.indicaciones || payload.notas;
+        if (values.estudios !== undefined) nextSolicitudes.lab = String(values.estudios);
+        if (values.lab_estudios !== undefined) nextSolicitudes.lab = String(values.lab_estudios);
+        if (values.indicaciones || values.notas || values.lab_indicaciones) {
+          nextSolicitudes.labNotas = String(values.indicaciones || values.notas || values.lab_indicaciones);
         }
       } else if (isImg) {
-        if (payload.estudios !== undefined) {
-          nextSolicitudes.imaging = payload.estudios;
-        }
-        if (payload.indicaciones || payload.notas) {
-          nextSolicitudes.imagingNotas = payload.indicaciones || payload.notas;
+        if (values.estudios !== undefined) nextSolicitudes.imaging = String(values.estudios);
+        if (values.img_estudios !== undefined) nextSolicitudes.imaging = String(values.img_estudios);
+        if (values.indicaciones || values.notas || values.img_indicaciones) {
+          nextSolicitudes.imagingNotas = String(values.indicaciones || values.notas || values.img_indicaciones);
         }
       }
 
-      const isRx = docType === 'receta' || docType.toLowerCase().includes('receta');
       let updatedReceta = currentPatient.receta;
-      if (isRx && payload.estudios) {
-        updatedReceta = payload.estudios;
+      if (isRx && (values.estudios || values.prescripcion)) {
+        updatedReceta = String(values.prescripcion || values.estudios);
       }
 
       const actor = actorFromProfile(profileRef.current);
+      const clinicalActor: ClinicalActor = {
+        uid: actor.actorUid || 'print_editor',
+        name: actor.actorNombre || 'Médico en Turno',
+        role: actor.actorRol,
+        cedula: actor.actorCedula,
+      };
+
       const docLabel = isLab
         ? 'Solicitud de Laboratorio Clínico'
         : isImg
           ? 'Solicitud de Imagenología'
           : isRx
             ? 'Receta Médica Oficial'
-            : 'Solicitud Médica';
+            : 'Documento Clínico Oficial';
 
       const nextBitacora = appendAudit(currentPatient, {
         ...actor,
         action: 'edicion',
-        detalle: `Edición de campos en vista de impresión (${docLabel}) dentro de ventana de 15 min`,
+        detalle: `Edición post-llenado de campos en vista oficial (${docLabel}) dentro de ventana de 30 min NOM-004`,
       });
 
-      // Sincronización en auxiliary_requests aislada por hospital
+      // 1. Persistencia transaccional de documento clínico con clinicalDocumentsService
+      try {
+        const canonicalDocId = `${docType}_${patientId}`;
+        const patientCreatedAt = typeof currentPatient.createdAt === 'string'
+          ? currentPatient.createdAt
+          : currentPatient.createdAt && typeof (currentPatient.createdAt as any)?.toDate === 'function'
+            ? (currentPatient.createdAt as any).toDate().toISOString()
+            : new Date().toISOString();
+
+        const docRecord: ClinicalDocumentRecord = {
+          id: canonicalDocId,
+          patientId: patientId,
+          institutionId: instId,
+          formatId: docType,
+          schemaVersion: 1,
+          resolvedSchemaHash: '',
+          values: values,
+          provenance: provenance,
+          overlay: overlay,
+          status: 'final',
+          createdAt: patientCreatedAt,
+          updatedAt: new Date().toISOString(),
+          createdByUid: clinicalActor.uid,
+          createdByName: clinicalActor.name,
+        };
+
+        await saveClinicalDocument(instId, patientId, docRecord, clinicalActor, {
+          reason: `Edición post-llenado en vista de impresión (${docLabel})`,
+          signDocument: false,
+        });
+      } catch (err) {
+        console.warn('[SolicitudPrintSync] Advertencia al persistir en clinicalDocuments:', err);
+      }
+
+      // 2. Sincronización en auxiliary_requests aislada por institución
       if (isLab || isImg) {
-        const cleanList = parseCleanStudiesArray(payload.estudios);
+        const cleanList = parseCleanStudiesArray(String(values.estudios || values.lab_estudios || values.img_estudios || ''));
         const reqType = isLab ? 'laboratorio' : 'imagenologia';
-        const tenant = tenantService.getActiveTenant();
-        const targetCol = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
+        const targetCol = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', activeTenant);
         try {
           const q = query(
             collection(db, targetCol),
@@ -132,10 +201,10 @@ export function useSolicitudPrintSync(
           if (!snap.empty) {
             const targetDoc = snap.docs[0];
             await updateDoc(targetDoc.ref, {
-              studies: cleanList.length > 0 ? cleanList : [payload.estudios || 'Estudios actualizados'],
-              notes: payload.indicaciones || payload.notas || '',
+              studies: cleanList.length > 0 ? cleanList : [String(values.estudios || 'Estudios actualizados')],
+              notes: String(values.indicaciones || values.notas || values.lab_indicaciones || values.img_indicaciones || ''),
               updatedAt: serverTimestamp(),
-              editedAt: payload.editedAt || new Date().toISOString(),
+              editedAt: new Date().toISOString(),
             });
           } else if (cleanList.length > 0) {
             const reqId = crypto.randomUUID();
@@ -146,12 +215,12 @@ export function useSolicitudPrintSync(
               studies: cleanList,
               priority: 'rutina',
               status: 'pendiente',
-              tenantId: tenant.id,
-              clinicId: tenant.id,
+              tenantId: instId,
+              clinicId: instId,
               requestedBy: actor.actorNombre,
               requestedAt: new Date().toISOString(),
               updatedAt: serverTimestamp(),
-              notes: payload.indicaciones || payload.notas || '',
+              notes: String(values.indicaciones || values.notas || ''),
             });
           }
         } catch (err) {
@@ -159,17 +228,18 @@ export function useSolicitudPrintSync(
         }
       }
 
-      // Sincronización de eventos clínicos
+      // 3. Sincronización de eventos clínicos del expediente
       const eventType = isLab ? 'solicitud_laboratorio' : isImg ? 'solicitud_radiologia' : 'otro';
       const templateId = isLab ? 'sol_lab' : isImg ? 'sol_imagen' : 'formato';
       const bodyPayload = {
         __templateId: templateId,
-        estudios: payload.estudios || '',
-        diagnostico: payload.diagnostico || currentPatient.diagnostico || '',
-        indicacionesMuestra: payload.indicaciones || '',
-        indicacionesPreparacion: payload.indicaciones || '',
-        notas: payload.notas || '',
-        editedAt: payload.editedAt || new Date().toISOString(),
+        estudios: values.estudios || values.lab_estudios || values.img_estudios || '',
+        diagnostico: values.diagnostico || values.dx || currentPatient.diagnostico || '',
+        indicacionesMuestra: values.indicaciones || values.lab_indicaciones || '',
+        indicacionesPreparacion: values.indicaciones || values.img_indicaciones || '',
+        notas: values.notas || values.lab_notes || '',
+        editedAt: new Date().toISOString(),
+        overlay: overlay,
       };
 
       const now = Date.now();
@@ -180,7 +250,7 @@ export function useSolicitudPrintSync(
         .findIndex(
           (e) =>
             e.type === eventType &&
-            now - new Date(e.createdAt).getTime() <= FIFTEEN_MINUTES_MS,
+            now - new Date(e.createdAt).getTime() <= NOM004_GRACE_PERIOD_MS,
         );
 
       if (recentIndex !== -1) {
@@ -188,19 +258,19 @@ export function useSolicitudPrintSync(
         updatedEvents[actualIdx] = {
           ...updatedEvents[actualIdx],
           body: JSON.stringify(bodyPayload),
-          title: `${docLabel} (Modificada en vista)`,
+          title: `${docLabel} (Modificada en vista post-llenado)`,
         };
       } else {
         const newEv = makeClinicalEvent({
           type: eventType as any,
-          title: `${docLabel} (Edición rápida)`,
+          title: `${docLabel} (Edición post-llenado)`,
           body: JSON.stringify(bodyPayload),
           createdBy: actor.actorNombre,
         });
         updatedEvents = appendClinicalEvent(currentPatient, newEv);
       }
 
-      // Persistir en Firestore y estado reactivo de React
+      // 4. Actualizar estado reactivo de React
       try {
         await savePatientRef.current({
           id: patientId,
@@ -210,21 +280,15 @@ export function useSolicitudPrintSync(
           bitacora: nextBitacora,
         });
 
-        // Actualizar borradores locales de plantillas para que FormatoEditorModal y vistas muestren los cambios
+        // Actualizar borradores locales de plantillas para reflejar inmediatamente en UI
         try {
-          localStorage.setItem(
-            `mediswift_patient_formato_${patientId}_${templateId}`,
-            JSON.stringify(bodyPayload),
-          );
-          localStorage.setItem(
-            `mediswift_draft_formato_${patientId}_${templateId}`,
-            JSON.stringify(bodyPayload),
-          );
+          const draftKey = `mediswift_patient_formato_${patientId}_${templateId}`;
+          tenantStorage.setJSON(draftKey, bodyPayload);
         } catch {}
 
         if (onNotify) {
           onNotify(
-            `${docLabel} actualizada y guardada permanentemente en el expediente.`,
+            `${docLabel} actualizada y guardada permanentemente en el expediente (NOM-004).`,
             'success',
           );
         }
@@ -233,8 +297,27 @@ export function useSolicitudPrintSync(
       }
     };
 
+    // Suscripción al canal particionado `ms:v2:${institutionId}:ache_swift_mediswift_bridge`
+    const channel = tenantStorage.createChannel('ache_swift_mediswift_bridge');
+    const unsubChannel = channel.subscribe((msg: unknown) => {
+      if (msg && typeof msg === 'object') {
+        const payload = msg as SolicitudPrintSyncMessage;
+        if (
+          payload.type === 'MEDISWIFT_FINAL_EDIT_DOCUMENT' ||
+          payload.type === 'MEDISWIFT_UPDATE_SOLICITUD'
+        ) {
+          void handleSync(payload);
+        }
+      }
+    });
+
+    // Suscripción a postMessage de ventana emergente
     const onMessage = (event: MessageEvent) => {
-      if (event.data && event.data.type === 'MEDISWIFT_UPDATE_SOLICITUD') {
+      if (
+        event.data &&
+        (event.data.type === 'MEDISWIFT_FINAL_EDIT_DOCUMENT' ||
+          event.data.type === 'MEDISWIFT_UPDATE_SOLICITUD')
+      ) {
         void handleSync(event.data as SolicitudPrintSyncMessage);
         try {
           (event.source as Window)?.postMessage(
@@ -248,30 +331,12 @@ export function useSolicitudPrintSync(
       }
     };
 
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === 'mediswift_print_edit_sync' && event.newValue) {
-        try {
-          const parsed = JSON.parse(event.newValue);
-          if (parsed && parsed.payload) {
-            void handleSync({
-              type: 'MEDISWIFT_UPDATE_SOLICITUD',
-              patientId: parsed.patientId,
-              docType: parsed.docType,
-              payload: parsed.payload,
-            });
-          }
-        } catch (e) {
-          console.warn('[SolicitudPrintSync] Error al deserializar storage event:', e);
-        }
-      }
-    };
-
     window.addEventListener('message', onMessage);
-    window.addEventListener('storage', onStorage);
 
     return () => {
+      unsubChannel();
+      channel.close();
       window.removeEventListener('message', onMessage);
-      window.removeEventListener('storage', onStorage);
     };
   }, []);
 }

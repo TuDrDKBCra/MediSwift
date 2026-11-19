@@ -31,6 +31,7 @@ import { AppSidebar } from './components/layout/AppSidebar';
 import { AppSecurityBoundary } from './components/layout/AppSecurityBoundary';
 import { AppBanners } from './components/layout/AppBanners';
 import { Breadcrumbs } from './components/layout/Breadcrumbs';
+import { TenantWorkspaceBoundary } from './components/layout/TenantWorkspaceBoundary';
 import { CommandPalette } from './components/CommandPalette';
 import { segurosShortcutsFor, type SegurosShortcutTab } from './utils/segurosShortcuts';
 import { AppMainContent } from './components/layout/AppMainContent';
@@ -53,6 +54,8 @@ import { getDemoLoginConfig } from './constants/demo';
 import { canAccessSection } from './constants/permissions';
 import { db } from './lib/firebase';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { createTenantStorage, normalizeInstitutionId } from './services/tenantStorage';
+import { tenantDatabaseBridge } from './services/tenantDatabaseBridge';
 import { AcheSwiftSyncService } from './services/acheSwiftSyncService';
 import { useUserAccessibility } from './hooks/useUserAccessibility';
 import { publishAndroidWidgetSnapshot } from './utils/androidWidgetBridge';
@@ -82,6 +85,7 @@ export default function App() {
     updateOwnProfile,
     isAuthenticated,
     isLoadingSession,
+    isSuperAdmin,
   } = useAuth();
 
   // P0 AISLAMIENTO DE SESIÓN: Ningún hook de datos clínicos recibe `user` hasta que perfil + clínica estén 100% verificados
@@ -414,15 +418,18 @@ export default function App() {
           doctor: doctorPayload,
         });
         bc.close();
-        const tenantKey = activeTenant?.id || 'mediswift-flagship';
-        void setDoc(doc(db, 'settings', `hc_medico_turno_${tenantKey}`), {
-          doctor: doctorPayload,
-          updatedAt: serverTimestamp(),
-        }).catch(() => {});
-        void setDoc(doc(db, 'settings', 'hc_medico_turno'), {
-          doctor: doctorPayload,
-          updatedAt: serverTimestamp(),
-        }).catch(() => {});
+        const instId = normalizeInstitutionId(activeTenant?.id);
+        const storage = createTenantStorage(instId);
+        storage.setJSON('active_doctor_turn', doctorPayload);
+        const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', instId);
+        void setDoc(
+          doc(db, opsDocPath),
+          {
+            activeDoctorTurn: doctorPayload,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true },
+        ).catch(() => {});
       } catch {}
       setShowIdentityModal(false);
       triggerNotification(`Identidad de turno activa: ${staffNombre}`);
@@ -441,15 +448,18 @@ export default function App() {
         titular: profile?.nombre || '',
       });
       bc.close();
-      const tenantKey = activeTenant?.id || 'mediswift-flagship';
-      void setDoc(doc(db, 'settings', `hc_medico_turno_${tenantKey}`), {
-        cleared: true,
-        updatedAt: serverTimestamp(),
-      }).catch(() => {});
-      void setDoc(doc(db, 'settings', 'hc_medico_turno'), {
-        cleared: true,
-        updatedAt: serverTimestamp(),
-      }).catch(() => {});
+      const instId = normalizeInstitutionId(activeTenant?.id);
+      const storage = createTenantStorage(instId);
+      storage.removeItem('active_doctor_turn');
+      const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', instId);
+      void setDoc(
+        doc(db, opsDocPath),
+        {
+          activeDoctorTurn: null,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true },
+      ).catch(() => {});
     } catch {}
     triggerNotification('Se restableció la identidad a la cuenta titular');
   }, [activeTenant?.id, profile?.nombre, triggerNotification]);
@@ -810,8 +820,9 @@ export default function App() {
             onCloseMobile={() => setIsMobileAppNavOpen(false)}
           />
 
-          <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-            {/* Global Wayfinding Breadcrumbs (oculto cuando ya está abierto el PatientBanner en Urgencias para ahorrar altura) */}
+          <TenantWorkspaceBoundary institutionId={activeTenant.id} isSuperAdmin={isSuperAdmin}>
+            <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+              {/* Global Wayfinding Breadcrumbs (oculto cuando ya está abierto el PatientBanner en Urgencias para ahorrar altura) */}
             {!(activeSection === 'urgencias' && activePatient) && (
               <Breadcrumbs
                 activeSection={activeSection}
@@ -838,6 +849,7 @@ export default function App() {
             roleSim={roleSim}
             theme={theme}
             isDark={isDark}
+            isSuperAdmin={isSuperAdmin}
             identity={sessionIdentity}
             staff={staff}
             onSelectIdentity={handleSelectIdentity}
@@ -911,6 +923,7 @@ export default function App() {
           />
           </ClinicalErrorBoundary>
           </div>
+          </TenantWorkspaceBoundary>
         </div>
 
         <MobileBottomNav

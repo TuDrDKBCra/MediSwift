@@ -7,6 +7,8 @@ import { EditUserModal } from '../components/EditUserModal';
 import { useUsers } from '../hooks/useUsers';
 import { Plus, Pencil, User, Trash2, AlertTriangle, X, ShieldCheck } from '../constants/icons';
 import { validateUsername, emailToUsername } from '../constants/institution';
+import { tenantService } from '../services/tenantService';
+import { normalizeInstitutionId } from '../services/tenantStorage';
 
 interface Props {
   theme: Theme;
@@ -37,7 +39,10 @@ export function UsersAdminView({
   isAdminAccount = false,
   onNotify,
 }: Props) {
-  const { users, loading, createUser, editUserProfile, deleteUser } = useUsers(true);
+  const activeInstitutionId = normalizeInstitutionId(
+    currentUserProfile?.institutionId || tenantService.getActiveTenant().id,
+  );
+  const { users, loading, createUser, editUserProfile, deleteUser } = useUsers(true, activeInstitutionId);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
@@ -68,8 +73,12 @@ export function UsersAdminView({
 
     setSaving(true);
     try {
+      const targetInstitutionId = normalizeInstitutionId(
+        currentUserProfile?.institutionId || tenantService.getActiveTenant().id,
+      );
       await createUser({
         ...form,
+        institutionId: targetInstitutionId,
         activo: true,
         canDeleteStaff: form.role === 'administradora' ? true : form.canDeleteStaff,
         canDeletePatient: form.role === 'administradora' ? true : form.canDeletePatient,
@@ -91,9 +100,20 @@ export function UsersAdminView({
     }
   };
 
-  const handleEditSave = async (data: Parameters<typeof editUserProfile>[1]) => {
+  const handleEditSave = async (
+    data: Omit<Parameters<typeof editUserProfile>[1], 'institutionId'> & { institutionId?: string },
+  ) => {
     if (!editingUser) return;
-    await editUserProfile(editingUser.uid, data);
+    const targetInstitutionId = normalizeInstitutionId(
+      data.institutionId ||
+        editingUser.institutionId ||
+        currentUserProfile?.institutionId ||
+        tenantService.getActiveTenant().id,
+    );
+    await editUserProfile(editingUser.uid, {
+      ...data,
+      institutionId: targetInstitutionId,
+    });
     onNotify(`Datos actualizados: ${data.nombre}`);
   };
 

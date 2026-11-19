@@ -3,36 +3,30 @@ import { collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, serverTimest
 import { db } from '../lib/firebase';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import {
+  createTenantStorage,
+  normalizeInstitutionId,
+  type TenantStorage,
+} from '../services/tenantStorage';
 import type { UserRole } from '../types/auth';
 import type { StaffMember, StaffMemberInput, StaffRole } from '../types/staff';
 import {
-  DEFAULT_STAFF_MEMBERS,
   normalizeStaffMember,
   mapStaffRoleToUserRole,
   STAFF_ROLE_LABELS,
 } from '../types/staff';
 import {
-  getHospitalDoctorsFirestoreDocId,
-  getHospitalDoctorsStorageKey,
   loadStoredHospitalDoctors,
   type HospitalDoctor,
 } from './useHospitalDoctors';
 
-export const STAFF_STORAGE_KEY = 'mediswift_staff_directory_v2';
-export const STAFF_CHANNEL_NAME = 'mediswift_staff_sync';
-const DOCTORS_SYNC_CHANNEL = 'mediswift_doctors_sync';
+export const DEFAULT_STAFF_MEMBERS: StaffMember[] = [];
+export { normalizeStaffMember };
 
-export { DEFAULT_STAFF_MEMBERS, normalizeStaffMember };
-
-function staffStorageKeyForTenant(tenantId: string): string {
-  return tenantId === 'medicaciudad' ? STAFF_STORAGE_KEY : `${STAFF_STORAGE_KEY}:${tenantId}`;
-}
-
-function staffCollectionForTenant(tenantId: string): string {
-  if (tenantId === 'medicaciudad') return 'staff';
-  if (tenantId === 'mediswift-flagship') return 'mediswift_staff';
-  return `hosp_${tenantId}_staff`;
-}
+export const STAFF_STORAGE_KEY = 'staff_directory';
+export const STAFF_CHANNEL_NAME = 'staff_sync';
+const DOCTORS_SYNC_CHANNEL = 'doctors_sync';
 
 function isMedicalStaffRole(rol?: string): boolean {
   return rol === 'medico' || rol === 'cirujano' || rol === 'especialista';
@@ -61,7 +55,6 @@ function mergeStaffAndDoctorsCatalog(
     if (!d?.nombre?.trim()) continue;
     const key = normalizePersonKey(d.nombre);
     if (byId.has(d.id) || (key && byName.has(key))) {
-      // Si ya existe en staff, completar cédula o especialidad si faltaban
       const existing = byName.get(key);
       if (existing) {
         if (!existing.cedulaProfesional && d.cedula) existing.cedulaProfesional = d.cedula;
@@ -118,82 +111,76 @@ function extractDoctorsCatalogFromStaff(
   return Array.from(map.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-function loadLocalStaff(tenantId: string): StaffMember[] {
-  const storageKey = staffStorageKeyForTenant(tenantId);
-  const storedDoctors = loadStoredHospitalDoctors(tenantId);
+function loadLocalStaff(institutionId: string, storage: TenantStorage): StaffMember[] {
+  let storedDoctors = storage.getJSON<HospitalDoctor[]>('doctors_catalog');
+  if (!storedDoctors || !Array.isArray(storedDoctors)) {
+    storedDoctors = loadStoredHospitalDoctors(institutionId);
+  }
   try {
-    const raw = localStorage.getItem(storageKey);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return mergeStaffAndDoctorsCatalog(parsed.map(normalizeStaffMember), storedDoctors);
-      }
+    const cachedStaff = storage.getJSON<StaffMember[]>('staff_directory');
+    if (Array.isArray(cachedStaff) && cachedStaff.length > 0) {
+      return mergeStaffAndDoctorsCatalog(cachedStaff.map(normalizeStaffMember), storedDoctors);
     }
   } catch (err) {
-    console.warn('[useStaffDirectory] Error reading LocalStorage staff:', err);
-  }
-  if (tenantId === 'medicaciudad' || tenantId === 'mediswift-flagship') {
-    return mergeStaffAndDoctorsCatalog(DEFAULT_STAFF_MEMBERS, storedDoctors);
+    console.warn('[useStaffDirectory] Error reading partitioned storage staff:', err);
   }
   return mergeStaffAndDoctorsCatalog([], storedDoctors);
 }
 
-function saveLocalStaff(staffList: StaffMember[], tenantId: string) {
+function saveLocalStaff(staffList: StaffMember[], storage: TenantStorage) {
   try {
-    localStorage.setItem(staffStorageKeyForTenant(tenantId), JSON.stringify(staffList));
+    storage.setJSON('staff_directory', staffList);
   } catch (err) {
-    console.warn('[useStaffDirectory] Error saving to LocalStorage:', err);
+    console.warn('[useStaffDirectory] Error saving partitioned storage staff:', err);
   }
 }
 
-export function useStaffDirectory(enabled: boolean) {
-  const [tenantId, setTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
-  const [staff, setStaff] = useState<StaffMember[]>(() =>
-    enabled ? loadLocalStaff(tenantService.getActiveTenant().id) : [],
+export function useStaffDirectory(enabled: boolean, targetTenantId?: string) {
+  const [tenantId, setTenantId] = useState<string>(() =>
+    normalizeInstitutionId(targetTenantId || tenantService.getActiveTenant().id),
   );
-  const [loading, setLoading] = useState(true);
-  const doctorsCatalogRef = useRef<HospitalDoctor[]>(loadStoredHospitalDoctors(tenantService.getActiveTenant().id));
-  const rawStaffRef = useRef<StaffMember[]>([]);
 
   useEffect(() => {
+    if (targetTenantId) {
+      setTenantId(normalizeInstitutionId(targetTenantId));
+      return;
+    }
     return tenantService.subscribe((t) => {
-      setTenantId(t.id);
+      setTenantId(normalizeInstitutionId(t.id));
     });
-  }, []);
+  }, [targetTenantId]);
 
-  // BroadcastChannel para sincronización instantánea entre pestañas y con Ache-Swift
-  const broadcastChannel = useMemo(() => {
-    if (typeof window === 'undefined' || typeof window.BroadcastChannel === 'undefined') return null;
-    try {
-      return new BroadcastChannel(STAFF_CHANNEL_NAME);
-    } catch {
-      return null;
-    }
-  }, []);
+  const tenantStorage = useMemo(() => createTenantStorage(tenantId), [tenantId]);
 
-  const doctorsBroadcastChannel = useMemo(() => {
-    if (typeof window === 'undefined' || typeof window.BroadcastChannel === 'undefined') return null;
-    try {
-      return new BroadcastChannel(DOCTORS_SYNC_CHANNEL);
-    } catch {
-      return null;
-    }
-  }, []);
+  const [staff, setStaff] = useState<StaffMember[]>(() =>
+    enabled ? loadLocalStaff(tenantId, tenantStorage) : [],
+  );
+  const [loading, setLoading] = useState(true);
+  const doctorsCatalogRef = useRef<HospitalDoctor[]>(loadStoredHospitalDoctors(tenantId));
+  const rawStaffRef = useRef<StaffMember[]>([]);
+
+  // Canales particionados por institución para sincronización segura
+  const broadcastChannel = useMemo(
+    () => tenantStorage.createChannel(STAFF_CHANNEL_NAME),
+    [tenantStorage],
+  );
+  const doctorsBroadcastChannel = useMemo(
+    () => tenantStorage.createChannel(DOCTORS_SYNC_CHANNEL),
+    [tenantStorage],
+  );
 
   const notifyBroadcast = useCallback(
     (action: string, payload?: unknown) => {
-      if (broadcastChannel) {
-        try {
-          broadcastChannel.postMessage({
-            type: 'STAFF_SYNC',
-            action,
-            tenantId,
-            payload,
-            timestamp: Date.now(),
-          });
-        } catch (err) {
-          console.warn('[useStaffDirectory] BroadcastChannel postMessage failed:', err);
-        }
+      try {
+        broadcastChannel.postMessage({
+          type: 'STAFF_SYNC',
+          action,
+          institutionId: tenantId,
+          payload,
+          timestamp: Date.now(),
+        });
+      } catch (err) {
+        console.warn('[useStaffDirectory] BroadcastChannel postMessage failed:', err);
       }
     },
     [broadcastChannel, tenantId],
@@ -203,53 +190,55 @@ export function useStaffDirectory(enabled: boolean) {
     async (nextStaffList: StaffMember[]) => {
       const mergedDoctors = extractDoctorsCatalogFromStaff(nextStaffList, doctorsCatalogRef.current);
       doctorsCatalogRef.current = mergedDoctors;
-      const docStorageKey = getHospitalDoctorsStorageKey(tenantId);
-      const firestoreDocId = getHospitalDoctorsFirestoreDocId(tenantId);
+
       try {
-        localStorage.setItem(docStorageKey, JSON.stringify(mergedDoctors));
-        if (tenantId === 'medicaciudad') {
-          localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(mergedDoctors));
-        }
+        tenantStorage.setJSON('doctors_catalog', mergedDoctors);
       } catch {}
 
       try {
-        doctorsBroadcastChannel?.postMessage({
+        doctorsBroadcastChannel.postMessage({
           type: 'DOCTORS_UPDATED',
-          tenantId,
+          institutionId: tenantId,
           timestamp: Date.now(),
         });
       } catch {}
 
+      const catalogsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', tenantId);
       try {
-        await setDoc(doc(db, 'settings', firestoreDocId), { list: mergedDoctors }, { merge: true });
+        await setDoc(
+          doc(db, catalogsDocPath),
+          { doctors: mergedDoctors, list: mergedDoctors, updatedAt: serverTimestamp() },
+          { merge: true },
+        );
         void getAcheSwiftBridge().then((bridge) => {
           if (bridge?.db) {
-            void setDoc(doc(bridge.db, 'settings', firestoreDocId), { list: mergedDoctors }, { merge: true }).catch(() => {});
+            void setDoc(
+              doc(bridge.db, catalogsDocPath),
+              { doctors: mergedDoctors, list: mergedDoctors, updatedAt: serverTimestamp() },
+              { merge: true },
+            ).catch(() => {});
           }
         });
       } catch (err) {
-        console.warn('[useStaffDirectory] Error syncing hc_medicos_catalog:', err);
+        console.warn('[useStaffDirectory] Error syncing catalogs doc:', err);
       }
     },
-    [tenantId, doctorsBroadcastChannel],
+    [tenantId, tenantStorage, doctorsBroadcastChannel],
   );
 
   // Setup cross-tab sync listener
   useEffect(() => {
-    if (!broadcastChannel) return;
-    const handleMessage = (event: MessageEvent) => {
-      if (event.data?.type === 'STAFF_SYNC' && (!event.data.tenantId || event.data.tenantId === tenantId)) {
-        const fresh = loadLocalStaff(tenantId);
+    const unsub = broadcastChannel.subscribe((data) => {
+      const msg = data as { type?: string; institutionId?: string } | null;
+      if (msg?.type === 'STAFF_SYNC' && (!msg.institutionId || msg.institutionId === tenantId)) {
+        const fresh = loadLocalStaff(tenantId, tenantStorage);
         setStaff(fresh);
       }
-    };
-    broadcastChannel.addEventListener('message', handleMessage);
-    return () => {
-      broadcastChannel.removeEventListener('message', handleMessage);
-    };
-  }, [broadcastChannel, tenantId]);
+    });
+    return unsub;
+  }, [broadcastChannel, tenantId, tenantStorage]);
 
-  // Firestore real-time listener + fusión con catálogo de médicos (hc_medicos_catalog*)
+  // Firestore real-time listener + fusión con catálogo canónico de médicos (/institutions/{id}/config/catalogs)
   useEffect(() => {
     if (!enabled) {
       setStaff([]);
@@ -258,23 +247,24 @@ export function useStaffDirectory(enabled: boolean) {
     }
 
     let isSubscribed = true;
-    const targetStaffCol = staffCollectionForTenant(tenantId);
-    const doctorsDocId = getHospitalDoctorsFirestoreDocId(tenantId);
-    doctorsCatalogRef.current = loadStoredHospitalDoctors(tenantId);
-    setStaff(loadLocalStaff(tenantId));
+    const targetStaffCol = tenantDatabaseBridge.getInstitutionCollectionPath('staff', tenantId);
+    const catalogsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', tenantId);
+
+    const storedDocs = tenantStorage.getJSON<HospitalDoctor[]>('doctors_catalog') || loadStoredHospitalDoctors(tenantId);
+    doctorsCatalogRef.current = storedDocs;
+    setStaff(loadLocalStaff(tenantId, tenantStorage));
     setLoading(true);
 
     const publishMerged = (baseStaff: StaffMember[]) => {
       if (!isSubscribed) return;
       const merged = mergeStaffAndDoctorsCatalog(baseStaff, doctorsCatalogRef.current);
       setStaff(merged);
-      saveLocalStaff(merged, tenantId);
+      saveLocalStaff(merged, tenantStorage);
       setLoading(false);
     };
 
     let unsubStaff: (() => void) | null = null;
-    let unsubDoctors: (() => void) | null = null;
-    let unsubFallbackDoctors: (() => void) | null = null;
+    let unsubCatalogs: (() => void) | null = null;
 
     try {
       unsubStaff = onSnapshot(
@@ -282,18 +272,8 @@ export function useStaffDirectory(enabled: boolean) {
         (snap) => {
           if (!isSubscribed) return;
           if (snap.empty) {
-            const seedList =
-              tenantId === 'medicaciudad' || tenantId === 'mediswift-flagship'
-                ? DEFAULT_STAFF_MEMBERS
-                : [];
-            rawStaffRef.current = seedList;
-            publishMerged(seedList);
-            seedList.forEach((member) => {
-              setDoc(doc(db, targetStaffCol, member.id), {
-                ...member,
-                updatedAt: serverTimestamp(),
-              }).catch(() => {});
-            });
+            rawStaffRef.current = [];
+            publishMerged([]);
             return;
           }
 
@@ -309,49 +289,36 @@ export function useStaffDirectory(enabled: boolean) {
         (error) => {
           console.warn(`[useStaffDirectory] Firestore ${targetStaffCol} fallback:`, error);
           if (isSubscribed) {
-            const cached = loadLocalStaff(tenantId);
+            const cached = loadLocalStaff(tenantId, tenantStorage);
             setStaff(cached);
             setLoading(false);
           }
         },
       );
 
-      unsubDoctors = onSnapshot(
-        doc(db, 'settings', doctorsDocId),
+      unsubCatalogs = onSnapshot(
+        doc(db, catalogsDocPath),
         (snap) => {
           if (!isSubscribed) return;
-          if (snap.exists() && Array.isArray(snap.data()?.list)) {
-            doctorsCatalogRef.current = snap.data().list as HospitalDoctor[];
-            publishMerged(rawStaffRef.current);
+          if (snap.exists()) {
+            const data = snap.data();
+            const docsList = (Array.isArray(data?.doctors)
+              ? data.doctors
+              : Array.isArray(data?.list)
+              ? data.list
+              : []) as HospitalDoctor[];
+            if (docsList.length > 0) {
+              doctorsCatalogRef.current = docsList;
+              tenantStorage.setJSON('doctors_catalog', docsList);
+              publishMerged(rawStaffRef.current);
+            }
           }
         },
         () => {},
       );
-
-      if (tenantId === 'mediswift-flagship') {
-        unsubFallbackDoctors = onSnapshot(
-          doc(db, 'settings', 'hc_medicos_catalog'),
-          (snap) => {
-            if (!isSubscribed) return;
-            if (snap.exists() && Array.isArray(snap.data()?.list) && snap.data().list.length > 0) {
-              const baseDocs = snap.data().list as HospitalDoctor[];
-              const seen = new Set(doctorsCatalogRef.current.map((d) => normalizePersonKey(d.nombre)));
-              const combined = [...doctorsCatalogRef.current];
-              for (const docItem of baseDocs) {
-                if (docItem?.nombre && !seen.has(normalizePersonKey(docItem.nombre))) {
-                  combined.push(docItem);
-                }
-              }
-              doctorsCatalogRef.current = combined;
-              publishMerged(rawStaffRef.current);
-            }
-          },
-          () => {},
-        );
-      }
     } catch (err) {
       console.warn('[useStaffDirectory] Error connecting to Firestore:', err);
-      const cached = loadLocalStaff(tenantId);
+      const cached = loadLocalStaff(tenantId, tenantStorage);
       setStaff(cached);
       setLoading(false);
     }
@@ -359,17 +326,16 @@ export function useStaffDirectory(enabled: boolean) {
     return () => {
       isSubscribed = false;
       unsubStaff?.();
-      unsubDoctors?.();
-      unsubFallbackDoctors?.();
+      unsubCatalogs?.();
     };
-  }, [enabled, tenantId]);
+  }, [enabled, tenantId, tenantStorage]);
 
   // Add staff member
   const addStaff = useCallback(
     async (input: StaffMemberInput | Omit<StaffMember, 'id'>) => {
       const id = (input as { id?: string }).id || `staff-${crypto.randomUUID()}`;
       const now = new Date().toISOString();
-      const targetStaffCol = staffCollectionForTenant(tenantId);
+      const targetStaffCol = tenantDatabaseBridge.getInstitutionCollectionPath('staff', tenantId);
       const newMember = normalizeStaffMember({
         ...input,
         id,
@@ -382,7 +348,7 @@ export function useStaffDirectory(enabled: boolean) {
         nextListForSync = [...prev.filter((s) => s.id !== id), newMember].sort((a, b) =>
           a.nombre.localeCompare(b.nombre, 'es'),
         );
-        saveLocalStaff(nextListForSync, tenantId);
+        saveLocalStaff(nextListForSync, tenantStorage);
         return nextListForSync;
       });
 
@@ -391,6 +357,7 @@ export function useStaffDirectory(enabled: boolean) {
       try {
         await setDoc(doc(db, targetStaffCol, id), {
           ...newMember,
+          institutionId: tenantId,
           updatedAt: serverTimestamp(),
         });
       } catch (err) {
@@ -403,14 +370,14 @@ export function useStaffDirectory(enabled: boolean) {
 
       return id;
     },
-    [notifyBroadcast, tenantId, pushDoctorsCatalog],
+    [notifyBroadcast, tenantId, tenantStorage, pushDoctorsCatalog],
   );
 
   // Update staff member
   const updateStaff = useCallback(
     async (id: string, patch: Partial<StaffMember>) => {
       const now = new Date().toISOString();
-      const targetStaffCol = staffCollectionForTenant(tenantId);
+      const targetStaffCol = tenantDatabaseBridge.getInstitutionCollectionPath('staff', tenantId);
       let nextListForSync: StaffMember[] = [];
       const updatedHolder: { member: StaffMember | null } = { member: null };
 
@@ -428,7 +395,7 @@ export function useStaffDirectory(enabled: boolean) {
         next[index] = member;
         next.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
         nextListForSync = next;
-        saveLocalStaff(next, tenantId);
+        saveLocalStaff(next, tenantStorage);
         return next;
       });
 
@@ -439,8 +406,8 @@ export function useStaffDirectory(enabled: boolean) {
         await setDoc(
           doc(db, targetStaffCol, id),
           resolvedMember
-            ? { ...resolvedMember, updatedAt: serverTimestamp() }
-            : { ...patch, updatedAt: serverTimestamp() },
+            ? { ...resolvedMember, institutionId: tenantId, updatedAt: serverTimestamp() }
+            : { ...patch, institutionId: tenantId, updatedAt: serverTimestamp() },
           { merge: true },
         );
       } catch (err) {
@@ -457,7 +424,7 @@ export function useStaffDirectory(enabled: boolean) {
         void pushDoctorsCatalog(nextListForSync);
       }
     },
-    [notifyBroadcast, tenantId, pushDoctorsCatalog],
+    [notifyBroadcast, tenantId, tenantStorage, pushDoctorsCatalog],
   );
 
   // Toggle active status
@@ -474,13 +441,13 @@ export function useStaffDirectory(enabled: boolean) {
   // Delete staff member
   const deleteStaff = useCallback(
     async (id: string) => {
-      const targetStaffCol = staffCollectionForTenant(tenantId);
+      const targetStaffCol = tenantDatabaseBridge.getInstitutionCollectionPath('staff', tenantId);
       const removed = staff.find((s) => s.id === id);
       let nextList: StaffMember[] = [];
 
       setStaff((prev) => {
         nextList = prev.filter((s) => s.id !== id);
-        saveLocalStaff(nextList, tenantId);
+        saveLocalStaff(nextList, tenantStorage);
         return nextList;
       });
 
@@ -493,7 +460,6 @@ export function useStaffDirectory(enabled: boolean) {
       }
 
       if (removed && isMedicalStaffRole(removed.rol)) {
-        // Remover también del catálogo de médicos sincronizado
         doctorsCatalogRef.current = doctorsCatalogRef.current.filter(
           (d) =>
             d.id !== removed.id &&
@@ -502,7 +468,7 @@ export function useStaffDirectory(enabled: boolean) {
         void pushDoctorsCatalog(nextList);
       }
     },
-    [notifyBroadcast, tenantId, staff, pushDoctorsCatalog],
+    [notifyBroadcast, tenantId, tenantStorage, staff, pushDoctorsCatalog],
   );
 
   // Filter active staff by role
@@ -536,24 +502,12 @@ export function useStaffDirectory(enabled: boolean) {
     [staff],
   );
 
-  // Reset to default seed
+  // Reset to empty list (zero dummy seeds)
   const resetStaffToDefaults = useCallback(async () => {
-    const targetStaffCol = staffCollectionForTenant(tenantId);
-    const defaults = tenantId === 'medicaciudad' ? DEFAULT_STAFF_MEMBERS : [];
-    setStaff(defaults);
-    saveLocalStaff(defaults, tenantId);
-    notifyBroadcast('RESET_STAFF', defaults);
-    for (const member of defaults) {
-      try {
-        await setDoc(doc(db, targetStaffCol, member.id), {
-          ...member,
-          updatedAt: serverTimestamp(),
-        });
-      } catch {
-        // Ignore offline errors
-      }
-    }
-  }, [notifyBroadcast, tenantId]);
+    setStaff([]);
+    saveLocalStaff([], tenantStorage);
+    notifyBroadcast('RESET_STAFF', []);
+  }, [notifyBroadcast, tenantStorage]);
 
   return {
     staff,

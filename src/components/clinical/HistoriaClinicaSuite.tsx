@@ -1,10 +1,22 @@
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, serverTimestamp, collection, getDocs } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { tenantService } from '../../services/tenantService';
 import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import type { Patient, Theme, RecetaItem } from '../../types';
 import type { UserProfile } from '../../types/auth';
+import { HISTORIA_CLINICA_MASTER_SCHEMA } from '../../engine/format-core/masterSchemas';
+import { resolveSchema } from '../../engine/format-core/extensionValidator';
+import type {
+  FormatResolvedSchema,
+  ExtensionOp,
+  FormatExtension,
+  ClinicalDocumentRecord,
+} from '../../engine/format-core/types';
+import {
+  saveClinicalDocument,
+  NOM004_GRACE_PERIOD_MS,
+} from '../../services/clinicalDocumentsService';
 import {
   compileNotaMedicaText,
   autorellenarNegados,
@@ -494,6 +506,9 @@ export function HistoriaClinicaSuite(props: Props) {
 
   // Respaldo dual localStorage + IndexedDB (useAutoSaveDraft) con resincronización al recuperar red
   useAutoSaveDraft<NotaMedicaNom004>({
+    institutionId: activeInstitution.id || 'mediswift-flagship',
+    patientId: patient.id,
+    docId: 'historia_clinica',
     key: `idb_hc_${patient.id}`,
     data: nota,
     enabled: !readOnly && !lock.isLocked,
@@ -603,7 +618,53 @@ export function HistoriaClinicaSuite(props: Props) {
     [patient, nota, modalidad, profile],
   );
 
-  const fieldsLocked = lock.isLocked;
+  // Esquema resuelto de format-core (MasterSchema de 184 campos + extensiones validadas R1-R7 de la clínica activa)
+  const [resolvedSchema, setResolvedSchema] = useState<FormatResolvedSchema | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadResolvedSchema = async () => {
+      try {
+        const instId = activeInstitution.id || 'mediswift-flagship';
+        const extCol = collection(db, 'institutions', instId, 'format_extensions');
+        const extSnap = await getDocs(extCol);
+        const ops: ExtensionOp[] = [];
+        extSnap.forEach((d) => {
+          const data = d.data() as Partial<FormatExtension>;
+          if (data.active !== false && Array.isArray(data.ops)) {
+            ops.push(...data.ops);
+          }
+        });
+        const resolved = await resolveSchema(HISTORIA_CLINICA_MASTER_SCHEMA, ops, {
+          institutionId: instId,
+        });
+        if (isMounted) {
+          setResolvedSchema(resolved);
+        }
+      } catch (err) {
+        console.warn('[HistoriaClinicaSuite] Error al resolver esquema extendido:', err);
+      }
+    };
+    void loadResolvedSchema();
+    return () => {
+      isMounted = false;
+    };
+  }, [activeInstitution.id]);
+
+  // Ventana única de gracia NOM-004 de 30 minutos post-firma
+  const signedAtTimestamp = useMemo(() => {
+    const sa = (patient as any)?.hcSignedAt || (patient.acheSwift as any)?.signedAt || (patient.notaCerrada ? patient.notaMedicaUpdatedAt : null);
+    if (!sa) return null;
+    const t = new Date(sa).getTime();
+    return isNaN(t) ? null : t;
+  }, [patient]);
+
+  const isGraceExpired = useMemo(() => {
+    if (!signedAtTimestamp) return false;
+    return Date.now() - signedAtTimestamp > NOM004_GRACE_PERIOD_MS;
+  }, [signedAtTimestamp]);
+
+  const fieldsLocked = lock.isLocked || isGraceExpired;
 
   // Documento nuevo / nota reabierta: no arrancar en edición bloqueada
   useEffect(() => {
@@ -1472,6 +1533,42 @@ export function HistoriaClinicaSuite(props: Props) {
       };
 
       await onSavePatient(updatedPatient);
+
+      // Persistencia transaccional NOM-004 / NOM-024 con doble escritura y revisiones
+      try {
+        const instId = activeInstitution.id || 'mediswift-flagship';
+        const docRecordToSave: ClinicalDocumentRecord = {
+          id: 'historia_clinica',
+          patientId: patient.id,
+          institutionId: instId,
+          formatId: 'hc_184',
+          schemaVersion: 1,
+          resolvedSchemaHash: resolvedSchema?.hash || 'sha256-master',
+          values: asData as Record<string, unknown>,
+          orphanedValues: ((patient.acheSwift as any)?.orphanedValues || {}) as Record<string, unknown>,
+          createdAt: typeof patient.createdAt === 'string'
+            ? patient.createdAt
+            : (patient.createdAt as any)?.toDate?.()?.toISOString()
+              || new Date(savedAt).toISOString(),
+          updatedAt: new Date(savedAt).toISOString(),
+          createdByUid: actor.actorUid || 'system',
+          createdByName: actor.actorNombre || 'Personal Médico',
+          status: 'draft',
+        };
+        await saveClinicalDocument(
+          instId,
+          patient.id,
+          docRecordToSave,
+          {
+            uid: actor.actorUid || 'system',
+            name: actor.actorNombre || 'Personal Médico',
+            role: profile?.role,
+            cedula: profile?.cedulaProfesional,
+          },
+        );
+      } catch (errPersist) {
+        console.warn('[HistoriaClinicaSuite] Error al sincronizar documento clínico format-core:', errPersist);
+      }
 
       // Sincronizar copia local del borrador
       try {

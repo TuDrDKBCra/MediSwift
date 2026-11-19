@@ -48,11 +48,31 @@
           );
         }
         try {
+          var hostname = window.location.hostname ? window.location.hostname.toLowerCase().trim() : '';
+          var domainMappedTenant = null;
+          try {
+            if (hostname && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+              var domainMapRaw = localStorage.getItem('ms:v2:domain_map:' + hostname);
+              if (domainMapRaw) {
+                var parsedDomain = JSON.parse(domainMapRaw);
+                if (parsedDomain && parsedDomain.institutionId) {
+                  domainMappedTenant = normTenant(parsedDomain.institutionId);
+                }
+              }
+            }
+          } catch (_) {}
+
           var params = new URLSearchParams(window.location.search);
           var urlT = params.get('tenant') || params.get('clinic') || params.get('hospital');
           var activeTenantId = 'mediswift-flagship';
           if (urlT) {
             activeTenantId = normTenant(urlT);
+            try {
+              sessionStorage.setItem('mediswift_session_tenant_id', activeTenantId);
+              localStorage.setItem('mediswift_active_tenant_id', activeTenantId);
+            } catch (_) {}
+          } else if (domainMappedTenant) {
+            activeTenantId = domainMappedTenant;
             try {
               sessionStorage.setItem('mediswift_session_tenant_id', activeTenantId);
               localStorage.setItem('mediswift_active_tenant_id', activeTenantId);
@@ -72,26 +92,43 @@
           var mode = stored === 'dark' ? 'dark' : 'light';
           document.documentElement.setAttribute('data-theme', mode);
           document.documentElement.setAttribute('data-tenant', activeTenantId);
+          document.documentElement.setAttribute('data-institution-id', activeTenantId);
+          document.documentElement.setAttribute('data-neutral', activeTenantId === 'mediswift-flagship' ? 'true' : 'false');
           document.documentElement.classList.toggle('dark', mode === 'dark');
           if (!stored) {
             try { localStorage.setItem(KEY, 'light'); } catch (_) {}
           }
 
-          // Resolver snapshot síncrono de marca del hospital activo antes del primer frame
+          // Resolver snapshot síncrono particionado ms:v2:${activeTenantId}:boot_branding antes del primer frame
           var bootSnap = null;
           try {
-            var mapRaw = localStorage.getItem('mediswift_boot_branding_v1');
-            if (mapRaw) {
-              var mapObj = JSON.parse(mapRaw);
-              if (mapObj && mapObj[activeTenantId]) bootSnap = mapObj[activeTenantId];
+            var partRaw = localStorage.getItem('ms:v2:' + activeTenantId + ':boot_branding');
+            if (partRaw) {
+              bootSnap = JSON.parse(partRaw);
             }
           } catch (_) {}
 
+          if (!bootSnap) {
+            try {
+              var mapRaw = localStorage.getItem('mediswift_boot_branding_v1');
+              if (mapRaw) {
+                var mapObj = JSON.parse(mapRaw);
+                if (mapObj && mapObj[activeTenantId]) bootSnap = mapObj[activeTenantId];
+              }
+            } catch (_) {}
+          }
+
           var uiPref = null;
           try {
-            var prefRaw = localStorage.getItem('mediswift_user_ui_preferences:' + activeTenantId) ||
-              (activeTenantId === 'medicaciudad' ? localStorage.getItem('mediswift_user_ui_preferences') : null);
-            if (prefRaw) uiPref = JSON.parse(prefRaw);
+            var prefPartKey = 'ms:v2:' + activeTenantId + ':app_config';
+            var prefPartRaw = localStorage.getItem(prefPartKey);
+            if (prefPartRaw) {
+              uiPref = JSON.parse(prefPartRaw);
+            } else {
+              var prefRaw = localStorage.getItem('mediswift_user_ui_preferences:' + activeTenantId) ||
+                (activeTenantId === 'medicaciudad' ? localStorage.getItem('mediswift_user_ui_preferences') : null);
+              if (prefRaw) uiPref = JSON.parse(prefRaw);
+            }
           } catch (_) {}
 
           var fleetMatch = null;
@@ -109,12 +146,23 @@
 
           var instMatch = null;
           try {
-            var instRaw = localStorage.getItem('ache_swift_institutions_v1');
-            if (instRaw) {
-              var iArr = JSON.parse(instRaw);
-              if (Array.isArray(iArr)) {
-                for (var ii = 0; ii < iArr.length; ii++) {
-                  if (iArr[ii] && normTenant(iArr[ii].id) === activeTenantId) { instMatch = iArr[ii]; break; }
+            var instPartRaw = localStorage.getItem('ms:v2:' + activeTenantId + ':institutions');
+            if (instPartRaw) {
+              var ipArr = JSON.parse(instPartRaw);
+              if (Array.isArray(ipArr)) {
+                for (var ipi = 0; ipi < ipArr.length; ipi++) {
+                  if (ipArr[ipi] && normTenant(ipArr[ipi].id) === activeTenantId) { instMatch = ipArr[ipi]; break; }
+                }
+              }
+            }
+            if (!instMatch) {
+              var instRaw = localStorage.getItem('ache_swift_institutions_v1');
+              if (instRaw) {
+                var iArr = JSON.parse(instRaw);
+                if (Array.isArray(iArr)) {
+                  for (var ii = 0; ii < iArr.length; ii++) {
+                    if (iArr[ii] && normTenant(iArr[ii].id) === activeTenantId) { instMatch = iArr[ii]; break; }
+                  }
                 }
               }
             }
@@ -134,6 +182,15 @@
           var bgDark = (bootSnap && bootSnap.bgDark) || (uiPref && uiPref.shellBgDark) || fTheme.bgDark || '#060e18';
 
           var root = document.documentElement;
+
+          // Tokens Canónicos de la Aplicación MediSwift (--ms-*)
+          root.style.setProperty('--ms-primary', primary);
+          root.style.setProperty('--ms-navy', navy);
+          root.style.setProperty('--ms-accent', accent);
+          root.style.setProperty('--ms-bg-light', bgLight);
+          root.style.setProperty('--ms-bg-dark', bgDark);
+
+          // Retrocompatibilidad
           root.style.setProperty('--swift-primary', primary);
           root.style.setProperty('--mdc-blue', primary);
           root.style.setProperty('--md-sys-color-primary', primary);
@@ -143,6 +200,18 @@
           root.style.setProperty('--mdc-teal', accent);
           root.style.setProperty('--app-bg-light', bgLight);
           root.style.setProperty('--app-bg-dark', bgDark);
+
+          // Tokens Canónicos de la Hoja Clínica AcheSwift (--as-*)
+          root.style.setProperty('--as-blue', primary);
+          root.style.setProperty('--as-accent', accent);
+          root.style.setProperty('--as-font-family', (bootSnap && bootSnap.sheetFontFamily) || "'Inter', system-ui, -apple-system, sans-serif");
+          root.style.setProperty('--as-sec-title-size', (bootSnap && bootSnap.secTitleSize ? bootSnap.secTitleSize + 'px' : '12px'));
+          root.style.setProperty('--as-lbl-size', (bootSnap && bootSnap.lblSize ? bootSnap.lblSize + 'px' : '9px'));
+          root.style.setProperty('--as-val-size', (bootSnap && bootSnap.valSize ? bootSnap.valSize + 'px' : '12.5px'));
+          root.style.setProperty('--as-logo-height', (bootSnap && bootSnap.logoHeight ? bootSnap.logoHeight + 'px' : '98px'));
+          root.style.setProperty('--as-box-padding-y', '3.5px');
+          root.style.setProperty('--as-box-padding-x', '6px');
+          root.style.setProperty('--as-box-min-height', '28px');
 
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', mode === 'dark' ? navy : bgLight);

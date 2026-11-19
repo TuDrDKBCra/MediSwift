@@ -10,8 +10,9 @@ import {
 import { db } from '../lib/firebase';
 import { stripUndefined, firestoreErrorMessage } from '../utils/firestore';
 import type { AgendaEvent, AgendaKind, AgendaStatus } from '../types/agenda';
-
-const COLLECTION = 'agenda';
+import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../services/tenantStorage';
 
 function fromDoc(id: string, raw: Record<string, unknown>): AgendaEvent {
   return {
@@ -46,55 +47,94 @@ function fromDoc(id: string, raw: Record<string, unknown>): AgendaEvent {
       : undefined) as AgendaEvent['procedureStatus'],
     interventionStart: raw.interventionStart ? String(raw.interventionStart) : undefined,
     interventionEnd: raw.interventionEnd ? String(raw.interventionEnd) : undefined,
+    institutionId: raw.institutionId ? String(raw.institutionId) : undefined,
+    tenantId: raw.tenantId ? String(raw.tenantId) : undefined,
+    clinicId: raw.clinicId ? String(raw.clinicId) : undefined,
   };
 }
 
 export function useAgenda(enabled: boolean) {
-  const [events, setEvents] = useState<AgendaEvent[]>([]);
+  const [scopedEvents, setScopedEvents] = useState<{
+    tenantId: string;
+    items: AgendaEvent[];
+  }>({
+    tenantId: '',
+    items: [],
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [activeTenantId, setActiveTenantId] = useState<string>(() =>
+    normalizeInstitutionId(tenantService.getActiveTenant().id)
+  );
+
+  // Escuchar cambios síncronos de inquilino/hospital para re-aislar al instante (0.00 ms)
+  useEffect(() => {
+    return tenantService.subscribe((t) => setActiveTenantId(normalizeInstitutionId(t.id)));
+  }, []);
 
   useEffect(() => {
     if (!enabled) {
       setLoading(false);
       return;
     }
+
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colName = tenantDatabaseBridge.getCollectionNamespace('agenda', instId);
+
+    setScopedEvents({ tenantId: instId, items: [] });
     setLoading(true);
+
     const unsub = onSnapshot(
-      collection(db, COLLECTION),
+      collection(db, colName),
       (snap) => {
+        if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
+
         const list: AgendaEvent[] = [];
-        snap.forEach((d) => list.push(fromDoc(d.id, d.data() as Record<string, unknown>)));
+        snap.forEach((d) => {
+          const raw = d.data() as Record<string, unknown>;
+          if (raw.institutionId && normalizeInstitutionId(String(raw.institutionId)) !== instId) return;
+          if (raw.tenantId && normalizeInstitutionId(String(raw.tenantId)) !== instId) return;
+          if (raw.clinicId && normalizeInstitutionId(String(raw.clinicId)) !== instId) return;
+          list.push(fromDoc(d.id, raw));
+        });
         list.sort((a, b) => a.start.localeCompare(b.start));
-        setEvents(list);
+        setScopedEvents({ tenantId: instId, items: list });
         setError(null);
         setLoading(false);
       },
       (err) => {
+        console.error(`[useAgenda] Error fetching agenda (${colName}):`, err);
         setError(firestoreErrorMessage(err, 'No se pudo leer la agenda.'));
         setLoading(false);
       },
     );
     return () => unsub();
-  }, [enabled]);
+  }, [enabled, activeTenantId]);
 
   const saveEvent = useCallback(async (event: AgendaEvent) => {
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colName = tenantDatabaseBridge.getCollectionNamespace('agenda', instId);
     const id = event.id || `ag-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const now = new Date().toISOString();
     const payload = stripUndefined({
       ...event,
       id,
+      institutionId: instId,
+      tenantId: instId,
+      clinicId: instId,
       updatedAt: now,
       createdAt: event.createdAt || now,
       serverUpdatedAt: serverTimestamp(),
     } as Record<string, unknown>);
-    await setDoc(doc(db, COLLECTION, id), payload, { merge: true });
+    await setDoc(doc(db, colName, id), payload, { merge: true });
     return id;
   }, []);
 
   const moveEvent = useCallback(async (id: string, start: string, end: string) => {
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colName = tenantDatabaseBridge.getCollectionNamespace('agenda', instId);
     await setDoc(
-      doc(db, COLLECTION, id),
+      doc(db, colName, id),
       stripUndefined({
         start,
         end,
@@ -107,12 +147,14 @@ export function useAgenda(enabled: boolean) {
   }, []);
 
   const postponeEvent = useCallback(async (event: AgendaEvent, days: number, reason?: string) => {
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colName = tenantDatabaseBridge.getCollectionNamespace('agenda', instId);
     const start = new Date(event.start);
     const end = new Date(event.end || event.start);
     start.setDate(start.getDate() + days);
     end.setDate(end.getDate() + days);
     await setDoc(
-      doc(db, COLLECTION, event.id),
+      doc(db, colName, event.id),
       stripUndefined({
         start: start.toISOString(),
         end: end.toISOString(),
@@ -126,8 +168,15 @@ export function useAgenda(enabled: boolean) {
   }, []);
 
   const deleteEvent = useCallback(async (id: string) => {
-    await deleteDoc(doc(db, COLLECTION, id));
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colName = tenantDatabaseBridge.getCollectionNamespace('agenda', instId);
+    await deleteDoc(doc(db, colName, id));
   }, []);
+
+  const events =
+    normalizeInstitutionId(scopedEvents.tenantId) === normalizeInstitutionId(activeTenantId)
+      ? scopedEvents.items
+      : [];
 
   return { events, loading, error, saveEvent, moveEvent, postponeEvent, deleteEvent };
 }

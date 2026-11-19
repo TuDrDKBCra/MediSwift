@@ -39,8 +39,8 @@ export interface TenantThemeTokens {
 
 export interface TenantProfile {
   id: string;              // Identificador único (slug): 'mediswift-flagship', 'medicaciudad'
-  name: string;            // Nombre formal: 'Hospital Médica de la Ciudad' | 'MediSwift Clinical Platform'
-  shortName: string;       // Nombre corto: 'Médica de la Ciudad' | 'MediSwift'
+  name: string;            // Nombre formal: 'MediSwift' | 'MediSwift Clinical Platform'
+  shortName: string;       // Nombre corto: 'MediSwift' | 'MediSwift'
   tagline: string;         // Lema: 'Cuidamos la vida — Urgencias 24 hrs'
   address: string;
   phone: string;
@@ -82,4 +82,133 @@ export interface TenantProfile {
   };
   createdAt: string;
   updatedAt: string;
+}
+
+/** Registro de ruteo por dominio/subdominio en `/domain_routes/{normalizedHostname}` */
+export interface DomainRouteRecord {
+  hostname: string;
+  institutionId: string;
+  isPrimary: boolean;
+  status: 'active' | 'disabled' | 'pending_dns';
+  createdAt: string;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+/** Configuración visual White-Label en `/institutions/{institutionId}/config/design` */
+export interface TenantDesignConfig {
+  institutionId: string;
+  displayName: string;
+  shortName: string;
+  tagline?: string;
+  logoUrl?: string;
+  logoDarkUrl?: string;
+  logoHeightPx?: number;
+  primary: string;
+  navy: string;
+  accent: string;
+  bgLight: string;
+  bgDark: string;
+  surfaceLight: string;
+  surfaceDark: string;
+  fontFamily: string;
+  mode: 'system' | 'light' | 'dark';
+  contrast: 'standard' | 'high';
+  sheetFontFamily?: string;
+  sheetSecTitleSize?: number;
+  sheetLblSize?: number;
+  sheetValSize?: number;
+  sheetBoxDensity?: 'compact' | 'standard' | 'spacious';
+  paperMargin?: 'compacto' | 'normal' | 'amplio';
+  topMarginMm?: number;
+  isPreprinted?: boolean;
+  showWatermark?: boolean;
+  watermarkOpacity?: number;
+  headerLayout?: 'left' | 'centered';
+  updatedAt: string;
+}
+
+/** Configuración operativa y legal en `/institutions/{institutionId}/config/operations` */
+export interface TenantOperationalConfig {
+  institutionId: string;
+  razonSocial?: string;
+  rfc?: string;
+  regimenFiscal?: string;
+  clues?: string;
+  oid?: string;
+  licenciaSanitaria?: string;
+  responsableSanitario?: string;
+  cedulaResponsable?: string;
+  address?: string;
+  phone?: string;
+  emergencyPhone?: string;
+  emailContacto?: string;
+  location?: string;
+  folioPrefix?: string;
+  recipeFolioPrefix?: string;
+  rentNotice?: string;
+  defaultLanding?: 'inicio' | 'urgencias';
+  showPatientCounter?: boolean;
+  compactHeader?: boolean;
+  soundNotifications?: boolean;
+  autoLockReminders?: boolean;
+  activeDoctorTurn?: {
+    nombre: string;
+    cedula?: string;
+    especialidad?: string;
+    area?: string;
+    updatedAt?: string;
+  } | null;
+  modules: TenantModuleMatrix;
+  subscription?: TenantProfile['subscription'];
+  versionControl?: TenantProfile['versionControl'];
+  updatedAt: string;
+}
+
+/** Tarifario exclusivo de la institución en `/institutions/{institutionId}/config/service_prices` */
+export interface TenantServicePricesConfig {
+  institutionId: string;
+  items: Array<{
+    id: string;
+    codigo?: string;
+    nombre: string;
+    categoria?: string;
+    precio: number;
+    moneda?: string;
+    activo: boolean;
+  }>;
+  updatedAt: string;
+}
+
+/** Catálogos habilitados de la institución en `/institutions/{institutionId}/config/catalogs` */
+export interface TenantCatalogsConfig {
+  institutionId: string;
+  especialidadesActivas?: string[];
+  aseguradorasHabilitadas?: Array<{
+    id: string;
+    nombre: string;
+    activa: boolean;
+  }>;
+  medicos?: Array<{
+    id: string;
+    nombre: string;
+    cedula: string;
+    universidad?: string;
+    caracter?: string;
+    activo: boolean;
+    createdAt?: string;
+  }>;
+  estudiosLaboratorio?: string[];
+  estudiosImagenologia?: string[];
+  updatedAt: string;
+}
+
+/** Administrador maestro de la plataforma en `/platform_admins/{uid}` */
+export interface PlatformAdminRecord {
+  uid: string;
+  email: string;
+  nombre: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt?: string;
 }

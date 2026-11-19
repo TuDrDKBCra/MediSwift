@@ -10,6 +10,9 @@ export interface Supplier {
   notas?: string;
   createdAt: string;
   updatedAt: string;
+  institutionId?: string;
+  tenantId?: string;
+  clinicId?: string;
 }
 
 export interface PurchaseOrderItem {
@@ -36,4 +39,7 @@ export interface PurchaseOrder {
   receivedBy?: string;
   notes?: string;
   totalEstimado?: number;
+  institutionId?: string;
+  tenantId?: string;
+  clinicId?: string;
 }

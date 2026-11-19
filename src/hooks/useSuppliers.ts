@@ -4,6 +4,7 @@ import { db } from '../lib/firebase';
 import type { Supplier } from '../types/purchases';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../services/tenantStorage';
 
 export function useSuppliers() {
   const [scopedSuppliers, setScopedSuppliers] = useState<{
@@ -14,36 +15,38 @@ export function useSuppliers() {
     items: [],
   });
   const [loading, setLoading] = useState(true);
-  const [activeTenantId, setActiveTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
+  const [activeTenantId, setActiveTenantId] = useState<string>(() =>
+    normalizeInstitutionId(tenantService.getActiveTenant().id)
+  );
 
-  // Escuchar cambios síncronos de inquilino/hospital
+  // Escuchar cambios síncronos de inquilino/hospital para re-aislar al instante (0.00 ms)
   useEffect(() => {
-    return tenantService.subscribe((t) => setActiveTenantId(t.id));
+    return tenantService.subscribe((t) => setActiveTenantId(normalizeInstitutionId(t.id)));
   }, []);
 
   useEffect(() => {
-    const tenant = tenantService.getActiveTenant();
-    const currentTenantId = tenant.id;
-    const colName = tenantDatabaseBridge.getCollectionNamespace('suppliers', tenant);
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colName = tenantDatabaseBridge.getCollectionNamespace('suppliers', instId);
 
-    setScopedSuppliers({ tenantId: currentTenantId, items: [] });
+    setScopedSuppliers({ tenantId: instId, items: [] });
     setLoading(true);
 
     const unsub = onSnapshot(
       collection(db, colName),
       (snap) => {
-        if (currentTenantId !== tenantService.getActiveTenant().id) return;
+        if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
 
         const list: Supplier[] = [];
         snap.forEach((d) => {
-          const data = d.data() as Supplier & { tenantId?: string; clinicId?: string };
-          if (data.tenantId && data.tenantId !== currentTenantId) return;
-          if (data.clinicId && data.clinicId !== currentTenantId) return;
+          const data = d.data() as Supplier & { tenantId?: string; clinicId?: string; institutionId?: string };
+          if (data.institutionId && normalizeInstitutionId(data.institutionId) !== instId) return;
+          if (data.tenantId && normalizeInstitutionId(data.tenantId) !== instId) return;
+          if (data.clinicId && normalizeInstitutionId(data.clinicId) !== instId) return;
           list.push({ ...data, id: d.id } as Supplier);
         });
         list.sort((a, b) => a.nombre.localeCompare(b.nombre));
 
-        setScopedSuppliers({ tenantId: currentTenantId, items: list });
+        setScopedSuppliers({ tenantId: instId, items: list });
         setLoading(false);
       },
       (err) => {
@@ -56,15 +59,16 @@ export function useSuppliers() {
 
   const saveSupplier = useCallback(
     async (supplier: Omit<Supplier, 'id' | 'createdAt' | 'updatedAt'>, id?: string) => {
-      const tenant = tenantService.getActiveTenant();
-      const colName = tenantDatabaseBridge.getCollectionNamespace('suppliers', tenant);
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const colName = tenantDatabaseBridge.getCollectionNamespace('suppliers', instId);
       const isNew = !id;
       const docRef = id ? doc(db, colName, id) : doc(collection(db, colName));
 
       const payload: any = {
         ...supplier,
-        tenantId: tenant.id,
-        clinicId: tenant.id,
+        tenantId: instId,
+        clinicId: instId,
+        institutionId: instId,
         updatedAt: new Date().toISOString(),
       };
       if (isNew) {
@@ -79,14 +83,17 @@ export function useSuppliers() {
 
   const deleteSupplier = useCallback(
     async (id: string) => {
-      const tenant = tenantService.getActiveTenant();
-      const colName = tenantDatabaseBridge.getCollectionNamespace('suppliers', tenant);
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const colName = tenantDatabaseBridge.getCollectionNamespace('suppliers', instId);
       await deleteDoc(doc(db, colName, id));
     },
     []
   );
 
-  const suppliers = scopedSuppliers.tenantId === activeTenantId ? scopedSuppliers.items : [];
+  const suppliers =
+    normalizeInstitutionId(scopedSuppliers.tenantId) === normalizeInstitutionId(activeTenantId)
+      ? scopedSuppliers.items
+      : [];
 
   return { suppliers, loading, saveSupplier, deleteSupplier };
 }

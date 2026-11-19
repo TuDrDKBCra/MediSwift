@@ -4,6 +4,7 @@ import { db } from '../lib/firebase';
 import type { PurchaseOrder, PurchaseOrderStatus } from '../types/purchases';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../services/tenantStorage';
 
 export function usePurchaseOrders() {
   const [scopedOrders, setScopedOrders] = useState<{
@@ -22,28 +23,28 @@ export function usePurchaseOrders() {
   }, []);
 
   useEffect(() => {
-    const tenant = tenantService.getActiveTenant();
-    const currentTenantId = tenant.id;
-    const colName = tenantDatabaseBridge.getCollectionNamespace('purchase_orders', tenant);
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colName = tenantDatabaseBridge.getCollectionNamespace('purchase_orders', instId);
 
-    setScopedOrders({ tenantId: currentTenantId, items: [] });
+    setScopedOrders({ tenantId: instId, items: [] });
     setLoading(true);
 
     const unsub = onSnapshot(
       collection(db, colName),
       (snap) => {
-        if (currentTenantId !== tenantService.getActiveTenant().id) return;
+        if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
 
         const list: PurchaseOrder[] = [];
         snap.forEach((d) => {
-          const data = d.data() as PurchaseOrder & { tenantId?: string; clinicId?: string };
-          if (data.tenantId && data.tenantId !== currentTenantId) return;
-          if (data.clinicId && data.clinicId !== currentTenantId) return;
+          const data = d.data() as PurchaseOrder & { tenantId?: string; clinicId?: string; institutionId?: string };
+          if (data.institutionId && normalizeInstitutionId(data.institutionId) !== instId) return;
+          if (data.tenantId && normalizeInstitutionId(data.tenantId) !== instId) return;
+          if (data.clinicId && normalizeInstitutionId(data.clinicId) !== instId) return;
           list.push({ ...data, id: d.id } as PurchaseOrder);
         });
         list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-        setScopedOrders({ tenantId: currentTenantId, items: list });
+        setScopedOrders({ tenantId: instId, items: list });
         setLoading(false);
       },
       (err) => {
@@ -56,15 +57,16 @@ export function usePurchaseOrders() {
 
   const saveOrder = useCallback(
     async (order: Omit<PurchaseOrder, 'id' | 'createdAt' | 'updatedAt'>, id?: string) => {
-      const tenant = tenantService.getActiveTenant();
-      const colName = tenantDatabaseBridge.getCollectionNamespace('purchase_orders', tenant);
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const colName = tenantDatabaseBridge.getCollectionNamespace('purchase_orders', instId);
       const isNew = !id;
       const docRef = id ? doc(db, colName, id) : doc(collection(db, colName));
 
       const payload: any = {
         ...order,
-        tenantId: tenant.id,
-        clinicId: tenant.id,
+        tenantId: instId,
+        clinicId: instId,
+        institutionId: instId,
         updatedAt: new Date().toISOString(),
       };
       if (isNew) {
@@ -79,8 +81,8 @@ export function usePurchaseOrders() {
 
   const updateOrderStatus = useCallback(
     async (id: string, status: PurchaseOrderStatus, additionalData?: any) => {
-      const tenant = tenantService.getActiveTenant();
-      const colName = tenantDatabaseBridge.getCollectionNamespace('purchase_orders', tenant);
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const colName = tenantDatabaseBridge.getCollectionNamespace('purchase_orders', instId);
       const payload: any = {
         status,
         updatedAt: new Date().toISOString(),
@@ -94,7 +96,7 @@ export function usePurchaseOrders() {
     []
   );
 
-  const orders = scopedOrders.tenantId === activeTenantId ? scopedOrders.items : [];
+  const orders = normalizeInstitutionId(scopedOrders.tenantId) === normalizeInstitutionId(activeTenantId) ? scopedOrders.items : [];
 
   return { orders, loading, saveOrder, updateOrderStatus };
 }

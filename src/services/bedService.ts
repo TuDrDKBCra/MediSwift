@@ -1,14 +1,15 @@
 import { collection, doc, getDocs, query, where, writeBatch } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { HospitalBed } from '../types/beds';
-import { BEDS_LOCAL_STORAGE_KEY, BED_SYNC_CHANNEL_NAME } from '../hooks/useBeds';
+import { BED_SYNC_CHANNEL_NAME } from '../hooks/useBeds';
 import { stripUndefined } from '../utils/firestore';
 import { tenantService } from './tenantService';
 import { tenantDatabaseBridge } from './tenantDatabaseBridge';
+import { createTenantStorage, normalizeInstitutionId } from './tenantStorage';
 
 /**
  * Libera de forma inmediata e integral la cama que ocupaba un paciente dado de alta.
- * Actualiza el caché local, la colección 'beds' en Firestore y emite por BroadcastChannel
+ * Actualiza el caché local particionado, la colección '/institutions/{institutionId}/beds' en Firestore y emite por BroadcastChannel
  * para que el Censo de Camas, Triage y Recepción reflejen la cama disponible al instante.
  */
 export async function releaseBedForDischargedPatient(
@@ -18,9 +19,9 @@ export async function releaseBedForDischargedPatient(
 ): Promise<{ releasedBedIds: string[] }> {
   if (!patientId && !bedId) return { releasedBedIds: [] };
 
-  const tenant = tenantService.getActiveTenant();
-  const bedsKey = tenant.id === 'medicaciudad' ? BEDS_LOCAL_STORAGE_KEY : `${BEDS_LOCAL_STORAGE_KEY}:${tenant.id}`;
-  const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', tenant);
+  const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+  const storage = createTenantStorage(instId);
+  const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', instId);
   const now = new Date().toISOString();
   const affectedBedIds = new Set<string>();
   if (bedId && typeof bedId === 'string' && bedId.trim()) {
@@ -30,17 +31,9 @@ export async function releaseBedForDischargedPatient(
   // 1. Identificar camas asignadas en caché local y actualizarlas
   let cachedBeds: HospitalBed[] = [];
   try {
-    const tenant = tenantService.getActiveTenant();
-  const bedsKey = tenant.id === 'medicaciudad' ? BEDS_LOCAL_STORAGE_KEY : `${BEDS_LOCAL_STORAGE_KEY}:${tenant.id}`;
-  const raw = localStorage.getItem(bedsKey);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        cachedBeds = parsed;
-      }
-    }
+    cachedBeds = storage.getJSON<HospitalBed[]>('beds') || [];
   } catch (e) {
-    console.warn('[bedService] Error al leer camas de localStorage:', e);
+    console.warn('[bedService] Error al leer camas de tenantStorage:', e);
   }
 
   if (cachedBeds.length > 0) {
@@ -70,11 +63,12 @@ export async function releaseBedForDischargedPatient(
       });
 
       try {
-        localStorage.setItem(bedsKey, JSON.stringify(updatedCached));
+        storage.setJSON('beds', updatedCached);
         if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
           const channel = new BroadcastChannel(BED_SYNC_CHANNEL_NAME);
           channel.postMessage({
             type: 'BEDS_UPDATED',
+            institutionId: instId,
             beds: updatedCached,
             timestamp: Date.now(),
           });
@@ -86,7 +80,7 @@ export async function releaseBedForDischargedPatient(
     }
   }
 
-  // 2. Persistir en Firestore collection 'beds'
+  // 2. Persistir en Firestore collection '/institutions/{institutionId}/beds'
   try {
     const batch = writeBatch(db);
     let operationCount = 0;
@@ -114,7 +108,6 @@ export async function releaseBedForDischargedPatient(
 
     // Consultar en Firestore si existe alguna otra cama con este patientId
     if (patientId) {
-      const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', tenant);
       const q = query(collection(db, bedsCol), where('patientId', '==', patientId));
       const snap = await getDocs(q);
       snap.forEach((docSnap) => {

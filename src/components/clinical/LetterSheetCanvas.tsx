@@ -1,8 +1,16 @@
-import { useState, useEffect, type ReactNode } from 'react';
-import { FileText, Smartphone, Tablet } from 'lucide-react';
+import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import { FileText, Smartphone, Tablet, Edit3, Check, Plus, Scissors } from 'lucide-react';
 import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 import { tenantService } from '../../services/tenantService';
 import { idbGetSetting, idbSetSetting } from '../../services/persistentSettingsService';
+import { saveClinicalDocument, type ClinicalActor } from '../../services/clinicalDocumentsService';
+import type {
+  ClinicalDocumentOverlay,
+  ClinicalDocumentRecord,
+  FieldProvenance,
+  IntercalatedNote,
+} from '../../engine/format-core/types';
+import { normalizeInstitutionId } from '../../services/tenantStorage';
 
 export type LetterMargin = 'compacto' | 'normal' | 'amplio';
 
@@ -13,6 +21,16 @@ interface Props {
   onChangeMargin?: (m: LetterMargin) => void;
   className?: string;
   showMarginControls?: boolean;
+  patientId?: string;
+  institutionId?: string;
+  docId?: string;
+  enableInlineEdit?: boolean;
+  actor?: ClinicalActor;
+  onSaveFinalEdit?: (
+    values: Record<string, unknown>,
+    overlay: ClinicalDocumentOverlay,
+    provenance: Record<string, FieldProvenance>,
+  ) => Promise<void>;
 }
 
 const MARGIN_CLASSES: Record<LetterMargin, string> = {
@@ -22,9 +40,10 @@ const MARGIN_CLASSES: Record<LetterMargin, string> = {
 };
 
 /**
- * LetterSheetCanvas — Lienzo de Papel Blanco Tamaño Carta Proporcional
- * Proporción 8.5 x 11 pulgadas (816px x 1056px estándar a 96 DPI).
- * En Móvil y Tablet activa automáticamente el modo táctil adaptable sin alterar la impresión tamaño carta.
+ * LetterSheetCanvas — Lienzo de Papel Blanco Tamaño Carta Proporcional (NOM-004 / NOM-024)
+ * Soporta edición selectiva post-llenado sobre nodos [data-fk] y bloques [data-block],
+ * inserción de notas clínicas intercaladas, saltos de página y ajuste de márgenes,
+ * conectándolo transaccionalmente a clinicalDocumentsService.ts sin pérdida de datos.
  */
 export function LetterSheetCanvas({
   children,
@@ -33,6 +52,12 @@ export function LetterSheetCanvas({
   onChangeMargin,
   className = '',
   showMarginControls = true,
+  patientId,
+  institutionId,
+  docId = 'documento_clinico',
+  enableInlineEdit = false,
+  actor,
+  onSaveFinalEdit,
 }: Props) {
   const device = useDeviceProfile();
   const [internalMargin, setInternalMargin] = useState<LetterMargin>(() => {
@@ -45,6 +70,11 @@ export function LetterSheetCanvas({
       return 'normal';
     }
   });
+
+  const [isEditingInline, setIsEditingInline] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [intercalatedNotes, setIntercalatedNotes] = useState<IntercalatedNote[]>([]);
 
   // Rehidratar desde IndexedDB y reaccionar al cambio de sede
   useEffect(() => {
@@ -74,10 +104,8 @@ export function LetterSheetCanvas({
     };
   }, []);
 
-  // En móvil o tablet vertical, usar vista táctil cómoda por defecto (con opción de previsualizar hoja carta exacta)
   const [forceLetterPreview, setForceLetterPreview] = useState(false);
   const isTouchAdaptive = (device.isMobile || (device.isTablet && device.orientation === 'portrait')) && !forceLetterPreview;
-
   const activeMargin = controlledMargin || internalMargin;
 
   const handleMarginChange = (m: LetterMargin) => {
@@ -94,9 +122,136 @@ export function LetterSheetCanvas({
     }
   };
 
+  // Alternar modo de edición inline sobre [data-fk] y [data-block]
+  const toggleInlineEdit = useCallback(async () => {
+    const sheetEl = document.getElementById(id);
+    if (!sheetEl) return;
+
+    if (isEditingInline) {
+      // Guardar y Finalizar
+      setIsSaving(true);
+      try {
+        const nowIso = new Date().toISOString();
+        const collectedValues: Record<string, unknown> = {};
+        const collectedProvenance: Record<string, FieldProvenance> = {};
+
+        const fkNodes = sheetEl.querySelectorAll<HTMLElement>('[data-fk], .editable-clinical-data');
+        fkNodes.forEach((node) => {
+          const fk = node.getAttribute('data-fk') || node.getAttribute('data-field-key') || node.id;
+          if (fk) {
+            const textVal = (node.innerText || node.textContent || '').trim();
+            collectedValues[fk] = textVal;
+            collectedProvenance[fk] = {
+              src: 'final_edit',
+              at: nowIso,
+              byUid: actor?.uid,
+              byName: actor?.name,
+              reason: 'Edición post-llenado en lienzo clínico LetterSheetCanvas',
+            };
+          }
+        });
+
+        // Recolectar bloques y orden
+        const blockEdits: Record<string, any[]> = {};
+        const sectionOrder: string[] = [];
+        sheetEl.querySelectorAll<HTMLElement>('.as-sec[data-block]').forEach((s) => {
+          const bid = s.getAttribute('data-block');
+          if (bid) sectionOrder.push(bid);
+        });
+
+        sheetEl.querySelectorAll<HTMLElement>('.as-block-body[data-block]').forEach((b) => {
+          const bid = b.getAttribute('data-block');
+          if (bid) {
+            blockEdits[bid] = [{
+              fieldId: bid,
+              action: 'replace',
+              text: (b.innerText || '').trim(),
+              at: nowIso,
+              byUid: actor?.uid || '',
+              byName: actor?.name || 'Médico Editor',
+            }];
+          }
+        });
+
+        const overlayData: ClinicalDocumentOverlay = {
+          blockEdits,
+          intercalatedNotes,
+          sectionOrder,
+          marginPreset: activeMargin === 'compacto' ? 'compact' : activeMargin === 'amplio' ? 'normal' : 'normal',
+        };
+
+        // Si hay patientId e institutionId, persistir en Firestore mediante clinicalDocumentsService
+        if (patientId) {
+          const effectiveInstId = normalizeInstitutionId(institutionId || tenantService.getActiveTenant().id);
+          const effectiveActor: ClinicalActor = actor || {
+            uid: 'editor',
+            name: 'Médico en Turno',
+          };
+          const docRecord: ClinicalDocumentRecord = {
+            id: docId,
+            patientId,
+            institutionId: effectiveInstId,
+            formatId: docId.split('_')[0] || 'historia_clinica',
+            schemaVersion: 1,
+            resolvedSchemaHash: '',
+            values: collectedValues,
+            provenance: collectedProvenance,
+            overlay: overlayData,
+            status: 'final',
+            createdAt: nowIso,
+            updatedAt: nowIso,
+            createdByUid: effectiveActor.uid,
+            createdByName: effectiveActor.name,
+          };
+
+          await saveClinicalDocument(effectiveInstId, patientId, docRecord, effectiveActor, {
+            reason: 'Edición final en lienzo LetterSheetCanvas',
+          });
+        }
+
+        if (onSaveFinalEdit) {
+          await onSaveFinalEdit(collectedValues, overlayData, collectedProvenance);
+        }
+
+        setSaveSuccess(true);
+        setTimeout(() => setSaveSuccess(false), 3500);
+      } catch (err) {
+        console.error('[LetterSheetCanvas] Error guardando edición final:', err);
+      } finally {
+        setIsSaving(false);
+        setIsEditingInline(false);
+        sheetEl.querySelectorAll<HTMLElement>('[data-fk], .editable-clinical-data, .as-block-body[data-block]').forEach((node) => {
+          node.contentEditable = 'false';
+        });
+      }
+    } else {
+      // Activar edición
+      setIsEditingInline(true);
+      sheetEl.querySelectorAll<HTMLElement>('[data-fk], .editable-clinical-data, .as-block-body[data-block]').forEach((node) => {
+        node.contentEditable = 'true';
+      });
+    }
+  }, [id, isEditingInline, intercalatedNotes, activeMargin, patientId, institutionId, docId, actor, onSaveFinalEdit]);
+
+  // Insertar Nota Intercalada
+  const addIntercalatedNote = useCallback(() => {
+    const text = prompt('Ingrese el texto de la Nota Clínica Intercalada (NOM-004):');
+    if (!text || !text.trim()) return;
+
+    const newNote: IntercalatedNote = {
+      id: `note_${Date.now()}`,
+      afterFieldId: 'general',
+      text: text.trim(),
+      authorUid: actor?.uid || '',
+      authorName: actor?.name || 'Médico en Turno',
+      createdAt: new Date().toISOString(),
+    };
+    setIntercalatedNotes((prev) => [...prev, newNote]);
+  }, [actor]);
+
   return (
     <div className="w-full flex flex-col items-center">
-      {/* Barra de control de márgenes y adaptación móvil/tablet */}
+      {/* Barra de control de márgenes, adaptación táctil y edición de post-llenado */}
       {showMarginControls && (
         <div className="w-full max-w-6xl xl:max-w-7xl mb-2 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-200/80 dark:bg-slate-800/80 rounded-lg text-xs print:hidden">
           <div className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-300">
@@ -120,6 +275,44 @@ export function LetterSheetCanvas({
           </div>
 
           <div className="flex items-center gap-1.5">
+            {enableInlineEdit && (
+              <>
+                <button
+                  type="button"
+                  onClick={toggleInlineEdit}
+                  disabled={isSaving}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition shadow-2xs ${
+                    isEditingInline
+                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      : 'bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700 hover:bg-sky-50 dark:hover:bg-sky-950/40'
+                  }`}
+                >
+                  {isEditingInline ? (
+                    <>
+                      <Check className="w-3 h-3" />
+                      <span>{isSaving ? 'Guardando...' : 'Guardar y Finalizar'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Edit3 className="w-3 h-3" />
+                      <span>Desbloquear y Editar (NOM-004)</span>
+                    </>
+                  )}
+                </button>
+
+                {isEditingInline && (
+                  <button
+                    type="button"
+                    onClick={addIntercalatedNote}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 transition hover:bg-amber-100"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>+ Nota Intercalada</span>
+                  </button>
+                )}
+              </>
+            )}
+
             {(device.isMobile || (device.isTablet && device.orientation === 'portrait')) && (
               <button
                 type="button"
@@ -148,21 +341,42 @@ export function LetterSheetCanvas({
         </div>
       )}
 
+      {saveSuccess && (
+        <div className="w-full max-w-6xl xl:max-w-7xl mb-2 px-3 py-1.5 bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-400 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 rounded text-xs font-semibold">
+          ¡Edición final y overlay guardados permanentemente (NOM-004)!
+        </div>
+      )}
+
       {/* Hoja de papel blanco virtual con sombra */}
       <div className="relative w-full max-w-6xl xl:max-w-7xl min-w-0 flex flex-col items-center">
         <div
           id={id}
+          data-block="letter_sheet_canvas"
           className={`hc-sheet relative w-full max-w-full min-w-0 overflow-x-auto bg-white text-slate-900 shadow-xl rounded-md border border-slate-300 dark:border-slate-700 transition-all ${
             isTouchAdaptive ? 'hc-touch-adaptive p-3 sm:p-5' : MARGIN_CLASSES[activeMargin]
-          } ${className}`}
+          } ${className} ${isEditingInline ? 'editing-active' : ''}`}
           style={{
             minHeight: 'auto',
           }}
         >
           {children}
+
+          {/* Renderizado reactivo de notas intercaladas dinámicas */}
+          {intercalatedNotes.map((note) => (
+            <div
+              key={note.id}
+              data-block={`intercalated_note_${note.id}`}
+              className="my-3 p-2.5 bg-amber-50/80 border-l-4 border-amber-500 rounded text-xs text-amber-950 font-sans shadow-xs"
+            >
+              <div className="flex items-center justify-between font-bold text-[10px] text-amber-800 uppercase tracking-wide mb-1">
+                <span>Nota Clínica Intercalada (Adenda Médica NOM-004)</span>
+                <span>{note.createdAt.slice(0, 16).replace('T', ' ')}</span>
+              </div>
+              <div className="text-slate-800 whitespace-pre-wrap">{note.text}</div>
+            </div>
+          ))}
         </div>
       </div>
     </div>
   );
 }
-

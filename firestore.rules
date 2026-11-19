@@ -6,30 +6,47 @@ rules_version = '2';
 //
 // Shared Firebase Backend: mediswift-hospital (and standalone ache-swift)
 //
-// 1. MediSwift Core Collections (RBAC via /users/{uid}):
-//    - users/{uid}: User profile, role ('administradora', 'director', 'medico', 'cirujano',
-//      'especialista', 'enfermeria', 'recepcion', 'recepcionista', 'farmacia',
-//      'coordinadora_seguros', 'laboratorio', 'imagenologia'), and active status (activo == true).
-//    - patients/{patientId}, mediswift_patients/{patientId}, hosp_{clinicId}_patients/{patientId}:
-//      Patient demographics, triage, hospitalization status, soft-delete flags (enPapelera).
-//      - Subcollection clinicalNotes/{noteId}: NOM-004 clinical notes ('borrador', 'cerrada')
-//        with 30-minute edit grace window and append-only addenda after closure.
-//      - Subcollection consentimientos/{consentId}: Informed consents ('borrador', 'cerrada').
-//    - beds/{id}, staff/{id}, meds/{id}, med_stock_movements/{id}, pharmacy_requests/{id},
-//      agenda/{id}, announcements/{id}, chat_messages/{id}, presence/{uid},
-//      suppliers/{id}, purchase_orders/{id}, auxiliary_requests/{id}, radiografias/{id},
-//      audit_logs/{id} (NOM-024 append-only trail).
-//    - insurers/{id} (+ formats/{fid}/versions/{v}, history/{h}), insurance_templates/{id},
-//      settings/insurers_migration, settings/insurance_ai, ai_mapping_runs/{id},
-//      informes_emitidos/{id}, mapping_feedback/{id}.
+// 1. Canonical Zero-Trust Multi-Tenant Architecture (/institutions/{institutionId}):
+//    - platform_admins/{uid}: Platform SuperAdmin registry (uid, email, nombre, active: bool).
+//      Combined with custom token claims (`superadmin == true`) to authorize cross-tenant
+//      platform governance without granting implicit access to ordinary users.
+//    - domain_routes/{normalizedHostname}: Pre-auth custom hostname -> institutionId routing
+//      (hostname, institutionId, isPrimary: bool, status: 'active'|'disabled'|'pending_dns').
+//      Public `get` only (no `list`) so login pages resolve branding before auth.
+//    - format_master_schemas/{schemaVer} & format_resolved/{hash}:
+//      Immutable global clinical/insurer format schemas (authenticated read, SuperAdmin create).
+//    - institutions/{institutionId}: Institution tenant root document & isolated subcollections:
+//      - config/{configId}: 'design' (pre-auth get allowed for white-label login),
+//        'operations', 'service_prices', 'catalogs' (admin write, employee list).
+//      - employees/{uid}: Institution-scoped RBAC (role, activo: bool, institutionId).
+//        Self-update cannot escalate role, activo, institutionId, or permission flags.
+//      - staff/{staffId}: Clinical directory (admin or medico write).
+//      - format_extensions/{extVer}: Institution format overrides (admin create, SuperAdmin mutate).
+//      - patients/{patientId}: Demographics & triage (transitional isSignedIn() for AcheSwift bridge).
+//        - clinicalDocuments/{docId}: NOM-004 immutable documents ('borrador'|'cerrada'|'signed'),
+//          30-minute grace window via signedAtServer/createdAtServer, append-only addenda,
+//          plus immutable subcollection revisions/{n}.
+//        - clinicalNotes/{noteId}: NOM-004 clinical notes ('borrador'|'cerrada'), 30-minute
+//          grace window, and append-only addenda.
+//        - consentimientos/{consentId}: Informed consents ('borrador'|'cerrada').
+//      - beds/{id}, meds/{id}, med_stock_movements/{id}, pharmacy_requests/{id},
+//        auxiliary_requests/{id}, suppliers/{id}, purchase_orders/{id}, agenda/{id},
+//        chat_messages/{id}, announcements/{id}, presence/{uid},
+//        insurers/{id} (+ formats/{fid}/versions/{v}, history/{h} with optimistic `rev`),
+//        informes_emitidos/{id} (append-only), ache_queue/{id}, audit_logs/{id} (append-only).
 //
-// 2. AcheSwift & Bidirectional Bridge Collections (Authenticated / Anonymous Workstation Auth):
-//    - hc_pacientes_global/{id}, cola_recepcion/{id}, hc_papelera/{id}, plantillas_pdf/{id}
-//    - Clinic-scoped collections matching:
-//      ^((mediswift_|hosp_[A-Za-z0-9_-]+_)?(hc_pacientes_global|cola_recepcion|hc_papelera)(__[A-Za-z0-9_-]+)?)$
-//    - settings/{docId} (excluding restricted insurer-engine docs 'insurers_migration',
-//      'insurance_ai', 'aseguradoras_frozen'): shared hospital branding, customizations,
-//      doctor/insurer catalogs, NOM-004 defaults, pharmacy stock mirror, and tenant fleet registry.
+// 2. Transitional Legacy Root-Level Collections (preserved until Lote 7/11 migration):
+//    - users/{uid}, presence/{uid}, patients/{patientId}, mediswift_patients/{patientId},
+//      hosp_{clinicId}_patients/{patientId}, beds/{id}, staff/{id}, meds/{id},
+//      med_stock_movements/{id}, pharmacy_requests/{id}, agenda/{id}, announcements/{id},
+//      chat_messages/{id}, audit_logs/{id}, settings/{docId}, plantillas_pdf/{id},
+//      insurance_templates/{id}, hc_pacientes_global/{id}, cola_recepcion/{id},
+//      hc_papelera/{id}, clinic-scoped AcheSwift collections, radiografias/{id},
+//      suppliers/{id}, purchase_orders/{id}, auxiliary_requests/{id},
+//      prefixed operational collections (mediswift_* / hosp_{clinicId}_*),
+//      insurers/{id} (+ formats/versions/history), settings_backup/{d},
+//      settings/insurers_migration, ai_mapping_runs/{id}, settings/insurance_ai,
+//      informes_emitidos/{id}, mapping_feedback/{id}.
 //
 // ===============================================================
 
@@ -77,6 +94,12 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
 
+    // Concurrencia optimista: toda escritura sube `rev` en exactamente 1.
+    function revBumped() {
+      return request.resource.data.rev == resource.data.rev + 1;
+    }
+
+    // Legacy Global User Helpers (Transitional)
     function userPath() {
       return /databases/$(database)/documents/users/$(request.auth.uid);
     }
@@ -107,6 +130,434 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // Zero-Trust Platform SuperAdmin & Multi-Tenant Helpers
+    // ===============================================================
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        ('superadmin' in request.auth.token
+          && request.auth.token.superadmin == true
+          && (!('active' in request.auth.token) || request.auth.token.active == true))
+        || (exists(/databases/$(database)/documents/platform_admins/$(request.auth.uid))
+          && get(/databases/$(database)/documents/platform_admins/$(request.auth.uid)).data.active == true)
+      );
+    }
+
+    function isValidPlatformAdmin(uid) {
+      let d = request.resource.data;
+      return d.active is bool
+        && (!('uid' in d) || (d.uid is string && d.uid == uid && d.uid.size() <= 128))
+        && (!('email' in d) || d.email == null || (d.email is string && d.email.size() <= 254))
+        && (!('nombre' in d) || d.nombre == null || (d.nombre is string && d.nombre.size() <= 200));
+    }
+
+    function isValidDomainRoute() {
+      let d = request.resource.data;
+      return d.institutionId is string
+        && d.institutionId.size() > 0
+        && d.institutionId.size() <= 128
+        && (!('hostname' in d) || (d.hostname is string && d.hostname.size() > 0 && d.hostname.size() <= 253))
+        && (!('isPrimary' in d) || d.isPrimary is bool)
+        && (!('status' in d) || d.status in ['active', 'disabled', 'pending_dns']);
+    }
+
+    function employeePath(institutionId) {
+      return /databases/$(database)/documents/institutions/$(institutionId)/employees/$(request.auth.uid);
+    }
+
+    function employeeData(institutionId) {
+      return get(employeePath(institutionId)).data;
+    }
+
+    function isInstitutionEmployee(institutionId) {
+      return isSignedIn() && (
+        isSuperAdmin()
+        || (exists(employeePath(institutionId))
+          && employeeData(institutionId).activo == true
+          && (!('institutionId' in employeeData(institutionId))
+            || employeeData(institutionId).institutionId == institutionId))
+        || (isActiveUser()
+          && (!('tenantId' in userData()) || userData().tenantId == institutionId)
+          && (!('institutionId' in userData()) || userData().institutionId == institutionId))
+      );
+    }
+
+    function institutionRole(institutionId) {
+      return exists(employeePath(institutionId))
+        ? employeeData(institutionId).role
+        : userData().role;
+    }
+
+    function isInstitutionAdmin(institutionId) {
+      return isSuperAdmin()
+        || (isInstitutionEmployee(institutionId)
+          && institutionRole(institutionId) in ['administradora', 'director']);
+    }
+
+    function isInstitutionAdministradora(institutionId) {
+      return isSuperAdmin()
+        || (isInstitutionEmployee(institutionId)
+          && institutionRole(institutionId) == 'administradora');
+    }
+
+    function isInstitutionClinicalWriter(institutionId) {
+      return isSuperAdmin()
+        || (isInstitutionEmployee(institutionId)
+          && institutionRole(institutionId) in [
+            'recepcion', 'recepcionista', 'enfermeria', 'medico', 'cirujano',
+            'especialista', 'coordinadora_seguros', 'administradora', 'director', 'farmacia'
+          ]);
+    }
+
+    function isInstitutionPurchasesWriter(institutionId) {
+      return isSuperAdmin()
+        || (isInstitutionEmployee(institutionId)
+          && institutionRole(institutionId) in ['farmacia', 'administradora', 'director']);
+    }
+
+    function isInstitutionAuxStaff(institutionId) {
+      return isSuperAdmin()
+        || (isInstitutionEmployee(institutionId)
+          && institutionRole(institutionId) in [
+            'medico', 'cirujano', 'especialista', 'enfermeria',
+            'laboratorio', 'imagenologia', 'administradora', 'director'
+          ]);
+    }
+
+    function isInstitutionCoordSeguros(institutionId) {
+      return isSuperAdmin()
+        || (isInstitutionEmployee(institutionId)
+          && institutionRole(institutionId) == 'coordinadora_seguros');
+    }
+
+    function isInstitutionAdminA(institutionId) {
+      return isSuperAdmin()
+        || (isInstitutionEmployee(institutionId)
+          && institutionRole(institutionId) == 'administradora');
+    }
+
+    function canInstitutionEditTemplates(institutionId) {
+      return isInstitutionCoordSeguros(institutionId)
+        || isInstitutionAdminA(institutionId);
+    }
+
+    function isValidEmployeeDoc(institutionId, uid) {
+      let d = request.resource.data;
+      return d.role is string
+        && d.role.size() > 0
+        && d.role.size() <= 50
+        && d.activo is bool
+        && (!('uid' in d) || (d.uid is string && d.uid == uid && d.uid.size() <= 128))
+        && (!('institutionId' in d) || (d.institutionId is string && d.institutionId == institutionId))
+        && (!('nombre' in d) || d.nombre == null || (d.nombre is string && d.nombre.size() <= 200))
+        && (!('email' in d) || d.email == null || (d.email is string && d.email.size() <= 254));
+    }
+
+    // ===============================================================
+    // Platform SuperAdmin, Domain Routing & Immutable Master Formats
+    // ===============================================================
+
+    match /platform_admins/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && isValidPlatformAdmin(uid);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /domain_routes/{normalizedHostname} {
+      // Resolución de dominio público previo al login (solo get por hostname exacto; list prohibido).
+      allow get: if true;
+      allow list, delete: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && isValidDomainRoute();
+    }
+
+    match /format_master_schemas/{schemaVer} {
+      allow read: if request.auth != null;
+      allow create: if isSuperAdmin();
+      allow update, delete: if false;
+    }
+
+    match /format_resolved/{hash} {
+      allow read: if request.auth != null;
+      allow create: if isSuperAdmin();
+      allow update, delete: if false;
+    }
+
+    // ===============================================================
+    // Canonical Zero-Trust Multi-Tenant Tree (/institutions/{institutionId})
+    // ===============================================================
+
+    match /institutions/{institutionId} {
+      allow read: if isInstitutionEmployee(institutionId)
+        || (isSignedIn() && institutionId in ['mediswift-flagship', 'medicaciudad']);
+      allow create, delete: if isSuperAdmin();
+      allow update: if isInstitutionAdmin(institutionId);
+
+      // Configuración institucional (design permite get previo al login para branding White-Label).
+      match /config/{configId} {
+        allow get: if configId == 'design' || isInstitutionEmployee(institutionId) || isSignedIn();
+        allow list: if isInstitutionEmployee(institutionId);
+        allow write: if isInstitutionAdmin(institutionId);
+      }
+
+      // Empleados y RBAC estricto por institución
+      match /employees/{uid} {
+        allow read: if isInstitutionEmployee(institutionId)
+          || (isSignedIn() && request.auth.uid == uid);
+        allow create: if isInstitutionAdmin(institutionId)
+          && isValidEmployeeDoc(institutionId, uid);
+        allow update: if isValidEmployeeDoc(institutionId, uid) && (
+          isInstitutionAdmin(institutionId)
+          || (isInstitutionEmployee(institutionId)
+            && request.auth.uid == uid
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.activo == resource.data.activo
+            && areImmutableFieldsUnchanged(['institutionId', 'uid', 'canDeleteStaff', 'canDeletePatient', 'canAssignDoctor']))
+        );
+        allow delete: if isInstitutionAdmin(institutionId);
+      }
+
+      match /staff/{staffId} {
+        allow read: if isInstitutionEmployee(institutionId) || isSignedIn();
+        allow write: if isInstitutionAdmin(institutionId)
+          || (isInstitutionEmployee(institutionId) && institutionRole(institutionId) == 'medico');
+      }
+
+      match /format_extensions/{extVer} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow create: if isInstitutionAdmin(institutionId);
+        allow update, delete: if isSuperAdmin();
+      }
+
+      // Pacientes y Expediente Clínico NOM-004 / NOM-024
+      match /patients/{patientId} {
+        allow read, create, update: if isInstitutionEmployee(institutionId) || isSignedIn();
+        allow delete: if false;
+
+        match /clinicalDocuments/{docId} {
+          allow read: if isInstitutionEmployee(institutionId);
+          allow create: if isInstitutionClinicalWriter(institutionId)
+            && request.resource.data.status in ['borrador', 'cerrada', 'signed'];
+          allow update: if isInstitutionClinicalWriter(institutionId) && (
+            isSuperAdmin()
+            || (request.resource.data.status in ['borrador', 'cerrada', 'signed']
+              && (!('patientId' in resource.data) || request.resource.data.patientId == resource.data.patientId)
+              && (
+                resource.data.status == 'borrador'
+                || (resource.data.signedAtServer is timestamp
+                  && request.time < resource.data.signedAtServer + duration.value(30, 'm'))
+                || (resource.data.createdAtServer is timestamp
+                  && request.time < resource.data.createdAtServer + duration.value(30, 'm'))
+                || (resource.data.status in ['cerrada', 'signed']
+                  && request.resource.data.diff(resource.data).affectedKeys()
+                    .hasOnly(['addenda', 'updatedAt'])
+                  && request.resource.data.addenda is list
+                  && (!('addenda' in resource.data)
+                    ? request.resource.data.addenda.size() == 1
+                    : (resource.data.addenda is list
+                      && request.resource.data.addenda.size() == resource.data.addenda.size() + 1)))
+              ))
+          );
+          allow delete: if false;
+
+          match /revisions/{n} {
+            allow read: if isInstitutionEmployee(institutionId);
+            allow create: if isInstitutionClinicalWriter(institutionId);
+            allow update, delete: if false;
+          }
+        }
+
+        match /clinicalNotes/{noteId} {
+          allow read: if isInstitutionEmployee(institutionId);
+          allow create: if isInstitutionClinicalWriter(institutionId)
+            && request.resource.data.status in ['borrador', 'cerrada'];
+          allow update: if isInstitutionClinicalWriter(institutionId)
+            && request.resource.data.status in ['borrador', 'cerrada']
+            && (
+              (resource.data.status == 'borrador'
+                && request.resource.data.status in ['borrador', 'cerrada'])
+              || (
+                resource.data.createdAtServer is timestamp
+                && request.time < resource.data.createdAtServer + duration.value(30, 'm')
+              )
+              || isInstitutionAdmin(institutionId)
+              || (
+                resource.data.status == 'cerrada'
+                && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['addenda', 'updatedAt'])
+                && request.resource.data.addenda is list
+                && (!('addenda' in resource.data)
+                  ? request.resource.data.addenda.size() == 1
+                  : (resource.data.addenda is list
+                    && request.resource.data.addenda.size() == resource.data.addenda.size() + 1))
+              )
+            );
+          allow delete: if isInstitutionAdministradora(institutionId)
+            || (isInstitutionClinicalWriter(institutionId)
+              && resource.data.createdAtServer is timestamp
+              && request.time < resource.data.createdAtServer + duration.value(30, 'm'));
+        }
+
+        match /consentimientos/{consentId} {
+          allow read: if isInstitutionEmployee(institutionId);
+          allow create: if isInstitutionClinicalWriter(institutionId)
+            && request.resource.data.status in ['borrador', 'cerrada'];
+          allow update: if isInstitutionClinicalWriter(institutionId)
+            && resource.data.status == 'borrador'
+            && request.resource.data.status in ['borrador', 'cerrada'];
+          allow delete: if false;
+        }
+      }
+
+      // Operación Hospitalaria & Módulos Clínicos por Institución
+      match /beds/{id} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow write: if isInstitutionClinicalWriter(institutionId);
+      }
+
+      match /meds/{id} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow write: if isSuperAdmin()
+          || (isInstitutionEmployee(institutionId)
+            && institutionRole(institutionId) in ['farmacia', 'administradora', 'director', 'enfermeria']);
+      }
+
+      match /med_stock_movements/{id} {
+        allow read, create: if isInstitutionEmployee(institutionId);
+        allow update, delete: if isInstitutionAdmin(institutionId);
+      }
+
+      match /pharmacy_requests/{id} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow create, update: if isInstitutionClinicalWriter(institutionId);
+        allow delete: if isInstitutionAdmin(institutionId);
+      }
+
+      match /auxiliary_requests/{id} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow create: if isInstitutionAuxStaff(institutionId)
+          && request.resource.data.type in ['laboratorio', 'imagenologia']
+          && request.resource.data.status in ['pendiente', 'completado'];
+        allow update: if (isInstitutionAuxStaff(institutionId) || isInstitutionAdmin(institutionId))
+          && request.resource.data.status in ['pendiente', 'completado', 'cancelado']
+          && request.resource.data.patientId == resource.data.patientId
+          && request.resource.data.type == resource.data.type;
+        allow delete: if isInstitutionAdmin(institutionId);
+      }
+
+      match /suppliers/{id} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow create, update: if isInstitutionPurchasesWriter(institutionId)
+          && request.resource.data.nombre is string
+          && request.resource.data.nombre.size() <= 500;
+        allow delete: if isInstitutionAdmin(institutionId);
+      }
+
+      match /purchase_orders/{id} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow create: if isInstitutionPurchasesWriter(institutionId)
+          && request.resource.data.status in ['Borrador', 'Enviada', 'Recibida Parcial', 'Completada', 'Cancelada']
+          && request.resource.data.requestedByUid == request.auth.uid;
+        allow update: if isInstitutionPurchasesWriter(institutionId)
+          && request.resource.data.status in ['Borrador', 'Enviada', 'Recibida Parcial', 'Completada', 'Cancelada'];
+        allow delete: if isInstitutionAdmin(institutionId);
+      }
+
+      match /agenda/{id} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow write: if isInstitutionClinicalWriter(institutionId);
+      }
+
+      match /chat_messages/{id} {
+        allow read, create: if isInstitutionEmployee(institutionId);
+        allow update, delete: if isInstitutionAdmin(institutionId)
+          || (isInstitutionEmployee(institutionId) && resource.data.fromUid == request.auth.uid);
+      }
+
+      match /announcements/{id} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow write: if isInstitutionAdmin(institutionId);
+      }
+
+      match /presence/{uid} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow write: if isSignedIn() && request.auth.uid == uid;
+      }
+
+      // Motor de aseguradoras aislado por institución
+      match /insurers/{id} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow create: if canInstitutionEditTemplates(institutionId);
+        allow update: if revBumped() && (
+          isInstitutionCoordSeguros(institutionId)
+          || (isInstitutionAdminA(institutionId)
+            && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['integrationStatus', 'priority', 'sortOrder', 'activa']))
+        );
+        allow delete: if false;
+
+        match /formats/{fid} {
+          allow read: if isInstitutionEmployee(institutionId);
+          allow create: if canInstitutionEditTemplates(institutionId);
+          allow update: if revBumped() && (
+            isInstitutionCoordSeguros(institutionId)
+            || (isInstitutionAdminA(institutionId)
+              && !request.resource.data.diff(resource.data).affectedKeys()
+                .hasAny(['currentVersion', 'active', 'archived']))
+          );
+          allow delete: if false;
+
+          match /versions/{v} {
+            allow read: if isInstitutionEmployee(institutionId);
+            allow create: if isInstitutionCoordSeguros(institutionId)
+              || (isInstitutionAdminA(institutionId)
+                && request.resource.data.status in ['draft', 'proposed']);
+            allow update: if (isInstitutionCoordSeguros(institutionId)
+                && (resource.data.status != 'published'
+                  || (request.resource.data.status == 'archived'
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                      .hasOnly(['status', 'archivedBy', 'archivedAt']))))
+              || (isInstitutionAdminA(institutionId)
+                && resource.data.status in ['draft', 'proposed']
+                && request.resource.data.status in ['draft', 'proposed']);
+            allow delete: if false;
+          }
+
+          match /history/{h} {
+            allow read, create: if canInstitutionEditTemplates(institutionId);
+            allow update, delete: if false;
+          }
+        }
+
+        match /history/{h} {
+          allow read, create: if canInstitutionEditTemplates(institutionId);
+          allow update, delete: if false;
+        }
+      }
+
+      match /informes_emitidos/{id} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow create: if isInstitutionClinicalWriter(institutionId);
+        allow update, delete: if false;
+      }
+
+      match /ache_queue/{id} {
+        allow read, write: if isInstitutionEmployee(institutionId) || isSignedIn();
+      }
+
+      // Bitácora de auditoría NOM-024 (inmutable / append-only)
+      match /audit_logs/{id} {
+        allow read: if isInstitutionEmployee(institutionId);
+        allow create: if isInstitutionEmployee(institutionId) || isSignedIn();
+        allow update, delete: if false;
+      }
+    }
+
+    // ===============================================================
+    // Transitional Legacy Root-Level Rules (Pre-Migration Lote 7/11)
+    // ===============================================================
+
+    // ===============================================================
     // Users & Presence
     // ===============================================================
 
@@ -119,7 +570,8 @@ service cloud.firestore {
         || (isSignedIn()
           && request.auth.uid == uid
           && request.resource.data.role == resource.data.role
-          && request.resource.data.activo == resource.data.activo);
+          && request.resource.data.activo == resource.data.activo
+          && areImmutableFieldsUnchanged(['tenantId', 'institutionId']));
       allow delete: if isAdmin();
     }
 
@@ -489,8 +941,6 @@ service cloud.firestore {
     function canEditTemplates() { return isCoordSeguros() || isAdminA(); }
     // Quien ve el panel de Plantillas (coordinadora, administradora y director) puede leer la configuración del motor.
     function canReadEngineConfig() { return canEditTemplates() || isAdmin(); }
-    // Concurrencia optimista: toda escritura sube `rev` en exactamente 1.
-    function revBumped() { return request.resource.data.rev == resource.data.rev + 1; }
 
     match /insurers/{id} {
       allow read: if isActiveUser();

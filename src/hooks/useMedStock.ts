@@ -1,14 +1,13 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { collection, doc, onSnapshot, setDoc, getDocs, writeBatch, updateDoc, increment, addDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc, writeBatch, updateDoc, increment, addDoc } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
-import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import type { Med } from '../types';
-import pharmacyData from '../data/pharmacy-inventory.json';
 import { medDocId } from '../utils/pharmacyId';
 import { stripUndefined } from '../utils/firestore';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { createTenantStorage, normalizeInstitutionId } from '../services/tenantStorage';
 
 function mapDoc(id: string, data: Record<string, unknown>): Med {
   return {
@@ -35,6 +34,7 @@ function mapDoc(id: string, data: Record<string, unknown>): Med {
 
 async function publishPharmacyStockMirror(tenantId: string, list: Med[]): Promise<void> {
   try {
+    const instId = normalizeInstitutionId(tenantId);
     const compactItems = list.slice(0, 800).map((m) => ({
       id: m.id,
       codigo: m.codigo,
@@ -48,22 +48,13 @@ async function publishPharmacyStockMirror(tenantId: string, list: Med[]): Promis
       fechaCaducidad: m.fechaCaducidad ?? '',
     }));
     const mirrorPayload = {
-      clinicId: tenantId,
+      clinicId: instId,
+      institutionId: instId,
       items: compactItems,
       updatedAt: new Date().toISOString(),
     };
-    const docId = `farmacia_stock_mirror_${tenantId}`;
-    await setDoc(doc(db, 'settings', docId), mirrorPayload, { merge: true });
-    if (tenantId === 'medicaciudad') {
-      await setDoc(doc(db, 'settings', 'farmacia_stock_mirror'), mirrorPayload, { merge: true });
-    }
-    const bridge = await getAcheSwiftBridge();
-    if (bridge?.db) {
-      await setDoc(doc(bridge.db, 'settings', docId), mirrorPayload, { merge: true });
-      if (tenantId === 'medicaciudad') {
-        await setDoc(doc(bridge.db, 'settings', 'farmacia_stock_mirror'), mirrorPayload, { merge: true });
-      }
-    }
+    const storage = createTenantStorage(instId);
+    storage.setJSON('pharmacy_stock_mirror', mirrorPayload);
   } catch {
     /* espejo no bloqueante */
   }
@@ -77,7 +68,6 @@ export function useMedStock(user: User | null) {
   });
   const [loading, setLoading] = useState(true);
   const [activeTenantId, setActiveTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
-  const seededTenants = useRef<Set<string>>(new Set());
   const mirrorDebounceRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -94,41 +84,24 @@ export function useMedStock(user: User | null) {
     const tenant = tenantService.getActiveTenant();
     const currentTenantId = tenant.id;
     const currentUid = user.uid;
-    const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', tenant);
+    const instId = normalizeInstitutionId(currentTenantId);
+    const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', instId);
     let cancelled = false;
 
     setLoading(true);
-    setScopedMeds({ uid: currentUid, tenantId: currentTenantId, items: [] });
-
-    const seedIfEmpty = async () => {
-      if (seededTenants.current.has(currentTenantId)) return;
-      const snap = await getDocs(collection(db, medsCol));
-      if (snap.empty) {
-        seededTenants.current.add(currentTenantId);
-        const batch = writeBatch(db);
-        for (const item of pharmacyData as Med[]) {
-          const ref = doc(db, medsCol, item.id || medDocId(item));
-          batch.set(ref, { ...item, updatedAt: new Date().toISOString() });
-        }
-        await batch.commit();
-      } else {
-        seededTenants.current.add(currentTenantId);
-      }
-    };
-
-    seedIfEmpty().catch(console.error);
+    setScopedMeds({ uid: currentUid, tenantId: instId, items: [] });
 
     const unsub = onSnapshot(collection(db, medsCol), (snapshot) => {
       if (cancelled) return;
       const list: Med[] = [];
       snapshot.forEach((d) => list.push(mapDoc(d.id, d.data() as Record<string, unknown>)));
       list.sort((a, b) => a.nombre.localeCompare(b.nombre));
-      setScopedMeds({ uid: currentUid, tenantId: currentTenantId, items: list });
+      setScopedMeds({ uid: currentUid, tenantId: instId, items: list });
       setLoading(false);
 
       if (mirrorDebounceRef.current) window.clearTimeout(mirrorDebounceRef.current);
       mirrorDebounceRef.current = window.setTimeout(() => {
-        void publishPharmacyStockMirror(currentTenantId, list);
+        void publishPharmacyStockMirror(instId, list);
       }, 900);
     });
 
@@ -140,8 +113,8 @@ export function useMedStock(user: User | null) {
   }, [user, activeTenantId]);
 
   const updateMed = useCallback(async (med: Med) => {
-    const tenant = tenantService.getActiveTenant();
-    const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', tenant);
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', instId);
     const payload = stripUndefined({ ...med, updatedAt: new Date().toISOString() } as Record<string, unknown>);
     await setDoc(doc(db, medsCol, med.id), payload, { merge: true });
   }, []);
@@ -153,9 +126,9 @@ export function useMedStock(user: User | null) {
       details?: { patientId?: string; patientNombre?: string; requestedBy?: string; dispatchedBy?: string },
     ) => {
       if (cantidad <= 0) return;
-      const tenant = tenantService.getActiveTenant();
-      const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', tenant);
-      const movCol = tenantDatabaseBridge.getCollectionNamespace('med_stock_movements', tenant);
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', instId);
+      const movCol = tenantDatabaseBridge.getCollectionNamespace('med_stock_movements', instId);
       try {
         const medRef = doc(db, medsCol, medId);
         await updateDoc(medRef, {
@@ -169,7 +142,8 @@ export function useMedStock(user: User | null) {
       try {
         await addDoc(collection(db, movCol), {
           medId,
-          clinicId: tenant.id,
+          clinicId: instId,
+          institutionId: instId,
           tipo: 'despacho_receta',
           cantidad: -cantidad,
           timestamp: new Date().toISOString(),
@@ -186,8 +160,8 @@ export function useMedStock(user: User | null) {
   );
 
   const importMeds = useCallback(async (meds: Omit<Med, 'id'>[]) => {
-    const tenant = tenantService.getActiveTenant();
-    const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', tenant);
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', instId);
     const batch = writeBatch(db);
     for (const m of meds) {
       const id = medDocId(m);
@@ -201,7 +175,7 @@ export function useMedStock(user: User | null) {
   }, []);
 
   const isolatedMedStock =
-    user && scopedMeds.uid === user.uid && scopedMeds.tenantId === activeTenantId ? scopedMeds.items : [];
+    user && scopedMeds.uid === user.uid && scopedMeds.tenantId === normalizeInstitutionId(activeTenantId) ? scopedMeds.items : [];
 
   return { medStock: isolatedMedStock, loading, updateMed, decrementMedStock, importMeds };
 }

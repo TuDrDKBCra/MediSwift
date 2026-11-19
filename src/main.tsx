@@ -3,7 +3,19 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { ThemeProvider } from './contexts/ThemeContext'
+import { DesignTokenProvider } from './contexts/DesignTokenProvider'
+import { TenantWorkspaceBoundary } from './components/layout/TenantWorkspaceBoundary'
+import { useTenant } from './hooks/useTenant'
 import { registerServiceWorker } from './lib/registerSw.ts'
+
+function RootApp() {
+  const { activeTenant } = useTenant();
+  return (
+    <TenantWorkspaceBoundary key={activeTenant.id} institutionId={activeTenant.id}>
+      <App />
+    </TenantWorkspaceBoundary>
+  );
+}
 
 const params = new URLSearchParams(window.location.search)
 if (import.meta.env.DEV && params.get('brandingPreview') === '1') {
@@ -13,7 +25,9 @@ if (import.meta.env.DEV && params.get('brandingPreview') === '1') {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ThemeProvider>
-        <App />
+        <DesignTokenProvider>
+          <RootApp />
+        </DesignTokenProvider>
       </ThemeProvider>
     </StrictMode>,
   )

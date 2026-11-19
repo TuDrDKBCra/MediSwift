@@ -11,6 +11,9 @@ export interface PresenceRecord {
   area?: string;
   online: boolean;
   lastSeen: string;
+  institutionId?: string;
+  tenantId?: string;
+  clinicId?: string;
 }
 
 export interface ChatMessage {
@@ -24,6 +27,9 @@ export interface ChatMessage {
   read: boolean;
   replyToId?: string;
   readAt?: string;
+  institutionId?: string;
+  tenantId?: string;
+  clinicId?: string;
 }
 
 export interface Announcement {
@@ -34,6 +40,9 @@ export interface Announcement {
   fromName: string;
   createdAt: string;
   active: boolean;
+  institutionId?: string;
+  tenantId?: string;
+  clinicId?: string;
 }
 
 export interface SystemControl {

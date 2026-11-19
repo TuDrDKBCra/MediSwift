@@ -12,31 +12,70 @@ import {
 import type { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
 import type { ChatMessage } from '../types/comms';
+import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../services/tenantStorage';
 
 export function useChat(user: User | null, senderName: string) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [scopedMessages, setScopedMessages] = useState<{
+    tenantId: string;
+    items: ChatMessage[];
+  }>({
+    tenantId: '',
+    items: [],
+  });
   const [loading, setLoading] = useState(true);
+  const [activeTenantId, setActiveTenantId] = useState<string>(() =>
+    normalizeInstitutionId(tenantService.getActiveTenant().id)
+  );
+
+  // Escuchar cambios síncronos de inquilino/hospital para re-aislar al instante (0.00 ms)
+  useEffect(() => {
+    return tenantService.subscribe((t) => setActiveTenantId(normalizeInstitutionId(t.id)));
+  }, []);
 
   useEffect(() => {
     if (!user) {
-      setMessages([]);
+      setScopedMessages({ tenantId: activeTenantId, items: [] });
       setLoading(false);
       return;
     }
 
-    const q = query(collection(db, 'chat_messages'), orderBy('createdAt', 'asc'));
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colPath = tenantDatabaseBridge.getCollectionNamespace('chat_messages', instId);
+
+    setScopedMessages({ tenantId: instId, items: [] });
+    setLoading(true);
+
+    const q = query(collection(db, colPath), orderBy('createdAt', 'asc'));
     const unsub = onSnapshot(
       q,
       (snap) => {
+        if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
+
         const list: ChatMessage[] = [];
-        snap.forEach((d) => list.push({ id: d.id, ...d.data() } as ChatMessage));
-        setMessages(list);
+        snap.forEach((d) => {
+          const data = d.data() as ChatMessage & { tenantId?: string; clinicId?: string; institutionId?: string };
+          if (data.institutionId && normalizeInstitutionId(data.institutionId) !== instId) return;
+          if (data.tenantId && normalizeInstitutionId(data.tenantId) !== instId) return;
+          if (data.clinicId && normalizeInstitutionId(data.clinicId) !== instId) return;
+          list.push({ ...data, id: d.id } as ChatMessage);
+        });
+        setScopedMessages({ tenantId: instId, items: list });
         setLoading(false);
       },
-      () => setLoading(false),
+      (err) => {
+        console.error(`[useChat] Error fetching messages (${colPath}):`, err);
+        setLoading(false);
+      },
     );
     return unsub;
-  }, [user]);
+  }, [user, activeTenantId]);
+
+  const messages =
+    normalizeInstitutionId(scopedMessages.tenantId) === normalizeInstitutionId(activeTenantId)
+      ? scopedMessages.items
+      : [];
 
   const threadWith = useCallback(
     (peerUid: string) =>
@@ -51,13 +90,18 @@ export function useChat(user: User | null, senderName: string) {
   const sendMessage = useCallback(
     async (toUid: string, toName: string, text: string, replyToId?: string) => {
       if (!user || !text.trim()) return;
-      await addDoc(collection(db, 'chat_messages'), {
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const colPath = tenantDatabaseBridge.getCollectionNamespace('chat_messages', instId);
+      await addDoc(collection(db, colPath), {
         fromUid: user.uid,
         fromName: senderName,
         toUid,
         toName,
         text: text.trim(),
         replyToId: replyToId ?? null,
+        institutionId: instId,
+        tenantId: instId,
+        clinicId: instId,
         createdAt: new Date().toISOString(),
         read: false,
         sentAt: serverTimestamp(),
@@ -69,11 +113,13 @@ export function useChat(user: User | null, senderName: string) {
   const markThreadAsRead = useCallback(
     async (peerUid: string) => {
       if (!user) return;
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const colPath = tenantDatabaseBridge.getCollectionNamespace('chat_messages', instId);
       const unread = messages.filter((m) => m.fromUid === peerUid && m.toUid === user.uid && !m.read);
       if (!unread.length) return;
       const batch = writeBatch(db);
       unread.forEach((m) => {
-        batch.update(doc(db, 'chat_messages', m.id), { read: true, readAt: new Date().toISOString() });
+        batch.update(doc(db, colPath, m.id), { read: true, readAt: new Date().toISOString() });
       });
       await batch.commit();
     },

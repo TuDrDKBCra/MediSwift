@@ -14,109 +14,26 @@ import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { tenantService } from '../services/tenantService';
 import { releaseBedForDischargedPatient } from '../services/bedService';
 import { logClinicalEvent } from '../services/clinicalAuditService';
+import { createTenantStorage, normalizeInstitutionId } from '../services/tenantStorage';
 
 const PRIORITY_ORDER = { Rojo: 1, Naranja: 2, Amarillo: 3, Verde: 4, Azul: 5 } as const;
 
-function normalizeNameTokens(name?: string): string {
-  if (!name) return '';
-  return name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter((t) => t.length > 1)
-    .sort()
-    .join(' ');
-}
-
-function getPatientDeduplicationKey(p: Patient): string {
-  if (!p) return '';
-  // 1. CURP (10 primeros caracteres base)
-  const curp = (p.curp || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (curp.length >= 10) {
-    return `curp:${curp.slice(0, 10)}`;
-  }
-  // 2. Tokens de nombre ordenados (elimina nombres volteados por OCR como "Perez Juan" vs "Juan Perez")
-  const nameTokens = normalizeNameTokens(p.nombre);
-  if (nameTokens.split(' ').length >= 2) {
-    // Agrupa por el nombre completo sin depender de si uno traía o no fecha de nacimiento
-    return `name:${nameTokens}`;
-  }
-  return `id:${p.id}`;
-}
-
+/**
+ * Ordena la lista de expedientes clínicos sin agrupar ni fusionar registros en memoria.
+ * Cada `patientId` es un expediente soberano e independiente.
+ */
 function sortPatients(list: Patient[]): Patient[] {
-  // Paso 1: Agrupar por persona única para conservar estrictamente una sola HC por persona
-  const groups = new Map<string, Patient[]>();
-
-  for (const p of list) {
-    if (!p.id) continue;
-    const key = getPatientDeduplicationKey(p);
-    const existing = groups.get(key) || [];
-    existing.push(p);
-    groups.set(key, existing);
-  }
-
-  // Paso 2: Para cada persona, conservar una sola (la más completa / reciente)
-  const canonicalList: Patient[] = [];
-
-  for (const [, group] of groups) {
-    if (group.length === 1) {
-      canonicalList.push(group[0]);
-      continue;
+  return [...list].sort((a, b) => {
+    // 1. Pacientes activos primero, anulados al final
+    if (Boolean(a.anulado) !== Boolean(b.anulado)) {
+      return a.anulado ? 1 : -1;
     }
-
-    // Ordenar grupo: no anulados primero, con HC/notas primero, mayor rev/fecha
-    group.sort((a, b) => {
-      if (Boolean(a.anulado) !== Boolean(b.anulado)) {
-        return a.anulado ? 1 : -1;
-      }
-      const aHasClinical = Boolean(a.historiaClinicaNom004 || a.notaMedica);
-      const bHasClinical = Boolean(b.historiaClinicaNom004 || b.notaMedica);
-      if (aHasClinical !== bHasClinical) return bHasClinical ? 1 : -1;
-
-      const aRev = Number((a as Record<string, unknown>).rev ?? 0);
-      const bRev = Number((b as Record<string, unknown>).rev ?? 0);
-      if (aRev !== bRev) return bRev - aRev;
-
-      const getTime = (val: unknown): number => {
-        if (!val) return 0;
-        if (typeof val === 'string' || typeof val === 'number') return new Date(val).getTime();
-        if (val instanceof Date) return val.getTime();
-        return 0;
-      };
-      return getTime(b.fechaIngreso || b.lastModifiedAt) - getTime(a.fechaIngreso || a.lastModifiedAt);
-    });
-
-    // El primero es el canónico definitivo
-    const canonical = { ...group[0] };
-
-    // Fusionar datos clínicos de los duplicados secundarios para asegurar paridad total
-    for (let i = 1; i < group.length; i++) {
-      const dup = group[i];
-      if (!canonical.curp && dup.curp) canonical.curp = dup.curp;
-      if (!canonical.aseguradora && dup.aseguradora) canonical.aseguradora = dup.aseguradora;
-      if (!canonical.aseguradoraPoliza && dup.aseguradoraPoliza) canonical.aseguradoraPoliza = dup.aseguradoraPoliza;
-      if (!canonical.aseguradoraSiniestro && dup.aseguradoraSiniestro) canonical.aseguradoraSiniestro = dup.aseguradoraSiniestro;
-      if (!canonical.signosVitales && dup.signosVitales) canonical.signosVitales = dup.signosVitales;
-      if (!canonical.diagnostico && dup.diagnostico) canonical.diagnostico = dup.diagnostico;
-      if (!canonical.historiaClinicaNom004 && dup.historiaClinicaNom004) canonical.historiaClinicaNom004 = dup.historiaClinicaNom004;
-      if (!canonical.camaId && dup.camaId) {
-        canonical.camaId = dup.camaId;
-        canonical.camaLabel = dup.camaLabel;
-      }
-    }
-
-    canonicalList.push(canonical);
-  }
-
-  // Paso 3: Ordenar la lista resultante por prioridad médica y fecha
-  return canonicalList.sort((a, b) => {
+    // 2. Prioridad médica de triage (Rojo > Naranja > Amarillo > Verde > Azul)
     const pa = PRIORITY_ORDER[a.prioridad] ?? 4;
     const pb = PRIORITY_ORDER[b.prioridad] ?? 4;
     if (pa !== pb) return pa - pb;
+
+    // 3. Fecha más reciente primero
     const getTime = (val: unknown): number => {
       if (!val) return 0;
       if (typeof val === 'string' || typeof val === 'number') return new Date(val).getTime();
@@ -129,12 +46,14 @@ function sortPatients(list: Patient[]): Patient[] {
 
 function syncPatientToLocalStorageHistorial(patient: Patient, tenantId: string, rev?: number) {
   try {
-    const ns = getAcheClinicNamespace(tenantId);
+    const instId = normalizeInstitutionId(tenantId);
+    const storage = createTenantStorage(instId);
     const asData = mediSwiftToAcheSwiftFormData(patient);
     const id = patient.id;
     const entry = {
       id: id,
-      clinicId: ns.tenantId,
+      clinicId: instId,
+      institutionId: instId,
       fecha: patient.fechaIngreso ? String(patient.fechaIngreso).slice(0, 10) : new Date().toISOString().slice(0, 10),
       nombre: patient.nombre,
       edad: String(patient.edad ?? ''),
@@ -147,26 +66,16 @@ function syncPatientToLocalStorageHistorial(patient: Patient, tenantId: string, 
       estado: patient.estado || 'en_consulta',
       rev: rev ?? patient.rev ?? Date.now(),
       guardado_local: new Date().toISOString(),
-      papelera: false,
+      papelera: Boolean(patient.anulado),
     };
 
-    const keys = ns.isMedicaCiudad
-      ? ['hc_historial', 'hc_historial_v1']
-      : [`hc_historial:${ns.tenantId}`];
-
-    keys.forEach((k) => {
-      const raw = localStorage.getItem(k);
-      let list: Record<string, unknown>[] = [];
-      if (raw) {
-        try { list = JSON.parse(raw) || []; } catch (e) {}
-      }
-      list = list.filter((item) => String(item.id) !== String(id));
-      list.unshift(entry);
-      if (list.length > 400) list = list.slice(0, 400);
-      localStorage.setItem(k, JSON.stringify(list));
-    });
+    const list = storage.getJSON<Record<string, unknown>[]>('historial') || [];
+    const filtered = list.filter((item) => String(item.id) !== String(id));
+    filtered.unshift(entry);
+    const capped = filtered.slice(0, 400);
+    storage.setJSON('historial', capped);
   } catch (e) {
-    console.warn('syncPatientToLocalStorageHistorial error', e);
+    console.warn('[usePatients] syncPatientToLocalStorageHistorial error', e);
   }
 }
 
@@ -224,38 +133,36 @@ export function usePatients(user: User | null) {
     patientMapRef.current.clear();
     setScopedState({ uid: currentUid, tenantId: currentTenantId, items: [] });
 
-    // 0. Cargar inicialmente datos locales ESTRICTAMENTE aislados a la clínica activa
+    // 0. Cargar inicialmente datos locales ESTRICTAMENTE aislados a la institución activa
+    const instId = normalizeInstitutionId(currentTenantId);
+    const storage = createTenantStorage(instId);
     try {
-      const localKeys = ns.isMedicaCiudad
-        ? ['hc_historial', 'hc_historial_v1', 'cola_recepcion']
-        : [`hc_historial:${ns.tenantId}`, `hc_cola_recepcion:${ns.tenantId}`, `${targetCollection}_cache`];
-
-      localKeys.forEach((k) => {
-        const stored = localStorage.getItem(k);
-        if (stored) {
-          try {
-            const arr = JSON.parse(stored);
-            if (Array.isArray(arr)) {
-              arr.forEach((item: Record<string, unknown>) => {
-                if (item && (item.id || item.folio)) {
-                  const id = String(item.id || item.folio);
-                  const asData = { ...item, ...((item.data as Record<string, unknown>) || {}) } as AcheSwiftFormData;
-                  asData.id = id;
-                  if (item.paciente && !asData.nombre) asData.nombre = String(item.paciente);
-                  const existing = patientMapRef.current.get(id);
-                  const converted = acheSwiftToMediSwiftPatient(asData, existing);
-                  converted.id = id;
-                  patientMapRef.current.set(id, converted);
-                }
-              });
+      const cachedPatients = storage.getJSON<Patient[]>('patients_cache');
+      if (Array.isArray(cachedPatients) && cachedPatients.length > 0) {
+        cachedPatients.forEach((p) => {
+          if (p?.id) patientMapRef.current.set(p.id, p);
+        });
+      }
+      const cachedHistorial = storage.getJSON<Record<string, unknown>[]>('historial');
+      if (Array.isArray(cachedHistorial)) {
+        cachedHistorial.forEach((item) => {
+          if (item && (item.id || item.folio)) {
+            const id = String(item.id || item.folio);
+            if (!patientMapRef.current.has(id)) {
+              const asData = { ...item, ...((item.data as Record<string, unknown>) || {}) } as AcheSwiftFormData;
+              asData.id = id;
+              if (item.paciente && !asData.nombre) asData.nombre = String(item.paciente);
+              const converted = acheSwiftToMediSwiftPatient(asData);
+              converted.id = id;
+              patientMapRef.current.set(id, converted);
             }
-          } catch {}
-        }
-      });
+          }
+        });
+      }
       commitScopedItems(Array.from(patientMapRef.current.values()));
     } catch {}
 
-    // 1. Escuchar la colección correspondiente al hospital/marca activo
+    // 1. Escuchar la colección correspondiente a la institución activa: /institutions/{institutionId}/patients
     const unsubPatients = onSnapshot(
       collection(db, targetCollection),
       (snapshot) => {
@@ -263,7 +170,9 @@ export function usePatients(user: User | null) {
         snapshot.forEach((d) => {
           patientMapRef.current.set(d.id, { id: d.id, ...d.data() } as Patient);
         });
-        commitScopedItems(Array.from(patientMapRef.current.values()));
+        const currentItems = Array.from(patientMapRef.current.values());
+        storage.setJSON('patients_cache', currentItems);
+        commitScopedItems(currentItems);
         setSyncError(null);
         setLoading(false);
         if (didReconcileRef.current !== currentTenantId) {
@@ -287,7 +196,7 @@ export function usePatients(user: User | null) {
       },
     );
 
-    // 2. Espejo bidireccional con AcheSwift aislado por clínica (`hc_pacientes_global` / `mediswift_hc_pacientes_global` / `hosp_{id}_hc_pacientes_global`)
+    // 2. Espejo bidireccional con AcheSwift aislado por institución (/institutions/{institutionId}/ache_queue)
     const applyCloudPatient = (patient: Patient) => {
       if (cancelled) return;
       patientMapRef.current.set(patient.id, patient);
@@ -330,35 +239,7 @@ export function usePatients(user: User | null) {
       currentTenantId,
     );
 
-    const unsubCola = onSnapshot(
-      collection(db, ns.colaCol),
-      (snapshot) => {
-        if (cancelled) return;
-        let changed = false;
-        snapshot.forEach((d) => {
-          const raw = d.data() as Record<string, unknown>;
-          const asData = { ...raw, ...((raw.data as Record<string, unknown>) || {}) } as AcheSwiftFormData;
-          const patientId = d.id;
-          asData.id = patientId;
-          if (raw.paciente && !asData.nombre) asData.nombre = String(raw.paciente);
-          const existing = patientMapRef.current.get(patientId);
-          if (!existing) {
-            const converted = acheSwiftToMediSwiftPatient(asData, existing);
-            converted.id = patientId;
-            patientMapRef.current.set(patientId, converted);
-            changed = true;
-          }
-        });
-        if (changed) {
-          commitScopedItems(Array.from(patientMapRef.current.values()));
-        }
-      },
-      (err) => {
-        console.warn(`Firestore ${ns.colaCol} listener:`, err);
-      },
-    );
-
-    // 3. Listener de BroadcastChannel filtrado estrictamente a la clínica activa
+    // 3. Listener de BroadcastChannel filtrado estrictamente a la institución activa
     const unsubGlobalSync = AcheSwiftSyncService.startGlobalSyncListener(
       db,
       (updatedPatient) => {
@@ -374,7 +255,6 @@ export function usePatients(user: User | null) {
       unsubPatients();
       unsubHcGlobal();
       unsubAcheCloud();
-      unsubCola();
       unsubGlobalSync();
     };
   }, [user, activeTenantId]);
@@ -477,7 +357,7 @@ export function usePatients(user: User | null) {
       }
 
       const optimistic = {
-        ...(existing || { id: updatedPatient.id, nombre: updatedPatient.nombre || 'Paciente', fechaIngreso: new Date().toISOString(), prioridad: 'Verde' as const, estado: 'Registrado' as const, aseguradora: 'Particular', edad: 0 }),
+        ...(existing || {}),
         ...updatedPatient,
         ...(bitacora ? { bitacora } : {}),
         rev,

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { useEffect, useState, useMemo } from 'react';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { setRoleModuleOverlay, type RoleModuleMap } from '../constants/permissions';
 import type { AppSection } from '../constants/navigation';
@@ -9,6 +9,9 @@ import { getContrastTextColor } from '../utils/contrast';
 import { tenantService } from '../services/tenantService';
 import { idbGetSetting, idbSetSetting } from '../services/persistentSettingsService';
 import { normalizeSwiftTenantId, persistBootBrandingSnapshot } from '../utils/bootBrandingSync';
+import { createTenantStorage, normalizeInstitutionId } from '../services/tenantStorage';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { injectDesignTokensToDOM } from '../contexts/DesignTokenProvider';
 
 export type ThemePreset =
   | 'classic'
@@ -557,6 +560,7 @@ function applyFontStylesheet(family: FontFamily): void {
 }
 
 export function applyAppConfigToDom(config: AppConfig): void {
+  if (typeof document === 'undefined') return;
   const root = document.documentElement;
   root.setAttribute('data-theme-preset', config.themePreset);
 
@@ -608,55 +612,24 @@ export function applyAppConfigToDom(config: AppConfig): void {
   const effectiveSurfaceDark =
     config.shellSurfaceDark || activeTenant.theme.surfaceDark || presetPalette.surfaceDark;
 
-  const paint = (name: string, value: string) => {
-    if (value) root.style.setProperty(name, value);
-    else root.style.removeProperty(name);
-  };
-  paint('--mdc-blue', effectivePrimary);
-  paint('--md-sys-color-primary', effectivePrimary);
-  paint('--swift-primary', effectivePrimary);
-  paint('--mdc-navy', effectiveNavy);
-  paint('--swift-navy', effectiveNavy);
-  paint('--mdc-teal', effectiveAccent);
-  paint('--swift-accent', effectiveAccent);
-  paint('--app-bg-light', effectiveBgLight);
-  paint('--app-bg-dark', effectiveBgDark);
-  paint('--app-surface-light', effectiveSurfaceLight);
-  paint('--app-surface-dark', effectiveSurfaceDark);
-
-  if (effectivePrimary) {
-    root.style.setProperty('--mdc-primary-fg', getContrastTextColor(effectivePrimary));
-  } else {
-    root.style.removeProperty('--mdc-primary-fg');
-  }
-  if (effectiveAccent) {
-    root.style.setProperty('--mdc-accent-fg', getContrastTextColor(effectiveAccent));
-  } else {
-    root.style.removeProperty('--mdc-accent-fg');
-  }
-  if (config.hospitalContrast === 'high' && !config.shellPrimary) {
-    root.style.setProperty('--mdc-blue', '#0B2F64');
-    root.style.setProperty('--md-sys-color-primary', '#0B2F64');
-  }
-  root.setAttribute('data-hospital-contrast', config.hospitalContrast);
-  if (typeof document !== 'undefined' && config.hospitalDisplayName) {
-    document.title = `${config.hospitalDisplayName} — MediSwift HIS`;
-  }
-
-  persistBootBrandingSnapshot(activeTenant.id, {
-    ...(config.hospitalLogoUrl ? { logoUrl: config.hospitalLogoUrl } : {}),
-    ...(config.hospitalDisplayName ? { displayName: config.hospitalDisplayName } : {}),
-    ...(config.hospitalTagline ? { tagline: config.hospitalTagline } : {}),
-    ...(config.hospitalAddress ? { address: config.hospitalAddress } : {}),
-    ...(config.hospitalPhone ? { phone: config.hospitalPhone } : {}),
-    ...(config.hospitalClues ? { clues: config.hospitalClues } : {}),
-    primary: effectivePrimary,
-    navy: effectiveNavy,
-    accent: effectiveAccent,
-    bgLight: effectiveBgLight,
-    bgDark: effectiveBgDark,
-    hydrated: true,
-  });
+  // Delegar unificadamente al inyector de tokens soberano (eliminando doble escritura)
+  injectDesignTokensToDOM(
+    {
+      displayName: config.hospitalDisplayName,
+      tagline: config.hospitalTagline,
+      logoUrl: config.hospitalLogoUrl,
+      primary: effectivePrimary,
+      navy: effectiveNavy,
+      accent: effectiveAccent,
+      bgLight: effectiveBgLight,
+      bgDark: effectiveBgDark,
+      surfaceLight: effectiveSurfaceLight,
+      surfaceDark: effectiveSurfaceDark,
+      fontFamily: config.fontFamily,
+      contrast: config.hospitalContrast,
+    },
+    activeTenant.id,
+  );
 }
 
 export const UI_PREFERENCES_KEY = 'mediswift_user_ui_preferences';
@@ -675,14 +648,24 @@ export function loadCachedConfig(tenantId?: string): AppConfig {
   const id = normalizeSwiftTenantId(tenantId || tenantService.getActiveTenant().id);
   if (typeof window === 'undefined') return getDefaultConfigForTenant(id);
   try {
+    const storage = createTenantStorage(id);
+    const cached = storage.getJSON<AppConfig>('app_config');
+    if (cached) {
+      return normalizeAppConfig(cached, id);
+    }
+    // Fallback transicional para no perder preferencias previas
     const scoped = localStorage.getItem(getTenantPreferencesKey(id));
     if (scoped) {
-      return normalizeAppConfig(JSON.parse(scoped), id);
+      const parsed = normalizeAppConfig(JSON.parse(scoped), id);
+      storage.setJSON('app_config', parsed);
+      return parsed;
     }
     if (id === 'medicaciudad') {
       const legacy = localStorage.getItem(UI_PREFERENCES_KEY);
       if (legacy) {
-        return normalizeAppConfig(JSON.parse(legacy), id);
+        const parsed = normalizeAppConfig(JSON.parse(legacy), id);
+        storage.setJSON('app_config', parsed);
+        return parsed;
       }
     }
   } catch {}
@@ -696,8 +679,86 @@ if (typeof window !== 'undefined') {
   } catch {}
 }
 
+/**
+ * Guarda y persiste configuraciones visuales en /institutions/{id}/config/design
+ * y operativas en /institutions/{id}/config/operations usando createTenantStorage.
+ */
+export async function saveAppConfig(
+  partialConfig: Partial<AppConfig>,
+  rawTenantId?: string,
+): Promise<void> {
+  const tenantId = normalizeSwiftTenantId(rawTenantId || tenantService.getActiveTenant().id);
+  const storage = createTenantStorage(tenantId);
+  const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', tenantId);
+  const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', tenantId);
+  const now = new Date().toISOString();
+
+  const designPatch: Record<string, unknown> = {
+    institutionId: tenantId,
+    updatedAt: now,
+  };
+  if (partialConfig.hospitalDisplayName !== undefined) designPatch.displayName = partialConfig.hospitalDisplayName;
+  if (partialConfig.hospitalTagline !== undefined) designPatch.tagline = partialConfig.hospitalTagline;
+  if (partialConfig.hospitalLogoUrl !== undefined) designPatch.logoUrl = partialConfig.hospitalLogoUrl;
+  if (partialConfig.shellPrimary !== undefined) designPatch.primary = partialConfig.shellPrimary;
+  if (partialConfig.shellNavy !== undefined) designPatch.navy = partialConfig.shellNavy;
+  if (partialConfig.shellAccent !== undefined) designPatch.accent = partialConfig.shellAccent;
+  if (partialConfig.shellBgLight !== undefined) designPatch.bgLight = partialConfig.shellBgLight;
+  if (partialConfig.shellBgDark !== undefined) designPatch.bgDark = partialConfig.shellBgDark;
+  if (partialConfig.shellSurfaceLight !== undefined) designPatch.surfaceLight = partialConfig.shellSurfaceLight;
+  if (partialConfig.shellSurfaceDark !== undefined) designPatch.surfaceDark = partialConfig.shellSurfaceDark;
+  if (partialConfig.hospitalContrast !== undefined) designPatch.contrast = partialConfig.hospitalContrast;
+  if (partialConfig.fontFamily !== undefined) designPatch.fontFamily = partialConfig.fontFamily;
+
+  const opsPatch: Record<string, unknown> = {
+    institutionId: tenantId,
+    updatedAt: now,
+  };
+  if (partialConfig.hospitalAddress !== undefined) opsPatch.address = partialConfig.hospitalAddress;
+  if (partialConfig.hospitalPhone !== undefined) opsPatch.phone = partialConfig.hospitalPhone;
+  if (partialConfig.hospitalLocation !== undefined) opsPatch.location = partialConfig.hospitalLocation;
+  if (partialConfig.hospitalClues !== undefined) opsPatch.clues = partialConfig.hospitalClues;
+  if (partialConfig.hospitalOid !== undefined) opsPatch.oid = partialConfig.hospitalOid;
+  if (partialConfig.hospitalLicenciaSanitaria !== undefined) opsPatch.licenciaSanitaria = partialConfig.hospitalLicenciaSanitaria;
+  if (partialConfig.hospitalResponsableSanitario !== undefined) opsPatch.responsableSanitario = partialConfig.hospitalResponsableSanitario;
+  if (partialConfig.hospitalCedulaResponsable !== undefined) opsPatch.cedulaResponsable = partialConfig.hospitalCedulaResponsable;
+  if (partialConfig.hospitalRfc !== undefined) opsPatch.rfc = partialConfig.hospitalRfc;
+  if (partialConfig.hospitalRazonSocial !== undefined) opsPatch.razonSocial = partialConfig.hospitalRazonSocial;
+  if (partialConfig.hospitalEmail !== undefined) opsPatch.emailContacto = partialConfig.hospitalEmail;
+  if (partialConfig.hospitalEmergencyPhone !== undefined) opsPatch.emergencyPhone = partialConfig.hospitalEmergencyPhone;
+  if (partialConfig.recipeFolioPrefix !== undefined) opsPatch.recipeFolioPrefix = partialConfig.recipeFolioPrefix;
+  if (partialConfig.hospitalRentNotice !== undefined) opsPatch.rentNotice = partialConfig.hospitalRentNotice;
+  if (partialConfig.defaultLanding !== undefined) opsPatch.defaultLanding = partialConfig.defaultLanding;
+  if (partialConfig.showPatientCounter !== undefined) opsPatch.showPatientCounter = partialConfig.showPatientCounter;
+  if (partialConfig.compactHeader !== undefined) opsPatch.compactHeader = partialConfig.compactHeader;
+  if (partialConfig.soundNotifications !== undefined) opsPatch.soundNotifications = partialConfig.soundNotifications;
+  if (partialConfig.autoLockReminders !== undefined) opsPatch.autoLockReminders = partialConfig.autoLockReminders;
+  if (partialConfig.roleModules !== undefined) opsPatch.roleModules = partialConfig.roleModules;
+
+  try {
+    await Promise.all([
+      setDoc(doc(db, designDocPath), designPatch, { merge: true }),
+      setDoc(doc(db, opsDocPath), opsPatch, { merge: true }),
+    ]);
+  } catch (err) {
+    console.warn(`[saveAppConfig] Cloud write to ${tenantId} pending:`, err);
+  }
+
+  const current = loadCachedConfig(tenantId);
+  const merged = normalizeAppConfig({ ...current, ...partialConfig }, tenantId);
+  storage.setJSON('app_config', merged);
+  applyAppConfigToDom(merged);
+
+  try {
+    window.dispatchEvent(new CustomEvent('mediswift_branding_updated', { detail: { id: tenantId, ...partialConfig } }));
+  } catch {}
+}
+
 export function useAppConfig() {
-  const [tenantId, setTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
+  const [tenantId, setTenantId] = useState<string>(() =>
+    normalizeSwiftTenantId(tenantService.getActiveTenant().id),
+  );
+  const storage = useMemo(() => createTenantStorage(tenantId), [tenantId]);
   const [config, setConfig] = useState<AppConfig>(() => loadCachedConfig(tenantId));
   setRoleModuleOverlay(config.roleModules);
   const [loading, setLoading] = useState(true);
@@ -707,8 +768,9 @@ export function useAppConfig() {
   useEffect(() => {
     const syncTenant = () => {
       const active = tenantService.getActiveTenant();
-      setTenantId(active.id);
-      const cached = loadCachedConfig(active.id);
+      const normId = normalizeSwiftTenantId(active.id);
+      setTenantId(normId);
+      const cached = loadCachedConfig(normId);
       setConfig(cached);
       applyAppConfigToDom(cached);
     };
@@ -720,55 +782,110 @@ export function useAppConfig() {
     };
   }, []);
 
+  // Suscripción canónica a /institutions/{tenantId}/config/design y /operations
   useEffect(() => {
     setLoading(true);
-    const prefKey = getTenantPreferencesKey(tenantId);
+    const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', tenantId);
+    const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', tenantId);
 
-    // Rehidratar inmediatamente desde IndexedDB si localStorage fue purgado
-    void idbGetSetting<Partial<AppConfig>>(prefKey).then((idbVal) => {
-      if (idbVal && !localStorage.getItem(prefKey)) {
-        const rehydrated = normalizeAppConfig(idbVal, tenantId);
-        try {
-          localStorage.setItem(prefKey, JSON.stringify(rehydrated));
-        } catch {}
-        setConfig(rehydrated);
-        applyAppConfigToDom(rehydrated);
-      }
-    });
+    let isSubscribed = true;
+    let designData: Record<string, unknown> | null = null;
+    let opsData: Record<string, unknown> | null = null;
 
-    const docId = getTenantFirestoreDocId(tenantId);
-    const docRef = doc(db, 'settings', docId);
-    const unsubscribe = onSnapshot(
-      docRef,
+    const mergeAndApply = () => {
+      if (!isSubscribed) return;
+      const base = loadCachedConfig(tenantId);
+      const combined = normalizeAppConfig(
+        {
+          ...base,
+          ...(designData
+            ? {
+                hospitalDisplayName: (designData.displayName as string) || (designData.name as string) || base.hospitalDisplayName,
+                hospitalTagline: (designData.tagline as string) ?? base.hospitalTagline,
+                hospitalLogoUrl: (designData.logoUrl as string) ?? base.hospitalLogoUrl,
+                shellPrimary: (designData.primary as string) ?? base.shellPrimary,
+                shellNavy: (designData.navy as string) ?? base.shellNavy,
+                shellAccent: (designData.accent as string) ?? base.shellAccent,
+                shellBgLight: (designData.bgLight as string) ?? base.shellBgLight,
+                shellBgDark: (designData.bgDark as string) ?? base.shellBgDark,
+                shellSurfaceLight: (designData.surfaceLight as string) ?? base.shellSurfaceLight,
+                shellSurfaceDark: (designData.surfaceDark as string) ?? base.shellSurfaceDark,
+                hospitalContrast: (designData.contrast as any) ?? base.hospitalContrast,
+                fontFamily: (designData.fontFamily as any) ?? base.fontFamily,
+              }
+            : {}),
+          ...(opsData
+            ? {
+                hospitalAddress: (opsData.address as string) ?? base.hospitalAddress,
+                hospitalPhone: (opsData.phone as string) ?? base.hospitalPhone,
+                hospitalLocation: (opsData.location as string) ?? base.hospitalLocation,
+                hospitalClues: (opsData.clues as string) ?? base.hospitalClues,
+                hospitalOid: (opsData.oid as string) ?? base.hospitalOid,
+                hospitalLicenciaSanitaria: (opsData.licenciaSanitaria as string) ?? base.hospitalLicenciaSanitaria,
+                hospitalResponsableSanitario: (opsData.responsableSanitario as string) ?? base.hospitalResponsableSanitario,
+                hospitalCedulaResponsable: (opsData.cedulaResponsable as string) ?? base.hospitalCedulaResponsable,
+                hospitalRfc: (opsData.rfc as string) ?? base.hospitalRfc,
+                hospitalRazonSocial: (opsData.razonSocial as string) ?? base.hospitalRazonSocial,
+                hospitalEmail: ((opsData.emailContacto as string) || (opsData.email as string)) ?? base.hospitalEmail,
+                hospitalEmergencyPhone: (opsData.emergencyPhone as string) ?? base.hospitalEmergencyPhone,
+                recipeFolioPrefix: ((opsData.recipeFolioPrefix as string) || (opsData.folioPrefix as string)) ?? base.recipeFolioPrefix,
+                hospitalRentNotice: (opsData.rentNotice as string) ?? base.hospitalRentNotice,
+                defaultLanding: (opsData.defaultLanding as any) ?? base.defaultLanding,
+                showPatientCounter: (opsData.showPatientCounter as boolean) ?? base.showPatientCounter,
+                compactHeader: (opsData.compactHeader as boolean) ?? base.compactHeader,
+                soundNotifications: (opsData.soundNotifications as boolean) ?? base.soundNotifications,
+                autoLockReminders: (opsData.autoLockReminders as boolean) ?? base.autoLockReminders,
+                roleModules: (opsData.roleModules as any) ?? base.roleModules,
+              }
+            : {}),
+        },
+        tenantId,
+      );
+      setConfig(combined);
+      storage.setJSON('app_config', combined);
+      applyAppConfigToDom(combined);
+      setLoading(false);
+      setError(null);
+    };
+
+    const unsubDesign = onSnapshot(
+      doc(db, designDocPath),
       (snap) => {
         if (snap.exists()) {
-          const remote = normalizeAppConfig(snap.data() as Partial<AppConfig>, tenantId);
-          setConfig(remote);
-          applyAppConfigToDom(remote);
-          void idbSetSetting(prefKey, remote);
-        } else {
-          const cached = loadCachedConfig(tenantId);
-          setConfig(cached);
-          applyAppConfigToDom(cached);
+          designData = snap.data();
+          storage.setJSON('config_design', designData);
         }
-        setError(null);
-        setLoading(false);
+        mergeAndApply();
       },
       (err) => {
-        const cached = loadCachedConfig(tenantId);
-        setConfig(cached);
-        applyAppConfigToDom(cached);
-        if ((err as any)?.code !== 'permission-denied') {
-          console.warn('Error fetching global config, using local preferences:', err);
-          setError(err.message);
-        }
-        setLoading(false);
+        console.warn(`[useAppConfig] Error reading ${designDocPath}:`, err);
+        mergeAndApply();
       },
     );
-    return () => unsubscribe();
-  }, [tenantId]);
 
-  // Sincronización reactiva instantánea cuando el Admin/CEO guarda cambios en el panel sin recarga manual
+    const unsubOps = onSnapshot(
+      doc(db, opsDocPath),
+      (snap) => {
+        if (snap.exists()) {
+          opsData = snap.data();
+          storage.setJSON('config_operations', opsData);
+        }
+        mergeAndApply();
+      },
+      (err) => {
+        console.warn(`[useAppConfig] Error reading ${opsDocPath}:`, err);
+        mergeAndApply();
+      },
+    );
+
+    return () => {
+      isSubscribed = false;
+      unsubDesign();
+      unsubOps();
+    };
+  }, [tenantId, storage]);
+
+  // Sincronización reactiva instantánea por eventos locales
   useEffect(() => {
     const handleBrandingUpdate = (e: Event) => {
       const detail = (e as CustomEvent<any>).detail;
@@ -817,18 +934,6 @@ export function useAppConfig() {
       window.removeEventListener('mediswift_branding_updated', handleBrandingUpdate);
     };
   }, []);
-
-  useEffect(() => {
-    applyAppConfigToDom(config);
-    const prefKey = getTenantPreferencesKey(tenantId);
-    try {
-      localStorage.setItem(prefKey, JSON.stringify(config));
-      if (tenantId === 'medicaciudad') {
-        localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(config));
-      }
-    } catch {}
-    void idbSetSetting(prefKey, config);
-  }, [config, tenantId]);
 
   return { config, loading, error };
 }

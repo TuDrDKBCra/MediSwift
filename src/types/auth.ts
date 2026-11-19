@@ -49,7 +49,11 @@ export interface UserProfile {
   username?: string;
   nombre: string;
   role: UserRole;
-  /** Clínica / sede vinculada a la sesión de este usuario (aislamiento estricto multi-sede). */
+  /** Identificador canónico de la institución a la que pertenece este empleado (`/institutions/{institutionId}/employees/{uid}`). */
+  institutionId: string;
+  /** True únicamente cuando la sesión posee Custom Claim `{ superadmin: true, active: true }` o registro activo en `/platform_admins/{uid}`. */
+  isSuperAdmin?: boolean;
+  /** @deprecated Alias transicional de `institutionId`. */
   tenantId?: string;
   especialidad?: string;
   cedulaProfesional?: string;
@@ -71,6 +75,11 @@ export interface UserProfileInput {
   username?: string;
   nombre: string;
   role: UserRole;
+  /** Identificador canónico de la institución destino (`/institutions/{institutionId}/employees/{uid}`). */
+  institutionId: string;
+  /** Reservado exclusivamente para gobierno de plataforma; nunca otorgable por administradores locales. */
+  isSuperAdmin?: boolean;
+  /** @deprecated Alias transicional de `institutionId`. */
   tenantId?: string;
   especialidad?: string;
   cedulaProfesional?: string;

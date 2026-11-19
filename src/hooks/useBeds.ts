@@ -3,7 +3,7 @@ import { collection, doc, setDoc, deleteDoc, onSnapshot, getDocs, writeBatch } f
 import { db } from '../lib/firebase';
 import type { HospitalBed, BedMaintenanceStatus, ClinicalAreaId } from '../types/beds';
 import { HOSPITAL_CLINICAL_AREAS } from '../types/beds';
-import { DEFAULT_BED_SEED } from '../constants/bedSeed';
+import { createTenantStorage, normalizeInstitutionId } from '../services/tenantStorage';
 import type { Patient } from '../types';
 import { stripUndefined, firestoreErrorMessage } from '../utils/firestore';
 import { makeClinicalEvent, appendClinicalEvent } from '../utils/clinicalEvents';
@@ -12,10 +12,6 @@ import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 
 export const BEDS_LOCAL_STORAGE_KEY = 'mediswift_hospital_beds_v2';
 export const BED_SYNC_CHANNEL_NAME = 'mediswift_bed_sync';
-
-function getBedsStorageKey(tenantId: string) {
-  return tenantId === 'medicaciudad' ? BEDS_LOCAL_STORAGE_KEY : `${BEDS_LOCAL_STORAGE_KEY}:${tenantId}`;
-}
 
 export interface CensusStats {
   totalBeds: number;
@@ -33,20 +29,18 @@ export function useBeds() {
   useEffect(() => {
     return tenantService.subscribe((t) => setActiveTenantId(t.id));
   }, []);
-  // Initialize state from LocalStorage cache for instant zero-latency rendering
+  // Initialize state from tenant storage cache for instant zero-latency rendering
   const [beds, setBeds] = useState<HospitalBed[]>(() => {
     try {
-      const cached = localStorage.getItem(BEDS_LOCAL_STORAGE_KEY);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
+      const storage = createTenantStorage(normalizeInstitutionId(tenantService.getActiveTenant().id));
+      const cached = storage.getJSON<HospitalBed[]>('beds');
+      if (Array.isArray(cached) && cached.length > 0) {
+        return cached;
       }
     } catch (e) {
-      console.warn('Error reading beds from localStorage:', e);
+      console.warn('Error reading beds from tenant storage:', e);
     }
-    return DEFAULT_BED_SEED;
+    return [];
   });
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -61,11 +55,16 @@ export function useBeds() {
         const channel = new BroadcastChannel(BED_SYNC_CHANNEL_NAME);
         broadcastChannelRef.current = channel;
 
-        channel.onmessage = (event: MessageEvent<{ type: string; beds?: HospitalBed[] }>) => {
+        channel.onmessage = (event: MessageEvent<{ type: string; institutionId?: string; beds?: HospitalBed[] }>) => {
           if (event.data?.type === 'BEDS_UPDATED' && Array.isArray(event.data.beds)) {
+            const currentInst = normalizeInstitutionId(tenantService.getActiveTenant().id);
+            if (event.data.institutionId && normalizeInstitutionId(event.data.institutionId) !== currentInst) {
+              return;
+            }
             setBeds(event.data.beds);
             try {
-              localStorage.setItem(BEDS_LOCAL_STORAGE_KEY, JSON.stringify(event.data.beds));
+              const storage = createTenantStorage(currentInst);
+              storage.setJSON('beds', event.data.beds);
             } catch {
               // Ignore storage quotas
             }
@@ -87,10 +86,12 @@ export function useBeds() {
 
   const broadcastBeds = useCallback((updatedBeds: HospitalBed[]) => {
     try {
-      const tenant = tenantService.getActiveTenant();
-    localStorage.setItem(getBedsStorageKey(tenant.id), JSON.stringify(updatedBeds));
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const storage = createTenantStorage(instId);
+      storage.setJSON('beds', updatedBeds);
       broadcastChannelRef.current?.postMessage({
         type: 'BEDS_UPDATED',
+        institutionId: instId,
         beds: updatedBeds,
         timestamp: Date.now(),
       });
@@ -99,46 +100,26 @@ export function useBeds() {
     }
   }, []);
 
-  // Sync with Firestore collection /beds
+  // Sync with Firestore collection /institutions/{institutionId}/beds
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
 
-    const bedsCollection = collection(db, 'beds');
+    const instId = normalizeInstitutionId(activeTenantId);
+    const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', instId);
+    const bedsCollection = collection(db, bedsCol);
 
     const unsubscribe = onSnapshot(
       bedsCollection,
-      async (snapshot) => {
+      (snapshot) => {
         if (!isMounted) return;
 
         if (snapshot.empty) {
-          // If Firestore /beds is empty on initial boot, auto-seed default beds
-          try {
-            const tenant = tenantService.getActiveTenant();
-        const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', tenant);
-        const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
-        const batch = writeBatch(db);
-            DEFAULT_BED_SEED.forEach((seedBed) => {
-              const bedDocRef = doc(db, bedsCol, seedBed.id);
-              batch.set(bedDocRef, stripUndefined({
-                ...seedBed,
-                updatedAt: new Date().toISOString(),
-              }));
-            });
-            await batch.commit();
-            if (isMounted) {
-              setBeds(DEFAULT_BED_SEED);
-              broadcastBeds(DEFAULT_BED_SEED);
-              setSyncError(null);
-              setLoading(false);
-            }
-          } catch (seedErr) {
-            console.warn('Failed to auto-seed /beds in Firestore, using local seed:', seedErr);
-            if (isMounted) {
-              setBeds(DEFAULT_BED_SEED);
-              broadcastBeds(DEFAULT_BED_SEED);
-              setLoading(false);
-            }
+          if (isMounted) {
+            setBeds([]);
+            broadcastBeds([]);
+            setSyncError(null);
+            setLoading(false);
           }
           return;
         }
@@ -162,7 +143,7 @@ export function useBeds() {
         }
       },
       (error) => {
-        console.error('Firestore /beds listener error:', error);
+        console.error(`Firestore ${bedsCol} listener error:`, error);
         if (isMounted) {
           setSyncError(firestoreErrorMessage(error, 'No se pudo sincronizar el mapa de camas'));
           setLoading(false);
@@ -620,22 +601,19 @@ export function useBeds() {
 
   const resetToDefaultBeds = useCallback(async (): Promise<void> => {
     try {
-      const tenant = tenantService.getActiveTenant();
-      const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', tenant);
+      const instId = normalizeInstitutionId(activeTenantId);
+      const bedsCol = tenantDatabaseBridge.getCollectionNamespace('beds', instId);
       const snapshot = await getDocs(collection(db, bedsCol));
       const batch = writeBatch(db);
       snapshot.forEach((d) => batch.delete(d.ref));
-      DEFAULT_BED_SEED.forEach((b) => {
-        batch.set(doc(db, bedsCol, b.id), stripUndefined({ ...b, updatedAt: new Date().toISOString() }));
-      });
       await batch.commit();
-      setBeds(DEFAULT_BED_SEED);
-      broadcastBeds(DEFAULT_BED_SEED);
+      setBeds([]);
+      broadcastBeds([]);
     } catch (err) {
-      console.error('Error resetting beds to default seed:', err);
+      console.error('Error clearing beds in Firestore:', err);
       throw err;
     }
-  }, [broadcastBeds]);
+  }, [activeTenantId, broadcastBeds]);
 
   // Census statistics
   const censusStats: CensusStats = useMemo(() => {

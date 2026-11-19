@@ -16,7 +16,9 @@ desktop.ini
 
 # Secretos y caché de Firebase
 serviceAccountKey.json
-.env
+*serviceAccount*.json
+*firebase-adminsdk*.json
+.env*
 .firebase/
 tools/dicom-bridge/.venv/
 tools/dicom-bridge/service-account.json

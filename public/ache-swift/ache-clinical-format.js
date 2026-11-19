@@ -2,6 +2,7 @@
  * Ache-Swift & MediSwift · Estándar Unificado de Formatos Clínicos Oficiales
  * Fuente única para encabezados centrados de 3 columnas, tabla 3+6 de paciente,
  * cuadrícula 4x2 de signos vitales, higiene de campos, firmas centradas y pie Tel.-primero.
+ * Emite atributos canónicos `data-fk` y `data-block` para edición post-llenado (NOM-004 / NOM-024).
  */
 (function (global) {
   'use strict';
@@ -369,7 +370,7 @@
       ? '<img src="' + esc(logoUrl) + '" alt="' + esc(footer.hospitalName) + '" />'
       : '';
     return (
-      '<div class="as-header">' +
+      '<div class="as-header" data-block="header_institucional">' +
       '<div class="as-header-logo">' + logoHtml + '</div>' +
       '<div class="as-header-center">' +
       '<h2>' + esc(title) + '</h2>' +
@@ -410,22 +411,27 @@
     );
 
     var sectionTitle = trimOrEmpty(m.sectionTitle) || 'IDENTIFICACIÓN DEL PACIENTE';
+    var sectionId = 'identificacion_paciente';
+
     var editAttr = function (key) {
-      return m.editableFields ? (' class="val editable-clinical-data" data-field-key="' + esc(key) + '"') : ' class="val"';
+      return ' class="val editable-clinical-data" data-field-key="' + esc(key) + '" data-fk="' + esc(key) + '"';
+    };
+    var valAttr = function (key, isNowrap) {
+      return ' class="val' + (isNowrap ? ' nowrap' : '') + '" data-fk="' + esc(key) + '"';
     };
 
     return (
-      '<div class="as-sec">' + esc(sectionTitle) + '</div>' +
-      '<div class="as-grid as-g6">' +
-      '<div class="as-field as-span-2"><label>APELLIDO PATERNO</label><div class="val">' + esc(nameParts.apellidoPaterno) + '</div></div>' +
-      '<div class="as-field as-span-2"><label>APELLIDO MATERNO</label><div class="val">' + esc(nameParts.apellidoMaterno) + '</div></div>' +
-      '<div class="as-field as-span-2 row-end"><label>NOMBRE(S)</label><div class="val">' + esc(nameParts.nombres) + '</div></div>' +
-      '<div class="as-field row-last"><label>FOLIO</label><div class="val">' + esc(folio) + '</div></div>' +
-      '<div class="as-field row-last"><label>FECHA</label><div class="val nowrap">' + esc(fecha) + '</div></div>' +
-      '<div class="as-field row-last"><label>HORA</label><div class="val nowrap">' + esc(hora) + '</div></div>' +
-      '<div class="as-field row-last"><label>EDAD</label><div class="val">' + esc(edad) + '</div></div>' +
-      '<div class="as-field row-last"><label>SEXO</label><div class="val">' + esc(sexo) + '</div></div>' +
-      '<div class="as-field row-last row-end"><label>CAMA / UBICACIÓN</label><div' + editAttr('cama') + '>' + esc(cama) + '</div></div>' +
+      '<div class="as-sec" data-block="' + esc(sectionId) + '">' + esc(sectionTitle) + '</div>' +
+      '<div class="as-grid as-g6" data-block="' + esc(sectionId) + '">' +
+      '<div class="as-field as-span-2"><label>APELLIDO PATERNO</label><div' + valAttr('apellido_paterno') + '>' + esc(nameParts.apellidoPaterno) + '</div></div>' +
+      '<div class="as-field as-span-2"><label>APELLIDO MATERNO</label><div' + valAttr('apellido_materno') + '>' + esc(nameParts.apellidoMaterno) + '</div></div>' +
+      '<div class="as-field as-span-2 row-end"><label>NOMBRE(S)</label><div' + valAttr('nombres') + '>' + esc(nameParts.nombres) + '</div></div>' +
+      '<div class="as-field row-last"><label>FOLIO</label><div' + valAttr('folio') + '>' + esc(folio) + '</div></div>' +
+      '<div class="as-field row-last"><label>FECHA</label><div' + valAttr('fecha', true) + '>' + esc(fecha) + '</div></div>' +
+      '<div class="as-field row-last"><label>HORA</label><div' + valAttr('hora', true) + '>' + esc(hora) + '</div></div>' +
+      '<div class="as-field row-last"><label>EDAD</label><div' + valAttr('edad') + '>' + esc(edad) + '</div></div>' +
+      '<div class="as-field row-last"><label>SEXO</label><div' + valAttr('sexo') + '>' + esc(sexo) + '</div></div>' +
+      '<div class="as-field row-last row-end"><label>CAMA / UBICACIÓN</label><div' + (m.editableFields ? editAttr('cama') : valAttr('cama')) + '>' + esc(cama) + '</div></div>' +
       '</div>'
     );
   }
@@ -434,6 +440,7 @@
     var v = vitals && typeof vitals === 'object' ? vitals : {};
     var o = opts && typeof opts === 'object' ? opts : {};
     var title = trimOrEmpty(o.title) || 'SIGNOS VITALES Y SOMATOMETRÍA';
+    var sectionId = 'signos_vitales';
 
     var peso = formatVitalValue(v.peso, 'kg');
     var talla = formatVitalValue(v.talla, 'cm');
@@ -444,36 +451,43 @@
     var temp = formatVitalValue(v.temp, '°C');
     var spo2 = formatVitalValue(v.sato2 || v.satO2 || v.spo2, '%');
 
-    var cell = function (lbl, val, isEnd, isLast) {
-      return '<div class="as-field' + (isEnd ? ' row-end' : '') + (isLast ? ' row-last' : '') + '"><label>' + esc(lbl) + '</label><div class="val">' + esc(val) + '</div></div>';
+    var cell = function (lbl, val, isEnd, isLast, fieldKey) {
+      var fkAttr = fieldKey ? (' data-fk="' + esc(fieldKey) + '"') : '';
+      return '<div class="as-field' + (isEnd ? ' row-end' : '') + (isLast ? ' row-last' : '') + '"><label>' + esc(lbl) + '</label><div class="val"' + fkAttr + '>' + esc(val) + '</div></div>';
     };
 
     return (
-      '<div class="as-sec">' + esc(title) + '</div>' +
-      '<div class="as-grid as-g4">' +
-      cell('PESO', peso, false, false) +
-      cell('TALLA', talla, false, false) +
-      cell('IMC', imc, false, false) +
-      cell('T/A', ta, true, false) +
-      cell('FC', fc, false, true) +
-      cell('FR', fr, false, true) +
-      cell('TEMP', temp, false, true) +
-      cell('SPO2', spo2, true, true) +
+      '<div class="as-sec" data-block="' + esc(sectionId) + '">' + esc(title) + '</div>' +
+      '<div class="as-grid as-g4" data-block="' + esc(sectionId) + '">' +
+      cell('PESO', peso, false, false, 'peso') +
+      cell('TALLA', talla, false, false, 'talla') +
+      cell('IMC', imc, false, false, 'imc') +
+      cell('T/A', ta, true, false, 'pa') +
+      cell('FC', fc, false, true, 'fc') +
+      cell('FR', fr, false, true, 'fr') +
+      cell('TEMP', temp, false, true, 'temp') +
+      cell('SPO2', spo2, true, true, 'sato2') +
       '</div>'
     );
   }
 
   function buildSectionBoxHtml(title, contentHtml, opts) {
     var o = opts && typeof opts === 'object' ? opts : {};
+    var rawBlock = o.sectionId || o.blockId || o.id || o.editableKey || title || 'seccion';
+    var sectionId = trimOrEmpty(rawBlock).toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+    var rawFk = o.fieldKey || o.editableKey || o.fk || sectionId;
+    var fk = trimOrEmpty(rawFk);
+
     var cls = ['as-block-body'];
     if (o.justify) cls.push('prose-justify');
-    if (o.editableKey) cls.push('editable-clinical-data');
+    if (o.editableKey || fk) cls.push('editable-clinical-data');
     var attrs = 'class="' + cls.join(' ') + '"';
     if (o.id) attrs += ' id="' + esc(o.id) + '"';
-    if (o.editableKey) attrs += ' data-field-key="' + esc(o.editableKey) + '"';
+    if (fk) attrs += ' data-field-key="' + esc(fk) + '" data-fk="' + esc(fk) + '"';
+    attrs += ' data-block="' + esc(sectionId) + '"';
     if (o.style) attrs += ' style="' + esc(o.style) + '"';
     return (
-      '<div class="as-sec">' + esc(title) + '</div>' +
+      '<div class="as-sec" data-block="' + esc(sectionId) + '">' + esc(title) + '</div>' +
       '<div ' + attrs + '>' + (contentHtml || '—') + '</div>'
     );
   }
@@ -489,14 +503,15 @@
     });
     if (!cleanList.length) return '';
     return (
-      '<div class="as-firma-container">' +
-      cleanList.map(function (d) {
+      '<div class="as-firma-container" data-block="firmas_medicas">' +
+      cleanList.map(function (d, idx) {
+        var fkPrefix = 'firma_' + (idx + 1);
         return (
-          '<div class="as-firma-box">' +
-          '<div class="as-firma-name">' + esc(d.nombre) + '</div>' +
-          (d.cedula ? '<div class="as-firma-meta">Cédula Profesional: ' + esc(d.cedula) + '</div>' : '') +
-          (d.especialidad ? '<div class="as-firma-meta">' + esc(d.especialidad) + '</div>' : '') +
-          (d.rol ? '<div class="as-firma-role">' + esc(d.rol) + '</div>' : '') +
+          '<div class="as-firma-box" data-block="firma_box_' + (idx + 1) + '">' +
+          '<div class="as-firma-name" data-fk="' + fkPrefix + '_nombre">' + esc(d.nombre) + '</div>' +
+          (d.cedula ? '<div class="as-firma-meta" data-fk="' + fkPrefix + '_cedula">Cédula Profesional: ' + esc(d.cedula) + '</div>' : '') +
+          (d.especialidad ? '<div class="as-firma-meta" data-fk="' + fkPrefix + '_especialidad">' + esc(d.especialidad) + '</div>' : '') +
+          (d.rol ? '<div class="as-firma-role" data-fk="' + fkPrefix + '_rol">' + esc(d.rol) + '</div>' : '') +
           '</div>'
         );
       }).join('') +
@@ -507,7 +522,7 @@
   function buildFooterHtml(brand) {
     var f = buildFooterData(brand);
     return (
-      '<div class="as-footer">' +
+      '<div class="as-footer" data-block="pie_pagina">' +
       '<div class="as-footer-name">' + esc(f.hospitalName.toUpperCase()) + '</div>' +
       (f.tagline ? '<div class="as-footer-tagline">' + esc(f.tagline) + '</div>' : '') +
       (f.contactLine ? '<div class="as-footer-contact">' + esc(f.contactLine) + '</div>' : '') +

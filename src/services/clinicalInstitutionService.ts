@@ -8,6 +8,8 @@ import { tenantService } from './tenantService';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import { normalizeSwiftTenantId, persistBootBrandingSnapshot } from '../utils/bootBrandingSync';
 import type { TenantProfile } from '../types/tenant';
+import { tenantDatabaseBridge } from './tenantDatabaseBridge';
+import { createTenantStorage, normalizeInstitutionId } from './tenantStorage';
 
 // Motor de Persistencia Multinivel para MediSwift (IndexedDB + Cloud Firestore)
 // Garantiza permanencia absoluta frente a borrados de caché, Hard Refresh (Ctrl+F5) o cambio de equipos
@@ -159,12 +161,12 @@ export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
   },
   {
     id: 'medicaciudad',
-    name: 'Hospital Médica de la Ciudad',
-    logoUrl: '/logo-medicaciudad.png',
+    name: 'MediSwift',
+    logoUrl: '/logo-mediswift.png',
     templateId: 'hc',
     address: 'Blvd. Lázaro Cárdenas 2501, Col. Nuevo Mexicali, C.P. 21399, Mexicali, B.C.',
     phone: '(686) 561-8292',
-    tagline: 'Calidad al alcance de todos',
+    tagline: 'Urgencias 24 horas',
   },
 ];
 
@@ -378,14 +380,15 @@ class ClinicalInstitutionService {
             .filter((inst: ClinicalInstitution) => inst && inst.id && !deletedIds.has(inst.id))
             .map((inst: ClinicalInstitution) => ({
               ...inst,
-              name: inst.name || 'Institución Médica',
+              name:
+                inst.name === 'Hospital Médica de la Ciudad' || inst.name === 'Médica de la Ciudad'
+                  ? 'MediSwift'
+                  : inst.name || 'Institución Médica',
               logoUrl:
-                inst.logoUrl ||
-                (inst.id === 'medicaciudad'
-                  ? '/logo-medicaciudad.png'
-                  : inst.id === 'mediswift-general'
-                    ? '/logo-mediswift.png'
-                    : ''),
+                (inst.logoUrl && !inst.logoUrl.includes('logo-medicaciudad') ? inst.logoUrl : '') ||
+                (inst.id === 'medicaciudad' || inst.id === 'mediswift-general'
+                  ? '/logo-mediswift.png'
+                  : ''),
             }));
           const currentList = this.getInstitutions();
           const merged = currentList.map((local) => {
@@ -541,6 +544,24 @@ class ClinicalInstitutionService {
       [`formatSettingsByTenant.${instKeyId}`]: updated,
       [`formatSettingsByTenant.${activeTenantId}`]: updated,
     });
+
+    const targetInstId = normalizeInstitutionId(instKeyId);
+    const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', targetInstId);
+    void setDoc(
+      doc(db, designDocPath),
+      {
+        institutionId: targetInstId,
+        sheetFontFamily: this.getFontFamilyCSS(updated.fontFamily),
+        sheetSecTitleSize: updated.secTitleSize,
+        sheetLblSize: updated.lblSize,
+        sheetValSize: updated.valSize,
+        sheetBoxDensity: updated.boxDensity,
+        logoHeightPx: updated.logoHeight,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true },
+    ).catch(() => {});
+
     this.applyFormatToDOM(updated);
     try {
       this.channel?.postMessage({
@@ -605,16 +626,22 @@ class ClinicalInstitutionService {
 
   public getInstitutions(): ClinicalInstitution[] {
     const deletedIds = this.getDeletedIds();
-    let stored: ClinicalInstitution[] = [];
-    try {
-      const raw = localStorage.getItem(INSTITUTIONS_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          stored = parsed.filter((i: ClinicalInstitution) => i && i.id && !deletedIds.has(i.id));
+    const activeTenantId = normalizeInstitutionId(tenantService.getActiveTenant()?.id || 'mediswift-flagship');
+    const storage = createTenantStorage(activeTenantId);
+    let stored: ClinicalInstitution[] = storage.getJSON<ClinicalInstitution[]>('institutions') || [];
+
+    if (stored.length === 0) {
+      try {
+        const raw = localStorage.getItem(INSTITUTIONS_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            stored = parsed.filter((i: ClinicalInstitution) => i && i.id && !deletedIds.has(i.id));
+            storage.setJSON('institutions', stored);
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    }
 
     // Garantizar que las instituciones predeterminadas permanentes existan siempre que no hayan sido eliminadas explícitamente
     let seededDefaults = false;
@@ -640,16 +667,18 @@ class ClinicalInstitutionService {
         if (deletedIds.has(targetId) || deletedIds.has(t.id)) return;
         const existing = stored.find((i) => i.id === targetId);
         if (!existing) {
+          const normalizedName =
+            t.name === 'Hospital Médica de la Ciudad' || t.name === 'Médica de la Ciudad'
+              ? 'MediSwift'
+              : t.name || 'Institución Médica';
           stored.push({
             id: targetId,
-            name: t.name || 'Institución Médica',
+            name: normalizedName,
             logoUrl:
               cleanImageSource(t.logoUrl || '') ||
-              (targetId === 'mediswift-general'
+              (targetId === 'mediswift-general' || targetId === 'medicaciudad'
                 ? '/logo-mediswift.png'
-                : targetId === 'medicaciudad'
-                  ? '/logo-medicaciudad.png'
-                  : ''),
+                : ''),
             templateId: 'hc',
             address: t.address || '',
             phone: t.phone || '',
@@ -713,7 +742,21 @@ class ClinicalInstitutionService {
     return list[0] || DEFAULT_CLINICAL_INSTITUTIONS[0];
   }
 
-  public setActiveInstitution(id: string): ClinicalInstitution {
+  public canSwitchInstitution(isSuperAdmin = false): boolean {
+    return isSuperAdmin === true;
+  }
+
+  public setActiveInstitution(id: string, isSuperAdmin = false): ClinicalInstitution {
+    const activeTenant = tenantService.getActiveTenant();
+    const currentActiveId = activeTenant?.id || 'mediswift-flagship';
+    const targetNormalized = normalizeInstitutionId(id);
+
+    // Ocultar y bloquear conmutación para usuarios sin privilegios de Super Administrador
+    if (!isSuperAdmin && targetNormalized !== normalizeInstitutionId(currentActiveId) && id !== 'mediswift-general') {
+      console.warn('[ClinicalInstitutionService] Conmutación bloqueada: Solo Super Administrador puede cambiar de institución.');
+      return this.getActiveInstitution();
+    }
+
     const list = this.getInstitutions();
     const normalizedId = id === 'mediswift' || id === 'mediswift-flagship' ? 'mediswift-general' : id;
     const found = list.find((i) => i.id === normalizedId) || list[0] || DEFAULT_CLINICAL_INSTITUTIONS[0];
@@ -780,7 +823,11 @@ class ClinicalInstitutionService {
     const prevInst = idx >= 0 ? list[idx] : undefined;
     const cleanLogo =
       cleanImageSource(input.logoUrl) ||
-      (prevInst?.logoUrl ? prevInst.logoUrl : id === 'mediswift-general' ? '/logo-mediswift.png' : id === 'medicaciudad' ? '/logo-medicaciudad.png' : '');
+      (prevInst?.logoUrl && !prevInst.logoUrl.includes('logo-medicaciudad')
+        ? prevInst.logoUrl
+        : id === 'mediswift-general' || id === 'medicaciudad'
+          ? '/logo-mediswift.png'
+          : '');
 
     const record: ClinicalInstitution = cleanFirestoreData({
       ...(prevInst || {}),
@@ -822,6 +869,44 @@ class ClinicalInstitutionService {
       institutions: nextList,
       [`activeIdByTenant.${tenantId}`]: record.id,
     });
+
+    const canonicalInstId = normalizeInstitutionId(record.id);
+    const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', canonicalInstId);
+    const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', canonicalInstId);
+    void Promise.all([
+      setDoc(
+        doc(db, designDocPath),
+        {
+          institutionId: canonicalInstId,
+          displayName: record.name,
+          shortName: record.name.slice(0, 30),
+          tagline: record.tagline,
+          logoUrl: record.logoUrl,
+          primary: record.primaryColor,
+          logoHeightPx: record.logoHeight,
+          fontFamily: record.fontFamily,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true },
+      ),
+      setDoc(
+        doc(db, opsDocPath),
+        {
+          institutionId: canonicalInstId,
+          address: record.address,
+          phone: record.phone,
+          clues: record.clues,
+          oid: record.oid,
+          licenciaSanitaria: record.licenciaSanitaria,
+          responsableSanitario: record.responsableSanitario,
+          cedulaResponsable: record.cedulaResponsable,
+          rfc: record.rfc,
+          emailContacto: record.emailContacto,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true },
+      ),
+    ]).catch(() => {});
 
     persistBootBrandingSnapshot(normalizeSwiftTenantId(record.id), {
       logoUrl: record.logoUrl,
@@ -896,12 +981,17 @@ class ClinicalInstitutionService {
         const existing = map.get(instId);
         const cleanLogo =
           cleanImageSource(t.logoUrl || '') ||
-          (instId === 'medicaciudad' ? '/logo-medicaciudad.png' : instId === 'mediswift-general' ? '/logo-mediswift.png' : '');
+          (instId === 'medicaciudad' || instId === 'mediswift-general' ? '/logo-mediswift.png' : '');
+
+        const normalizedName =
+          t.name === 'Hospital Médica de la Ciudad' || t.name === 'Médica de la Ciudad'
+            ? 'MediSwift'
+            : t.name || 'Institución Médica';
 
         if (!existing) {
           map.set(instId, {
             id: instId,
-            name: t.name || 'Institución Médica',
+            name: normalizedName,
             logoUrl: cleanLogo,
             templateId: 'hc',
             address: t.address || '',

@@ -1,8 +1,10 @@
 import { idbGetSetting, idbSetSetting } from '../services/persistentSettingsService';
+import { createTenantStorage, normalizeInstitutionId } from '../services/tenantStorage';
 
 export const BOOT_BRANDING_STORAGE_KEY = 'mediswift_boot_branding_v1';
 export const SESSION_TENANT_STORAGE_KEY = 'mediswift_session_tenant_id';
 export const ACTIVE_TENANT_STORAGE_KEY = 'mediswift_active_tenant_id';
+export const DOMAIN_MAP_STORAGE_PREFIX = 'ms:v2:domain_map:';
 
 export interface BootBrandingEntry {
   tenantId: string;
@@ -27,17 +29,52 @@ export interface BootBrandingEntry {
 export type BootBrandingMap = Record<string, BootBrandingEntry>;
 
 export function normalizeSwiftTenantId(raw?: string | null): string {
-  const clean = String(raw || '')
+  return normalizeInstitutionId(raw);
+}
+
+/** Normaliza un hostname para usarlo como llave de ruteo en `/domain_routes/{normalizedHostname}`. */
+export function normalizeHostname(rawHost?: string | null): string {
+  const clean = String(rawHost || '')
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '');
-  if (!clean || clean === 'mediswift' || clean === 'mediswift-general' || clean === 'mediswift-flagship') {
-    return 'mediswift-flagship';
+    .replace(/^https?:\/\//, '')
+    .split('/')[0]
+    .split('?')[0]
+    .split('#')[0]
+    .replace(/:\d+$/, '')
+    .replace(/\.+$/, '');
+  return clean.replace(/[^a-z0-9.-]/g, '');
+}
+
+/** Lee de forma síncrona la institución mapeada en caché local (`ms:v2:domain_map:${normalizedHostname}`). */
+export function getCachedInstitutionForHostname(rawHost?: string | null): string | null {
+  if (typeof window === 'undefined') return null;
+  const host = normalizeHostname(rawHost ?? window.location.hostname);
+  if (!host) return null;
+  try {
+    const cached = window.localStorage.getItem(`${DOMAIN_MAP_STORAGE_PREFIX}${host}`);
+    if (cached && cached.trim()) {
+      return normalizeSwiftTenantId(cached);
+    }
+  } catch {
+    // ignore storage errors
   }
-  if (clean === 'medicaciudad' || clean === 'medica-ciudad' || clean === 'medica-de-la-ciudad') {
-    return 'medicaciudad';
+  return null;
+}
+
+/** Almacena en caché local el mapeo `ms:v2:domain_map:${normalizedHostname}` -> `institutionId`. */
+export function cacheInstitutionForHostname(rawHost: string, institutionId: string): void {
+  if (typeof window === 'undefined') return;
+  const host = normalizeHostname(rawHost);
+  if (!host || !institutionId) return;
+  try {
+    window.localStorage.setItem(
+      `${DOMAIN_MAP_STORAGE_PREFIX}${host}`,
+      normalizeSwiftTenantId(institutionId),
+    );
+  } catch {
+    // ignore storage errors
   }
-  return clean;
 }
 
 export function isCustomHospitalLogoUrl(url?: string | null): boolean {
@@ -61,6 +98,16 @@ export function isCustomHospitalLogoUrl(url?: string | null): boolean {
 export function resolveInitialSessionTenantId(): string {
   if (typeof window === 'undefined') return 'mediswift-flagship';
   try {
+    // 1. Prioridad máxima: caché particionado por dominio/hostname (`ms:v2:domain_map:${normalizedHostname}`)
+    const fromDomainMap = getCachedInstitutionForHostname(window.location.hostname);
+    if (fromDomainMap) {
+      try {
+        sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, fromDomainMap);
+      } catch {}
+      return fromDomainMap;
+    }
+
+    // 2. Parámetros explícitos de URL (?tenant=, ?clinic=, ?hospital=)
     const params = new URLSearchParams(window.location.search);
     const fromUrl = params.get('tenant') || params.get('clinic') || params.get('hospital');
     if (fromUrl) {
@@ -70,10 +117,14 @@ export function resolveInitialSessionTenantId(): string {
       } catch {}
       return normalized;
     }
+
+    // 3. Sesión aislada por pestaña
     const fromSession = sessionStorage.getItem(SESSION_TENANT_STORAGE_KEY);
     if (fromSession) {
       return normalizeSwiftTenantId(fromSession);
     }
+
+    // 4. Persistencia local de estación
     const fromLocal = localStorage.getItem(ACTIVE_TENANT_STORAGE_KEY);
     if (fromLocal) {
       const normalized = normalizeSwiftTenantId(fromLocal);
@@ -103,13 +154,25 @@ function readBootBrandingMap(): BootBrandingMap {
 export function resolveBootBrandingSnapshot(rawTenantId?: string): BootBrandingEntry | null {
   if (typeof window === 'undefined') return null;
   const tenantId = normalizeSwiftTenantId(rawTenantId || resolveInitialSessionTenantId());
+
+  // 1. Snapshot particionado canónico `ms:v2:${tenantId}:boot_branding`
+  const scopedStorage = createTenantStorage(tenantId);
+  const scopedSnap = scopedStorage.getJSON<BootBrandingEntry>('boot_branding');
+  if (scopedSnap) {
+    return scopedSnap;
+  }
+
+  // 2. Mapa legado `mediswift_boot_branding_v1`
   const map = readBootBrandingMap();
   if (map[tenantId]) {
     return map[tenantId];
   }
 
-  // Fallback síncrono cruzando las capas locales ya guardadas por el hospital activo
+  // 3. Fallback síncrono desde capas particionadas / locales ya guardadas por la institución activa
   try {
+    const designCfg = scopedStorage.getJSON<Record<string, unknown>>('config/design');
+    const opsCfg = scopedStorage.getJSON<Record<string, unknown>>('config/operations');
+
     const uiPrefRaw =
       localStorage.getItem(`mediswift_user_ui_preferences:${tenantId}`) ||
       (tenantId === 'medicaciudad' ? localStorage.getItem('mediswift_user_ui_preferences') : null);
@@ -124,8 +187,9 @@ export function resolveBootBrandingSnapshot(rawTenantId?: string): BootBrandingE
       const arr = JSON.parse(fleetRaw);
       if (Array.isArray(arr)) {
         fleetMatch =
-          (arr.find((x) => x && normalizeSwiftTenantId(String(x.id || '')) === tenantId) as Record<string, unknown>) ||
-          null;
+          (arr.find(
+            (x) => x && normalizeSwiftTenantId(String(x.id || '')) === tenantId,
+          ) as Record<string, unknown>) || null;
       }
     }
 
@@ -135,12 +199,14 @@ export function resolveBootBrandingSnapshot(rawTenantId?: string): BootBrandingE
       const arr = JSON.parse(instRaw);
       if (Array.isArray(arr)) {
         instMatch =
-          (arr.find((x) => x && normalizeSwiftTenantId(String(x.id || '')) === tenantId) as Record<string, unknown>) ||
-          null;
+          (arr.find(
+            (x) => x && normalizeSwiftTenantId(String(x.id || '')) === tenantId,
+          ) as Record<string, unknown>) || null;
       }
     }
 
     const candidateLogos = [
+      typeof designCfg?.logoUrl === 'string' ? designCfg.logoUrl : '',
       typeof uiPref?.hospitalLogoUrl === 'string' ? uiPref.hospitalLogoUrl : '',
       typeof printCfg?.logoUrl === 'string' ? printCfg.logoUrl : '',
       typeof fleetMatch?.logoUrl === 'string' ? fleetMatch.logoUrl : '',
@@ -149,22 +215,34 @@ export function resolveBootBrandingSnapshot(rawTenantId?: string): BootBrandingE
 
     const customLogo = candidateLogos.find((u) => isCustomHospitalLogoUrl(u)) || '';
     const displayName = String(
-      uiPref?.hospitalDisplayName ||
+      designCfg?.displayName ||
+        uiPref?.hospitalDisplayName ||
         printCfg?.institutionName ||
         fleetMatch?.name ||
         instMatch?.name ||
         (tenantId === 'mediswift-flagship' ? 'MediSwift Clinical Platform' : ''),
     ).trim();
 
-    if (!customLogo && !uiPref && !printCfg && !fleetMatch && !instMatch) {
+    if (!customLogo && !designCfg && !uiPref && !printCfg && !fleetMatch && !instMatch) {
       return null;
     }
 
     const fleetTheme = (fleetMatch?.theme as Record<string, unknown>) || {};
-    const primary = String(uiPref?.shellPrimary || fleetTheme.primary || instMatch?.primaryColor || '#0B1F3A');
-    const navy = String(uiPref?.shellNavy || fleetTheme.navy || primary || '#071527');
+    const primary = String(
+      designCfg?.primary ||
+        uiPref?.shellPrimary ||
+        fleetTheme.primary ||
+        instMatch?.primaryColor ||
+        '#0B1F3A',
+    );
+    const navy = String(
+      designCfg?.navy || uiPref?.shellNavy || fleetTheme.navy || primary || '#071527',
+    );
     const accent = String(
-      uiPref?.shellAccent || fleetTheme.accent || (tenantId === 'mediswift-flagship' ? '#8AC30E' : '#0284c7'),
+      designCfg?.accent ||
+        uiPref?.shellAccent ||
+        fleetTheme.accent ||
+        (tenantId === 'mediswift-flagship' ? '#8AC30E' : '#0284c7'),
     );
 
     return {
@@ -172,17 +250,37 @@ export function resolveBootBrandingSnapshot(rawTenantId?: string): BootBrandingE
       logoUrl: customLogo || (tenantId === 'mediswift-flagship' ? '/mediswift-logo.png' : ''),
       isCustomLogo: Boolean(customLogo),
       displayName,
-      shortName: String(fleetMatch?.shortName || displayName || 'MediSwift'),
-      tagline: String(uiPref?.hospitalTagline || fleetMatch?.tagline || instMatch?.tagline || ''),
-      address: String(uiPref?.hospitalAddress || printCfg?.address || fleetMatch?.address || instMatch?.address || ''),
-      phone: String(uiPref?.hospitalPhone || printCfg?.phone || fleetMatch?.phone || instMatch?.phone || ''),
-      clues: String(uiPref?.hospitalClues || printCfg?.clues || fleetMatch?.clues || ''),
+      shortName: String(designCfg?.shortName || fleetMatch?.shortName || displayName || 'MediSwift'),
+      tagline: String(
+        designCfg?.tagline || uiPref?.hospitalTagline || fleetMatch?.tagline || instMatch?.tagline || '',
+      ),
+      address: String(
+        opsCfg?.address ||
+          uiPref?.hospitalAddress ||
+          printCfg?.address ||
+          fleetMatch?.address ||
+          instMatch?.address ||
+          '',
+      ),
+      phone: String(
+        opsCfg?.phone ||
+          uiPref?.hospitalPhone ||
+          printCfg?.phone ||
+          fleetMatch?.phone ||
+          instMatch?.phone ||
+          '',
+      ),
+      clues: String(
+        opsCfg?.clues || uiPref?.hospitalClues || printCfg?.clues || fleetMatch?.clues || '',
+      ),
       primary,
       navy,
       accent,
-      bgLight: String(uiPref?.shellBgLight || fleetTheme.bgLight || '#F1F5F9'),
-      bgDark: String(uiPref?.shellBgDark || fleetTheme.bgDark || '#060e18'),
-      hydrated: Boolean(uiPref || printCfg || customLogo || tenantId === 'mediswift-flagship'),
+      bgLight: String(designCfg?.bgLight || uiPref?.shellBgLight || fleetTheme.bgLight || '#F1F5F9'),
+      bgDark: String(designCfg?.bgDark || uiPref?.shellBgDark || fleetTheme.bgDark || '#060e18'),
+      hydrated: Boolean(
+        designCfg || uiPref || printCfg || customLogo || tenantId === 'mediswift-flagship',
+      ),
       updatedAt: Date.now(),
     };
   } catch {
@@ -198,7 +296,8 @@ export function persistBootBrandingSnapshot(
   const map = readBootBrandingMap();
   const prev = map[tenantId] || resolveBootBrandingSnapshot(tenantId);
 
-  const rawLogo = partial.logoUrl !== undefined ? String(partial.logoUrl || '').trim() : prev?.logoUrl || '';
+  const rawLogo =
+    partial.logoUrl !== undefined ? String(partial.logoUrl || '').trim() : prev?.logoUrl || '';
   const customLogo = isCustomHospitalLogoUrl(rawLogo)
     ? rawLogo
     : prev?.isCustomLogo && partial.logoUrl === undefined
@@ -220,7 +319,10 @@ export function persistBootBrandingSnapshot(
     clues: partial.clues !== undefined ? partial.clues : prev?.clues,
     primary: partial.primary || prev?.primary || '#0B1F3A',
     navy: partial.navy || prev?.navy || partial.primary || prev?.primary || '#071527',
-    accent: partial.accent || prev?.accent || (tenantId === 'mediswift-flagship' ? '#8AC30E' : '#0284c7'),
+    accent:
+      partial.accent ||
+      prev?.accent ||
+      (tenantId === 'mediswift-flagship' ? '#8AC30E' : '#0284c7'),
     bgLight: partial.bgLight || prev?.bgLight || '#F1F5F9',
     bgDark: partial.bgDark || prev?.bgDark || '#060e18',
     mode: partial.mode || prev?.mode,
@@ -234,6 +336,10 @@ export function persistBootBrandingSnapshot(
   };
 
   if (typeof window !== 'undefined') {
+    const scopedStorage = createTenantStorage(tenantId);
+    scopedStorage.setJSON('boot_branding', entry);
+    void scopedStorage.idbSet('boot_branding', entry);
+
     try {
       localStorage.setItem(BOOT_BRANDING_STORAGE_KEY, JSON.stringify(nextMap));
     } catch {}
@@ -247,6 +353,18 @@ export function persistBootBrandingSnapshot(
 }
 
 if (typeof window !== 'undefined') {
+  const initialTenant = resolveInitialSessionTenantId();
+  const scopedStorage = createTenantStorage(initialTenant);
+  void scopedStorage.idbGet<BootBrandingEntry>('boot_branding').then((idbEntry) => {
+    if (!idbEntry) return;
+    if (!scopedStorage.getJSON<BootBrandingEntry>('boot_branding')) {
+      scopedStorage.setJSON('boot_branding', idbEntry);
+      try {
+        window.dispatchEvent(new CustomEvent('mediswift_boot_branding_synced', { detail: idbEntry }));
+      } catch {}
+    }
+  });
+
   void idbGetSetting<BootBrandingMap>(BOOT_BRANDING_STORAGE_KEY).then((idbMap) => {
     if (!idbMap || typeof idbMap !== 'object') return;
     try {

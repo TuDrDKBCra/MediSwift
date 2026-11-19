@@ -19,9 +19,15 @@ import {
   emailToUsername,
 } from '../constants/institution';
 import { stripUndefined } from '../utils/firestore';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../services/tenantStorage';
+import { tenantService } from '../services/tenantService';
 
-function toFirestoreProfile(data: UserProfileInput) {
+function toFirestoreProfile(data: UserProfileInput, fallbackInstitutionId?: string) {
   const medical = requiresCedulaProfesional(data.role);
+  const resolvedInstitutionId = normalizeInstitutionId(
+    data.institutionId || fallbackInstitutionId || tenantService.getActiveTenant().id,
+  );
   return stripUndefined({
     username: data.username ? data.username.trim().toLowerCase() : null,
     nombre: data.nombre.trim(),
@@ -34,10 +40,13 @@ function toFirestoreProfile(data: UserProfileInput) {
     canDeleteStaff: !!data.canDeleteStaff,
     canDeletePatient: !!data.canDeletePatient,
     canAssignDoctor: !!data.canAssignDoctor,
+    institutionId: resolvedInstitutionId,
+    tenantId: resolvedInstitutionId,
   });
 }
 
-export function useUsers(enabled: boolean) {
+export function useUsers(enabled: boolean, institutionId?: string) {
+  const activeInstitutionId = normalizeInstitutionId(institutionId || tenantService.getActiveTenant().id);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -48,8 +57,9 @@ export function useUsers(enabled: boolean) {
       return;
     }
 
+    const employeesColPath = tenantDatabaseBridge.getInstitutionCollectionPath('employees', activeInstitutionId);
     const unsub = onSnapshot(
-      collection(db, 'users'),
+      collection(db, employeesColPath),
       (snap) => {
         const list: UserProfile[] = [];
         snap.forEach((d) => {
@@ -57,6 +67,7 @@ export function useUsers(enabled: boolean) {
           list.push({
             ...data,
             uid: d.id,
+            institutionId: activeInstitutionId,
             username: data.username || emailToUsername(data.email || ''),
             canDeleteStaff: data.role === 'administradora' ? true : !!data.canDeleteStaff,
           });
@@ -69,7 +80,7 @@ export function useUsers(enabled: boolean) {
     );
 
     return unsub;
-  }, [enabled]);
+  }, [enabled, activeInstitutionId]);
 
   const createUser = useCallback(
     async (data: {
@@ -77,6 +88,9 @@ export function useUsers(enabled: boolean) {
       email?: string;
       password: string;
     } & UserProfileInput) => {
+      const targetInstId = normalizeInstitutionId(data.institutionId || activeInstitutionId);
+      const employeesColPath = tenantDatabaseBridge.getInstitutionCollectionPath('employees', targetInstId);
+
       const secondary = initializeApp(firebaseConfig, `Secondary-${Date.now()}`);
       const secondaryAuth = getAuth(secondary);
       await setPersistence(secondaryAuth, inMemoryPersistence);
@@ -105,12 +119,14 @@ export function useUsers(enabled: boolean) {
         }
 
         await setDoc(
-          doc(db, 'users', uid),
+          doc(db, employeesColPath, uid),
           {
-            ...toFirestoreProfile({ ...data, username, activo: true }),
+            ...toFirestoreProfile({ ...data, username, activo: true, institutionId: targetInstId }, targetInstId),
             uid,
             email,
             username,
+            institutionId: targetInstId,
+            tenantId: targetInstId,
             createdAt: new Date().toISOString(),
             updatedAt: serverTimestamp(),
           },
@@ -121,23 +137,27 @@ export function useUsers(enabled: boolean) {
         await deleteApp(secondary);
       }
     },
-    [],
+    [activeInstitutionId],
   );
 
   const updateUser = useCallback(async (uid: string, patch: Partial<UserProfile>) => {
-    await updateDoc(doc(db, 'users', uid), { ...patch, updatedAt: serverTimestamp() });
-  }, []);
+    const employeesColPath = tenantDatabaseBridge.getInstitutionCollectionPath('employees', activeInstitutionId);
+    await updateDoc(doc(db, employeesColPath, uid), { ...patch, updatedAt: serverTimestamp() });
+  }, [activeInstitutionId]);
 
   const editUserProfile = useCallback(async (uid: string, data: UserProfileInput) => {
-    await updateDoc(doc(db, 'users', uid), {
-      ...toFirestoreProfile(data),
+    const targetInstId = normalizeInstitutionId(data.institutionId || activeInstitutionId);
+    const employeesColPath = tenantDatabaseBridge.getInstitutionCollectionPath('employees', targetInstId);
+    await updateDoc(doc(db, employeesColPath, uid), {
+      ...toFirestoreProfile(data, targetInstId),
       updatedAt: serverTimestamp(),
     });
-  }, []);
+  }, [activeInstitutionId]);
 
   const deleteUser = useCallback(async (uid: string) => {
-    await deleteDoc(doc(db, 'users', uid));
-  }, []);
+    const employeesColPath = tenantDatabaseBridge.getInstitutionCollectionPath('employees', activeInstitutionId);
+    await deleteDoc(doc(db, employeesColPath, uid));
+  }, [activeInstitutionId]);
 
   return { users, loading, createUser, updateUser, editUserProfile, deleteUser };
 }

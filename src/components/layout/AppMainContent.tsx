@@ -44,6 +44,9 @@ const ChatView = React.lazy(() =>
 const CeoMasterConsoleView = React.lazy(() =>
   import('../../views/CeoMasterConsoleView').then((m) => ({ default: m.CeoMasterConsoleView })),
 );
+const SuperAdminConsoleView = React.lazy(() =>
+  import('../../views/SuperAdminConsoleView').then((m) => ({ default: m.SuperAdminConsoleView })),
+);
 
 function ViewLoader({ onRetry }: { onRetry?: () => void }) {
   const [timedOut, setTimedOut] = React.useState(false);
@@ -156,6 +159,7 @@ export interface AppMainContentProps {
   onImportAcheSwift?: () => Promise<{ imported: number; updated: number; total: number }>;
   activeSegurosTab?: SegurosSubTab;
   onSegurosTabChange?: (tab: SegurosSubTab) => void;
+  isSuperAdmin?: boolean;
 }
 
 export function AppMainContent({
@@ -207,6 +211,7 @@ export function AppMainContent({
   onImportAcheSwift,
   activeSegurosTab,
   onSegurosTabChange,
+  isSuperAdmin = false,
 }: AppMainContentProps) {
   const [agendaDate, setAgendaDate] = React.useState<string>(() => new Date().toISOString().split('T')[0]);
 
@@ -535,12 +540,21 @@ export function AppMainContent({
 
       {activeSection === 'ceo_console' && (
         <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-6 pb-24 md:pb-6 ${theme.content}`}>
-          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir la Consola CEO">
+          <ClinicalErrorBoundary fallbackTitle="No se pudo abrir la Consola de Super Administrador">
             <SuspenseWithRetry>
-              <CeoMasterConsoleView
-                theme={theme}
-                onNotify={triggerNotification}
-              />
+              {isSuperAdmin ? (
+                <SuperAdminConsoleView
+                  theme={theme}
+                  isSuperAdmin={isSuperAdmin}
+                  onNotify={triggerNotification}
+                />
+              ) : (
+                <CeoMasterConsoleView
+                  theme={theme}
+                  isSuperAdmin={isSuperAdmin}
+                  onNotify={triggerNotification}
+                />
+              )}
             </SuspenseWithRetry>
           </ClinicalErrorBoundary>
         </main>

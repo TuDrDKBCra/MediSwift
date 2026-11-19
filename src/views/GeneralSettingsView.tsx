@@ -15,6 +15,8 @@ import {
   type ThemePreset,
 } from '../hooks/useAppConfig';
 import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../services/tenantStorage';
 import { useTheme } from '../contexts/ThemeContext';
 import { APP_SECTIONS, type AppSection } from '../constants/navigation';
 import { CONFIGURABLE_SECTIONS, ROLE_LABELS, defaultConfigurableSections } from '../constants/permissions';
@@ -546,11 +548,14 @@ export function GeneralSettingsView({
 
       // 3. Sincronizar en Firestore Cloud
       try {
+        const targetInstId = normalizeInstitutionId(targetTenantId);
+        const designPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', targetInstId);
+        const opsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', targetInstId);
         await Promise.all([
-          setDoc(doc(db, 'settings', getTenantFirestoreDocId(targetTenantId)), cleanedLocal, { merge: true }),
+          setDoc(doc(db, designPath), cleanedLocal, { merge: true }),
           setDoc(
-            doc(db, 'settings', getNom004FirestoreDocId(targetTenantId)),
-            { ...nextDefaults, tenantId: targetTenantId, updatedAt: new Date().toISOString() },
+            doc(db, opsPath),
+            { ...nextDefaults, tenantId: targetInstId, institutionId: targetInstId, updatedAt: new Date().toISOString() },
             { merge: true },
           ),
         ]);
@@ -600,9 +605,11 @@ export function GeneralSettingsView({
       localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
       void idbSetSetting(medKey, nextList);
       void idbSetSetting('hc_medicos_catalog_v1', nextList);
+      const instId = normalizeInstitutionId(activeTenantId);
+      const catalogsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', instId);
       await setDoc(
-        doc(db, 'settings', getMedicosFirestoreDocId(activeTenantId)),
-        { list: nextList, tenantId: activeTenantId, updatedAt: new Date().toISOString() },
+        doc(db, catalogsPath),
+        { list: nextList, doctors: nextList, tenantId: instId, institutionId: instId, updatedAt: new Date().toISOString() },
         { merge: true },
       );
     } catch {}
@@ -645,9 +652,11 @@ export function GeneralSettingsView({
       localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
       void idbSetSetting(medKey, nextList);
       void idbSetSetting('hc_medicos_catalog_v1', nextList);
+      const instId = normalizeInstitutionId(activeTenantId);
+      const catalogsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', instId);
       await setDoc(
-        doc(db, 'settings', getMedicosFirestoreDocId(activeTenantId)),
-        { list: nextList, tenantId: activeTenantId, updatedAt: new Date().toISOString() },
+        doc(db, catalogsPath),
+        { list: nextList, doctors: nextList, tenantId: instId, institutionId: instId, updatedAt: new Date().toISOString() },
         { merge: true },
       );
     } catch {}
@@ -758,10 +767,12 @@ export function GeneralSettingsView({
     onNotify(`Restaurando ${restoreConfirmData.patients.length} pacientes en Firestore...`, 'warning');
     let imported = 0;
     try {
+      const instId = normalizeInstitutionId(activeTenantId);
+      const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', instId);
       for (const p of restoreConfirmData.patients) {
         const id = String(p.id || p.folio || '').trim();
         if (!id) continue;
-        await setDoc(doc(db, 'patients', id), cleanFirestoreData(p), { merge: true });
+        await setDoc(doc(db, patientsCol, id), cleanFirestoreData({ ...p, institutionId: instId, tenantId: instId, clinicId: instId }), { merge: true });
         imported++;
       }
       if (restoreConfirmData.defaultData) {
@@ -771,9 +782,10 @@ export function GeneralSettingsView({
         localStorage.setItem('hc_nom004_defaults', JSON.stringify(cleanedDefault));
         void idbSetSetting(nomKey, cleanedDefault);
         setMedicoDefaults(cleanedDefault);
+        const opsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', instId);
         await setDoc(
-          doc(db, 'settings', getNom004FirestoreDocId(activeTenantId)),
-          { ...cleanedDefault, tenantId: activeTenantId, updatedAt: new Date().toISOString() },
+          doc(db, opsPath),
+          { ...cleanedDefault, tenantId: instId, institutionId: instId, updatedAt: new Date().toISOString() },
           { merge: true },
         );
       }
@@ -786,9 +798,10 @@ export function GeneralSettingsView({
         }
         void idbSetSetting(medKey, cleanedMedicos);
         setMedicosCatalog(cleanedMedicos);
+        const catalogsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', instId);
         await setDoc(
-          doc(db, 'settings', getMedicosFirestoreDocId(activeTenantId)),
-          { list: cleanedMedicos, tenantId: activeTenantId, updatedAt: new Date().toISOString() },
+          doc(db, catalogsPath),
+          { list: cleanedMedicos, doctors: cleanedMedicos, tenantId: instId, institutionId: instId, updatedAt: new Date().toISOString() },
           { merge: true },
         );
       }

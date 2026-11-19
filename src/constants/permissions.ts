@@ -1,5 +1,5 @@
 import type { AppSection } from './navigation';
-import type { AppAction, ClinicalTabId, UserRole } from '../types/auth';
+import type { AppAction, ClinicalTabId, UserProfile, UserRole } from '../types/auth';
 
 export const CAN_EDIT_BEDS = 'editBeds';
 
@@ -53,7 +53,6 @@ const ALL_SECTIONS: AppSection[] = [
   'usuarios',
   'apariencia',
   'configuracion',
-  'ceo_console',
 ];
 
 function withHome(sections: AppSection[]): AppSection[] {
@@ -285,17 +284,31 @@ export function normalizeClinicalTab(tab: string | null | undefined): ClinicalTa
   return known.includes(tab as ClinicalTabId) ? (tab as ClinicalTabId) : null;
 }
 
-export function getAllowedSections(role: UserRole): AppSection[] {
-  return resolveSections(role);
+export function getAllowedSections(role: UserRole, isSuperAdmin = false): AppSection[] {
+  const sections = resolveSections(role);
+  if (isSuperAdmin === true && !sections.includes('ceo_console')) {
+    return [...sections, 'ceo_console'];
+  }
+  return sections;
 }
 
 export function getAllowedTabs(role: UserRole): ClinicalTabId[] {
   return Object.keys(ROLE_CONFIG[role].tabs) as ClinicalTabId[];
 }
 
-export function canAccessSection(role: UserRole, section: AppSection): boolean {
+export function canAccessSuperAdminConsole(
+  profile?: Pick<UserProfile, 'isSuperAdmin'> | null,
+): boolean {
+  return profile?.isSuperAdmin === true;
+}
+
+export function canAccessSection(
+  role: UserRole,
+  section: AppSection,
+  isSuperAdmin = false,
+): boolean {
   if (section === 'ceo_console') {
-    return role === 'administradora' || role === 'director';
+    return isSuperAdmin === true;
   }
   return resolveSections(role).includes(section);
 }

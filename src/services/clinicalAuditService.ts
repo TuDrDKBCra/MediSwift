@@ -1,6 +1,6 @@
 /**
  * Servicio Centralizado de Auditoría Inmutable (NOM-024-SSA3-2012)
- * Registra de forma inalterable (append-only) accesos y modificaciones en la colección `audit_logs`.
+ * Registra de forma inalterable (append-only) accesos y modificaciones en la colección `/institutions/{institutionId}/audit_logs`.
  */
 
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
@@ -8,6 +8,8 @@ import { db } from '../lib/firebase';
 import { stripUndefined } from '../utils/firestore';
 import { computeSha256 } from '../utils/cryptoHash';
 import { tenantService } from './tenantService';
+import { tenantDatabaseBridge } from './tenantDatabaseBridge';
+import { normalizeInstitutionId } from './tenantStorage';
 import type { UserProfile } from '../types/auth';
 
 export type ClinicalAuditAction =
@@ -35,6 +37,8 @@ export interface AuditLogEntry {
   integrityHash?: string;
   tenantId?: string;
   tenantClues?: string;
+  institutionId?: string;
+  clinicId?: string;
 }
 
 /**
@@ -46,7 +50,7 @@ export async function logClinicalEvent(
   module: string,
   recordId: string,
   metadata?: Record<string, unknown>,
-  profile?: UserProfile | null,
+  profile?: Partial<UserProfile> | null,
 ): Promise<string | null> {
   try {
     const clientTimestamp = new Date().toISOString();
@@ -59,11 +63,11 @@ export async function logClinicalEvent(
     const normalizedAction = action === 'read_sensitive_record' ? 'read_sensitive' : action;
 
     const activeTenant = tenantService.getActiveTenant();
-    const tenantId = activeTenant.id;
+    const instId = normalizeInstitutionId(activeTenant.id);
     const tenantClues = activeTenant.clues || '';
 
     // Genera hash de integridad SHA-256 para la entrada de auditoría (inalterabilidad NOM-024)
-    const payloadForHash = `${normalizedAction}:${module}:${recordId}:${clientTimestamp}:${actorUid || ''}:${tenantId}:${JSON.stringify(metadata || {})}`;
+    const payloadForHash = `${normalizedAction}:${module}:${recordId}:${clientTimestamp}:${actorUid || ''}:${instId}:${JSON.stringify(metadata || {})}`;
     const integrityHash = await computeSha256(payloadForHash);
 
     const docData = stripUndefined({
@@ -77,12 +81,15 @@ export async function logClinicalEvent(
       actorCedula,
       clientTimestamp,
       integrityHash,
-      tenantId,
+      institutionId: instId,
+      tenantId: instId,
+      clinicId: instId,
       tenantClues,
       serverTimestamp: serverTimestamp(),
     });
 
-    const docRef = await addDoc(collection(db, 'audit_logs'), docData);
+    const colPath = tenantDatabaseBridge.getCollectionNamespace('audit_logs', instId);
+    const docRef = await addDoc(collection(db, colPath), docData);
     return docRef.id;
   } catch (err) {
     // NOM-024 requiere registro pero la falla de auditoría remota no debe colapsar la atención médica en urgencias

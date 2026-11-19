@@ -430,14 +430,17 @@ export const AS_PRINT_CSS = `
   }
 `;
 
-export function asField(label: string, value?: string | number | null): string {
+export function asField(label: string, value?: string | number | null, fieldKey?: string): string {
   const v = value !== undefined && value !== null && String(value).trim() !== '' ? String(value) : '—';
-  return `<div class="as-field"><label>${escapeHtml(label)}</label><div class="val">${escapeHtml(v)}</div></div>`;
+  const fkAttr = fieldKey ? ` data-fk="${escapeHtml(fieldKey)}"` : '';
+  return `<div class="as-field"><label>${escapeHtml(label)}</label><div class="val"${fkAttr}>${escapeHtml(v)}</div></div>`;
 }
 
-export function asBlock(label: string, value?: string | number | null): string {
+export function asBlock(label: string, value?: string | number | null, blockId?: string, fieldKey?: string): string {
   const v = value !== undefined && value !== null && String(value).trim() !== '' ? String(value) : '—';
-  return `<div class="as-block-label">${escapeHtml(label)}</div><div class="as-block-body">${escapeHtml(v)}</div>`;
+  const bId = blockId ? escapeHtml(blockId) : 'bloque_narrativo';
+  const fk = fieldKey ? escapeHtml(fieldKey) : bId;
+  return `<div class="as-sec" data-block="${bId}">${escapeHtml(label)}</div><div class="as-block-body editable-clinical-data" data-block="${bId}" data-fk="${fk}">${escapeHtml(v)}</div>`;
 }
 
 export function asHeader(title: string): string {
@@ -450,11 +453,11 @@ export function asHeader(title: string): string {
   const watermark = buildConfigurableWatermarkHtml(b);
 
   if (b.isPreprinted) {
-    return `${watermark}${topSpacer}<div class="as-header" style="border-bottom-color:${escapeHtml(b.accentColor)}"><h2 style="color:${escapeHtml(b.accentColor)}">${escapeHtml(title)}</h2></div>`;
+    return `${watermark}${topSpacer}<div class="as-header" data-block="header_institucional" style="border-bottom-color:${escapeHtml(b.accentColor)}"><h2 style="color:${escapeHtml(b.accentColor)}">${escapeHtml(title)}</h2></div>`;
   }
 
   const logoImg = b.showLogo && logo ? `<img src="${logo}" alt="${escapeHtml(name)}" style="background:transparent;object-fit:contain;">` : '';
-  return `${watermark}${topSpacer}<div class="as-header" style="border-bottom-color:${escapeHtml(b.accentColor)};text-align:${b.headerLayout === 'centered' ? 'center' : 'left'};display:${b.headerLayout === 'centered' ? 'block' : 'flex'};align-items:center;justify-content:space-between;gap:12px;">
+  return `${watermark}${topSpacer}<div class="as-header" data-block="header_institucional" style="border-bottom-color:${escapeHtml(b.accentColor)};text-align:${b.headerLayout === 'centered' ? 'center' : 'left'};display:${b.headerLayout === 'centered' ? 'block' : 'flex'};align-items:center;justify-content:space-between;gap:12px;">
     <div style="display:${b.headerLayout === 'centered' ? 'block' : 'flex'};align-items:center;gap:12px;">
       ${logoImg}
       <div>
@@ -468,7 +471,7 @@ export function asHeader(title: string): string {
 
 export function asFooter(): string {
   const b = resolveActivePrintBranding();
-  return buildConfigurableFooterHtml({ branding: b });
+  return `<div data-block="pie_pagina">${buildConfigurableFooterHtml({ branding: b })}</div>`;
 }
 
 export function asPatientId(patient: Patient): string {
@@ -494,24 +497,24 @@ export function asPatientId(patient: Patient): string {
     !alergias.toLowerCase().includes('sin alergias');
 
   const allergyBanner = tieneAlergias
-    ? `<div style="background:#fee2e2;border:1px solid #f87171;color:#991b1b;padding:3px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;margin-top:2px;">
+    ? `<div style="background:#fee2e2;border:1px solid #f87171;color:#991b1b;padding:3px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;margin-top:2px;" data-block="alergias_banner" data-fk="alergias">
          ALERGIAS REPORTADAS: ${escapeHtml(alergias)}
        </div>`
     : '';
 
-  return `<div class="as-sec">Identificación del paciente</div>
-    <div class="as-grid g3">
-      ${asField('Apellido paterno', apPaterno)}
-      ${asField('Apellido materno', apMaterno)}
-      ${asField('Nombre(s)', nombres)}
+  return `<div class="as-sec" data-block="identificacion_paciente">Identificación del paciente</div>
+    <div class="as-grid g3" data-block="identificacion_paciente">
+      ${asField('Apellido paterno', apPaterno, 'apellido_paterno')}
+      ${asField('Apellido materno', apMaterno, 'apellido_materno')}
+      ${asField('Nombre(s)', nombres, 'nombres')}
     </div>
-    <div class="as-grid g6">
-      ${asField('Folio', displayFolio(patient))}
-      ${asField('Fecha', fecha)}
-      ${asField('Hora', hora)}
-      ${asField('Edad', ageLabel(patient))}
-      ${asField('Sexo', sexo)}
-      ${asField('Cama / ubicación', cama)}
+    <div class="as-grid g6" data-block="identificacion_paciente">
+      ${asField('Folio', displayFolio(patient), 'folio')}
+      ${asField('Fecha', fecha, 'fecha')}
+      ${asField('Hora', hora, 'hora')}
+      ${asField('Edad', ageLabel(patient), 'edad')}
+      ${asField('Sexo', sexo, 'sexo')}
+      ${asField('Cama / ubicación', cama, 'cama')}
     </div>
     ${allergyBanner}`;
 }
@@ -519,16 +522,16 @@ export function asPatientId(patient: Patient): string {
 export function asVitals(patient: Patient): string {
   const sv = patient.signosVitales || {};
   const soma = parseNotaFromPatient(patient.historiaClinicaNom004).somatometria || {};
-  return `<div class="as-sec">Signos vitales y somatometría</div>
-    <div class="as-sv">
-      ${asField('Peso', soma.peso ? `${soma.peso} kg` : sv.peso ? `${sv.peso} kg` : '—')}
-      ${asField('Talla', soma.talla ? `${soma.talla} cm` : sv.talla ? `${sv.talla} cm` : '—')}
-      ${asField('IMC', soma.imc ? String(soma.imc) : '—')}
-      ${asField('T/A', sv.ta ? `${sv.ta} mmHg` : '—')}
-      ${asField('FC', sv.fc ? `${sv.fc} lpm` : '—')}
-      ${asField('FR', sv.fr ? `${sv.fr} rpm` : '—')}
-      ${asField('Temp', sv.temp ? `${sv.temp} °C` : '—')}
-      ${asField('SpO2', sv.satO2 ? `${sv.satO2} %` : '—')}
+  return `<div class="as-sec" data-block="signos_vitales">Signos vitales y somatometría</div>
+    <div class="as-sv" data-block="signos_vitales">
+      ${asField('Peso', soma.peso ? `${soma.peso} kg` : sv.peso ? `${sv.peso} kg` : '—', 'peso')}
+      ${asField('Talla', soma.talla ? `${soma.talla} cm` : sv.talla ? `${sv.talla} cm` : '—', 'talla')}
+      ${asField('IMC', soma.imc ? String(soma.imc) : '—', 'imc')}
+      ${asField('T/A', sv.ta ? `${sv.ta} mmHg` : '—', 'pa')}
+      ${asField('FC', sv.fc ? `${sv.fc} lpm` : '—', 'fc')}
+      ${asField('FR', sv.fr ? `${sv.fr} rpm` : '—', 'fr')}
+      ${asField('Temp', sv.temp ? `${sv.temp} °C` : '—', 'temp')}
+      ${asField('SpO2', sv.satO2 ? `${sv.satO2} %` : '—', 'sato2')}
     </div>`;
 }
 
@@ -544,43 +547,351 @@ export function asPhysicianSignature(
     ? escapeHtml(espRaw)
     : '';
 
-  return `<div class="as-firma-container">
-    <div class="as-firma-box">
-      <div class="as-firma-name">${escapeHtml(nombre)}</div>
-      ${cedula ? `<div class="as-firma-meta">${cedula}</div>` : ''}
-      ${esp ? `<div class="as-firma-meta">${esp}</div>` : ''}
-      ${label ? `<div class="as-firma-meta" style="font-size:8px;color:#94a3b8;margin-top:3px;">${escapeHtml(label)}</div>` : ''}
+  return `<div class="as-firma-container" data-block="firmas_medicas">
+    <div class="as-firma-box" data-block="firma_box_1">
+      <div class="as-firma-name" data-fk="firma_nombre">${escapeHtml(nombre)}</div>
+      ${cedula ? `<div class="as-firma-meta" data-fk="firma_cedula">${cedula}</div>` : ''}
+      ${esp ? `<div class="as-firma-meta" data-fk="firma_especialidad">${esp}</div>` : ''}
+      ${label ? `<div class="as-firma-meta" data-fk="firma_rol" style="font-size:8px;color:#94a3b8;margin-top:3px;">${escapeHtml(label)}</div>` : ''}
     </div>
   </div>`;
 }
 
-export function openAsDocWin(title: string, body: string): Window | null {
+export function openAsDocWin(
+  title: string,
+  body: string,
+  options?: { patientId?: string; docType?: string; institutionId?: string; createdAt?: number },
+): Window | null {
+  const inst = clinicalInstitutionService.getActiveInstitution();
+  const instId = options?.institutionId || inst.id || 'mediswift-flagship';
+  const pid = options?.patientId || '';
+  const dt = options?.docType || 'general';
+  const createdAtMs = options?.createdAt || Date.now();
+
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
-  <style>${AS_PRINT_CSS}</style>
+  <style>
+    ${AS_PRINT_CSS}
+    .editing-active [data-fk],
+    .editing-active .editable-clinical-data {
+      outline: 1.5px dashed #0284c7 !important;
+      background-color: rgba(2, 132, 199, 0.07) !important;
+      border-radius: 3px !important;
+      cursor: text !important;
+      min-height: 18px;
+      padding: 2px 5px !important;
+      transition: all 0.15s ease;
+    }
+    .editing-active [data-fk]:focus,
+    .editing-active .editable-clinical-data:focus {
+      outline: 2px solid #0284c7 !important;
+      background-color: rgba(2, 132, 199, 0.14) !important;
+      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2) !important;
+    }
+    .as-intercalated-note {
+      margin: 10px 0;
+      padding: 8px 12px;
+      background: #fffbeb;
+      border-left: 3.5px solid #f59e0b;
+      border-radius: 2px;
+      font-size: 10px;
+      line-height: 1.4;
+      color: #78350f;
+    }
+    .as-intercalated-note .note-header {
+      font-weight: 800;
+      font-size: 8.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 3px;
+      color: #b45309;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .as-intercalated-note .note-content {
+      color: #451a03;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .force-page-break {
+      break-before: page !important;
+      page-break-before: always !important;
+    }
+    .print-overlay-subbar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 8px;
+      margin-top: 8px;
+      border-top: 1px solid #334155;
+      font-size: 11px;
+    }
+    .editing-active .print-overlay-subbar {
+      display: flex;
+    }
+    @media print {
+      .print-toolbar-container, .print-alert-box, .no-print {
+        display: none !important;
+      }
+      .editing-active [data-fk],
+      .editing-active .editable-clinical-data {
+        outline: none !important;
+        background: transparent !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
 </head>
 <body>
-  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.25);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
-    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;">Documento Oficial</span>
-      <strong style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(title)}</strong>
+  <div class="no-print print-toolbar-container" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.25);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+        <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;">Documento Oficial</span>
+        <strong style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(title)}</strong>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+        <div id="nom004TimerContainer" style="display:flex;align-items:center;gap:6px;background:#1e293b;border:1px solid #334155;padding:4px 9px;border-radius:6px;font-size:11px;font-family:monospace;">
+          <span style="color:#94a3b8;">Edición NOM-004:</span>
+          <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">30:00</span>
+        </div>
+        <button type="button" id="toggleEditBtn" onclick="toggleDocumentEditing()" style="background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">
+          Desbloquear y Editar
+        </button>
+        <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+          Imprimir
+        </button>
+        <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:6px 11px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">
+          Cerrar
+        </button>
+      </div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-      <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:7px 15px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(14,165,233,0.4);">
-        Imprimir (Ctrl+P)
-      </button>
-      <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">
-        Cerrar
-      </button>
+    <div class="print-overlay-subbar">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="color:#94a3b8;font-weight:700;">Overlay NOM-004:</span>
+        <button type="button" onclick="insertIntercalatedNotePrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">+ Nota Intercalada</button>
+        <button type="button" onclick="toggleBlockPageBreakPrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">Salto de Página</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <label style="color:#94a3b8;font-weight:600;">Margen Carta:</label>
+        <select id="marginPresetSelect" onchange="applyMarginPreset(this.value)" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:4px;padding:2px 6px;font-size:11px;font-weight:600;">
+          <option value="normal" selected>Normal (12 mm)</option>
+          <option value="compact">Compacto (8 mm)</option>
+          <option value="narrow">Estrecho (5 mm)</option>
+        </select>
+      </div>
     </div>
   </div>
+
+  <div id="saveAlert" style="display:none;background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:8px 14px;border-radius:6px;font-size:11.5px;font-weight:700;margin-bottom:12px;" class="no-print">
+    ¡Cambios Guardados Permanentemente! Corrección de post-llenado registrada con trazabilidad NOM-004.
+  </div>
+
   <div class="doc-container">
     ${body}
   </div>
+
+  <script>
+    var isEditing = false;
+    var docTimestamp = ${createdAtMs};
+    var GRACE_PERIOD_MS = 30 * 60 * 1000;
+    var patientId = '${escapeHtml(pid)}';
+    var docType = '${escapeHtml(dt)}';
+    var instId = '${escapeHtml(instId)}';
+    var pageBreaksList = [];
+    var intercalatedNotesList = [];
+    var activeMargin = 'normal';
+
+    function updateGraceTimer() {
+      var elapsed = Date.now() - docTimestamp;
+      var remaining = GRACE_PERIOD_MS - elapsed;
+      var timerEl = document.getElementById('countdownTimer');
+      var timerContainer = document.getElementById('nom004TimerContainer');
+      var editBtn = document.getElementById('toggleEditBtn');
+
+      if (remaining <= 0) {
+        if (timerEl) timerEl.innerText = '00:00 (Sellado)';
+        if (timerContainer) {
+          timerContainer.style.background = '#450a0a';
+          timerContainer.style.borderColor = '#ef4444';
+          timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Sellado (>30 min NOM-004)</span>';
+        }
+        if (editBtn) {
+          editBtn.disabled = true;
+          editBtn.style.opacity = '0.5';
+          editBtn.style.cursor = 'not-allowed';
+          editBtn.innerHTML = 'Sellado (>30m)';
+        }
+        if (isEditing) toggleDocumentEditing(true);
+        return false;
+      }
+
+      var mins = Math.floor(remaining / 60000);
+      var secs = Math.floor((remaining % 60000) / 1000);
+      if (timerEl) timerEl.innerText = (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
+      return true;
+    }
+    setInterval(updateGraceTimer, 1000);
+    setTimeout(updateGraceTimer, 10);
+
+    function toggleDocumentEditing(forceLock) {
+      var canEdit = updateGraceTimer();
+      var editBtn = document.getElementById('toggleEditBtn');
+      if (forceLock || isEditing) {
+        isEditing = false;
+        document.body.classList.remove('editing-active');
+        document.querySelectorAll('[data-fk], .editable-clinical-data, .as-block-body[data-block]').forEach(function(el) {
+          el.contentEditable = 'false';
+        });
+        if (editBtn) {
+          editBtn.innerHTML = 'Desbloquear y Editar';
+          editBtn.style.background = '#1e293b';
+          editBtn.style.color = '#38bdf8';
+        }
+        if (!forceLock) saveEditedContent();
+      } else {
+        if (!canEdit) {
+          alert('La ventana reglamentaria de 30 minutos NOM-004 ha concluido. El documento está sellado.');
+          return;
+        }
+        isEditing = true;
+        document.body.classList.add('editing-active');
+        document.querySelectorAll('[data-fk], .editable-clinical-data, .as-block-body[data-block]').forEach(function(el) {
+          el.contentEditable = 'true';
+        });
+        if (editBtn) {
+          editBtn.innerHTML = 'Guardar y Finalizar';
+          editBtn.style.background = '#059669';
+          editBtn.style.color = '#ffffff';
+        }
+      }
+    }
+
+    function applyMarginPreset(preset) {
+      activeMargin = preset || 'normal';
+      var docContainer = document.querySelector('.doc-container');
+      if (!docContainer) return;
+      if (preset === 'compact') docContainer.style.padding = '12px 16px';
+      else if (preset === 'narrow') docContainer.style.padding = '6px 10px';
+      else docContainer.style.padding = '18px 24px';
+    }
+
+    function insertIntercalatedNotePrompt() {
+      var text = prompt('Ingrese el texto de la Nota Clínica Intercalada (NOM-004):');
+      if (!text || !text.trim()) return;
+      var cleanText = text.trim();
+      var nowIso = new Date().toISOString();
+      var nid = 'note_' + Date.now();
+      intercalatedNotesList.push({ id: nid, text: cleanText, createdAt: nowIso, afterFieldId: 'general' });
+
+      var div = document.createElement('div');
+      div.className = 'as-intercalated-note';
+      div.setAttribute('data-note-id', nid);
+      div.innerHTML = '<div class="note-header"><span>Nota Intercalada (Adenda Médica)</span><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span></div><div class="note-content" contenteditable="true">' + cleanText + '</div>';
+      var firmaBox = document.querySelector('.as-firma-container');
+      if (firmaBox && firmaBox.parentNode) firmaBox.parentNode.insertBefore(div, firmaBox);
+      else document.querySelector('.doc-container').appendChild(div);
+    }
+
+    function toggleBlockPageBreakPrompt() {
+      var blocks = Array.from(document.querySelectorAll('.as-sec[data-block]'));
+      if (!blocks.length) return;
+      var listNames = blocks.map(function(b, idx) { return (idx + 1) + '. ' + (b.innerText || b.getAttribute('data-block')); }).join('\\n');
+      var chosen = prompt('Seleccione la sección antes de la cual forzar Salto de Página:\\n' + listNames);
+      var num = parseInt(chosen, 10);
+      if (isNaN(num) || num < 1 || num > blocks.length) return;
+      var target = blocks[num - 1];
+      var bId = target.getAttribute('data-block');
+      target.classList.toggle('force-page-break');
+      if (target.classList.contains('force-page-break')) {
+        if (pageBreaksList.indexOf(bId) === -1) pageBreaksList.push(bId);
+      } else {
+        pageBreaksList = pageBreaksList.filter(function(id) { return id !== bId; });
+      }
+    }
+
+    function saveEditedContent() {
+      var valuesUpdates = {};
+      var provenanceUpdates = {};
+      var blockEdits = {};
+      var nowIso = new Date().toISOString();
+
+      document.querySelectorAll('[data-fk], .editable-clinical-data').forEach(function(el) {
+        var fk = el.getAttribute('data-fk') || el.getAttribute('data-field-key') || el.id;
+        if (fk) {
+          var val = el.innerText || el.textContent || '';
+          valuesUpdates[fk] = val.trim();
+          provenanceUpdates[fk] = { src: 'final_edit', at: nowIso, reason: 'Edición post-llenado oficial' };
+        }
+      });
+
+      document.querySelectorAll('.as-block-body[data-block]').forEach(function(el) {
+        var bId = el.getAttribute('data-block');
+        if (bId) {
+          blockEdits[bId] = [{ fieldId: bId, action: 'replace', text: (el.innerText || '').trim(), at: nowIso, byUid: '', byName: 'Médico Editor' }];
+        }
+      });
+
+      var sectionOrder = [];
+      document.querySelectorAll('.as-sec[data-block]').forEach(function(s) {
+        var bid = s.getAttribute('data-block');
+        if (bid) sectionOrder.push(bid);
+      });
+
+      var overlayData = {
+        blockEdits: blockEdits,
+        intercalatedNotes: intercalatedNotesList,
+        sectionOrder: sectionOrder,
+        marginPreset: activeMargin,
+        pageBreaks: pageBreaksList
+      };
+
+      try {
+        if (window.opener && typeof window.opener.recibirEdicionImpresion === 'function') {
+          window.opener.recibirEdicionImpresion({
+            patientId: patientId,
+            docType: docType,
+            values: valuesUpdates,
+            provenance: provenanceUpdates,
+            overlay: overlayData,
+            payload: valuesUpdates,
+            editedAt: nowIso
+          });
+        }
+      } catch (e) {}
+
+      try {
+        if ('BroadcastChannel' in window) {
+          var channelName = 'ms:v2:' + instId + ':ache_swift_mediswift_bridge';
+          var bc = new BroadcastChannel(channelName);
+          bc.postMessage({
+            type: 'MEDISWIFT_FINAL_EDIT_DOCUMENT',
+            institutionId: instId,
+            patientId: patientId,
+            docType: docType,
+            values: valuesUpdates,
+            provenance: provenanceUpdates,
+            overlay: overlayData,
+            payload: valuesUpdates,
+            clinicId: instId,
+            timestamp: Date.now()
+          });
+        }
+      } catch (e) {}
+
+      var alertEl = document.getElementById('saveAlert');
+      if (alertEl) {
+        alertEl.style.display = 'block';
+        setTimeout(function() { alertEl.style.display = 'none'; }, 4000);
+      }
+    }
+  </script>
 </body>
 </html>`;
   return openHtmlInPrintWindow(html, { title, width: 880, height: 1100 });

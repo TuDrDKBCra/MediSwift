@@ -4,18 +4,38 @@ import type { User } from 'firebase/auth';
 import { db } from '../lib/firebase';
 import type { UserProfile } from '../types/auth';
 import type { PresenceRecord, SessionIdentity } from '../types/comms';
+import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../services/tenantStorage';
 
 export function usePresence(
   user: User | null,
   profile: UserProfile | null,
   identity: SessionIdentity | null,
 ) {
-  const [presenceList, setPresenceList] = useState<PresenceRecord[]>([]);
+  const [scopedPresence, setScopedPresence] = useState<{
+    tenantId: string;
+    items: PresenceRecord[];
+  }>({
+    tenantId: '',
+    items: [],
+  });
+  const [activeTenantId, setActiveTenantId] = useState<string>(() =>
+    normalizeInstitutionId(tenantService.getActiveTenant().id)
+  );
+
+  // Escuchar cambios síncronos de inquilino/hospital para re-aislar al instante (0.00 ms)
+  useEffect(() => {
+    return tenantService.subscribe((t) => setActiveTenantId(normalizeInstitutionId(t.id)));
+  }, []);
 
   const updatePresence = useCallback(async () => {
     if (!user || !profile) return;
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colPath = tenantDatabaseBridge.getCollectionNamespace('presence', instId);
+
     await setDoc(
-      doc(db, 'presence', user.uid),
+      doc(db, colPath, user.uid),
       {
         uid: user.uid,
         accountNombre: profile.nombre,
@@ -25,6 +45,9 @@ export function usePresence(
         area: identity?.area ?? profile.area ?? null,
         online: true,
         lastSeen: new Date().toISOString(),
+        institutionId: instId,
+        tenantId: instId,
+        clinicId: instId,
         updatedAt: serverTimestamp(),
       },
       { merge: true },
@@ -32,26 +55,59 @@ export function usePresence(
   }, [user, profile, identity]);
 
   useEffect(() => {
-    if (!user || !profile) return;
+    if (!user || !profile) {
+      setScopedPresence({ tenantId: activeTenantId, items: [] });
+      return;
+    }
+
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colPath = tenantDatabaseBridge.getCollectionNamespace('presence', instId);
+
+    setScopedPresence({ tenantId: instId, items: [] });
 
     updatePresence();
     const interval = setInterval(updatePresence, 30000);
 
-    const unsub = onSnapshot(collection(db, 'presence'), (snap) => {
-      const list: PresenceRecord[] = [];
-      snap.forEach((d) => list.push(d.data() as PresenceRecord));
-      list.sort((a, b) => (a.staffNombre ?? a.accountNombre).localeCompare(b.staffNombre ?? b.accountNombre, 'es'));
-      setPresenceList(list);
-    });
+    const unsub = onSnapshot(
+      collection(db, colPath),
+      (snap) => {
+        if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
+
+        const list: PresenceRecord[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as PresenceRecord & { tenantId?: string; clinicId?: string; institutionId?: string };
+          if (data.institutionId && normalizeInstitutionId(data.institutionId) !== instId) return;
+          if (data.tenantId && normalizeInstitutionId(data.tenantId) !== instId) return;
+          if (data.clinicId && normalizeInstitutionId(data.clinicId) !== instId) return;
+          list.push(data);
+        });
+        list.sort((a, b) =>
+          (a.staffNombre ?? a.accountNombre).localeCompare(b.staffNombre ?? b.accountNombre, 'es'),
+        );
+        setScopedPresence({ tenantId: instId, items: list });
+      },
+      (err) => {
+        console.error(`[usePresence] Error fetching presence (${colPath}):`, err);
+      }
+    );
 
     return () => {
       clearInterval(interval);
       unsub();
       if (user) {
-        setDoc(doc(db, 'presence', user.uid), { online: false, lastSeen: new Date().toISOString() }, { merge: true });
+        setDoc(
+          doc(db, colPath, user.uid),
+          { online: false, lastSeen: new Date().toISOString() },
+          { merge: true },
+        ).catch(() => undefined);
       }
     };
-  }, [user, profile, updatePresence]);
+  }, [user, profile, updatePresence, activeTenantId]);
+
+  const presenceList =
+    normalizeInstitutionId(scopedPresence.tenantId) === normalizeInstitutionId(activeTenantId)
+      ? scopedPresence.items
+      : [];
 
   return { presenceList, updatePresence };
 }

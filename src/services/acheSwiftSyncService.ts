@@ -13,6 +13,8 @@ import { stripUndefined } from '../utils/firestore.ts';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase.ts';
 import { tenantService } from './tenantService.ts';
 import { normalizeSwiftTenantId } from '../utils/bootBrandingSync.ts';
+import { createTenantStorage, normalizeInstitutionId } from './tenantStorage.ts';
+import { tenantDatabaseBridge } from './tenantDatabaseBridge.ts';
 
 export const ACHE_SWIFT_CHANNEL_NAME = 'ache_swift_mediswift_bridge';
 export const ACHE_SWIFT_LAN_CHANNEL_NAME = 'hc_medica_ciudad_lan';
@@ -40,27 +42,19 @@ export interface AcheClinicNamespace {
 }
 
 export function getAcheClinicNamespace(rawTenantId?: string): AcheClinicNamespace {
-  const tenantId = normalizeSwiftTenantId(rawTenantId || tenantService.getActiveTenant().id);
+  const tenantId = normalizeInstitutionId(rawTenantId || tenantService.getActiveTenant().id);
   const isMedicaCiudad = tenantId === 'medicaciudad';
   const isFlagship = tenantId === 'mediswift-flagship';
+  const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', tenantId);
+  const acheQueueCol = tenantDatabaseBridge.getCollectionNamespace('ache_queue', tenantId);
   return {
     tenantId,
     isMedicaCiudad,
     isFlagship,
-    patientsCol: isMedicaCiudad ? 'patients' : isFlagship ? 'mediswift_patients' : `hosp_${tenantId}_patients`,
-    pacientesGlobalCol: isMedicaCiudad
-      ? 'hc_pacientes_global'
-      : isFlagship
-        ? 'mediswift_hc_pacientes_global'
-        : `hosp_${tenantId}_hc_pacientes_global`,
-    colaCol: isMedicaCiudad
-      ? 'cola_recepcion'
-      : isFlagship
-        ? 'mediswift_cola_recepcion'
-        : `hosp_${tenantId}_cola_recepcion`,
-    localHistorialKeys: isMedicaCiudad
-      ? ['hc_historial', 'hc_historial_v1']
-      : [`hc_historial:${tenantId}`],
+    patientsCol,
+    pacientesGlobalCol: acheQueueCol,
+    colaCol: acheQueueCol,
+    localHistorialKeys: [`ms:v2:${tenantId}:historial`],
   };
 }
 
@@ -113,11 +107,12 @@ export class AcheSwiftSyncService {
       if (rawMsg.type === 'SYNC_PATIENT_ENTRY') {
         const payload = rawMsg.payload || rawMsg.entry || rawMsg.data || rawMsg;
         const patientId = String(rawMsg.folio || rawMsg.patientId || payload?.folio || payload?.id || '').trim();
-        const rawClinic = rawMsg.tenantId || rawMsg.clinicId || payload?.clinicId || '';
+        const rawClinic = rawMsg.institutionId || rawMsg.tenantId || rawMsg.clinicId || payload?.institutionId || payload?.clinicId || '';
+        const targetTenant = rawClinic ? normalizeInstitutionId(String(rawClinic)) : normalizeInstitutionId(tenantService.getActiveTenant().id);
         msg = {
           type: 'ACHE_SWIFT_DATA_SAVED',
           patientId,
-          tenantId: rawClinic ? normalizeSwiftTenantId(String(rawClinic)) : undefined,
+          tenantId: targetTenant,
           payload,
           timestamp: rawMsg.timestamp || Date.now(),
           rev: rawMsg.rev || payload?.rev || Date.now(),
@@ -129,9 +124,11 @@ export class AcheSwiftSyncService {
           const p = msg.payload as any;
           msg.patientId = String(p.folio || p.id || '').trim();
         }
-        const rawClinic = rawMsg.tenantId || rawMsg.clinicId || (rawMsg.payload as any)?.clinicId || '';
+        const rawClinic = (rawMsg as any).institutionId || rawMsg.tenantId || rawMsg.clinicId || (rawMsg.payload as any)?.institutionId || (rawMsg.payload as any)?.clinicId || '';
         if (rawClinic) {
-          msg.tenantId = normalizeSwiftTenantId(String(rawClinic));
+          msg.tenantId = normalizeInstitutionId(String(rawClinic));
+        } else {
+          msg.tenantId = normalizeInstitutionId(tenantService.getActiveTenant().id);
         }
       }
 
@@ -175,15 +172,16 @@ export class AcheSwiftSyncService {
     if (!this.storageListenerAttached) {
       this.storageListenerAttached = true;
       window.addEventListener('storage', (event) => {
-        if (event.key?.startsWith('ache_swift_patient_payload') && event.newValue) {
+        if (!event.key || !event.newValue) return;
+        if (event.key.includes('ache_swift_patient_payload')) {
           try {
             const parsed = JSON.parse(event.newValue);
             if (parsed && (parsed.id || parsed.folio)) {
-              const rawClinic = parsed.clinicId || parsed.tenantId || '';
+              const rawClinic = parsed.institutionId || parsed.clinicId || parsed.tenantId || '';
               handleIncomingMessage({
                 type: 'ACHE_SWIFT_DATA_SAVED',
                 patientId: String(parsed.folio || parsed.id),
-                tenantId: rawClinic ? normalizeSwiftTenantId(String(rawClinic)) : undefined,
+                tenantId: rawClinic ? normalizeInstitutionId(String(rawClinic)) : undefined,
                 payload: parsed,
                 timestamp: Date.now(),
                 rev: parsed.rev,
@@ -236,6 +234,7 @@ export class AcheSwiftSyncService {
       folio: patient.id,
       tenantId: ns.tenantId,
       clinicId: ns.tenantId,
+      institutionId: ns.tenantId,
       payload: asData,
       timestamp: Date.now(),
       rev: revision,
@@ -252,11 +251,10 @@ export class AcheSwiftSyncService {
     } catch {}
 
     try {
-      const payloadStr = JSON.stringify({ ...asData, rev: revision, clinicId: ns.tenantId, tenantId: ns.tenantId });
-      const scopedKey = ns.isMedicaCiudad ? 'ache_swift_patient_payload' : `ache_swift_patient_payload:${ns.tenantId}`;
-      localStorage.setItem(scopedKey, payloadStr);
-      localStorage.setItem('ache_swift_last_sync', Date.now().toString());
-      sessionStorage.setItem(scopedKey, payloadStr);
+      const storage = createTenantStorage(ns.tenantId);
+      const payloadObj = { ...asData, rev: revision, clinicId: ns.tenantId, tenantId: ns.tenantId, institutionId: ns.tenantId };
+      storage.setJSON('ache_swift_patient_payload', payloadObj);
+      storage.setItem('ache_swift_last_sync', Date.now().toString());
     } catch {}
   }
 
@@ -349,6 +347,7 @@ export class AcheSwiftSyncService {
       id: patientId,
       folio: patientId,
       clinicId: ns.tenantId,
+      institutionId: ns.tenantId,
       papelera: isPapelera,
       deletedAt: isPapelera ? new Date().toISOString() : null,
       deletedReason: isPapelera ? (meta?.motivo || 'Anulación lógica desde MediSwift') : null,
@@ -373,7 +372,7 @@ export class AcheSwiftSyncService {
       type: 'ACHE_SWIFT_DATA_SAVED',
       patientId,
       tenantId: ns.tenantId,
-      payload: { id: patientId, folio: patientId, papelera: isPapelera, rev: revision } as any,
+      payload: { id: patientId, folio: patientId, papelera: isPapelera, rev: revision, institutionId: ns.tenantId } as any,
       timestamp: Date.now(),
       rev: revision,
       syncedFrom: 'medi-swift',
@@ -384,7 +383,8 @@ export class AcheSwiftSyncService {
       folio: patientId,
       tenantId: ns.tenantId,
       clinicId: ns.tenantId,
-      payload: { id: patientId, folio: patientId, papelera: isPapelera, rev: revision },
+      institutionId: ns.tenantId,
+      payload: { id: patientId, folio: patientId, papelera: isPapelera, rev: revision, institutionId: ns.tenantId },
       timestamp: Date.now(),
       rev: revision,
     };
@@ -392,6 +392,18 @@ export class AcheSwiftSyncService {
     try { this.channel?.postMessage(msg); } catch {}
     try { this.lanChannel?.postMessage(lanMsg); } catch {}
     try { this.altChannel?.postMessage(msg); } catch {}
+
+    try {
+      const storage = createTenantStorage(ns.tenantId);
+      storage.setJSON('ache_swift_patient_payload', {
+        id: patientId,
+        folio: patientId,
+        papelera: isPapelera,
+        rev: revision,
+        institutionId: ns.tenantId,
+        tenantId: ns.tenantId,
+      });
+    } catch {}
   }
 
   public static parseAcheSwiftCloudDoc(
@@ -736,24 +748,14 @@ export class AcheSwiftSyncService {
     const bridge = await getAcheSwiftBridge();
     await pullHcGlobal(bridge?.db ?? null);
 
-    if (typeof localStorage !== 'undefined') {
-      for (const k of ns.localHistorialKeys) {
-        try {
-          const raw = localStorage.getItem(k);
-          if (!raw) continue;
-          const list = JSON.parse(raw) as Array<Record<string, unknown>>;
-          if (!Array.isArray(list)) continue;
-          for (const item of list) {
-            if (item?.papelera) continue;
-            const data = (item.data as AcheSwiftFormData) || (item as AcheSwiftFormData);
-            const id = String(item.id || data.folio || data.id || '').trim();
-            if (!id) continue;
-            queue({ ...data, id, folio: data.folio || id, nombre: data.nombre || String(item.nombre || '') }, id);
-          }
-        } catch (err) {
-          console.warn('Error importing local AcheSwift historial', k, err);
-        }
-      }
+    const storage = createTenantStorage(ns.tenantId);
+    const localHistorial = storage.getJSON<Array<Record<string, unknown>>>('historial') || [];
+    for (const item of localHistorial) {
+      if (item?.papelera) continue;
+      const data = (item.data as AcheSwiftFormData) || (item as AcheSwiftFormData);
+      const id = String(item.id || data.folio || data.id || '').trim();
+      if (!id) continue;
+      queue({ ...data, id, folio: data.folio || id, nombre: data.nombre || String(item.nombre || '') }, id);
     }
 
     for (const list of buckets.values()) {

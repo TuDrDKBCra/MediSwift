@@ -4,6 +4,8 @@ import { db } from '../lib/firebase';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import { useTenant } from './useTenant';
 import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { createTenantStorage, normalizeInstitutionId } from '../services/tenantStorage';
 
 export interface HospitalDoctor {
   id: string;
@@ -15,53 +17,32 @@ export interface HospitalDoctor {
   createdAt?: string;
 }
 
-const DEFAULT_MEDICACIUDAD_DOCTORS: HospitalDoctor[] = [
-  {
-    id: 'med-medica-1',
-    nombre: 'Dra. Betzabé Gómez Morales',
-    caracter: 'Médico Urgenciólogo',
-    cedula: '7483920',
-    activo: true,
-  },
-  {
-    id: 'med-medica-2',
-    nombre: 'Dr. José Manuel Figueroa',
-    caracter: 'Medicina Interna',
-    cedula: '6592814',
-    activo: true,
-  },
-  {
-    id: 'med-medica-3',
-    nombre: 'Dra. Carmen Valenzuela',
-    caracter: 'Cirugía General',
-    cedula: '8192034',
-    activo: true,
-  },
-];
+export const DEFAULT_MEDICACIUDAD_DOCTORS: HospitalDoctor[] = [];
 
 export function getHospitalDoctorsStorageKey(tenantId: string): string {
-  return `hc_medicos_catalog_v1:${tenantId}`;
+  return `hc_medicos_catalog_v1:${normalizeInstitutionId(tenantId)}`;
 }
 
 export function getHospitalDoctorsFirestoreDocId(tenantId: string): string {
-  return tenantId === 'medicaciudad' ? 'hc_medicos_catalog' : `hc_medicos_catalog_${tenantId}`;
+  return tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', tenantId);
 }
 
 export function loadStoredHospitalDoctors(tenantId: string): HospitalDoctor[] {
+  const instId = normalizeInstitutionId(tenantId);
   try {
-    const raw =
-      localStorage.getItem(getHospitalDoctorsStorageKey(tenantId)) ||
-      (tenantId === 'medicaciudad' ? localStorage.getItem('hc_medicos_catalog_v1') : null);
+    const storage = createTenantStorage(instId);
+    const list = storage.getJSON<HospitalDoctor[]>('doctors_catalog');
+    if (Array.isArray(list) && list.length > 0) return list;
+  } catch {}
+
+  try {
+    const raw = localStorage.getItem(getHospitalDoctorsStorageKey(instId));
     if (raw) {
       const list = JSON.parse(raw);
       if (Array.isArray(list) && list.length > 0) return list;
     }
   } catch {}
 
-  // Defaults exclusivos para sede heredada medicaciudad
-  if (tenantId === 'medicaciudad') {
-    return DEFAULT_MEDICACIUDAD_DOCTORS;
-  }
   return [];
 }
 
@@ -69,10 +50,10 @@ const DOCTORS_SYNC_CHANNEL = 'mediswift_doctors_sync';
 
 export function useHospitalDoctors(targetTenantId?: string) {
   const { activeTenant } = useTenant();
-  const tenantId = targetTenantId || activeTenant.id;
+  const tenantId = normalizeInstitutionId(targetTenantId || activeTenant.id);
   const hospitalName = useMemo(() => {
-    if (activeTenant.id === tenantId && activeTenant.name) return activeTenant.name;
-    const found = tenantService.getRegistry().find((t) => t.id === tenantId);
+    if (normalizeInstitutionId(activeTenant.id) === tenantId && activeTenant.name) return activeTenant.name;
+    const found = tenantService.getRegistry().find((t) => normalizeInstitutionId(t.id) === tenantId);
     return found?.name || activeTenant.name || 'MediSwift';
   }, [activeTenant, tenantId]);
 
@@ -81,48 +62,39 @@ export function useHospitalDoctors(targetTenantId?: string) {
   );
   const [loading, setLoading] = useState(true);
 
-  // Broadcast channel para sincronizar en tiempo real entre ventanas
+  const tenantStorage = useMemo(() => createTenantStorage(tenantId), [tenantId]);
+
+  // Broadcast channel particionado para sincronizar en tiempo real entre ventanas
   const broadcastChannel = useMemo(() => {
-    if (typeof window === 'undefined' || !('BroadcastChannel' in window)) return null;
-    try {
-      return new BroadcastChannel(DOCTORS_SYNC_CHANNEL);
-    } catch {
-      return null;
-    }
-  }, []);
+    return tenantStorage.createChannel(DOCTORS_SYNC_CHANNEL);
+  }, [tenantStorage]);
 
   // Carga inicial y escucha Firestore en tiempo real para el tenant específico
   useEffect(() => {
     setDoctors(loadStoredHospitalDoctors(tenantId));
     setLoading(true);
 
-    const docId = getHospitalDoctorsFirestoreDocId(tenantId);
+    const docPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', tenantId);
     let isSubscribed = true;
 
     try {
       const unsub = onSnapshot(
-        doc(db, 'settings', docId),
+        doc(db, docPath),
         (snap) => {
           if (!isSubscribed) return;
           if (snap.exists()) {
             const data = snap.data();
-            if (Array.isArray(data?.list)) {
-              setDoctors(data.list);
+            const list = Array.isArray(data?.doctors)
+              ? data.doctors
+              : Array.isArray(data?.list)
+              ? data.list
+              : null;
+            if (Array.isArray(list)) {
+              setDoctors(list);
               try {
-                localStorage.setItem(
-                  getHospitalDoctorsStorageKey(tenantId),
-                  JSON.stringify(data.list),
-                );
-                if (tenantId === 'medicaciudad') {
-                  localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(data.list));
-                }
+                tenantStorage.setJSON('doctors_catalog', list);
+                localStorage.setItem(getHospitalDoctorsStorageKey(tenantId), JSON.stringify(list));
               } catch {}
-            }
-          } else {
-            // Si no existe aún en Firestore, persistir la lista inicial exclusiva si hay
-            const initialList = loadStoredHospitalDoctors(tenantId);
-            if (initialList.length > 0) {
-              setDoc(doc(db, 'settings', docId), { list: initialList }, { merge: true }).catch(() => {});
             }
           }
           setLoading(false);
@@ -139,43 +111,34 @@ export function useHospitalDoctors(targetTenantId?: string) {
     } catch {
       setLoading(false);
     }
-  }, [tenantId]);
+  }, [tenantId, tenantStorage]);
 
-  // Escucha mensajes de broadcast
+  // Escuchar eventos de sincronización entre pestañas
   useEffect(() => {
-    if (!broadcastChannel) return;
-    const handleMsg = (ev: MessageEvent) => {
-      if (ev.data?.type === 'DOCTORS_UPDATED' && ev.data?.tenantId === tenantId) {
+    const unsub = broadcastChannel.subscribe((data) => {
+      const msg = data as { type?: string; institutionId?: string; tenantId?: string } | null;
+      if (
+        msg?.type === 'DOCTORS_UPDATED' &&
+        (!msg.institutionId || normalizeInstitutionId(msg.institutionId) === tenantId)
+      ) {
         setDoctors(loadStoredHospitalDoctors(tenantId));
       }
-    };
-    broadcastChannel.addEventListener('message', handleMsg);
-    return () => {
-      broadcastChannel.removeEventListener('message', handleMsg);
-    };
+    });
+    return unsub;
   }, [broadcastChannel, tenantId]);
 
-  // Agregar nuevo médico exclusivamente a este hospital
   const addDoctor = useCallback(
-    async (newDocData: {
-      nombre: string;
-      cedula?: string;
-      caracter?: string;
-      universidad?: string;
-    }): Promise<HospitalDoctor> => {
-      const trimmedNombre = newDocData.nombre.trim();
+    async (doctor: Omit<HospitalDoctor, 'id' | 'createdAt'>): Promise<HospitalDoctor> => {
+      const trimmedNombre = doctor.nombre.trim();
       const newDoc: HospitalDoctor = {
-        id: `med-${tenantId}-${Date.now()}`,
+        ...doctor,
         nombre: trimmedNombre,
-        cedula: newDocData.cedula?.trim() || '',
-        caracter: newDocData.caracter?.trim() || 'Médico Tratante',
-        universidad: newDocData.universidad?.trim() || '',
-        activo: true,
+        id: `med_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        activo: doctor.activo !== false,
         createdAt: new Date().toISOString(),
       };
 
       const currentList = loadStoredHospitalDoctors(tenantId);
-      // Evitar duplicados exactos por nombre
       const exists = currentList.some(
         (d) => d.nombre.toLowerCase() === trimmedNombre.toLowerCase(),
       );
@@ -184,33 +147,38 @@ export function useHospitalDoctors(targetTenantId?: string) {
       setDoctors(nextList);
 
       try {
+        tenantStorage.setJSON('doctors_catalog', nextList);
         localStorage.setItem(getHospitalDoctorsStorageKey(tenantId), JSON.stringify(nextList));
-        if (tenantId === 'medicaciudad') {
-          localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
-        }
 
-        const docId = getHospitalDoctorsFirestoreDocId(tenantId);
-        await setDoc(doc(db, 'settings', docId), { list: nextList }, { merge: true });
+        const docPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', tenantId);
+        await setDoc(
+          doc(db, docPath),
+          { doctors: nextList, list: nextList, updatedAt: new Date().toISOString() },
+          { merge: true },
+        );
         void getAcheSwiftBridge().then((bridge) => {
           if (bridge?.db) {
-            void setDoc(doc(bridge.db, 'settings', docId), { list: nextList }, { merge: true }).catch(() => {});
+            void setDoc(
+              doc(bridge.db, docPath),
+              { doctors: nextList, list: nextList, updatedAt: new Date().toISOString() },
+              { merge: true },
+            ).catch(() => {});
           }
         });
 
-        if (broadcastChannel) {
-          broadcastChannel.postMessage({
-            type: 'DOCTORS_UPDATED',
-            tenantId,
-            timestamp: Date.now(),
-          });
-        }
+        broadcastChannel.postMessage({
+          type: 'DOCTORS_UPDATED',
+          institutionId: tenantId,
+          tenantId,
+          timestamp: Date.now(),
+        });
       } catch (err) {
         console.warn('[useHospitalDoctors] Error guardando médico:', err);
       }
 
       return newDoc;
     },
-    [tenantId, broadcastChannel],
+    [tenantId, tenantStorage, broadcastChannel],
   );
 
   return {

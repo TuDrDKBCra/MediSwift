@@ -33,6 +33,9 @@ export interface AgendaEvent {
   interventionStart?: string;
   /** Hora real de fin de la intervención (ISO). */
   interventionEnd?: string;
+  institutionId?: string;
+  tenantId?: string;
+  clinicId?: string;
 }
 
 export const AGENDA_KIND_LABEL: Record<AgendaKind, string> = {

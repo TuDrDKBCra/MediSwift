@@ -21,6 +21,8 @@ import {
 import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { tenantService } from '../../services/tenantService';
+import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../../services/tenantStorage';
 import type { Theme } from '../../types';
 import type { AuditLogEntry, ClinicalAuditAction } from '../../services/clinicalAuditService';
 
@@ -89,13 +91,22 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
   const [actionFilter, setActionFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<'today' | '7d' | '30d' | 'all'>('7d');
   const [selectedEntry, setSelectedEntry] = useState<AuditLogEntry | null>(null);
-
+  const [activeTenantId, setActiveTenantId] = useState<string>(() =>
+    normalizeInstitutionId(tenantService.getActiveTenant().id)
+  );
   const activeTenant = tenantService.getActiveTenant();
+
+  // Escuchar cambios síncronos de inquilino/hospital para recargar de inmediato (0.00 ms)
+  useEffect(() => {
+    return tenantService.subscribe((t) => setActiveTenantId(normalizeInstitutionId(t.id)));
+  }, []);
 
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      const q = query(collection(db, 'audit_logs'), orderBy('clientTimestamp', 'desc'), limit(250));
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const colPath = tenantDatabaseBridge.getCollectionNamespace('audit_logs', instId);
+      const q = query(collection(db, colPath), orderBy('clientTimestamp', 'desc'), limit(250));
       const snap = await getDocs(q);
       const items: AuditLogEntry[] = [];
       snap.forEach((docSnap) => {
@@ -107,35 +118,8 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
       });
       setLogs(items);
     } catch (err) {
-      console.warn('[Nom024AuditViewer] No se pudo leer de Firestore, utilizando buffer local:', err);
-      // Generar entradas simuladas de auditoría institucional si está offline
-      const mockLogs: AuditLogEntry[] = [
-        {
-          id: 'log-seed-01',
-          action: 'read_sensitive',
-          module: 'expediente',
-          recordId: 'PAC-DEMO-01',
-          actorNombre: 'Dr. Alejandro Morales',
-          actorRol: 'medico',
-          actorCedula: '8492011',
-          clientTimestamp: new Date().toISOString(),
-          integrityHash: 'a7c92b8d4e1f3a5c6e8d0b2f4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c',
-          metadata: { motivo: 'Consulta Externa de Urgencias' },
-        },
-        {
-          id: 'log-seed-02',
-          action: 'sign_close',
-          module: 'expediente',
-          recordId: 'PAC-DEMO-01',
-          actorNombre: 'Dra. Sofía Rincón',
-          actorRol: 'cirujano',
-          actorCedula: '9381024',
-          clientTimestamp: new Date(Date.now() - 3600000).toISOString(),
-          integrityHash: 'c4e6a8b0d2f4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c7e9b1d3f5a7c9',
-          metadata: { tipoNota: 'Nota Quirúrgica', firma: 'e.firma SAT SHA-256' },
-        },
-      ];
-      setLogs(mockLogs);
+      console.warn('[Nom024AuditViewer] No se pudo leer la bitácora de auditoría institucional:', err);
+      setLogs([]);
     } finally {
       setLoading(false);
     }
@@ -143,7 +127,7 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
 
   useEffect(() => {
     void fetchLogs();
-  }, []);
+  }, [activeTenantId]);
 
   // Filtrado de eventos en memoria
   const filteredLogs = useMemo(() => {

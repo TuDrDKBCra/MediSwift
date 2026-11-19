@@ -1,34 +1,85 @@
 import { useCallback, useEffect, useState } from 'react';
-import { collection, addDoc, onSnapshot, query, orderBy, limit, serverTimestamp, doc, updateDoc, deleteDoc } from 'firebase/firestore';
+import {
+  collection,
+  addDoc,
+  onSnapshot,
+  query,
+  orderBy,
+  limit,
+  serverTimestamp,
+  doc,
+  updateDoc,
+  deleteDoc,
+} from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { Announcement } from '../types/comms';
+import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../services/tenantStorage';
 
 export function useAnnouncements(enabled: boolean) {
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [latest, setLatest] = useState<Announcement | null>(null);
+  const [scopedAnnouncements, setScopedAnnouncements] = useState<{
+    tenantId: string;
+    items: Announcement[];
+  }>({
+    tenantId: '',
+    items: [],
+  });
+  const [activeTenantId, setActiveTenantId] = useState<string>(() =>
+    normalizeInstitutionId(tenantService.getActiveTenant().id)
+  );
+
+  // Escuchar cambios síncronos de inquilino/hospital para re-aislar al instante (0.00 ms)
+  useEffect(() => {
+    return tenantService.subscribe((t) => setActiveTenantId(normalizeInstitutionId(t.id)));
+  }, []);
 
   useEffect(() => {
     if (!enabled) {
-      setAnnouncements([]);
-      setLatest(null);
+      setScopedAnnouncements({ tenantId: activeTenantId, items: [] });
       return;
     }
-    const q = query(collection(db, 'announcements'), orderBy('createdAt', 'desc'), limit(20));
-    const unsub = onSnapshot(q, (snap) => {
-      const list: Announcement[] = [];
-      snap.forEach((d) => list.push({ id: d.id, ...d.data() } as Announcement));
-      setAnnouncements(list);
-      setLatest(list.find((a) => a.active) ?? null);
-    });
+
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colPath = tenantDatabaseBridge.getCollectionNamespace('announcements', instId);
+
+    setScopedAnnouncements({ tenantId: instId, items: [] });
+
+    const q = query(collection(db, colPath), orderBy('createdAt', 'desc'), limit(20));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
+
+        const list: Announcement[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as Announcement & { tenantId?: string; clinicId?: string; institutionId?: string };
+          if (data.institutionId && normalizeInstitutionId(data.institutionId) !== instId) return;
+          if (data.tenantId && normalizeInstitutionId(data.tenantId) !== instId) return;
+          if (data.clinicId && normalizeInstitutionId(data.clinicId) !== instId) return;
+          list.push({ ...data, id: d.id } as Announcement);
+        });
+
+        setScopedAnnouncements({ tenantId: instId, items: list });
+      },
+      (err) => {
+        console.error(`[useAnnouncements] Error fetching announcements (${colPath}):`, err);
+      }
+    );
     return unsub;
-  }, [enabled]);
+  }, [enabled, activeTenantId]);
 
   const broadcast = useCallback(async (title: string, body: string, fromUid: string, fromName: string) => {
-    await addDoc(collection(db, 'announcements'), {
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colPath = tenantDatabaseBridge.getCollectionNamespace('announcements', instId);
+    await addDoc(collection(db, colPath), {
       title: title.trim(),
       body: body.trim(),
       fromUid,
       fromName,
+      institutionId: instId,
+      tenantId: instId,
+      clinicId: instId,
       createdAt: new Date().toISOString(),
       active: true,
       sentAt: serverTimestamp(),
@@ -36,12 +87,22 @@ export function useAnnouncements(enabled: boolean) {
   }, []);
 
   const removeAnnouncement = useCallback(async (id: string) => {
-    await deleteDoc(doc(db, 'announcements', id));
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colPath = tenantDatabaseBridge.getCollectionNamespace('announcements', instId);
+    await deleteDoc(doc(db, colPath, id));
   }, []);
 
   const deactivateAnnouncement = useCallback(async (id: string) => {
-    await updateDoc(doc(db, 'announcements', id), { active: false, updatedAt: serverTimestamp() });
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colPath = tenantDatabaseBridge.getCollectionNamespace('announcements', instId);
+    await updateDoc(doc(db, colPath, id), { active: false, updatedAt: serverTimestamp() });
   }, []);
+
+  const announcements =
+    normalizeInstitutionId(scopedAnnouncements.tenantId) === normalizeInstitutionId(activeTenantId)
+      ? scopedAnnouncements.items
+      : [];
+  const latest = announcements.find((a) => a.active) ?? null;
 
   return { announcements, latest, broadcast, removeAnnouncement, deactivateAnnouncement };
 }

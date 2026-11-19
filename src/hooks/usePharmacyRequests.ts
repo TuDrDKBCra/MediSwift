@@ -17,6 +17,7 @@ import type { PharmacyRequest, PharmacyRequestItem, RequestArea } from '../types
 import type { UserRole } from '../types/auth';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../services/tenantStorage';
 
 export function usePharmacyRequests(user: User | null, enabled: boolean) {
   const [scopedRequests, setScopedRequests] = useState<{
@@ -44,23 +45,22 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
     }
 
     const currentUid = user.uid;
-    const tenant = tenantService.getActiveTenant();
-    const currentTenantId = tenant.id;
-    const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
+    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', instId);
     let cancelled = false;
     let bridgeUnsub: (() => void) | null = null;
     const mergedMap = new Map<string, PharmacyRequest>();
 
     // Limpieza inmediata en render para evitar cualquier fuga de solicitudes entre hospitales
-    setScopedRequests({ uid: currentUid, tenantId: currentTenantId, items: [] });
+    setScopedRequests({ uid: currentUid, tenantId: instId, items: [] });
     setLoading(true);
 
     const publishMerged = () => {
-      if (cancelled || currentTenantId !== tenantService.getActiveTenant().id) return;
+      if (cancelled || instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
       const list = Array.from(mergedMap.values()).sort((a, b) =>
         String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
       );
-      setScopedRequests({ uid: currentUid, tenantId: currentTenantId, items: list });
+      setScopedRequests({ uid: currentUid, tenantId: instId, items: list });
       setLoading(false);
     };
 
@@ -68,11 +68,12 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
     const unsub = onSnapshot(
       q,
       (snap) => {
-        if (cancelled || currentTenantId !== tenantService.getActiveTenant().id) return;
+        if (cancelled || instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
         snap.forEach((d) => {
-          const data = d.data() as PharmacyRequest;
-          if (data.tenantId && data.tenantId !== currentTenantId) return;
-          if (data.clinicId && data.clinicId !== currentTenantId) return;
+          const data = d.data() as PharmacyRequest & { institutionId?: string };
+          if (data.institutionId && normalizeInstitutionId(data.institutionId) !== instId) return;
+          if (data.tenantId && normalizeInstitutionId(data.tenantId) !== instId) return;
+          if (data.clinicId && normalizeInstitutionId(data.clinicId) !== instId) return;
           mergedMap.set(d.id, { ...data, id: d.id });
         });
         publishMerged();
@@ -90,11 +91,12 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
         bridgeUnsub = onSnapshot(
           collection(bridge.db, colName),
           (snap) => {
-            if (cancelled || currentTenantId !== tenantService.getActiveTenant().id) return;
+            if (cancelled || instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
             snap.forEach((d) => {
-              const data = d.data() as PharmacyRequest;
-              if (data.tenantId && data.tenantId !== currentTenantId) return;
-              if (data.clinicId && data.clinicId !== currentTenantId) return;
+              const data = d.data() as PharmacyRequest & { institutionId?: string };
+              if (data.institutionId && normalizeInstitutionId(data.institutionId) !== instId) return;
+              if (data.tenantId && normalizeInstitutionId(data.tenantId) !== instId) return;
+              if (data.clinicId && normalizeInstitutionId(data.clinicId) !== instId) return;
               const prev = mergedMap.get(d.id);
               if (prev?.status === 'despachado' && data.status !== 'despachado') return;
               mergedMap.set(d.id, { ...data, id: d.id });
@@ -125,14 +127,15 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
       requesterRole: UserRole;
     }) => {
       if (!user || !data.items.length) return;
-      const tenant = tenantService.getActiveTenant();
-      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', instId);
       const createdAt = new Date().toISOString();
 
       const docRef = await addDoc(collection(db, colName), {
         ...data,
-        tenantId: tenant.id,
-        clinicId: tenant.id,
+        tenantId: instId,
+        clinicId: instId,
+        institutionId: instId,
         status: 'pendiente',
         createdAt,
         sentAt: serverTimestamp(),
@@ -142,8 +145,9 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
           setDoc(doc(bridge.db, colName, docRef.id), {
             ...data,
             id: docRef.id,
-            tenantId: tenant.id,
-            clinicId: tenant.id,
+            tenantId: instId,
+            clinicId: instId,
+            institutionId: instId,
             status: 'pendiente',
             createdAt,
           }, { merge: true }).catch(() => {});
@@ -155,8 +159,8 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
 
   const markDispatched = useCallback(
     async (requestId: string, dispatchedBy: string) => {
-      const tenant = tenantService.getActiveTenant();
-      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', instId);
       const dispatchedAt = new Date().toISOString();
       const payload = {
         status: 'despachado' as const,
@@ -188,8 +192,8 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
 
   const markAccepted = useCallback(
     async (requestId: string, acceptedBy: string, notes?: string) => {
-      const tenant = tenantService.getActiveTenant();
-      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', instId);
       const nowIso = new Date().toISOString();
       const payload: Record<string, unknown> = {
         status: 'aceptada',
@@ -226,8 +230,8 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
 
   const markRejected = useCallback(
     async (requestId: string, rejectedBy: string, notes?: string) => {
-      const tenant = tenantService.getActiveTenant();
-      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', instId);
       const nowIso = new Date().toISOString();
       const payload: Record<string, unknown> = {
         status: 'rechazada',
@@ -264,8 +268,8 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
 
   const markCancelled = useCallback(
     async (requestId: string, cancelledBy: string, notes?: string) => {
-      const tenant = tenantService.getActiveTenant();
-      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', tenant);
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', instId);
       const nowIso = new Date().toISOString();
       const payload: Record<string, unknown> = {
         status: 'cancelado',
@@ -302,7 +306,7 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
 
   // Aislamiento estricto: solo retornar solicitudes si coinciden síncronamente con usuario y hospital activo
   const requests =
-    user && scopedRequests.uid === user.uid && scopedRequests.tenantId === activeTenantId
+    user && scopedRequests.uid === user.uid && normalizeInstitutionId(scopedRequests.tenantId) === normalizeInstitutionId(activeTenantId)
       ? scopedRequests.items
       : [];
 
