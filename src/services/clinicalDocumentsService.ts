@@ -15,6 +15,7 @@ import {
   orderBy,
   query,
   runTransaction,
+  serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { stripUndefined } from '../utils/firestore';
@@ -136,7 +137,16 @@ export async function saveClinicalDocument(
     };
 
     // 3. Escribir documento clínico en `/institutions/{instId}/patients/{pid}/clinicalDocuments/{docId}`
-    tx.set(clinicalDocRef, stripUndefined(updatedRecord), { merge: true });
+    tx.set(
+      clinicalDocRef,
+      stripUndefined({
+        ...updatedRecord,
+        updatedAtServer: serverTimestamp(),
+        ...(!existingDocSnap.exists() ? { createdAtServer: serverTimestamp() } : {}),
+        ...(isSigningNow ? { signedAtServer: serverTimestamp() } : {}),
+      }),
+      { merge: true },
+    );
 
     // 4. Escribir bitácora append-only de revisión en `/revisions/{revisionNumber}`
     const revisionDocRef = doc(
@@ -333,7 +343,14 @@ export async function addIntercalatedNote(
       updatedAt: nowIso,
     };
 
-    tx.set(docRef, stripUndefined(updatedRecord), { merge: true });
+    tx.set(
+      docRef,
+      stripUndefined({
+        ...updatedRecord,
+        updatedAtServer: serverTimestamp(),
+      }),
+      { merge: true },
+    );
 
     // Guardar revisión append-only
     const revRef = doc(
@@ -438,7 +455,14 @@ export async function addBlockEditOverlay(
       updatedAt: nowIso,
     };
 
-    tx.set(docRef, stripUndefined(updatedRecord), { merge: true });
+    tx.set(
+      docRef,
+      stripUndefined({
+        ...updatedRecord,
+        updatedAtServer: serverTimestamp(),
+      }),
+      { merge: true },
+    );
 
     const revRef = doc(
       db,

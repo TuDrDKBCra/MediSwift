@@ -335,29 +335,141 @@ service cloud.firestore {
         allow delete: if false;
 
         match /clinicalDocuments/{docId} {
+          function isValidClinicalDocStatus(s) {
+            return s is string
+              && s in ['borrador', 'cerrada', 'signed', 'draft', 'final', 'amended', 'cancelled'];
+          }
+
+          function isValidClinicalDocDateField(val) {
+            return val is timestamp || (val is string && val.size() <= 64);
+          }
+
+          function isValidClinicalDocOverlay(o) {
+            return o is map
+              && o.keys().size() <= 20
+              && (!('intercalatedNotes' in o)
+                || o.intercalatedNotes == null
+                || (o.intercalatedNotes is list && o.intercalatedNotes.size() <= 500))
+              && (!('blockEdits' in o)
+                || o.blockEdits == null
+                || (o.blockEdits is map && o.blockEdits.keys().size() <= 500))
+              && (!('sectionOrder' in o)
+                || o.sectionOrder == null
+                || (o.sectionOrder is list && o.sectionOrder.size() <= 200))
+              && (!('pageBreaks' in o)
+                || o.pageBreaks == null
+                || (o.pageBreaks is list && o.pageBreaks.size() <= 200))
+              && (!('marginPreset' in o)
+                || o.marginPreset == null
+                || (o.marginPreset is string && o.marginPreset.size() <= 32));
+          }
+
+          function isValidClinicalDoc() {
+            let d = request.resource.data;
+            return 'status' in d
+              && isValidClinicalDocStatus(d.status)
+              && (!('id' in d) || (d.id is string && d.id.size() <= 256))
+              && (!('patientId' in d) || d.patientId == null || (d.patientId is string && d.patientId.size() <= 128))
+              && (!('institutionId' in d) || (d.institutionId is string && d.institutionId.size() <= 128 && d.institutionId == institutionId))
+              && (!('formatId' in d) || (d.formatId is string && d.formatId.size() <= 256))
+              && (!('schemaVersion' in d) || (d.schemaVersion is number && d.schemaVersion >= 0))
+              && (!('resolvedSchemaHash' in d) || (d.resolvedSchemaHash is string && d.resolvedSchemaHash.size() <= 256))
+              && (!('values' in d) || d.values == null || (d.values is map && d.values.keys().size() <= 1000))
+              && (!('provenance' in d) || d.provenance == null || (d.provenance is map && d.provenance.keys().size() <= 1000))
+              && (!('orphanedValues' in d) || d.orphanedValues == null || (d.orphanedValues is map && d.orphanedValues.keys().size() <= 1000))
+              && (!('overlay' in d) || d.overlay == null || isValidClinicalDocOverlay(d.overlay))
+              && (!('addenda' in d) || (d.addenda is list && d.addenda.size() <= 500))
+              && (!('locked' in d) || d.locked is bool)
+              && (!('revisionNumber' in d) || (d.revisionNumber is number && d.revisionNumber >= 0 && d.revisionNumber <= 100000))
+              && (!('createdAt' in d) || d.createdAt == null || isValidClinicalDocDateField(d.createdAt))
+              && (!('updatedAt' in d) || d.updatedAt == null || isValidClinicalDocDateField(d.updatedAt))
+              && (!('signedAt' in d) || d.signedAt == null || isValidClinicalDocDateField(d.signedAt))
+              && (!('createdByUid' in d) || d.createdByUid == null || (d.createdByUid is string && d.createdByUid.size() <= 128))
+              && (!('createdByName' in d) || d.createdByName == null || (d.createdByName is string && d.createdByName.size() <= 200))
+              && (!('signedByUid' in d) || d.signedByUid == null || (d.signedByUid is string && d.signedByUid.size() <= 128))
+              && (!('signedByName' in d) || d.signedByName == null || (d.signedByName is string && d.signedByName.size() <= 200))
+              && (!('signedByCedula' in d) || d.signedByCedula == null || (d.signedByCedula is string && d.signedByCedula.size() <= 100))
+              && (!('createdAtServer' in d) || d.createdAtServer == null || (d.createdAtServer is timestamp && d.createdAtServer <= request.time + duration.value(5, 's')))
+              && (!('updatedAtServer' in d) || d.updatedAtServer == null || (d.updatedAtServer is timestamp && d.updatedAtServer <= request.time + duration.value(5, 's')))
+              && (!('signedAtServer' in d) || d.signedAtServer == null || (d.signedAtServer is timestamp && d.signedAtServer <= request.time + duration.value(5, 's')));
+          }
+
           allow read: if isInstitutionEmployee(institutionId);
           allow create: if isInstitutionClinicalWriter(institutionId)
-            && request.resource.data.status in ['borrador', 'cerrada', 'signed'];
-          allow update: if isInstitutionClinicalWriter(institutionId) && (
-            isSuperAdmin()
-            || (request.resource.data.status in ['borrador', 'cerrada', 'signed']
-              && (!('patientId' in resource.data) || request.resource.data.patientId == resource.data.patientId)
-              && (
-                resource.data.status == 'borrador'
-                || (resource.data.signedAtServer is timestamp
-                  && request.time < resource.data.signedAtServer + duration.value(30, 'm'))
-                || (resource.data.createdAtServer is timestamp
-                  && request.time < resource.data.createdAtServer + duration.value(30, 'm'))
-                || (resource.data.status in ['cerrada', 'signed']
-                  && request.resource.data.diff(resource.data).affectedKeys()
-                    .hasOnly(['addenda', 'updatedAt'])
-                  && request.resource.data.addenda is list
-                  && (!('addenda' in resource.data)
-                    ? request.resource.data.addenda.size() == 1
-                    : (resource.data.addenda is list
-                      && request.resource.data.addenda.size() == resource.data.addenda.size() + 1)))
-              ))
-          );
+            && isValidClinicalDoc();
+          allow update: if isInstitutionClinicalWriter(institutionId)
+            && isValidClinicalDoc()
+            && (
+              isSuperAdmin()
+              || (
+                (!('patientId' in resource.data)
+                  || ('patientId' in request.resource.data && request.resource.data.patientId == resource.data.patientId))
+                && (!('createdAtServer' in resource.data)
+                  || resource.data.createdAtServer == null
+                  || ('createdAtServer' in request.resource.data && request.resource.data.createdAtServer == resource.data.createdAtServer))
+                && (!('signedAtServer' in resource.data)
+                  || resource.data.signedAtServer == null
+                  || ('signedAtServer' in request.resource.data && request.resource.data.signedAtServer == resource.data.signedAtServer))
+                && (
+                  ('status' in resource.data && resource.data.status in ['borrador', 'draft'])
+                  || ('signedAtServer' in resource.data
+                    && resource.data.signedAtServer is timestamp
+                    && request.time < resource.data.signedAtServer + duration.value(30, 'm'))
+                  || ('createdAtServer' in resource.data
+                    && resource.data.createdAtServer is timestamp
+                    && request.time < resource.data.createdAtServer + duration.value(30, 'm'))
+                  || ('status' in resource.data
+                    && resource.data.status in ['cerrada', 'signed', 'final', 'amended']
+                    && (
+                      (
+                        request.resource.data.diff(resource.data).affectedKeys()
+                          .hasOnly(['addenda', 'updatedAt', 'updatedAtServer'])
+                        && 'addenda' in request.resource.data
+                        && request.resource.data.addenda is list
+                        && (!('addenda' in resource.data) || resource.data.addenda == null
+                          ? request.resource.data.addenda.size() == 1
+                          : (resource.data.addenda is list
+                            && request.resource.data.addenda.size() == resource.data.addenda.size() + 1))
+                      )
+                      || (
+                        request.resource.data.diff(resource.data).affectedKeys()
+                          .hasOnly(['addenda', 'overlay', 'status', 'revisionNumber', 'updatedAt', 'updatedAtServer'])
+                        && request.resource.data.status in ['amended', 'final', 'cerrada', 'signed']
+                        && (!('addenda' in request.resource.data.diff(resource.data).affectedKeys())
+                          || ('addenda' in request.resource.data
+                            && request.resource.data.addenda is list
+                            && (!('addenda' in resource.data) || resource.data.addenda == null
+                              ? request.resource.data.addenda.size() >= 1
+                              : (resource.data.addenda is list
+                                && request.resource.data.addenda.size() >= resource.data.addenda.size()))))
+                        && (!('overlay' in resource.data)
+                          || !(resource.data.overlay is map)
+                          || !('intercalatedNotes' in resource.data.overlay)
+                          || !(resource.data.overlay.intercalatedNotes is list)
+                          || ('overlay' in request.resource.data
+                            && request.resource.data.overlay is map
+                            && 'intercalatedNotes' in request.resource.data.overlay
+                            && request.resource.data.overlay.intercalatedNotes is list
+                            && request.resource.data.overlay.intercalatedNotes.size() >= resource.data.overlay.intercalatedNotes.size()))
+                        && (!('overlay' in resource.data)
+                          || !(resource.data.overlay is map)
+                          || !('blockEdits' in resource.data.overlay)
+                          || !(resource.data.overlay.blockEdits is map)
+                          || ('overlay' in request.resource.data
+                            && request.resource.data.overlay is map
+                            && 'blockEdits' in request.resource.data.overlay
+                            && request.resource.data.overlay.blockEdits is map
+                            && request.resource.data.overlay.blockEdits.keys().hasAll(resource.data.overlay.blockEdits.keys())))
+                        && (!('revisionNumber' in resource.data)
+                          || !(resource.data.revisionNumber is number)
+                          || ('revisionNumber' in request.resource.data
+                            && request.resource.data.revisionNumber is number
+                            && request.resource.data.revisionNumber >= resource.data.revisionNumber))
+                      )
+                    ))
+                )
+              )
+            );
           allow delete: if false;
 
           match /revisions/{n} {
