@@ -107,7 +107,7 @@ export async function saveClinicalDocument(
 
         if (elapsed > NOM004_GRACE_PERIOD_MS) {
           throw new Error(
-            'La ventana de gracia de 30 minutos (NOM-004) ha expirado. El documento está legalmente sellado. Cualquier adición o corrección debe realizarse mediante nota intercalada o adenda médica.',
+            'El periodo de edición directa de 30 minutos ha concluido. El documento está sellado; cualquier adición o corrección debe registrarse mediante nota clínica adicional o adenda.',
           );
         }
       }
@@ -171,7 +171,7 @@ export async function saveClinicalDocument(
       changedByName: actor.name,
       changedByRole: actor.role,
       changedByCedula: actor.cedula,
-      reason: options?.reason || (isSigningNow ? 'Firma electrónica NOM-004' : 'Guardado de documento clínico'),
+      reason: options?.reason || (isSigningNow ? 'Firma electrónica' : 'Guardado de documento clínico'),
       timestamp: nowIso,
     };
 
@@ -284,7 +284,7 @@ export async function signAndLockDocument(
 ): Promise<{ success: boolean; revisionNumber: number; docRecord: ClinicalDocumentRecord }> {
   return saveClinicalDocument(institutionId, patientId, documentRecord, actor, {
     signDocument: true,
-    reason: 'Firma electrónica y cierre normativo NOM-004',
+    reason: 'Firma electrónica y cierre de documento',
   });
 }
 
@@ -375,7 +375,7 @@ export async function addIntercalatedNote(
       changedByName: actor.name,
       changedByRole: actor.role,
       changedByCedula: actor.cedula,
-      reason: 'Adición de nota intercalada / adenda clínica (NOM-004)',
+      reason: 'Adición de nota clínica adicional / adenda',
       timestamp: nowIso,
     };
 

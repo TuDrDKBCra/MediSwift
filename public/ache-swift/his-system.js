@@ -1284,7 +1284,7 @@
         toastHis('Cargue un paciente');
         return;
       }
-      const v = prompt('Alergia (ej. Penicilina):');
+      const v = prompt('Indique sustancia, medicamento o alimento al que presenta alergia:');
       if (!v) return;
       const arr = getPatientBag(HIS.KEYS.alergias, key);
       arr.push(v.trim());

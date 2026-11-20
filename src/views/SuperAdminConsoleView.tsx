@@ -77,7 +77,7 @@ const DEFAULT_MASTER_FORMATS: Omit<FormatMasterSchemaItem, 'createdAt'>[] = [
     id: 'nota_urgencias',
     version: 'v1',
     title: 'Nota de Urgencias Inicial Oficial',
-    description: 'Formato estándar de admisión y valoración de urgencias según NOM-004-SSA3-2012.',
+    description: 'Formato estándar de admisión y valoración clínica de urgencias.',
     category: 'urgencias',
     schemaJson: JSON.stringify({ type: 'clinical_note', subtype: 'urgencias_ingreso', fields: ['motivo', 'padecimiento_actual', 'exploracion', 'diagnosticos', 'plan'] }),
   },
@@ -744,11 +744,11 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
             <form onSubmit={handleCreateInstitution} className="space-y-3.5">
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
-                  ID Canónico (ej: hosp-norte)
+                  Identificador único de sede (minúsculas y guiones)
                 </label>
                 <input
                   required
-                  placeholder="identificador-unico"
+                  placeholder="Clave corta sin espacios ni acentos"
                   value={newInstId}
                   onChange={(e) => setNewInstId(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
                   className={`w-full px-3 py-2 border rounded-lg text-xs font-mono font-bold ${theme.input}`}
@@ -761,7 +761,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                 </label>
                 <input
                   required
-                  placeholder="Hospital de la Ciudad"
+                  placeholder="Nombre oficial de la institución"
                   value={newInstName}
                   onChange={(e) => setNewInstName(e.target.value)}
                   className={`w-full px-3 py-2 border rounded-lg text-xs font-semibold ${theme.input}`}
@@ -773,7 +773,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                   Lema o Subtítulo
                 </label>
                 <input
-                  placeholder="Excelencia en salud"
+                  placeholder="Lema o subtítulo institucional (opcional)"
                   value={newInstTagline}
                   onChange={(e) => setNewInstTagline(e.target.value)}
                   className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
@@ -817,7 +817,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                   URL del Logotipo (Transparente)
                 </label>
                 <input
-                  placeholder="https://... o data:image/png..."
+                  placeholder="Enlace directo al archivo de logotipo"
                   value={newInstLogoUrl}
                   onChange={(e) => setNewInstLogoUrl(e.target.value)}
                   className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
@@ -906,7 +906,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                 </label>
                 <input
                   required
-                  placeholder="hospital.misalud.com"
+                  placeholder="Dominio o subdominio institucional"
                   value={newHostname}
                   onChange={(e) => setNewHostname(e.target.value)}
                   className={`w-full px-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
@@ -1009,7 +1009,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                 Catálogo Global de Formatos Madre (/format_master_schemas)
               </h3>
               <p className={`text-xs mt-0.5 ${theme.muted}`}>
-                Plantillas clínicas maestras inmutables según NOM-004 y NOM-024. Solo el Super Administrador puede crear versiones inmutables.
+                Plantillas clínicas maestras del sistema. Solo el administrador principal puede publicar nuevas versiones.
               </p>
             </div>
 

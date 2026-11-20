@@ -319,7 +319,7 @@ export function AgendaEventModal({
               className={`mt-1 w-full min-h-[44px] rounded-xl border px-3 ${theme.input}`}
               value={draft.location || ''}
               onChange={(e) => patch({ location: e.target.value })}
-              placeholder={draft.kind === 'cirugia' ? 'Quirófano 1' : 'Consultorio'}
+              placeholder={draft.kind === 'cirugia' ? 'Sala o quirófano asignado' : 'Consultorio o área de atención'}
             />
           </label>
 

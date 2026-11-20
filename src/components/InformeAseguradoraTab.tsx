@@ -209,8 +209,7 @@ export function InformeAseguradoraTab({
       >
         <p className={`text-sm font-bold ${theme.text}`}>Informe médico de aseguradora (PDF)</p>
         <p className={`text-xs mt-1 ${theme.muted}`}>
-          Esta área es solo para el <strong>informe de siniestro / aseguradora</strong> (p. ej. Quálitas,
-          CHUBB o cualquier aseguradora o convenio con formato asignado). No es la historia clínica del
+          Esta área es solo para el <strong>informe de siniestro / aseguradora</strong> (según la aseguradora o convenio con formato asignado). No es la historia clínica del
           hospital ni la cobranza.
         </p>
         <div className="flex flex-wrap gap-2 mt-2">

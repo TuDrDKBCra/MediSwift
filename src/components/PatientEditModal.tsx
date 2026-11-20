@@ -421,7 +421,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
               maxLength={18}
               value={curp}
               onChange={(e) => handleCurpChange(e.target.value)}
-              placeholder="ABCDYYMMDDHBCXYZ01"
+              placeholder="Clave alfanumérica de 18 caracteres"
               autoComplete="off"
               spellCheck={false}
               className={`mt-1 font-mono uppercase tracking-wider block w-full rounded-lg border shadow-sm sm:text-sm min-h-[42px] px-3 focus:ring-2 focus:ring-mdc-blue ${theme.input}`}
@@ -476,7 +476,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                 value={edad}
                 onChange={(e) => setEdad(e.target.value === '' ? '' : parseInt(e.target.value, 10) || 0)}
                 className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 focus:ring-2 focus:ring-mdc-blue font-bold ${theme.input}`}
-                placeholder="0"
+                placeholder="Edad en años"
               />
               {fechaNacimiento && (
                 <p className={`text-[10px] mt-1 ${theme.muted}`}>

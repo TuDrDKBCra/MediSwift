@@ -828,7 +828,7 @@ export const ReceptionModal: FC<Props> = ({
                 value={edad}
                 onChange={(e) => setEdad(e.target.value)}
                 className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 focus:ring-2 focus:ring-mdc-blue font-bold ${theme.input}`}
-                placeholder="0"
+                placeholder="Edad en años"
               />
               {fechaNacimiento && (
                 <p className={`text-[10px] mt-1 ${theme.muted}`}>

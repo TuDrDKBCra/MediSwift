@@ -235,7 +235,7 @@ export function LetterSheetCanvas({
 
   // Insertar Nota Intercalada
   const addIntercalatedNote = useCallback(() => {
-    const text = prompt('Ingrese el texto de la Nota Clínica Intercalada (NOM-004):');
+    const text = prompt('Escriba el texto de la nota clínica adicional o adenda:');
     if (!text || !text.trim()) return;
 
     const newNote: IntercalatedNote = {
@@ -295,7 +295,7 @@ export function LetterSheetCanvas({
                   ) : (
                     <>
                       <Edit3 className="w-3 h-3" />
-                      <span>Desbloquear y Editar (NOM-004)</span>
+                      <span>Desbloquear y Editar</span>
                     </>
                   )}
                 </button>
@@ -343,7 +343,7 @@ export function LetterSheetCanvas({
 
       {saveSuccess && (
         <div className="w-full max-w-6xl xl:max-w-7xl mb-2 px-3 py-1.5 bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-400 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 rounded text-xs font-semibold">
-          ¡Edición final y overlay guardados permanentemente (NOM-004)!
+          Cambios guardados en el expediente clínico.
         </div>
       )}
 
@@ -369,7 +369,7 @@ export function LetterSheetCanvas({
               className="my-3 p-2.5 bg-amber-50/80 border-l-4 border-amber-500 rounded text-xs text-amber-950 font-sans shadow-xs"
             >
               <div className="flex items-center justify-between font-bold text-[10px] text-amber-800 uppercase tracking-wide mb-1">
-                <span>Nota Clínica Intercalada (Adenda Médica NOM-004)</span>
+                <span>Nota Clínica Adicional (Adenda)</span>
                 <span>{note.createdAt.slice(0, 16).replace('T', ' ')}</span>
               </div>
               <div className="text-slate-800 whitespace-pre-wrap">{note.text}</div>

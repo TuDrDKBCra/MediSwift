@@ -338,8 +338,8 @@
         </div>
 
         <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-          <div id="nom004TimerContainer" class="print-timer-box" title="Ventana reglamentaria NOM-004 de 30 minutos">
-            <span style="color:#94a3b8;">Edición NOM-004:</span>
+          <div id="nom004TimerContainer" class="print-timer-box" title="Ventana de edición directa de 30 minutos">
+            <span style="color:#94a3b8;">Tiempo de edición:</span>
             <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">30:00</span>
           </div>
 
@@ -359,7 +359,7 @@
 
       <div class="print-overlay-subbar">
         <div class="subbar-group">
-          <span style="color:#94a3b8;font-weight:700;">Overlay NOM-004:</span>
+          <span style="color:#94a3b8;font-weight:700;">Ajustes del documento:</span>
           <button type="button" class="subbar-btn" onclick="insertIntercalatedNotePrompt()">+ Nota Intercalada</button>
           <button type="button" class="subbar-btn" onclick="toggleBlockPageBreakPrompt()">Salto de Página</button>
         </div>
@@ -375,15 +375,15 @@
     </div>
 
     <div id="editAlert" class="print-alert-box no-print" style="display:none;max-width:840px;margin:0 auto 12px;background:#eff6ff;border:1px solid #3b82f6;color:#1e40af;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,0.06);font-family:sans-serif;">
-      <strong>Modo de Edición Post-Llenado Activo (NOM-004):</strong> Los campos de datos clínicos (<code>[data-fk]</code>) y los bloques narrativos (<code>[data-block]</code>) están habilitados para corrección directa (resaltados en azul). Las notas intercaladas se anexan de forma trazable. Pulse <strong>"Guardar y Finalizar"</strong> para sincronizar permanentemente en el expediente.
+      <strong>Modo de edición activo:</strong> Los campos y bloques clínicos resaltados en azul pueden corregirse directamente. Las notas adicionales se anexan con fecha y firma. Pulse <strong>"Guardar y Finalizar"</strong> para conservar los cambios en el expediente.
     </div>
 
     <div id="saveSuccessAlert" class="print-alert-box no-print" style="display:none;max-width:840px;margin:0 auto 12px;background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;font-family:sans-serif;">
-      <strong>¡Cambios Guardados Permanentemente!</strong> Corrección de post-llenado registrada en el expediente con trazabilidad de auditoría.
+      <strong>¡Cambios Guardados Permanentemente!</strong> Actualización registrada en el expediente clínico.
     </div>
 
     <div id="lockExpiredAlert" class="print-alert-box no-print" style="display:none;max-width:840px;margin:0 auto 12px;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;font-family:sans-serif;">
-      <strong>Ventana NOM-004 Expirada:</strong> El periodo de edición directa de 30 minutos ha concluido. El documento está sellado. Solo se admiten notas intercaladas y adendas médicas.
+      <strong>Documento sellado:</strong> El periodo de edición directa de 30 minutos ha concluido. Solo se admiten notas aclaratorias o adendas médicas.
     </div>
 
     <script>
@@ -409,14 +409,14 @@
           if (timerContainer) {
             timerContainer.style.background = '#450a0a';
             timerContainer.style.borderColor = '#ef4444';
-            timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Sellado (>30 min NOM-004)</span>';
+            timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Sellado (>30 min)</span>';
           }
           if (editBtn) {
             editBtn.disabled = true;
             editBtn.style.opacity = '0.5';
             editBtn.style.cursor = 'not-allowed';
             editBtn.innerHTML = 'Sellado (>30m)';
-            editBtn.title = 'El periodo de edición directa de 30 minutos NOM-004 ha concluido.';
+            editBtn.title = 'El periodo de edición directa de 30 minutos ha concluido.';
           }
           if (isEditing) {
             toggleDocumentEditing(true);
@@ -471,7 +471,7 @@
           }
         } else {
           if (!canEdit) {
-            alert('La ventana reglamentaria de 30 minutos (NOM-004) para edición directa ha concluido. El documento está sellado.');
+            alert('El periodo de edición directa de 30 minutos ha concluido. El documento está sellado.');
             return;
           }
           isEditing = true;
@@ -513,7 +513,7 @@
       }
 
       function insertIntercalatedNotePrompt() {
-        var text = prompt('Ingrese el texto de la Nota Clínica Intercalada (NOM-004):');
+        var text = prompt('Escriba el texto de la nota clínica adicional o adenda:');
         if (!text || !text.trim()) return;
 
         var cleanText = text.trim();
@@ -546,7 +546,7 @@
       function toggleBlockPageBreakPrompt() {
         var blocks = Array.from(document.querySelectorAll('.as-sec[data-block]'));
         if (!blocks.length) {
-          alert('No se encontraron secciones marcadas con [data-block] en este formato.');
+          alert('No hay secciones configurables para salto de página en este formato.');
           return;
         }
 

@@ -148,7 +148,7 @@ export function useSolicitudPrintSync(
       const nextBitacora = appendAudit(currentPatient, {
         ...actor,
         action: 'edicion',
-        detalle: `Edición post-llenado de campos en vista oficial (${docLabel}) dentro de ventana de 30 min NOM-004`,
+        detalle: `Actualización de campos en vista oficial (${docLabel}) dentro de la ventana de edición de 30 min`,
       });
 
       // 1. Persistencia transaccional de documento clínico con clinicalDocumentsService
@@ -178,7 +178,7 @@ export function useSolicitudPrintSync(
         };
 
         await saveClinicalDocument(instId, patientId, docRecord, clinicalActor, {
-          reason: `Edición post-llenado en vista de impresión (${docLabel})`,
+          reason: `Actualización en vista de impresión (${docLabel})`,
           signDocument: false,
         });
       } catch (err) {
@@ -258,12 +258,12 @@ export function useSolicitudPrintSync(
         updatedEvents[actualIdx] = {
           ...updatedEvents[actualIdx],
           body: JSON.stringify(bodyPayload),
-          title: `${docLabel} (Modificada en vista post-llenado)`,
+          title: `${docLabel} (Actualizada)`,
         };
       } else {
         const newEv = makeClinicalEvent({
           type: eventType as any,
-          title: `${docLabel} (Edición post-llenado)`,
+          title: `${docLabel} (Actualizada)`,
           body: JSON.stringify(bodyPayload),
           createdBy: actor.actorNombre,
         });
@@ -288,7 +288,7 @@ export function useSolicitudPrintSync(
 
         if (onNotify) {
           onNotify(
-            `${docLabel} actualizada y guardada permanentemente en el expediente (NOM-004).`,
+            `${docLabel} actualizada y guardada en el expediente clínico.`,
             'success',
           );
         }

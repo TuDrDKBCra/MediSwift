@@ -205,7 +205,7 @@ const HC_FIELDS: MasterSchemaField[] = [
   { id: 'talla', label: 'Talla (m)', type: 'number', sectionId: 'sec_somatometria', nomObligatory: true, unit: 'm', gridColSpan: 3 },
   { id: 'imc', label: 'Índice de Masa Corporal (IMC)', type: 'number', sectionId: 'sec_somatometria', unit: 'kg/m²', gridColSpan: 3 },
   { id: 'cintura', label: 'Circunferencia Abdominal / Cintura', type: 'number', sectionId: 'sec_somatometria', unit: 'cm', gridColSpan: 3 },
-  { id: 'pa', label: 'Presión Arterial (PA)', type: 'text', sectionId: 'sec_somatometria', nomObligatory: true, unit: 'mmHg', placeholder: '120/80', gridColSpan: 3 },
+  { id: 'pa', label: 'Presión Arterial (PA)', type: 'text', sectionId: 'sec_somatometria', nomObligatory: true, unit: 'mmHg', placeholder: 'Sistólica / Diastólica', gridColSpan: 3 },
   { id: 'fc', label: 'Frecuencia Cardíaca (FC)', type: 'number', sectionId: 'sec_somatometria', nomObligatory: true, unit: 'lpm', gridColSpan: 3 },
   { id: 'fr', label: 'Frecuencia Respiratoria (FR)', type: 'number', sectionId: 'sec_somatometria', nomObligatory: true, unit: 'rpm', gridColSpan: 3 },
   { id: 'temp', label: 'Temperatura (°C)', type: 'number', sectionId: 'sec_somatometria', nomObligatory: true, unit: '°C', gridColSpan: 3 },
@@ -260,7 +260,7 @@ export const HISTORIA_CLINICA_MASTER_SCHEMA: MasterSchema = {
   id: 'historia_clinica',
   version: 1,
   name: 'Historia Clínica General de Adultos',
-  description: 'Expediente clínico completo general de adultos conforme a NOM-004-SSA3-2012 y NOM-024-SSA3-2012',
+  description: 'Expediente clínico general completo de adultos',
   nomStandard: 'BOTH',
   sections: HC_SECTIONS,
   fields: HC_FIELDS,
@@ -277,7 +277,7 @@ export const NOTA_EVOLUCION_MASTER_SCHEMA: MasterSchema = {
   id: 'nota_evolucion',
   version: 1,
   name: 'Nota de Evolución Médica',
-  description: 'Nota médica de seguimiento diario / ambulatorio conforme a NOM-004-SSA3-2012',
+  description: 'Nota médica de seguimiento diario o ambulatorio',
   nomStandard: 'NOM-004',
   sections: [
     { id: 'sec_vitals', title: 'Signos Vitales y Somatometría', order: 1, locked: true },
@@ -285,7 +285,7 @@ export const NOTA_EVOLUCION_MASTER_SCHEMA: MasterSchema = {
     { id: 'sec_firma', title: 'Datos del Médico y Firma', order: 3, locked: true },
   ],
   fields: [
-    { id: 'pa', label: 'Presión Arterial', type: 'text', sectionId: 'sec_vitals', nomObligatory: true, unit: 'mmHg', placeholder: '120/80', gridColSpan: 2 },
+    { id: 'pa', label: 'Presión Arterial', type: 'text', sectionId: 'sec_vitals', nomObligatory: true, unit: 'mmHg', placeholder: 'Sistólica / Diastólica', gridColSpan: 2 },
     { id: 'fc', label: 'Frecuencia Cardíaca', type: 'number', sectionId: 'sec_vitals', nomObligatory: true, unit: 'lpm', gridColSpan: 2 },
     { id: 'fr', label: 'Frecuencia Respiratoria', type: 'number', sectionId: 'sec_vitals', nomObligatory: true, unit: 'rpm', gridColSpan: 2 },
     { id: 'temp', label: 'Temperatura', type: 'number', sectionId: 'sec_vitals', nomObligatory: true, unit: '°C', gridColSpan: 2 },
@@ -313,7 +313,7 @@ export const SOL_INTERCONSULTA_MASTER_SCHEMA: MasterSchema = {
   id: 'sol_interconsulta',
   version: 1,
   name: 'Solicitud de Interconsulta Médica',
-  description: 'Solicitud formal de valoración interdepartamental conforme a NOM-004-SSA3-2012',
+  description: 'Solicitud formal de valoración por especialidad',
   nomStandard: 'NOM-004',
   sections: [
     { id: 'sec_interconsulta', title: 'Datos de la Interconsulta', order: 1, locked: true },
@@ -426,7 +426,7 @@ export const NOTA_RESUMEN_MASTER_SCHEMA: MasterSchema = {
   id: 'nota_resumen',
   version: 1,
   name: 'Resumen Clínico / Epicrisis',
-  description: 'Resumen global del episodio de atención conforme a NOM-004-SSA3-2012',
+  description: 'Resumen clínico del episodio de atención',
   nomStandard: 'NOM-004',
   sections: [
     { id: 'sec_resumen', title: 'Resumen de Atención', order: 1, locked: true },
@@ -457,7 +457,7 @@ export const SOL_CONSENTIMIENTO_MASTER_SCHEMA: MasterSchema = {
   id: 'sol_consentimiento',
   version: 1,
   name: 'Consentimiento Informado',
-  description: 'Documento legal de consentimiento informado conforme a NOM-004-SSA3-2012',
+  description: 'Documento de consentimiento informado',
   nomStandard: 'NOM-004',
   sections: [
     { id: 'sec_procedimiento', title: 'Acto Médico y Riesgos', order: 1, locked: true },
@@ -489,7 +489,7 @@ export const HC_PED_MASTER_SCHEMA: MasterSchema = {
   id: 'hc_ped',
   version: 1,
   name: 'Historia Clínica Pediátrica',
-  description: 'Historia clínica pediátrica completa conforme a NOM-004-SSA3-2012',
+  description: 'Historia clínica pediátrica completa',
   nomStandard: 'BOTH',
   sections: [
     { id: 'sec_ficha', title: '1. Ficha de Identificación del Menor', order: 1, locked: true },
@@ -542,7 +542,7 @@ export const HC_RN_MASTER_SCHEMA: MasterSchema = {
   id: 'hc_rn',
   version: 1,
   name: 'Historia Clínica de Recién Nacido',
-  description: 'Historia clínica neonatal completa conforme a NOM-004-SSA3-2012 y NOM-007-SSA2-2016',
+  description: 'Historia clínica neonatal completa',
   nomStandard: 'BOTH',
   sections: [
     { id: 'sec_madre', title: '1. Datos Maternos y Control Prenatal', order: 1, locked: true },

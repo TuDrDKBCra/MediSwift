@@ -71,7 +71,7 @@ export function validateCurp(rawCurp: string): CurpValidationResult {
     return {
       isValid: false,
       curpClean,
-      error: 'Estructura inválida. Debe seguir el formato oficial RENAPO (ej. ABCD900101HBCXYZ01).',
+      error: 'Estructura inválida. Debe cumplir con los 18 caracteres del formato oficial RENAPO.',
     };
   }
 

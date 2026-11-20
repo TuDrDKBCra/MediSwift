@@ -857,7 +857,7 @@ export function AccountSettingsModal({
                 <div className={`p-4 rounded-xl border space-y-2.5 ${theme.panelAlt}`}>
                   <div className="flex items-center justify-between gap-2">
                     <h4 className={`text-xs font-bold uppercase tracking-wider ${theme.muted}`}>
-                      Firma Digital y Trazabilidad NOM-024
+                      Firma Digital y Seguridad Clínica
                     </h4>
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-500/10 text-teal-600 dark:text-teal-300 border border-teal-500/20">
                       Integridad Activa

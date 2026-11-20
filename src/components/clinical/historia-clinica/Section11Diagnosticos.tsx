@@ -217,8 +217,8 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
                       id="cie_search"
                       placeholder={
                         activeCatalog === 'cie11'
-                          ? 'Buscar en urgencias CIE-11 (ej. cervicalgia, rodilla, BA00)...'
-                          : 'Buscar código o descripción CIE-10 (ej. M54.2, neumonía)...'
+                          ? 'Buscar por código o término diagnóstico CIE-11...'
+                          : 'Buscar por código o descripción diagnóstica CIE-10...'
                       }
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}

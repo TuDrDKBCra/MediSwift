@@ -74,7 +74,7 @@ import { getHospitalPrintConfig, saveHospitalPrintConfig } from '../types/printC
 import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
 
 const THEME_OPTIONS: { id: ThemePreset; name: string; desc: string; swatch: string[] }[] = [
-  { id: 'classic', name: 'Enterprise HIS Clásico', desc: 'Estándar institucional de alta densidad', swatch: ['#0B1F3A', '#0369a1', '#f1f5f9'] },
+  { id: 'classic', name: 'Hospitalario Clásico', desc: 'Estándar institucional de alta densidad', swatch: ['#0B1F3A', '#0369a1', '#f1f5f9'] },
   { id: 'clinical', name: 'Clínico Zafiro', desc: 'Azul profundo con acento cian clínico', swatch: ['#0B1F3A', '#0284c7', '#f1f5f9'] },
   { id: 'pediatric', name: 'MediSwift Lima', desc: 'Navy corporativo con acento verde lima', swatch: ['#0B2F64', '#8AC30E', '#f1f5f9'] },
   { id: 'ocean', name: 'Océano Quirúrgico', desc: 'Tonos marinos limpios y relajantes', swatch: ['#0f4c81', '#0ea5e9', '#f0f9ff'] },

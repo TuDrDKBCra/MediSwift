@@ -54,7 +54,7 @@ export function RoleAccessMap({ theme, currentRole }: Props) {
               ))}
             </ul>
           ) : (
-            <p className={`text-xs ${theme.muted}`}>Sin captura clínica (p. ej. recepción o farmacia).</p>
+            <p className={`text-xs ${theme.muted}`}>Acceso operativo sin captura de expediente clínico.</p>
           )}
         </div>
       </div>

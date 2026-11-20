@@ -144,12 +144,16 @@
     } catch (e) {}
 
     // Si hay valores activos en el formulario o en el pie de nota, capturarlos para no perder ediciones
+    // Nota: med_estab y med_dom pertenecen exclusivamente a la institución activa (AcheInstituciones)
     if (typeof document !== 'undefined') {
       const domFields = [
         'med_nombre', 'med_cedula', 'med_universidad', 'med_caracter',
-        'med_sello', 'med_estab', 'med_dom', 'med_firma',
+        'med_sello', 'med_firma',
         'habitus', 'plan', 'pronostico', 'pronostico_fund', 'estudios'
       ];
+      delete prefill.med_estab;
+      delete prefill.med_dom;
+      delete prefill.med_clues;
       domFields.forEach(function (f) {
         const inp = document.querySelector('#print-area [name="' + f + '"]') ||
                     document.querySelector('[name="' + f + '"]') ||

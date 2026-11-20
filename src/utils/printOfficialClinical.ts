@@ -658,7 +658,7 @@ export function openAsDocWin(
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
         <div id="nom004TimerContainer" style="display:flex;align-items:center;gap:6px;background:#1e293b;border:1px solid #334155;padding:4px 9px;border-radius:6px;font-size:11px;font-family:monospace;">
-          <span style="color:#94a3b8;">Edición NOM-004:</span>
+          <span style="color:#94a3b8;">Tiempo de edición:</span>
           <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">30:00</span>
         </div>
         <button type="button" id="toggleEditBtn" onclick="toggleDocumentEditing()" style="background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">
@@ -674,7 +674,7 @@ export function openAsDocWin(
     </div>
     <div class="print-overlay-subbar">
       <div style="display:flex;align-items:center;gap:8px;">
-        <span style="color:#94a3b8;font-weight:700;">Overlay NOM-004:</span>
+        <span style="color:#94a3b8;font-weight:700;">Ajustes del documento:</span>
         <button type="button" onclick="insertIntercalatedNotePrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">+ Nota Intercalada</button>
         <button type="button" onclick="toggleBlockPageBreakPrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">Salto de Página</button>
       </div>
@@ -690,7 +690,7 @@ export function openAsDocWin(
   </div>
 
   <div id="saveAlert" style="display:none;background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:8px 14px;border-radius:6px;font-size:11.5px;font-weight:700;margin-bottom:12px;" class="no-print">
-    ¡Cambios Guardados Permanentemente! Corrección de post-llenado registrada con trazabilidad NOM-004.
+    Cambios guardados. Actualización registrada en el expediente clínico.
   </div>
 
   <div class="doc-container">
@@ -720,7 +720,7 @@ export function openAsDocWin(
         if (timerContainer) {
           timerContainer.style.background = '#450a0a';
           timerContainer.style.borderColor = '#ef4444';
-          timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Sellado (>30 min NOM-004)</span>';
+          timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Sellado (>30 min)</span>';
         }
         if (editBtn) {
           editBtn.disabled = true;
@@ -757,7 +757,7 @@ export function openAsDocWin(
         if (!forceLock) saveEditedContent();
       } else {
         if (!canEdit) {
-          alert('La ventana reglamentaria de 30 minutos NOM-004 ha concluido. El documento está sellado.');
+          alert('El periodo de edición directa de 30 minutos ha concluido. El documento está sellado.');
           return;
         }
         isEditing = true;
@@ -783,7 +783,7 @@ export function openAsDocWin(
     }
 
     function insertIntercalatedNotePrompt() {
-      var text = prompt('Ingrese el texto de la Nota Clínica Intercalada (NOM-004):');
+      var text = prompt('Escriba el texto de la nota clínica adicional o adenda:');
       if (!text || !text.trim()) return;
       var cleanText = text.trim();
       var nowIso = new Date().toISOString();

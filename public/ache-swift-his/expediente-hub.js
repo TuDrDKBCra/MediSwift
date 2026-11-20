@@ -218,7 +218,7 @@
         const hist = typeof global.getHistorial === 'function' ? global.getHistorial() : [];
         const items = hist.filter(function (h) {
           const nom = normKey(h.nombre);
-          return want && (nom.includes(want) || want.includes(nom));
+          return Boolean(want && nom === want);
         });
         if (items.length) {
           items.sort(function (a, b) { return (Number(b.id) || 0) - (Number(a.id) || 0); });
@@ -520,7 +520,7 @@
         if (!latest) return;
         const ask = typeof global.achePrompt === 'function' ? global.achePrompt : null;
         if (!ask) return;
-        const concepto = await ask('Capture el concepto y monto separados por coma (por ejemplo: Consulta de especialidad, 950):', {
+        const concepto = await ask('Capture el concepto y el importe numérico separados por coma (formato: Concepto, Monto):', {
           title: 'Registrar Cargo a Cuenta del Paciente',
           label: 'Concepto y monto (MXN)',
           defaultValue: 'Consulta médica, 800',

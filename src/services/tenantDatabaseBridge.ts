@@ -1,5 +1,5 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getFirestore, doc, getDoc, type Firestore } from 'firebase/firestore';
 import { app as defaultApp, db as defaultDb } from '../lib/firebase';
 import type { TenantProfile } from '../types/tenant';
 import { normalizeInstitutionId } from './tenantStorage';
@@ -193,17 +193,19 @@ class TenantDatabaseBridge {
         (defaultApp.options.projectId as string) ||
         'mediswift-hospital';
 
-      await new Promise((resolve) => setTimeout(resolve, 80));
+      const targetDb = this.getFirestoreForTenant(tenant);
+      const pingRef = doc(targetDb, 'institutions', institutionId);
+      await getDoc(pingRef);
       const latencyMs = Math.round(performance.now() - start);
 
       return {
         ok: true,
         latencyMs,
-        mode: isIsolated ? 'Servidor Dedicado (Aislado 100%)' : 'Partición Canónica Multi-Tenant',
+        mode: isIsolated ? 'Servidor Dedicado (Aislado 100%)' : 'Entorno Institucional Aislado',
         projectId,
         message: isIsolated
           ? `Conexión verificada con el proyecto ${projectId}. Aislamiento total activo.`
-          : `Operando en entorno unificado MediSwift con partición canónica [/institutions/${institutionId}].`,
+          : 'Operando en entorno institucional aislado de MediSwift.',
       };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error desconocido';

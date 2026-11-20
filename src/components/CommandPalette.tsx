@@ -410,7 +410,7 @@ export function CommandPalette({
                 No se encontraron resultados para &ldquo;{query}&rdquo;
               </p>
               <p className="text-slate-400">
-                Intente buscar por nombre de paciente, folio, módulo (p. ej. &quot;Farmacia&quot;) o acción (p. ej. &quot;Nuevo&quot;).
+                Intente buscar por nombre de paciente, folio, nombre de módulo o acción disponible.
               </p>
             </div>
           ) : (

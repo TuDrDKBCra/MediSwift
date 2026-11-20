@@ -142,7 +142,7 @@ export function FolioSerialFields({
                   type="text"
                   value={prefix}
                   onChange={(e) => onPrefixChange(e.target.value.toUpperCase().replace(/\s+/g, ''))}
-                  placeholder="Prefijo (ej. HOSP)"
+                  placeholder="Prefijo institucional de serie"
                   disabled={disabled}
                   className={`mt-1.5 block w-full rounded-lg border min-h-[38px] px-3 font-mono text-xs uppercase font-bold ${theme.input}`}
                 />
@@ -159,7 +159,7 @@ export function FolioSerialFields({
                 onChange={(e) => onSerialChange(e.target.value.replace(/[^\dA-Za-z-]/g, '').toUpperCase())}
                 disabled={disabled}
                 inputMode="numeric"
-                placeholder="0001"
+                placeholder="Número consecutivo"
                 className={`mt-1 block w-full rounded-lg border min-h-[42px] px-3 font-mono text-sm font-bold ${theme.input}`}
               />
             </div>

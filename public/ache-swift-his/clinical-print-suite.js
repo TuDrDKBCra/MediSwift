@@ -3,19 +3,20 @@
  * Cumple con NOM-004-SSA3-2012 y NOM-024-SSA3-2012
  * 
  * Funcionalidades:
- * 1. Edición selectiva en vista previa de impresión (solo campos de información capturada, no encabezados ni formato).
+ * 1. Edición selectiva en vista previa de impresión sobre nodos [data-fk] y [data-block].
  * 2. Bloqueado por defecto; desbloqueable mediante botón superior "Desbloquear y Editar".
- * 3. Temporizador de 15 minutos con cuenta regresiva. Al expirar, se bloquea permanentemente por NOM-004.
- * 4. Guardado permanente de ediciones secundarias hacia el expediente y estado general.
- * 5. Impresión de Laboratorio Clínico paramétrico y narrativo adaptado a la institución.
- * 6. Interpretación radiológica para estudios de imagenología (Técnica, Hallazgos, Conclusión, BI-RADS) adaptada al hospital.
+ * 3. Temporizador estricto de 30 minutos (NOM-004). Al expirar, se sella y solo permite notas intercaladas/adendas.
+ * 4. Gestión de overlay (notas intercaladas entre secciones, reordenamiento de bloques, margen Carta y saltos de página).
+ * 5. Guardado permanente de ediciones secundarias hacia el expediente (src: 'final_edit') con doble sincronización.
+ * 6. Formatos oficiales de Laboratorio Clínico, Imagenología/Gabinete y Receta Médica.
  * 7. Estricta política Zero-Emoji en botones y controles.
  */
 
 (function (global) {
   'use strict';
 
-  var FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
+  var THIRTY_MINUTES_MS = 30 * 60 * 1000;
+  var FIFTEEN_MINUTES_MS = THIRTY_MINUTES_MS; // Alias de compatibilidad
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -105,7 +106,7 @@
   }
 
   /**
-   * Genera el Toolbar superior de impresión con temporizador NOM-004 y edición selectiva
+   * Genera el Toolbar superior de impresión con temporizador NOM-004 (30 min) y suite de edición de overlay
    */
   function buildPrintToolbarHtml(title, options) {
     options = options || {};
@@ -121,8 +122,7 @@
         createdAtMs = parsed;
       }
     }
-    // Si la sesión de impresión/edición está activa en vivo (no es un registro histórico bloqueado explícito),
-    // garantizar la ventana de 15 minutos reglamentaria NOM-004 completa para el médico
+    // Si la sesión de impresión/edición está activa en vivo, garantizar los 30 minutos reglamentarios NOM-004
     if (options.enableInlineEdit !== false && !options.isHistoricalLocked) {
       createdAtMs = Date.now();
     }
@@ -138,14 +138,19 @@
         color: #f8fafc;
         padding: 10px 16px;
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
+        flex-direction: column;
+        gap: 8px;
         border-radius: 8px;
-        max-width: 820px;
+        max-width: 840px;
         margin: 12px auto 14px;
         box-shadow: 0 4px 14px rgba(0,0,0,0.28);
         font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      }
+      .print-toolbar-main-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
       }
       .print-toolbar-badge {
         background: #0284c7;
@@ -212,24 +217,110 @@
       .btn-close-action:hover {
         background: #475569;
       }
+      .print-overlay-subbar {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding-top: 8px;
+        border-top: 1px solid #334155;
+        font-size: 11px;
+      }
+      .editing-active .print-overlay-subbar {
+        display: flex;
+      }
+      .subbar-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .subbar-btn {
+        background: #1e293b;
+        color: #94a3b8;
+        border: 1px solid #475569;
+        border-radius: 4px;
+        padding: 4px 9px;
+        font-size: 11px;
+        cursor: pointer;
+        font-weight: 600;
+        transition: all 0.15s;
+      }
+      .subbar-btn:hover {
+        background: #334155;
+        color: #f8fafc;
+      }
+      .subbar-select {
+        background: #1e293b;
+        color: #f8fafc;
+        border: 1px solid #475569;
+        border-radius: 4px;
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .editing-active [data-fk],
       .editing-active .editable-clinical-data {
         outline: 1.5px dashed #0284c7 !important;
         background-color: rgba(2, 132, 199, 0.07) !important;
-        border-radius: 4px !important;
+        border-radius: 3px !important;
         cursor: text !important;
         min-height: 18px;
-        padding: 2px 6px !important;
+        padding: 2px 5px !important;
         transition: all 0.15s ease;
       }
+      .editing-active [data-fk]:focus,
       .editing-active .editable-clinical-data:focus {
         outline: 2px solid #0284c7 !important;
         background-color: rgba(2, 132, 199, 0.14) !important;
         box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2) !important;
       }
+      .as-intercalated-note {
+        margin: 10px 0;
+        padding: 8px 12px;
+        background: #fffbeb;
+        border-left: 3.5px solid #f59e0b;
+        border-radius: 2px;
+        font-size: 10px;
+        line-height: 1.4;
+        color: #78350f;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      }
+      .as-intercalated-note .note-header {
+        font-weight: 800;
+        font-size: 8.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        margin-bottom: 3px;
+        color: #b45309;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .as-intercalated-note .note-content {
+        color: #451a03;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .force-page-break {
+        break-before: page !important;
+        page-break-before: always !important;
+      }
+      .block-reorder-handle {
+        display: none;
+        font-size: 9px;
+        color: #64748b;
+        cursor: pointer;
+        user-select: none;
+        margin-left: 6px;
+      }
+      .editing-active .block-reorder-handle {
+        display: inline-block;
+      }
       @media print {
-        .print-toolbar-container, .print-alert-box, .no-print {
+        .print-toolbar-container, .print-alert-box, .no-print, .block-reorder-handle {
           display: none !important;
         }
+        .editing-active [data-fk],
         .editing-active .editable-clinical-data {
           outline: none !important;
           background: transparent !important;
@@ -240,48 +331,70 @@
     </style>
 
     <div class="print-toolbar-container no-print">
-      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-        <span class="print-toolbar-badge">Documento Oficial</span>
-        <span class="print-toolbar-title">${esc(title)}</span>
-      </div>
-
-      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-        <div id="nom004TimerContainer" class="print-timer-box">
-          <span style="color:#94a3b8;">Edición:</span>
-          <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">15:00</span>
+      <div class="print-toolbar-main-row">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <span class="print-toolbar-badge">Documento Oficial</span>
+          <span class="print-toolbar-title">${esc(title)}</span>
         </div>
 
-        ${enableEdit ? `
-        <button type="button" id="toggleEditBtn" onclick="toggleDocumentEditing()" class="print-btn btn-edit-toggle">
-          Desbloquear y Editar
-        </button>` : ''}
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <div id="nom004TimerContainer" class="print-timer-box" title="Ventana de edición directa de 30 minutos">
+            <span style="color:#94a3b8;">Tiempo de edición:</span>
+            <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">30:00</span>
+          </div>
 
-        <button type="button" onclick="window.print()" class="print-btn btn-print-action">
-          Imprimir
-        </button>
-        <button type="button" onclick="window.close()" class="print-btn btn-close-action">
-          Cerrar
-        </button>
+          ${enableEdit ? `
+          <button type="button" id="toggleEditBtn" onclick="toggleDocumentEditing()" class="print-btn btn-edit-toggle">
+            Desbloquear y Editar
+          </button>` : ''}
+
+          <button type="button" onclick="window.print()" class="print-btn btn-print-action">
+            Imprimir
+          </button>
+          <button type="button" onclick="window.close()" class="print-btn btn-close-action">
+            Cerrar
+          </button>
+        </div>
+      </div>
+
+      <div class="print-overlay-subbar">
+        <div class="subbar-group">
+          <span style="color:#94a3b8;font-weight:700;">Ajustes del documento:</span>
+          <button type="button" class="subbar-btn" onclick="insertIntercalatedNotePrompt()">+ Nota Intercalada</button>
+          <button type="button" class="subbar-btn" onclick="toggleBlockPageBreakPrompt()">Salto de Página</button>
+        </div>
+        <div class="subbar-group">
+          <label style="color:#94a3b8;font-weight:600;">Margen Carta:</label>
+          <select id="marginPresetSelect" class="subbar-select" onchange="applyMarginPreset(this.value)">
+            <option value="normal" selected>Normal (12 mm)</option>
+            <option value="compact">Compacto (8 mm)</option>
+            <option value="narrow">Estrecho (5 mm)</option>
+          </select>
+        </div>
       </div>
     </div>
 
-    <div id="editAlert" class="print-alert-box no-print" style="display:none;max-width:820px;margin:0 auto 12px;background:#eff6ff;border:1px solid #3b82f6;color:#1e40af;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,0.06);font-family:sans-serif;">
-      <strong>Modo de Edición Activo:</strong> Solo los campos capturados para la solicitud (estudios, diagnóstico, indicaciones y observaciones) son editables (resaltados en azul punteado). Los logotipos, firmas y encabezados permanecen protegidos. Al terminar de corregir, pulse <strong>"Guardar y Finalizar"</strong> para guardar permanentemente en el expediente.
+    <div id="editAlert" class="print-alert-box no-print" style="display:none;max-width:840px;margin:0 auto 12px;background:#eff6ff;border:1px solid #3b82f6;color:#1e40af;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,0.06);font-family:sans-serif;">
+      <strong>Modo de edición activo:</strong> Los campos y bloques clínicos resaltados en azul pueden corregirse directamente. Las notas adicionales se anexan con fecha y firma. Pulse <strong>"Guardar y Finalizar"</strong> para conservar los cambios en el expediente.
     </div>
 
-    <div id="saveSuccessAlert" class="print-alert-box no-print" style="display:none;max-width:820px;margin:0 auto 12px;background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;font-family:sans-serif;">
-      <strong>¡Cambios Guardados Permanentemente!</strong> La corrección se ha registrado en el expediente digital y sincronizado en el sistema.
+    <div id="saveSuccessAlert" class="print-alert-box no-print" style="display:none;max-width:840px;margin:0 auto 12px;background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;font-family:sans-serif;">
+      <strong>¡Cambios Guardados Permanentemente!</strong> Actualización registrada en el expediente clínico.
     </div>
 
-    <div id="lockExpiredAlert" class="print-alert-box no-print" style="display:none;max-width:820px;margin:0 auto 12px;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;font-family:sans-serif;">
-      <strong>Documento Cerrado:</strong> El periodo de edición directa ha concluido. Para registrar precisiones adicionales, agregue una nota aclaratoria.</div>
+    <div id="lockExpiredAlert" class="print-alert-box no-print" style="display:none;max-width:840px;margin:0 auto 12px;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;font-family:sans-serif;">
+      <strong>Documento sellado:</strong> El periodo de edición directa de 30 minutos ha concluido. Solo se admiten notas aclaratorias o adendas médicas.
+    </div>
 
     <script>
       var isEditing = false;
       var docTimestamp = ${createdAtMs};
-      var GRACE_PERIOD_MS = 15 * 60 * 1000;
+      var GRACE_PERIOD_MS = 30 * 60 * 1000; // 30 minutos exactos NOM-004
       var patientId = '${patientId}';
       var docType = '${docType}';
+      var intercalatedNotesList = [];
+      var pageBreaksList = [];
+      var activeMarginPreset = 'normal';
 
       function updateGraceTimer() {
         var now = Date.now();
@@ -292,22 +405,24 @@
         var editBtn = document.getElementById('toggleEditBtn');
 
         if (remaining <= 0) {
-          if (timerEl) timerEl.innerText = '00:00 (Expirado)';
+          if (timerEl) timerEl.innerText = '00:00 (Sellado)';
           if (timerContainer) {
             timerContainer.style.background = '#450a0a';
             timerContainer.style.borderColor = '#ef4444';
-            timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Bloqueado (>15 min)</span>';
+            timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Sellado (>30 min)</span>';
           }
           if (editBtn) {
             editBtn.disabled = true;
             editBtn.style.opacity = '0.5';
             editBtn.style.cursor = 'not-allowed';
-            editBtn.innerHTML = 'Bloqueado (>15m)';
-            editBtn.title = 'El periodo de edición directa ha concluido.';
+            editBtn.innerHTML = 'Sellado (>30m)';
+            editBtn.title = 'El periodo de edición directa de 30 minutos ha concluido.';
           }
           if (isEditing) {
             toggleDocumentEditing(true);
           }
+          var lockAlert = document.getElementById('lockExpiredAlert');
+          if (lockAlert) lockAlert.style.display = 'block';
           return false;
         }
 
@@ -316,7 +431,7 @@
         var formatted = (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
         if (timerEl) {
           timerEl.innerText = formatted;
-          if (mins < 3) {
+          if (mins < 5) {
             timerEl.style.color = '#f87171';
           }
         }
@@ -335,7 +450,7 @@
           isEditing = false;
           document.body.classList.remove('editing-active');
 
-          var editables = document.querySelectorAll('.editable-clinical-data');
+          var editables = document.querySelectorAll('[data-fk], .editable-clinical-data, [data-block]');
           editables.forEach(function(el) {
             el.contentEditable = 'false';
             if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
@@ -356,13 +471,14 @@
           }
         } else {
           if (!canEdit) {
-            alert('El tiempo de 15 minutos para editar la orden médica ha concluido.');
+            alert('El periodo de edición directa de 30 minutos ha concluido. El documento está sellado.');
             return;
           }
           isEditing = true;
           document.body.classList.add('editing-active');
 
-          var editables = document.querySelectorAll('.editable-clinical-data');
+          // Habilita edición sobre nodos [data-fk], .editable-clinical-data y bloques narrativos
+          var editables = document.querySelectorAll('[data-fk], .editable-clinical-data, .as-block-body[data-block]');
           editables.forEach(function(el) {
             el.contentEditable = 'true';
             if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
@@ -382,44 +498,185 @@
         }
       }
 
+      function applyMarginPreset(preset) {
+        activeMarginPreset = preset || 'normal';
+        var docContainer = document.querySelector('.doc-container') || document.querySelector('.as-doc-shell');
+        if (!docContainer) return;
+
+        if (preset === 'compact') {
+          docContainer.style.padding = '14px 18px';
+        } else if (preset === 'narrow') {
+          docContainer.style.padding = '8px 12px';
+        } else {
+          docContainer.style.padding = '22px 30px';
+        }
+      }
+
+      function insertIntercalatedNotePrompt() {
+        var text = prompt('Escriba el texto de la nota clínica adicional o adenda:');
+        if (!text || !text.trim()) return;
+
+        var cleanText = text.trim();
+        var nowIso = new Date().toISOString();
+        var noteId = 'note_' + Date.now();
+
+        var noteObj = {
+          id: noteId,
+          text: cleanText,
+          createdAt: nowIso,
+          afterBlock: 'general'
+        };
+        intercalatedNotesList.push(noteObj);
+
+        var noteHtml = document.createElement('div');
+        noteHtml.className = 'as-intercalated-note';
+        noteHtml.setAttribute('data-note-id', noteId);
+        noteHtml.innerHTML = '<div class="note-header"><span>Nota Intercalada (Adenda Médica)</span><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span></div><div class="note-content" contenteditable="true">' + cleanText + '</div>';
+
+        // Anexar antes de las firmas o al final del contenido
+        var firmaBox = document.querySelector('.as-firma-container');
+        if (firmaBox && firmaBox.parentNode) {
+          firmaBox.parentNode.insertBefore(noteHtml, firmaBox);
+        } else {
+          var container = document.querySelector('.doc-container') || document.body;
+          container.appendChild(noteHtml);
+        }
+      }
+
+      function toggleBlockPageBreakPrompt() {
+        var blocks = Array.from(document.querySelectorAll('.as-sec[data-block]'));
+        if (!blocks.length) {
+          alert('No hay secciones configurables para salto de página en este formato.');
+          return;
+        }
+
+        var listNames = blocks.map(function(b, idx) {
+          return (idx + 1) + '. ' + (b.innerText || b.getAttribute('data-block'));
+        }).join('\\n');
+
+        var chosen = prompt('Seleccione el número de sección antes de la cual forzar un Salto de Página:\\n' + listNames);
+        var num = parseInt(chosen, 10);
+        if (isNaN(num) || num < 1 || num > blocks.length) return;
+
+        var targetBlock = blocks[num - 1];
+        var blockId = targetBlock.getAttribute('data-block');
+        targetBlock.classList.toggle('force-page-break');
+
+        if (targetBlock.classList.contains('force-page-break')) {
+          if (pageBreaksList.indexOf(blockId) === -1) pageBreaksList.push(blockId);
+        } else {
+          pageBreaksList = pageBreaksList.filter(function(id) { return id !== blockId; });
+        }
+      }
+
       function saveEditedContent() {
-        var collected = {};
-        var editables = document.querySelectorAll('.editable-clinical-data');
+        var valuesUpdates = {};
+        var provenanceUpdates = {};
+        var blockEdits = {};
+        var nowIso = new Date().toISOString();
+
+        // 1. Recolección de valores en nodos [data-fk] y .editable-clinical-data
+        var editables = document.querySelectorAll('[data-fk], .editable-clinical-data');
         editables.forEach(function(el) {
-          var key = el.getAttribute('data-field-key') || el.getAttribute('name') || el.id;
-          if (key) {
+          var fk = el.getAttribute('data-fk') || el.getAttribute('data-field-key') || el.getAttribute('name') || el.id;
+          if (fk) {
             var val = '';
             if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
               val = el.value || '';
             } else {
               val = el.innerText || el.textContent || '';
             }
-            collected[key] = val;
+            valuesUpdates[fk] = val;
+            provenanceUpdates[fk] = {
+              src: 'final_edit',
+              at: nowIso,
+              reason: 'Edición post-llenado en vista de impresión oficial'
+            };
           }
         });
 
-        // Sincronizar hacia ventana padre si existe
+        // 2. Recolección de redacción en bloques [data-block]
+        var blockElements = document.querySelectorAll('.as-block-body[data-block]');
+        blockElements.forEach(function(el) {
+          var blockId = el.getAttribute('data-block');
+          if (blockId) {
+            var text = el.innerText || el.textContent || '';
+            blockEdits[blockId] = [{
+              fieldId: blockId,
+              action: 'replace',
+              text: text,
+              at: nowIso,
+              byUid: '',
+              byName: 'Médico Editor'
+            }];
+          }
+        });
+
+        // 3. Recolección de notas intercaladas dinámicas
+        var domNotes = document.querySelectorAll('.as-intercalated-note');
+        var finalNotes = [];
+        domNotes.forEach(function(n) {
+          var nid = n.getAttribute('data-note-id') || ('note_' + Date.now());
+          var contentEl = n.querySelector('.note-content');
+          var text = contentEl ? (contentEl.innerText || contentEl.textContent || '') : (n.innerText || '');
+          finalNotes.push({
+            id: nid,
+            afterFieldId: 'block',
+            text: text.trim(),
+            authorUid: '',
+            authorName: 'Médico en Turno',
+            createdAt: nowIso
+          });
+        });
+
+        // 4. Mapeo del orden de secciones no bloqueadas
+        var sectionOrder = [];
+        var allSections = document.querySelectorAll('.as-sec[data-block]');
+        allSections.forEach(function(s) {
+          var bid = s.getAttribute('data-block');
+          if (bid) sectionOrder.push(bid);
+        });
+
+        var overlayData = {
+          blockEdits: blockEdits,
+          intercalatedNotes: finalNotes,
+          sectionOrder: sectionOrder,
+          marginPreset: activeMarginPreset,
+          pageBreaks: pageBreaksList
+        };
+
+        // 5. Sincronización hacia ventana padre
         try {
           if (window.opener && typeof window.opener.recibirEdicionImpresion === 'function') {
             window.opener.recibirEdicionImpresion({
               patientId: patientId,
               docType: docType,
-              payload: collected,
-              editedAt: new Date().toISOString()
+              values: valuesUpdates,
+              provenance: provenanceUpdates,
+              overlay: overlayData,
+              payload: valuesUpdates,
+              editedAt: nowIso
             });
           }
         } catch (e) {}
 
-        // Sincronizar vía BroadcastChannel con MediSwift y Ache-Swift
+        // 6. Sincronización vía BroadcastChannel particionado por institución
         try {
           if ('BroadcastChannel' in window) {
-            var bc = new BroadcastChannel('ache_swift_mediswift_bridge');
+            var clinicCtx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
+            var instId = (clinicCtx && (clinicCtx.institutionId || clinicCtx.clinicId)) || 'mediswift-flagship';
+            var channelName = 'ms:v2:' + instId + ':ache_swift_mediswift_bridge';
+            var bc = new BroadcastChannel(channelName);
             bc.postMessage({
-              type: 'MEDISWIFT_UPDATE_SOLICITUD',
+              type: 'MEDISWIFT_FINAL_EDIT_DOCUMENT',
+              institutionId: instId,
               patientId: patientId,
               docType: docType,
-              payload: collected,
-              clinicId: typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : undefined,
+              values: valuesUpdates,
+              provenance: provenanceUpdates,
+              overlay: overlayData,
+              payload: valuesUpdates,
+              clinicId: instId,
               timestamp: Date.now()
             });
           }
@@ -487,10 +744,12 @@
           ? '<span style="background:#fee2e2; color:#991b1b; padding:1.5px 6px; border-radius:4px; font-size:7.5pt; font-weight:800; border:1px solid #fca5a5;">FUERA DE RANGO</span>'
           : '<span style="color:#16a34a; font-size:8pt; font-weight:600;">Normal</span>';
 
+        var cleanParamKey = String(item.parametro || '').toLowerCase().replace(/[^a-z0-9_]/g, '_');
+
         return `
           <tr>
             <td style="font-weight:600; color:#1e293b;">${esc(item.parametro)}</td>
-            <td style="text-align:right; ${resStyle}" class="editable-clinical-data" data-field-key="param_${esc(item.parametro)}">${esc(item.resultado || '—')}</td>
+            <td style="text-align:right; ${resStyle}" class="editable-clinical-data" data-field-key="param_${esc(cleanParamKey)}" data-fk="param_${esc(cleanParamKey)}">${esc(item.resultado || '—')}</td>
             <td style="color:#64748b;">${esc(item.unidades || '—')}</td>
             <td style="color:#475569;">${esc(item.referencia || '—')}</td>
             <td style="text-align:center;">${badge}</td>
@@ -499,7 +758,7 @@
       }).join('');
 
       resultsHtml = `
-        <table class="as-table">
+        <table class="as-table" data-block="analisis_parametrico">
           <thead>
             <tr>
               <th style="width:34%;">Prueba / Análisis</th>
@@ -517,7 +776,7 @@
     } else {
       var textContent = String(request.resultsText || notes || '').trim();
       resultsHtml = `
-        <div class="as-block-body editable-clinical-data" data-field-key="lab_results_text" style="min-height:110px;">${esc(textContent || '—')}</div>
+        <div class="as-block-body editable-clinical-data" data-block="analisis_narrativo" data-field-key="lab_results_text" data-fk="lab_results_text" style="min-height:110px;">${esc(textContent || '—')}</div>
       `;
     }
 
@@ -526,12 +785,12 @@
       (isExternal && externalLabName ? (' · ' + externalLabName) : '');
 
     var bodyHtml =
-      '<div class="as-sec">' + esc(studyTitle) + '</div>' +
+      '<div class="as-sec" data-block="estudio_laboratorio">' + esc(studyTitle) + '</div>' +
       resultsHtml +
       (items && items.length > 0 && notes
         ? (fmt
-          ? fmt.buildSectionBoxHtml('OBSERVACIONES', esc(notes), { editableKey: 'lab_notes' })
-          : '<div class="as-sec">OBSERVACIONES</div><div class="as-block-body editable-clinical-data" data-field-key="lab_notes">' + esc(notes) + '</div>')
+          ? fmt.buildSectionBoxHtml('OBSERVACIONES', esc(notes), { editableKey: 'lab_notes', sectionId: 'lab_observaciones' })
+          : '<div class="as-sec" data-block="lab_observaciones">OBSERVACIONES</div><div class="as-block-body editable-clinical-data" data-block="lab_observaciones" data-field-key="lab_notes" data-fk="lab_notes">' + esc(notes) + '</div>')
         : '');
 
     var toolbar = buildPrintToolbarHtml('Reporte de Laboratorio Clínico', {
@@ -591,18 +850,19 @@
       ? fmt.buildSectionBoxHtml
       : function (t, c, o) {
         o = o || {};
-        return '<div class="as-sec">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) : '') + '">' + c + '</div>';
+        var bId = o.sectionId || o.editableKey || 'seccion';
+        return '<div class="as-sec" data-block="' + esc(bId) + '">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) + '" data-fk="' + esc(o.editableKey) + '"' : '"') + ' data-block="' + esc(bId) + '">' + c + '</div>';
       };
 
     var conclusionBody =
-      '<div class="editable-clinical-data" data-field-key="rad_conclusion" style="font-weight:700;">' + esc(String(interpretation.conclusion || '').trim() || '—') + '</div>' +
+      '<div class="editable-clinical-data" data-field-key="rad_conclusion" data-fk="rad_conclusion" data-block="rad_conclusion" style="font-weight:700;">' + esc(String(interpretation.conclusion || '').trim() || '—') + '</div>' +
       (interpretation.categoriaBirads ? ('<div style="margin-top:6px; font-size:9.5px; font-weight:800; color:#92400e;">CATEGORÍA: ' + esc(interpretation.categoriaBirads) + '</div>') : '');
 
     var bodyHtml =
-      secFn('ESTUDIO DE IMAGENOLOGÍA', esc(studyName)) +
-      secFn('1. TÉCNICA EMPLEADA Y PROYECCIONES', esc(String(interpretation.tecnica || '').trim() || '—'), { editableKey: 'rad_tecnica' }) +
-      secFn('2. HALLAZGOS RADIOLÓGICOS', esc(String(interpretation.hallazgos || '').trim() || '—'), { editableKey: 'rad_hallazgos', justify: true, style: 'min-height:70px;' }) +
-      '<div class="as-sec">3. CONCLUSIÓN DIAGNÓSTICA</div><div class="as-block-body">' + conclusionBody + '</div>';
+      secFn('ESTUDIO DE IMAGENOLOGÍA', esc(studyName), { sectionId: 'estudio_imagenologia' }) +
+      secFn('1. TÉCNICA EMPLEADA Y PROYECCIONES', esc(String(interpretation.tecnica || '').trim() || '—'), { editableKey: 'rad_tecnica', sectionId: 'rad_tecnica' }) +
+      secFn('2. HALLAZGOS RADIOLÓGICOS', esc(String(interpretation.hallazgos || '').trim() || '—'), { editableKey: 'rad_hallazgos', sectionId: 'rad_hallazgos', justify: true, style: 'min-height:70px;' }) +
+      '<div class="as-sec" data-block="rad_conclusion">3. CONCLUSIÓN DIAGNÓSTICA</div><div class="as-block-body" data-block="rad_conclusion">' + conclusionBody + '</div>';
 
     var toolbar = buildPrintToolbarHtml('Interpretación Radiológica', {
       patientId: patient.id,
@@ -662,14 +922,15 @@
       ? fmt.buildSectionBoxHtml
       : function (t, c, o) {
         o = o || {};
-        return '<div class="as-sec">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) : '') + '">' + c + '</div>';
+        var bId = o.sectionId || o.editableKey || 'seccion';
+        return '<div class="as-sec" data-block="' + esc(bId) + '">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) + '" data-fk="' + esc(o.editableKey) + '"' : '"') + ' data-block="' + esc(bId) + '">' + c + '</div>';
       };
 
     var sec1Title = '1. ESTUDIOS DE LABORATORIO SOLICITADOS' + (prioridad ? (' · PRIORIDAD: ' + prioridad.toUpperCase()) : '');
     var bodyHtml =
-      secFn(sec1Title, esc(estudios), { editableKey: 'lab_estudios', style: 'min-height:70px; font-weight:600;' }) +
-      secFn('2. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA', esc(dx), { editableKey: 'lab_dx' }) +
-      secFn('3. INDICACIONES DE TOMA DE MUESTRA Y PREPARACIÓN', esc(indicaciones), { editableKey: 'lab_indicaciones' });
+      secFn(sec1Title, esc(estudios), { editableKey: 'lab_estudios', sectionId: 'sol_lab_estudios', style: 'min-height:70px; font-weight:600;' }) +
+      secFn('2. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA', esc(dx), { editableKey: 'lab_dx', sectionId: 'sol_lab_dx' }) +
+      secFn('3. INDICACIONES DE TOMA DE MUESTRA Y PREPARACIÓN', esc(indicaciones), { editableKey: 'lab_indicaciones', sectionId: 'sol_lab_indicaciones' });
 
     var toolbar = buildPrintToolbarHtml('Solicitud de Laboratorio Clínico', {
       patientId: patient.id,
@@ -726,15 +987,16 @@
       ? fmt.buildSectionBoxHtml
       : function (t, c, o) {
         o = o || {};
-        return '<div class="as-sec">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) : '') + '">' + c + '</div>';
+        var bId = o.sectionId || o.editableKey || 'seccion';
+        return '<div class="as-sec" data-block="' + esc(bId) + '">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) + '" data-fk="' + esc(o.editableKey) + '"' : '"') + ' data-block="' + esc(bId) + '">' + c + '</div>';
       };
 
     var sec1Title = '1. ESTUDIOS DE GABINETE SOLICITADOS' + (prioridad ? (' · PRIORIDAD: ' + prioridad.toUpperCase()) : '');
     var bodyHtml =
-      secFn(sec1Title, esc(estudios), { editableKey: 'img_estudios', style: 'min-height:60px; font-weight:600;' }) +
-      secFn('2. REGIÓN ANATÓMICA DE INTERÉS Y PROYECCIONES', esc(region), { editableKey: 'img_region' }) +
-      secFn('3. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA', esc(dx), { editableKey: 'img_dx' }) +
-      secFn('4. INDICACIONES Y PREPARACIÓN DEL PACIENTE', esc(indicaciones), { editableKey: 'img_indicaciones' });
+      secFn(sec1Title, esc(estudios), { editableKey: 'img_estudios', sectionId: 'sol_img_estudios', style: 'min-height:60px; font-weight:600;' }) +
+      secFn('2. REGIÓN ANATÓMICA DE INTERÉS Y PROYECCIONES', esc(region), { editableKey: 'img_region', sectionId: 'sol_img_region' }) +
+      secFn('3. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA', esc(dx), { editableKey: 'img_dx', sectionId: 'sol_img_dx' }) +
+      secFn('4. INDICACIONES Y PREPARACIÓN DEL PACIENTE', esc(indicaciones), { editableKey: 'img_indicaciones', sectionId: 'sol_img_indicaciones' });
 
     var toolbar = buildPrintToolbarHtml('Solicitud de Imagenología y Gabinete', {
       patientId: patient.id,
@@ -790,14 +1052,15 @@
       ? fmt.buildSectionBoxHtml
       : function (t, c, o) {
         o = o || {};
-        return '<div class="as-sec">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) : '') + '">' + c + '</div>';
+        var bId = o.sectionId || o.editableKey || 'seccion';
+        return '<div class="as-sec" data-block="' + esc(bId) + '">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) + '" data-fk="' + esc(o.editableKey) + '"' : '"') + ' data-block="' + esc(bId) + '">' + c + '</div>';
       };
 
     var bodyHtml =
-      (alergias ? secFn('ALERGIAS CONOCIDAS', esc(alergias), { editableKey: 'alergias', style: 'color:#b91c1c; font-weight:700;' }) : '') +
-      secFn('1. PRESCRIPCIÓN MÉDICA (RP.)', esc(prescripcion), { editableKey: 'prescripcion', style: 'min-height:80px; font-weight:600; line-height:1.5;' }) +
-      secFn('2. INDICACIONES GENERALES Y CUIDADOS', esc(indicaciones), { editableKey: 'indicaciones' }) +
-      secFn('3. DATOS DE ALARMA Y SEGUIMIENTO', esc(datosAlarma), { editableKey: 'datosAlarma' });
+      (alergias ? secFn('ALERGIAS CONOCIDAS', esc(alergias), { editableKey: 'alergias', sectionId: 'alergias', style: 'color:#b91c1c; font-weight:700;' }) : '') +
+      secFn('1. PRESCRIPCIÓN MÉDICA (RP.)', esc(prescripcion), { editableKey: 'prescripcion', sectionId: 'receta_prescripcion', style: 'min-height:80px; font-weight:600; line-height:1.5;' }) +
+      secFn('2. INDICACIONES GENERALES Y CUIDADOS', esc(indicaciones), { editableKey: 'indicaciones', sectionId: 'receta_indicaciones' }) +
+      secFn('3. DATOS DE ALARMA Y SEGUIMIENTO', esc(datosAlarma), { editableKey: 'datosAlarma', sectionId: 'receta_alarma' });
 
     var toolbar = buildPrintToolbarHtml('Receta Médica Oficial', {
       patientId: patient.id,

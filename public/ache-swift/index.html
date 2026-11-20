@@ -5988,7 +5988,7 @@
       <button type="button" onclick="cerrarAsignarComandos()" aria-label="Cerrar">Cerrar</button>
     </header>
     <div class="sc-body">
-      <p class="sc-help">Pulse <b>Asignar</b> y luego la combinación (ej. Ctrl+Shift+P). <b>Esc</b> cancela la captura. Los cambios se guardan en este dispositivo.</p>
+      <p class="sc-help">Pulse <b>Asignar</b> y presione la combinación de teclas deseada. <b>Esc</b> cancela la captura. Los cambios se guardan en este dispositivo.</p>
       <div class="sc-conflict" id="sc_conflict" role="alert"></div>
       <div id="shortcuts_list"></div>
     </div>
@@ -6804,7 +6804,7 @@
     </div>
     <div class="field">
       <label>Cama / Ubicación</label>
-      <input name="ne_cuarto" type="text" placeholder="Ambulatorio">
+      <input name="ne_cuarto" type="text" placeholder="Cama, cuarto o modalidad">
     </div>
   </div>
 
@@ -10456,8 +10456,8 @@ function setCIEVersion(v) {
   if (st) st.textContent = 'CIE-' + cieVersion + ' · ' + list.length + ' códigos en catálogo';
   const search = document.getElementById('cie_search');
   if (search) search.placeholder = cieVersion === '11'
-    ? 'Buscar CIE-11… ej. cervicalgia, FA80, diabetes'
-    : 'Buscar CIE-10… ej. cervicalgia, M54, S13';
+    ? 'Buscar por código o término diagnóstico CIE-11…'
+    : 'Buscar por código o término diagnóstico CIE-10…';
   filtrarCIE();
 }
 

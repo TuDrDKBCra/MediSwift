@@ -112,7 +112,7 @@ export function injectDesignTokensToDOM(
   if (displayName && institutionId !== 'mediswift-flagship') {
     document.title = `${displayName} — MediSwift HIS`;
   } else {
-    document.title = 'MediSwift HIS — Enterprise Clinical Platform';
+    document.title = 'MediSwift — Sistema Hospitalario';
   }
 
   // 5. Persistir snapshot de arranque para Zero-Flash
