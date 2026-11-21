@@ -74,8 +74,8 @@ export function SegurosHub({
   onSubTabChange,
 }: SegurosHubProps) {
   const allowedSubTabs = useMemo(
-    () => segurosSubTabsForRole(profile?.role),
-    [profile?.role],
+    () => segurosSubTabsForRole(profile?.role, profile?.isSuperAdmin),
+    [profile?.role, profile?.isSuperAdmin],
   );
   const [internalSubTab, setInternalSubTab] = useState<SegurosSubTab>('cobranza');
   const rawSubTab = activeSubTabProp ?? internalSubTab;

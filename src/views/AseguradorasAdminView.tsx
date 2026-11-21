@@ -285,24 +285,36 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h3 className={`font-bold ${theme.text}`}>Formatos — {selected.nombre}</h3>
                   {selected && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (!confirm(`¿Eliminar la aseguradora "${selected.nombre}" del catálogo?`)) return;
-                        try {
-                          await removeInsurer(selected.id);
-                          onNotify(`Aseguradora "${selected.nombre}" eliminada`);
-                        } catch (err: unknown) {
-                          const msg = err instanceof Error ? err.message : 'Error al eliminar';
-                          onNotify(msg, 'error');
-                        }
-                      }}
-                      className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2.5 py-1 rounded border border-rose-200 dark:border-rose-800 flex items-center gap-1 transition"
-                      title="Eliminar aseguradora del catálogo"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Eliminar aseguradora
-                    </button>
+                    <div className="flex items-center gap-2">
+                      {('qualitas' === selected.id.toLowerCase() || 'chubb' === selected.id.toLowerCase()) && (
+                        <span className="text-[11px] font-semibold text-sky-600 bg-sky-50 dark:bg-sky-950/40 px-2 py-0.5 rounded border border-sky-200 dark:border-sky-800">
+                          Plantilla oficial protegida
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const isFactoryProtected = 'qualitas' === selected.id.toLowerCase() || 'chubb' === selected.id.toLowerCase();
+                          if (isFactoryProtected) {
+                            alert(`La aseguradora "${selected.nombre}" cuenta con plantilla oficial de fábrica. Para proteger sus coordenadas milimétricas, puedes desactivarla en el panel del motor de aseguradoras sin borrarla.`);
+                            return;
+                          }
+                          if (!confirm(`¿Eliminar la aseguradora "${selected.nombre}" del catálogo?`)) return;
+                          try {
+                            await removeInsurer(selected.id);
+                            onNotify(`Aseguradora "${selected.nombre}" eliminada`);
+                          } catch (err: unknown) {
+                            const msg = err instanceof Error ? err.message : 'Error al eliminar';
+                            onNotify(msg, 'error');
+                          }
+                        }}
+                        className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 px-2.5 py-1 rounded border border-rose-200 dark:border-rose-800 flex items-center gap-1 transition"
+                        title="Eliminar aseguradora del catálogo"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Eliminar aseguradora
+                      </button>
+                    </div>
                   )}
                 </div>
 

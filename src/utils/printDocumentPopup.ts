@@ -43,7 +43,7 @@ export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClini
   const when = fmtWhen(doc.createdAt);
 
   const addendaHtml = (doc.addenda || []).length > 0
-    ? `<div class="as-sec">Addendas y Notas Aclaratorias</div>
+    ? `<div class="as-sec">Notas Aclaratorias</div>
        <div class="as-block-body">
          ${(doc.addenda || [])
            .map(

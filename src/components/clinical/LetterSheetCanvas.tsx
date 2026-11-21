@@ -233,9 +233,9 @@ export function LetterSheetCanvas({
     }
   }, [id, isEditingInline, intercalatedNotes, activeMargin, patientId, institutionId, docId, actor, onSaveFinalEdit]);
 
-  // Insertar Nota Intercalada
+  // Insertar Nota Aclaratoria
   const addIntercalatedNote = useCallback(() => {
-    const text = prompt('Escriba el texto de la nota clínica adicional o adenda:');
+    const text = prompt('Escriba la nota aclaratoria:');
     if (!text || !text.trim()) return;
 
     const newNote: IntercalatedNote = {
@@ -290,7 +290,7 @@ export function LetterSheetCanvas({
                   {isEditingInline ? (
                     <>
                       <Check className="w-3 h-3" />
-                      <span>{isSaving ? 'Guardando...' : 'Guardar y Finalizar'}</span>
+                      <span>{isSaving ? 'Guardando...' : 'Guardar'}</span>
                     </>
                   ) : (
                     <>
@@ -307,7 +307,7 @@ export function LetterSheetCanvas({
                     className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 transition hover:bg-amber-100"
                   >
                     <Plus className="w-3 h-3" />
-                    <span>+ Nota Intercalada</span>
+                    <span>+ Nota aclaratoria</span>
                   </button>
                 )}
               </>
@@ -343,7 +343,7 @@ export function LetterSheetCanvas({
 
       {saveSuccess && (
         <div className="w-full max-w-6xl xl:max-w-7xl mb-2 px-3 py-1.5 bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-400 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 rounded text-xs font-semibold">
-          Cambios guardados en el expediente clínico.
+          Guardado.
         </div>
       )}
 
@@ -369,7 +369,7 @@ export function LetterSheetCanvas({
               className="my-3 p-2.5 bg-amber-50/80 border-l-4 border-amber-500 rounded text-xs text-amber-950 font-sans shadow-xs"
             >
               <div className="flex items-center justify-between font-bold text-[10px] text-amber-800 uppercase tracking-wide mb-1">
-                <span>Nota Clínica Adicional (Adenda)</span>
+                <span>Nota aclaratoria</span>
                 <span>{note.createdAt.slice(0, 16).replace('T', ' ')}</span>
               </div>
               <div className="text-slate-800 whitespace-pre-wrap">{note.text}</div>

@@ -768,8 +768,13 @@ export class AcheSwiftSyncService {
     const toPush: Patient[] = [];
     for (const p of patientMap.values()) {
       if (!p || !p.id || p.anulado) continue;
-      const nameKey = normalizePersonName(p.nombre) || p.id;
-      const bucketList = buckets.get(nameKey);
+      const dob = String(p.fechaNacimiento || '').slice(0, 10);
+      const normName = normalizePersonName(p.nombre);
+      const compositeKey = normName && dob ? `${normName}|${dob}` : p.id;
+      const bucketList =
+        buckets.get(compositeKey) ||
+        buckets.get(p.id) ||
+        (normName ? buckets.get(normName) : undefined);
       const bucketMaxRev = bucketList?.length
         ? Math.max(...bucketList.map((b) => Number(b.rev || 0)))
         : 0;
@@ -780,14 +785,12 @@ export class AcheSwiftSyncService {
     }
 
     if (toPush.length > 0) {
-      void (async () => {
-        for (const p of toPush) {
-          try {
-            const pRev = Number(p.rev || p.acheSwift?.rev || 0) || Date.now();
-            await this.syncPatientToAcheSwiftCloud(db, p, pRev, ns.tenantId);
-          } catch {}
-        }
-      })();
+      for (const p of toPush) {
+        try {
+          const pRev = Number(p.rev || p.acheSwift?.rev || 0) || Date.now();
+          await this.syncPatientToAcheSwiftCloud(db, p, pRev, ns.tenantId);
+        } catch {}
+      }
     }
 
     return { imported, updated, skipped, total: imported + updated };

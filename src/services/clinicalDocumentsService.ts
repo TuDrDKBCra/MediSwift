@@ -107,7 +107,7 @@ export async function saveClinicalDocument(
 
         if (elapsed > NOM004_GRACE_PERIOD_MS) {
           throw new Error(
-            'El periodo de edición directa de 30 minutos ha concluido. El documento está sellado; cualquier adición o corrección debe registrarse mediante nota clínica adicional o adenda.',
+            'Tiempo de edición concluido (30 min). Agregue una nota aclaratoria.',
           );
         }
       }
@@ -375,7 +375,7 @@ export async function addIntercalatedNote(
       changedByName: actor.name,
       changedByRole: actor.role,
       changedByCedula: actor.cedula,
-      reason: 'Adición de nota clínica adicional / adenda',
+      reason: 'Nota aclaratoria',
       timestamp: nowIso,
     };
 

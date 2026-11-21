@@ -27,10 +27,12 @@ import type { PublicKioskTracingData, KioskPriority } from '../types/kiosk';
 import { sanitizeForPublicKiosk } from '../utils/kioskSanitizer';
 import { BRAND_NAME, BRAND_SHORT, BRAND_LOCATION } from '../constants/brandMeta';
 import { BrandLogo } from '../components/BrandLogo';
+import { isDemoSession } from '../constants/demo';
 
 interface PublicKioskViewProps {
   kioskId?: string;
   onExitToLogin?: () => void;
+  profile?: { isDemoAccount?: boolean; email?: string } | null;
 }
 
 // 6 Official Stepper Stages
@@ -121,7 +123,7 @@ const SEEDED_FALLBACK_PATIENTS: any[] = [
   },
 ];
 
-export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExitToLogin }) => {
+export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExitToLogin, profile }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(kioskId || null);
   const [filterPriority, setFilterPriority] = useState<string>('todos');
@@ -197,13 +199,15 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
         }
       });
 
-      // Merge seeded demo patients if list is sparse
-      SEEDED_FALLBACK_PATIENTS.forEach((seed) => {
-        if (!seenIds.has(seed.id)) {
-          seenIds.add(seed.id);
-          collected.push(seed);
-        }
-      });
+      // Merge seeded demo patients solo en modo demo (Demo-Only Guard)
+      if (isDemoSession(profile)) {
+        SEEDED_FALLBACK_PATIENTS.forEach((seed) => {
+          if (!seenIds.has(seed.id)) {
+            seenIds.add(seed.id);
+            collected.push(seed);
+          }
+        });
+      }
 
       setRawPatients(collected);
       setLastRefreshed(new Date());
@@ -755,8 +759,8 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
                       <tr>
                         <td colSpan={7} className="px-6 py-12 text-center text-slate-500">
                           <Activity className="w-8 h-8 mx-auto mb-2 text-slate-600" />
-                          <p className="text-sm font-semibold">No se encontraron pacientes con este filtro</p>
-                          <p className="text-xs mt-1">Verifique el número de folio o limpie el buscador.</p>
+                          <p className="text-sm font-semibold">Sin pacientes en espera</p>
+                          <p className="text-xs mt-1 text-slate-400">Los registros de recepción y consulta médica aparecerán aquí en tiempo real.</p>
                         </td>
                       </tr>
                     )}

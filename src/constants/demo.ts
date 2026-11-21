@@ -14,3 +14,15 @@ export function isDemoEmail(email: string): boolean {
     (import.meta.env.VITE_DEMO_EMAIL as string | undefined)?.trim().toLowerCase() || DEFAULT_DEMO_EMAIL;
   return email.trim().toLowerCase() === demoEmail;
 }
+
+/**
+ * Guard inviolable del sistema (Principio 0.2):
+ * Solo cuando isDemoSession(profile) sea true se cargan datos o inventarios simulados/prueba.
+ * En entornos reales o sesiones regulares, se garantizan CERO datos ficticios.
+ */
+export function isDemoSession(profile?: { isDemoAccount?: boolean; email?: string } | null): boolean {
+  if (!profile) return false;
+  if (profile.isDemoAccount) return true;
+  if (profile.email && isDemoEmail(profile.email)) return true;
+  return false;
+}

@@ -674,6 +674,7 @@ export default function App() {
     return (
       <PublicKioskView
         kioskId={kioskRoute.kioskId}
+        profile={profile}
         onExitToLogin={() => {
           if (typeof window !== 'undefined') {
             window.history.pushState({}, '', '/');

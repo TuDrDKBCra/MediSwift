@@ -675,7 +675,7 @@ export function openAsDocWin(
     <div class="print-overlay-subbar">
       <div style="display:flex;align-items:center;gap:8px;">
         <span style="color:#94a3b8;font-weight:700;">Ajustes del documento:</span>
-        <button type="button" onclick="insertIntercalatedNotePrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">+ Nota Intercalada</button>
+        <button type="button" onclick="insertIntercalatedNotePrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">+ Nota aclaratoria</button>
         <button type="button" onclick="toggleBlockPageBreakPrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">Salto de Página</button>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -690,7 +690,7 @@ export function openAsDocWin(
   </div>
 
   <div id="saveAlert" style="display:none;background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:8px 14px;border-radius:6px;font-size:11.5px;font-weight:700;margin-bottom:12px;" class="no-print">
-    Cambios guardados. Actualización registrada en el expediente clínico.
+    Guardado.
   </div>
 
   <div class="doc-container">
@@ -757,7 +757,7 @@ export function openAsDocWin(
         if (!forceLock) saveEditedContent();
       } else {
         if (!canEdit) {
-          alert('El periodo de edición directa de 30 minutos ha concluido. El documento está sellado.');
+          alert('Tiempo de edición concluido (30 min).');
           return;
         }
         isEditing = true;
@@ -766,7 +766,7 @@ export function openAsDocWin(
           el.contentEditable = 'true';
         });
         if (editBtn) {
-          editBtn.innerHTML = 'Guardar y Finalizar';
+          editBtn.innerHTML = 'Guardar';
           editBtn.style.background = '#059669';
           editBtn.style.color = '#ffffff';
         }
@@ -783,7 +783,7 @@ export function openAsDocWin(
     }
 
     function insertIntercalatedNotePrompt() {
-      var text = prompt('Escriba el texto de la nota clínica adicional o adenda:');
+      var text = prompt('Escriba la nota aclaratoria:');
       if (!text || !text.trim()) return;
       var cleanText = text.trim();
       var nowIso = new Date().toISOString();
@@ -793,7 +793,7 @@ export function openAsDocWin(
       var div = document.createElement('div');
       div.className = 'as-intercalated-note';
       div.setAttribute('data-note-id', nid);
-      div.innerHTML = '<div class="note-header"><span>Nota Intercalada (Adenda Médica)</span><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span></div><div class="note-content" contenteditable="true">' + cleanText + '</div>';
+      div.innerHTML = '<div class="note-header"><span>Nota aclaratoria</span><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span></div><div class="note-content" contenteditable="true">' + cleanText + '</div>';
       var firmaBox = document.querySelector('.as-firma-container');
       if (firmaBox && firmaBox.parentNode) firmaBox.parentNode.insertBefore(div, firmaBox);
       else document.querySelector('.doc-container').appendChild(div);

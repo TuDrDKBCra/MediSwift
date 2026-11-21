@@ -100,7 +100,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
   // Addendas aclaratorias si existen
   const addendaHtml =
     addenda.length > 0
-      ? `<div class="as-sec">Addendas y Notas Aclaratorias</div>
+      ? `<div class="as-sec">Notas Aclaratorias</div>
          <div class="as-block-body">
            ${addenda
              .map(

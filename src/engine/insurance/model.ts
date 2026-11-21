@@ -24,6 +24,15 @@ export const insurerPath = (insurerId: string) => `${INSURERS_COLLECTION}/${insu
 export const formatPath = (insurerId: string, formatId: string) => `${insurerPath(insurerId)}/formats/${formatId}`;
 export const versionPath = (insurerId: string, formatId: string, v: number) => `${formatPath(insurerId, formatId)}/versions/${v}`;
 
+/** Rutas canónicas con aislamiento estricto por institución (§5.1) */
+export const getInstitutionInsurersPath = (institutionId: string) => `institutions/${institutionId}/insurers`;
+export const getInstitutionInsurerPath = (institutionId: string, insurerId: string) => `${getInstitutionInsurersPath(institutionId)}/${insurerId}`;
+export const getInstitutionFormatPath = (institutionId: string, insurerId: string, formatId: string) => `${getInstitutionInsurerPath(institutionId, insurerId)}/formats/${formatId}`;
+export const getInstitutionVersionPath = (institutionId: string, insurerId: string, formatId: string, v: number) => `${getInstitutionFormatPath(institutionId, insurerId, formatId)}/versions/${v}`;
+export const getInstitutionStorageInsurerPath = (institutionId: string, insurerId: string, fileName?: string) =>
+  `institutions/${institutionId}/insurers/${insurerId}${fileName ? `/${fileName}` : ''}`;
+
+
 export interface InsurerDoc {
   id: string;
   nombre: string;
@@ -107,7 +116,10 @@ const COORD_ONLY: TemplateAction[] = [
  * la administradora crea/edita borradores/propone/exporta-importa, pero no publica, aprueba,
  * archiva, hace rollback ni cambia estado/prioridad/orden/activa. Cualquier otro rol: nada.
  */
-export function can(role: EngineRole | string | undefined | null, action: TemplateAction): boolean {
+export function can(role: EngineRole | string | undefined | null, action: TemplateAction, isSuperAdmin?: boolean): boolean {
+  if (isSuperAdmin) return true;
+  const normalized = String(role || '').toLowerCase();
+  if (normalized === 'superadmin' || normalized === 'admin') return true;
   const r = toEngineRole(role as string);
   if (r === 'coordinadora_seguros') return BOTH.includes(action) || COORD_ONLY.includes(action);
   if (r === 'administradora') return BOTH.includes(action);
@@ -143,8 +155,8 @@ export class ImmutableVersionError extends Error {
   }
 }
 
-export function assertCan(role: string | undefined | null, action: TemplateAction): void {
-  if (!can(role, action)) throw new PermissionError(String(role ?? 'sin rol'), action);
+export function assertCan(role: string | undefined | null, action: TemplateAction, isSuperAdmin?: boolean): void {
+  if (!can(role, action, isSuperAdmin)) throw new PermissionError(String(role ?? 'sin rol'), action);
 }
 
 /** Concurrencia optimista: toda escritura exige el rev que el cliente leyó. */

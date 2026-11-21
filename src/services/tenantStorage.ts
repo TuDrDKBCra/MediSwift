@@ -390,9 +390,15 @@ export function createTenantStorage(institutionId: string): TenantStorage {
       patientId: String(patientId || '').trim(),
       docId: String(docId || '').trim(),
     };
-    const lsOk = setJSON(draftKey, envelope);
+    // Capa 1: IndexedDB prioritario (0 ms + sin límite estricto de 5 MB de localStorage)
     const idbOk = await idbSet(draftKey, envelope);
-    return lsOk || idbOk;
+    let lsOk = false;
+    try {
+      lsOk = setJSON(draftKey, envelope);
+    } catch {
+      lsOk = false;
+    }
+    return idbOk || lsOk;
   };
 
   const getDraftAsync = async <T>(

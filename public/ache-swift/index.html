@@ -17826,12 +17826,18 @@ let cloudColaCache = null; // última cola desde Firestore (si conectado)
 let cloudReadyPromise = null;
 
 function getColaRecepcion() {
-  try { return JSON.parse(localStorage.getItem(getColaStorageKey()) || '[]'); }
-  catch (e) { return []; }
+  try {
+    const raw = storageGet(getColaStorageKey());
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) { return []; }
 }
 function setColaRecepcion(arr) {
   const limited = Array.isArray(arr) ? arr.slice(0, COLA_LIMIT) : [];
-  localStorage.setItem(getColaStorageKey(), JSON.stringify(limited));
+  try {
+    storageSet(getColaStorageKey(), JSON.stringify(limited));
+  } catch (e) {
+    console.warn('[setColaRecepcion] Error guardando cola:', e);
+  }
 }
 
 function sameColaId(a, b) {
@@ -18095,26 +18101,87 @@ function simpleHash(s) {
   return 'h' + (h >>> 0).toString(16) + '_' + str.length;
 }
 
+let _acheIdbPromise = null;
+function openAcheIDB() {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) return Promise.resolve(null);
+  if (_acheIdbPromise) return _acheIdbPromise;
+  _acheIdbPromise = new Promise(function(resolve) {
+    try {
+      const req = window.indexedDB.open('mediswift_tenant_storage_v2', 1);
+      req.onupgradeneeded = function() {
+        try {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv', { keyPath: 'fullKey' });
+        } catch (_) {}
+      };
+      req.onsuccess = function() { resolve(req.result); };
+      req.onerror = function() { _acheIdbPromise = null; resolve(null); };
+    } catch (_) { _acheIdbPromise = null; resolve(null); }
+  });
+  return _acheIdbPromise;
+}
+
+function idbPutVal(key, val) {
+  return openAcheIDB().then(function(db) {
+    if (!db) return false;
+    return new Promise(function(resolve) {
+      try {
+        const tx = db.transaction('kv', 'readwrite');
+        const st = tx.objectStore('kv');
+        st.put({ fullKey: key, val: val, updatedAt: Date.now() });
+        tx.oncomplete = function() { resolve(true); };
+        tx.onerror = function() { resolve(false); };
+      } catch (_) { resolve(false); }
+    });
+  });
+}
+
 function storageSet(key, val) {
   let ok = false;
-  try {
-    localStorage.setItem(key, val);
-    if (localStorage.getItem(key) === val) ok = true;
-  } catch (e) {
-    console.warn('storageSet localStorage error, trying sessionStorage/memory fallback', key, e);
-  }
-  if (!ok) {
-    try {
-      sessionStorage.setItem(key, val);
-      if (sessionStorage.getItem(key) === val) ok = true;
-    } catch (e2) {}
-  }
-  // Respaldo garantizado en memoria de la sesión
+  const strVal = String(val == null ? '' : val);
+
+  // 1. Respaldo garantizado en memoria de la sesión
   if (typeof window !== 'undefined') {
     if (!window._memStorageFallback) window._memStorageFallback = {};
-    window._memStorageFallback[key] = String(val);
+    window._memStorageFallback[key] = strVal;
     ok = true;
   }
+
+  // 2. Capa 1: IndexedDB (0 ms, ilimitado, erradica QuotaExceededError)
+  try { idbPutVal(key, strVal); } catch (_) {}
+
+  // 3. Intento en localStorage con purga de emergencia si excede cuota
+  try {
+    localStorage.setItem(key, strVal);
+    if (localStorage.getItem(key) === strVal) ok = true;
+  } catch (e) {
+    if (e && (e.name === 'QuotaExceededError' || e.code === 22 || e.number === -2147024882)) {
+      console.warn('[AcheSwift storageSet] QuotaExceededError detectado. Purgando caché efímero viejo de localStorage...');
+      try {
+        const toPrune = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && (k.includes('ultimo') || k.includes('draft') || k.includes('cache') || k.includes('cie10'))) {
+            toPrune.push(k);
+          }
+        }
+        toPrune.forEach(function(k) { try { localStorage.removeItem(k); } catch (_) {} });
+        localStorage.setItem(key, strVal);
+        ok = true;
+      } catch (ePrune) {
+        // Tolerante: vive en IndexedDB y memoria
+      }
+    }
+  }
+
+  // 4. Intento en sessionStorage
+  if (!ok) {
+    try {
+      sessionStorage.setItem(key, strVal);
+      if (sessionStorage.getItem(key) === strVal) ok = true;
+    } catch (_) {}
+  }
+
   return ok;
 }
 function storageGet(key) {

@@ -427,6 +427,12 @@ export function AcheSwiftHistoriaClinicaSheet({
         patientId={patient.id}
         institutionId={activeTenantId}
         enableInlineEdit={!readOnly}
+        actor={{
+          uid: profile?.uid || 'editor',
+          name: profile?.nombre || 'Médico en Turno',
+          role: profile?.role,
+          cedula: profile?.cedulaProfesional,
+        }}
       >
         {documentContent}
       </LetterSheetCanvas>

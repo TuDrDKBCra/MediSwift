@@ -51,6 +51,7 @@ function download(name: string, text: string) {
 export function InsurerEnginePanel({ theme, onNotify }: Props) {
   const { profile } = useAuth();
   const role = profile?.role;
+  const isSuperAdmin = Boolean(profile?.isSuperAdmin);
   const actor = profile?.uid || 'desconocido';
   const { insurers, collectionsCount, migrationStatus, source, loading, error } = useInsurers(true);
   const { insurers: legacyInsurers } = useInsurerFormats(true);
@@ -124,7 +125,7 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
     if (srcFields) { setFields(srcFields); setDirty(false); if (!factoryMode) setSuggestions(null); }
   }
 
-  const readOnlyVersion = !canWrite || !version || !['draft', 'proposed', 'rejected'].includes(version.status) || !E.can(role, 'editDraft');
+  const readOnlyVersion = !canWrite || !version || !['draft', 'proposed', 'rejected'].includes(version.status) || !E.can(role, 'editDraft', isSuperAdmin);
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(true);
     try { await fn(); onNotify(label); }
@@ -182,27 +183,54 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
     if (factoryMode) throw new Error('Aún no hay colecciones: ejecuta primero la migración (scripts/migrate-insurers.mjs).');
     if (isUnregisteredInEngine) {
       try {
-        await Repo.createInsurer({ id: insurer.id, nombre: insurer.nombre, tipo: insurer.tipo, actor, role: role ?? '' });
+        await Repo.createInsurer({ id: insurer.id, nombre: insurer.nombre, tipo: insurer.tipo, actor, role: role ?? '', isSuperAdmin });
       } catch {
         /* ya existe en colección */
       }
     }
-    const out = await Repo.importPackageAsProposed({ insurerId: insurer.id, importResult: res, actor, role: role ?? '' });
+    const out = await Repo.importPackageAsProposed({ insurerId: insurer.id, importResult: res, actor, role: role ?? '', isSuperAdmin });
     setFormatId(out.formatId); setVersionN(out.version);
   });
 
   const saveDraft = () => run('Borrador guardado', async () => {
     if (!format || !version) throw new Error('Selecciona un formato.');
-    const n = await Repo.saveDraftFields({ insurerId: insurer.id, formatId: format.id, baseVersion: version.version, fields, actor, role: role ?? '' });
+    const n = await Repo.saveDraftFields({ insurerId: insurer.id, formatId: format.id, baseVersion: version.version, fields, actor, role: role ?? '', isSuperAdmin });
     setVersionN(n); setDirty(false);
   });
-  const common = () => ({ insurerId: insurer.id, formatId: format!.id, version: version!.version, actor, role: role ?? '', expectedFormatRev: format!.rev });
+  const common = () => ({ insurerId: insurer.id, formatId: format!.id, version: version!.version, actor, role: role ?? '', expectedFormatRev: format!.rev, isSuperAdmin });
 
   const restoreFactory = () => {
     if (!builtin) return;
     setFields(builtin.fields); setDirty(true); setSuggestions(null);
     onNotify('Mapa corregido de fábrica cargado como borrador: revisa y guarda.');
   };
+
+  const resetToFactory = () => run('Plantilla restablecida a coordenadas maestras de fábrica', async () => {
+    if (!builtin) throw new Error('No hay plantilla de fábrica disponible para esta aseguradora.');
+    const yes = await ask({
+      title: 'Restablecer plantilla de fábrica',
+      message: `¿Deseas restablecer el formato de "${insurer.nombre}" a sus coordenadas maestras oficiales de fábrica (Quálitas/Chubb)?`,
+      confirmLabel: 'Restablecer',
+    });
+    if (yes === null) return;
+    setFields(builtin.fields);
+    setDirty(true);
+    if (format) {
+      const n = await Repo.resetFactoryBuiltinFormat({
+        insurerId: insurer.id,
+        formatId: format.id,
+        actor,
+        role: role ?? '',
+        isSuperAdmin,
+      });
+      setVersionN(n);
+      setDirty(false);
+    }
+  });
+
+  const toggleInsurerActive = () => run(insurer.activa ? 'Aseguradora desactivada en la clínica' : 'Aseguradora activada', async () => {
+    await Repo.updateInsurer(insurer.id, { activa: !insurer.activa }, insurer.rev, actor, role ?? '', undefined, isSuperAdmin);
+  });
 
   const reject = async () => {
     const c = await ask({ title: 'Rechazar propuesta', message: 'Indica el motivo para que quien la propuso pueda corregirla.', inputLabel: 'Motivo del rechazo', confirmLabel: 'Rechazar' });
@@ -301,36 +329,55 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
             {suggestions && !readOnlyVersion ? (
               <button type="button" className="his-btn-secondary" onClick={() => { setFields(E.applySuggestions(fields, suggestions, { aboveThreshold: E.AUTO_SELECT_THRESHOLD })); setDirty(true); }}>Aceptar ≥ 85 %</button>
             ) : null}
-            {E.can(role, 'editDraft') && builtin ? <button type="button" className="his-btn-secondary" onClick={restoreFactory}>Cargar mapa corregido de fábrica</button> : null}
-            {E.can(role, 'editDraft') && !factoryMode && version ? <button type="button" className="his-btn-primary" disabled={busy || !dirty || !canWrite} title={blockTitle} onClick={() => void saveDraft()}>Guardar borrador</button> : null}
-            {E.can(role, 'propose') && !factoryMode && version?.status === 'draft' && !dirty ? (
+            {builtin ? (
+              <button
+                type="button"
+                className="his-btn-secondary"
+                disabled={busy || !canWrite}
+                title="Restablece las coordenadas maestras de fábrica oficiales (Quálitas / Chubb)"
+                onClick={() => void resetToFactory()}
+              >
+                Restablecer plantilla de fábrica
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="his-btn-secondary"
+              disabled={busy || !canWrite}
+              title={insurer.activa ? 'Desactivar esta aseguradora en la clínica (sin borrar plantilla)' : 'Activar aseguradora'}
+              onClick={() => void toggleInsurerActive()}
+            >
+              {insurer.activa ? 'Desactivar aseguradora' : 'Activar aseguradora'}
+            </button>
+            {E.can(role, 'editDraft', isSuperAdmin) && !factoryMode && version ? <button type="button" className="his-btn-primary" disabled={busy || !dirty || !canWrite} title={blockTitle} onClick={() => void saveDraft()}>Guardar borrador</button> : null}
+            {E.can(role, 'propose', isSuperAdmin) && !factoryMode && version?.status === 'draft' && !dirty ? (
               <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void run('Propuesta enviada a la coordinadora', () => Repo.proposeFormatVersion(common()))}>Proponer para publicación</button>
             ) : null}
-            {E.can(role, 'publish') && !factoryMode && version && ['draft', 'proposed'].includes(version.status) && !dirty ? (
+            {E.can(role, 'publish', isSuperAdmin) && !factoryMode && version && ['draft', 'proposed'].includes(version.status) && !dirty ? (
               <button type="button" className="his-btn-primary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void run('Versión publicada', () => Repo.publishFormatVersion(common()))}>Publicar</button>
             ) : null}
-            {E.can(role, 'reject') && !factoryMode && version?.status === 'proposed' ? (
+            {E.can(role, 'reject', isSuperAdmin) && !factoryMode && version?.status === 'proposed' ? (
               <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void reject()}>Rechazar</button>
             ) : null}
-            {E.can(role, 'archive') && !factoryMode && version && version.status === 'published' ? (
+            {E.can(role, 'archive', isSuperAdmin) && !factoryMode && version && version.status === 'published' ? (
               <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void archive()}>Archivar</button>
             ) : null}
-            {E.can(role, 'rollback') && !factoryMode && format && version && ['published', 'archived'].includes(version.status) && format.currentVersion !== version.version ? (
+            {E.can(role, 'rollback', isSuperAdmin) && !factoryMode && format && version && ['published', 'archived'].includes(version.status) && format.currentVersion !== version.version ? (
               <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void rollback()}>Volver a esta versión</button>
             ) : null}
-            {E.can(role, 'exportPackage') ? <button type="button" className="his-btn-secondary" disabled={busy} onClick={() => void exportPkg()}>Exportar paquete</button> : null}
-            {E.can(role, 'importPackage') ? <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={(e) => { openerRef.current = e.currentTarget; importRef.current?.click(); }}>Importar paquete</button> : null}
-            {E.can(role, 'createFormat') ? <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={openFilePicker}>Subir formato nuevo</button> : null}
+            {E.can(role, 'exportPackage', isSuperAdmin) ? <button type="button" className="his-btn-secondary" disabled={busy} onClick={() => void exportPkg()}>Exportar paquete</button> : null}
+            {E.can(role, 'importPackage', isSuperAdmin) ? <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={(e) => { openerRef.current = e.currentTarget; importRef.current?.click(); }}>Importar paquete</button> : null}
+            {E.can(role, 'createFormat', isSuperAdmin) ? <button type="button" className="his-btn-secondary" disabled={busy || !canWrite} title={blockTitle} onClick={openFilePicker}>Subir formato nuevo</button> : null}
           </div>
           {version?.migratedFrom ? <p className={`text-xs ${theme.muted}`}>Migrado de {version.migratedFrom.doc} (hash {version.migratedFrom.legacyHash}).</p> : null}
           {newDraft ? (
             <div className="flex items-center gap-2">
               <span className="text-xs">Formato nuevo «{newDraft.name}» sin guardar.</span>
               <button type="button" className="his-btn-primary" disabled={busy || !canWrite} title={blockTitle} onClick={() => void run('Formato creado como borrador', async () => {
-                E.assertCan(role, 'createFormat');
+                E.assertCan(role, 'createFormat', isSuperAdmin);
                 if (isUnregisteredInEngine) {
                   try {
-                    await Repo.createInsurer({ id: insurer.id, nombre: insurer.nombre, tipo: insurer.tipo, actor, role: role ?? '' });
+                    await Repo.createInsurer({ id: insurer.id, nombre: insurer.nombre, tipo: insurer.tipo, actor, role: role ?? '', isSuperAdmin });
                   } catch {
                     /* ya existe en colección */
                   }

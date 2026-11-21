@@ -9,12 +9,12 @@ export type SegurosSubTabId = 'cobranza' | 'informes' | 'tarifario' | 'plantilla
 
 export const SEGUROS_BASE_SUBTABS: readonly SegurosSubTabId[] = ['cobranza', 'informes', 'tarifario'];
 
-export function canOpenInsurerTemplates(role: string | undefined | null): boolean {
-  return can(role, 'view');
+export function canOpenInsurerTemplates(role: string | undefined | null, isSuperAdmin?: boolean): boolean {
+  return can(role, 'view', isSuperAdmin);
 }
 
-export function segurosSubTabsForRole(role: string | undefined | null): SegurosSubTabId[] {
-  return canOpenInsurerTemplates(role) ? [...SEGUROS_BASE_SUBTABS, 'plantillas'] : [...SEGUROS_BASE_SUBTABS];
+export function segurosSubTabsForRole(role: string | undefined | null, isSuperAdmin?: boolean): SegurosSubTabId[] {
+  return canOpenInsurerTemplates(role, isSuperAdmin) ? [...SEGUROS_BASE_SUBTABS, 'plantillas'] : [...SEGUROS_BASE_SUBTABS];
 }
 
 /**
@@ -25,8 +25,8 @@ export function restoreSegurosSubTab(saved: string | null | undefined): SegurosS
   return (['cobranza', 'informes', 'tarifario', 'plantillas'] as const).find((t) => t === saved) ?? 'cobranza';
 }
 
-export function isSegurosSubTabAllowed(role: string | undefined | null, tab: SegurosSubTabId): boolean {
-  return segurosSubTabsForRole(role).includes(tab);
+export function isSegurosSubTabAllowed(role: string | undefined | null, tab: SegurosSubTabId, isSuperAdmin?: boolean): boolean {
+  return segurosSubTabsForRole(role, isSuperAdmin).includes(tab);
 }
 
 /** Errores de reglas de Firestore/Storage («Missing or insufficient permissions», `permission-denied`, `storage/unauthorized`). */

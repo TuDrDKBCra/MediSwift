@@ -360,7 +360,7 @@
       <div class="print-overlay-subbar">
         <div class="subbar-group">
           <span style="color:#94a3b8;font-weight:700;">Ajustes del documento:</span>
-          <button type="button" class="subbar-btn" onclick="insertIntercalatedNotePrompt()">+ Nota Intercalada</button>
+          <button type="button" class="subbar-btn" onclick="insertIntercalatedNotePrompt()">+ Nota aclaratoria</button>
           <button type="button" class="subbar-btn" onclick="toggleBlockPageBreakPrompt()">Salto de Página</button>
         </div>
         <div class="subbar-group">
@@ -375,15 +375,15 @@
     </div>
 
     <div id="editAlert" class="print-alert-box no-print" style="display:none;max-width:840px;margin:0 auto 12px;background:#eff6ff;border:1px solid #3b82f6;color:#1e40af;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,0.06);font-family:sans-serif;">
-      <strong>Modo de edición activo:</strong> Los campos y bloques clínicos resaltados en azul pueden corregirse directamente. Las notas adicionales se anexan con fecha y firma. Pulse <strong>"Guardar y Finalizar"</strong> para conservar los cambios en el expediente.
+      <strong>Modo de edición activo.</strong> Pulse <strong>"Guardar"</strong> al terminar.
     </div>
 
     <div id="saveSuccessAlert" class="print-alert-box no-print" style="display:none;max-width:840px;margin:0 auto 12px;background:#ecfdf5;border:1px solid #10b981;color:#065f46;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;font-family:sans-serif;">
-      <strong>¡Cambios Guardados Permanentemente!</strong> Actualización registrada en el expediente clínico.
+      <strong>Guardado.</strong>
     </div>
 
     <div id="lockExpiredAlert" class="print-alert-box no-print" style="display:none;max-width:840px;margin:0 auto 12px;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;font-family:sans-serif;">
-      <strong>Documento sellado:</strong> El periodo de edición directa de 30 minutos ha concluido. Solo se admiten notas aclaratorias o adendas médicas.
+      <strong>Documento cerrado (más de 30 min).</strong> Solo se admiten notas aclaratorias.
     </div>
 
     <script>
@@ -471,7 +471,7 @@
           }
         } else {
           if (!canEdit) {
-            alert('El periodo de edición directa de 30 minutos ha concluido. El documento está sellado.');
+            alert('Tiempo de edición concluido (30 min).');
             return;
           }
           isEditing = true;
@@ -490,7 +490,7 @@
 
           if (editAlert) editAlert.style.display = 'block';
           if (editBtn) {
-            editBtn.innerHTML = 'Guardar y Finalizar';
+            editBtn.innerHTML = 'Guardar';
             editBtn.style.background = '#059669';
             editBtn.style.borderColor = '#10b981';
             editBtn.style.color = '#ffffff';
@@ -513,7 +513,7 @@
       }
 
       function insertIntercalatedNotePrompt() {
-        var text = prompt('Escriba el texto de la nota clínica adicional o adenda:');
+        var text = prompt('Escriba la nota aclaratoria:');
         if (!text || !text.trim()) return;
 
         var cleanText = text.trim();
@@ -531,7 +531,7 @@
         var noteHtml = document.createElement('div');
         noteHtml.className = 'as-intercalated-note';
         noteHtml.setAttribute('data-note-id', noteId);
-        noteHtml.innerHTML = '<div class="note-header"><span>Nota Intercalada (Adenda Médica)</span><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span></div><div class="note-content" contenteditable="true">' + cleanText + '</div>';
+        noteHtml.innerHTML = '<div class="note-header"><span>Nota aclaratoria</span><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span></div><div class="note-content" contenteditable="true">' + cleanText + '</div>';
 
         // Anexar antes de las firmas o al final del contenido
         var firmaBox = document.querySelector('.as-firma-container');
