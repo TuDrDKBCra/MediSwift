@@ -114,16 +114,19 @@
     var docType = options.docType ? esc(options.docType) : 'general';
     var rawCreated = options.createdAt;
     var createdAtMs = Date.now();
+    var hasExplicitTimestamp = false;
     if (typeof rawCreated === 'number' && !isNaN(rawCreated) && rawCreated > 1577836800000) {
       createdAtMs = rawCreated;
+      hasExplicitTimestamp = true;
     } else if (typeof rawCreated === 'string' && rawCreated.trim() && !/^\d{1,9}$/.test(rawCreated.trim())) {
       var parsed = new Date(rawCreated).getTime();
       if (!isNaN(parsed) && parsed > 1577836800000) {
         createdAtMs = parsed;
+        hasExplicitTimestamp = true;
       }
     }
-    // Si la sesión de impresión/edición está activa en vivo, garantizar los 30 minutos reglamentarios NOM-004
-    if (options.enableInlineEdit !== false && !options.isHistoricalLocked) {
+    // Conteo 30:00 NOM-004 estricto calculado contra createdAt del servidor (nunca reiniciado arbitrariamente)
+    if (!hasExplicitTimestamp) {
       createdAtMs = Date.now();
     }
     var enableEdit = options.enableInlineEdit !== false;
@@ -364,6 +367,14 @@
           <button type="button" class="subbar-btn" onclick="toggleBlockPageBreakPrompt()">Salto de Página</button>
         </div>
         <div class="subbar-group">
+          <label style="color:#94a3b8;font-weight:600;">Plantilla:</label>
+          <select id="templatePresetSelect" class="subbar-select" onchange="applyTemplatePreset(this.value)">
+            <option value="editorial" selected>Editorial Clínico (EGM)</option>
+            <option value="clasico">Clásico Hospitalario</option>
+            <option value="compacto">Ejecutivo Compacto (1 Pág)</option>
+          </select>
+        </div>
+        <div class="subbar-group">
           <label style="color:#94a3b8;font-weight:600;">Margen Carta:</label>
           <select id="marginPresetSelect" class="subbar-select" onchange="applyMarginPreset(this.value)">
             <option value="normal" selected>Normal (12 mm)</option>
@@ -440,6 +451,52 @@
 
       setInterval(updateGraceTimer, 1000);
       setTimeout(updateGraceTimer, 10);
+
+      function applyTemplatePreset(preset) {
+        preset = preset || 'editorial';
+        document.body.classList.remove('tpl-clasico', 'tpl-editorial', 'tpl-compacto');
+        document.body.classList.add('tpl-' + preset);
+        try {
+          localStorage.setItem('ache_preferred_print_template', preset);
+        } catch(e) {}
+      }
+
+      function applyMarginPreset(preset) {
+        activeMarginPreset = preset || 'normal';
+        var marginCss = '10mm 12mm 12mm 12mm';
+        var docContainer = document.querySelector('.doc-container') || document.querySelector('.as-doc-shell');
+        if (!docContainer) return;
+
+        if (preset === 'compact') {
+          marginCss = '6mm 8mm 8mm 8mm';
+          docContainer.style.padding = '14px 18px';
+        } else if (preset === 'narrow') {
+          marginCss = '4mm 5mm 5mm 5mm';
+          docContainer.style.padding = '8px 12px';
+        } else {
+          docContainer.style.padding = '22px 30px';
+        }
+
+        var styleEl = document.getElementById('dynamicPageMarginStyle');
+        if (!styleEl) {
+          styleEl = document.createElement('style');
+          styleEl.id = 'dynamicPageMarginStyle';
+          document.head.appendChild(styleEl);
+        }
+        styleEl.textContent = '@media print { @page { size: letter portrait; margin: ' + marginCss + ' !important; } }';
+      }
+
+      function initPrintSuite() {
+        var preferredTemplate = 'editorial';
+        try {
+          preferredTemplate = localStorage.getItem('ache_preferred_print_template') || 'editorial';
+        } catch(e) {}
+        applyTemplatePreset(preferredTemplate);
+        var tplSelect = document.getElementById('templatePresetSelect');
+        if (tplSelect) tplSelect.value = preferredTemplate;
+        applyMarginPreset('normal');
+      }
+      setTimeout(initPrintSuite, 20);
 
       function toggleDocumentEditing(forceLock) {
         var canEdit = updateGraceTimer();
@@ -531,16 +588,22 @@
         var noteHtml = document.createElement('div');
         noteHtml.className = 'as-intercalated-note';
         noteHtml.setAttribute('data-note-id', noteId);
-        noteHtml.innerHTML = '<div class="note-header"><span>Nota aclaratoria</span><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span></div><div class="note-content" contenteditable="true">' + cleanText + '</div>';
+        noteHtml.innerHTML = '<div class="note-header"><span>Nota aclaratoria</span><div style="display:flex;align-items:center;gap:8px;"><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span><button type="button" class="btn-del-note no-print" onclick="deleteIntercalatedNote(\\'' + noteId + '\\')" style="background:#fee2e2;color:#991b1b;border:1px solid #f87171;border-radius:3px;font-size:9px;padding:1px 6px;cursor:pointer;font-weight:700;">Eliminar</button></div></div><div class="note-content" contenteditable="true">' + cleanText + '</div>';
 
         // Anexar antes de las firmas o al final del contenido
-        var firmaBox = document.querySelector('.as-firma-container');
+        var firmaBox = document.querySelector('.as-firma-container') || document.querySelector('.as-signatures');
         if (firmaBox && firmaBox.parentNode) {
           firmaBox.parentNode.insertBefore(noteHtml, firmaBox);
         } else {
           var container = document.querySelector('.doc-container') || document.body;
           container.appendChild(noteHtml);
         }
+      }
+
+      function deleteIntercalatedNote(nid) {
+        var el = document.querySelector('.as-intercalated-note[data-note-id="' + nid + '"]');
+        if (el) el.remove();
+        intercalatedNotesList = intercalatedNotesList.filter(function(n) { return n.id !== nid; });
       }
 
       function toggleBlockPageBreakPrompt() {
@@ -574,6 +637,10 @@
         var provenanceUpdates = {};
         var blockEdits = {};
         var nowIso = new Date().toISOString();
+
+        // 0. Sellar notas aclaratorias eliminando botones de eliminación y bloqueando edición (append-only inmutable)
+        document.querySelectorAll('.btn-del-note').forEach(function(b) { b.remove(); });
+        document.querySelectorAll('.as-intercalated-note .note-content').forEach(function(nc) { nc.contentEditable = 'false'; });
 
         // 1. Recolección de valores en nodos [data-fk] y .editable-clinical-data
         var editables = document.querySelectorAll('[data-fk], .editable-clinical-data');
@@ -1092,7 +1159,44 @@
     return openHtmlInPrintWindow(fullHtml, 'Receta Médica');
   }
 
+  /**
+   * Motor Único Oficial de Impresión (openAsDocWin)
+   * Abre cualquier contenido clínico en una ventana estandarizada con barra #0f172a,
+   * temporizador 30:00 NOM-004 real, selección de las 3 plantillas y control de margen Carta.
+   */
+  function openAsDocWin(title, body, options) {
+    options = options || {};
+    var cfg = getHospitalConfig();
+    var fmt = getFmtHelper();
+    var brand = buildBrandForFormat(cfg);
+    var toolbar = buildPrintToolbarHtml(title, options);
+    var docTitle = title || 'Documento Clínico Oficial';
+
+    var fullHtml = fmt
+      ? fmt.renderOfficialDocumentHtml({
+        title: docTitle,
+        pageTitle: docTitle,
+        brand: brand,
+        logoUrl: cfg.logoUrl,
+        accentColor: cfg.accentColor,
+        bodyHtml: body,
+        toolbarHtml: toolbar,
+        omitPatientId: true
+      })
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(docTitle) + '</title>' +
+         '<style>' + (fmt ? fmt.buildCss(cfg.accentColor) : '') + '</style>' +
+         '</head><body>' + toolbar + '<div class="doc-container">' + body + '</div></body></html>');
+
+    return openHtmlInPrintWindow(fullHtml, docTitle);
+  }
+
   // Exportar al ámbito global
+  global.openAsDocWin = openAsDocWin;
+  global.AchePrintSuite = {
+    openAsDocWin: openAsDocWin,
+    buildPrintToolbarHtml: buildPrintToolbarHtml,
+    openHtmlInPrintWindow: openHtmlInPrintWindow
+  };
   global.AchePrintLab = printLaboratorioResult;
   global.AchePrintImaging = printInterpretacionImagenologia;
   global.AchePrintSolicitudLab = printSolicitudLaboratorioOfficial;

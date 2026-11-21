@@ -92,5 +92,10 @@ export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClini
     ${asFooter()}
   `;
 
-  return openAsDocWin(title, bodyHtml);
+  const createdMs = doc.createdAt ? new Date(doc.createdAt).getTime() : undefined;
+  return openAsDocWin(title, bodyHtml, {
+    patientId: patient.id,
+    docType: doc.kindLabel,
+    createdAt: !isNaN(createdMs as number) ? createdMs : undefined,
+  });
 }

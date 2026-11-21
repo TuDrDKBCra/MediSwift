@@ -160,6 +160,41 @@
   }
 
   /**
+   * Formatea la hora estrictamente en formato 24 horas "HH:mm" [00:00 - 23:59].
+   */
+  function formatHour24(rawTime, rawIsoFallback) {
+    function pad2(n) { return String(n).padStart(2, '0'); }
+    var pool = [rawTime, rawIsoFallback];
+    for (var i = 0; i < pool.length; i++) {
+      var val = pool[i];
+      if (val == null || val === '') continue;
+      if (typeof val === 'number' && isFinite(val) && val > 100000000000) {
+        var dn = new Date(val);
+        if (!isNaN(dn.getTime())) return pad2(dn.getHours()) + ':' + pad2(dn.getMinutes());
+      }
+      var s = trimOrEmpty(val);
+      if (!s || /^[-—]+$/.test(s)) continue;
+      var m24 = s.match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
+      if (m24) return m24[1] + ':' + m24[2];
+      var mAmPm = s.match(/^(\d{1,2}):(\d{2})\s*(a\.?\s*m\.?|p\.?\s*m\.?)$/i);
+      if (mAmPm) {
+        var hh = parseInt(mAmPm[1], 10);
+        var mm = parseInt(mAmPm[2], 10);
+        var isPm = /^p/i.test(mAmPm[3]);
+        if (hh === 12) hh = isPm ? 12 : 0;
+        else if (isPm) hh += 12;
+        return pad2(hh) + ':' + pad2(mm);
+      }
+      if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(s)) {
+        var isoD = new Date(s);
+        if (!isNaN(isoD.getTime())) return pad2(isoD.getHours()) + ':' + pad2(isoD.getMinutes());
+      }
+    }
+    var now = new Date();
+    return pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+  }
+
+  /**
    * Formatea la hora estrictamente en 12h "hh:mm a.m." / "hh:mm p.m." o "—" si no existe hora real.
    */
   function formatHourAmPm(rawTime, rawIsoFallback) {
@@ -354,8 +389,27 @@
       '  .as-doc-shell, .doc-container { max-width: 100% !important; width: 100% !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border-radius: 0 !important; }',
       '  .as-header-logo img { max-height: 48px !important; }',
       '  .as-sec { break-after: avoid !important; page-break-after: avoid !important; }',
-      '  .as-field, .as-firma-container, .as-firma-box, .as-footer, tr { break-inside: avoid !important; page-break-inside: avoid !important; }',
+      '  .as-field, .as-firma-container, .as-firma-box, .as-signatures, .as-footer, tr { break-inside: avoid !important; page-break-inside: avoid !important; }',
       '}',
+      '/* Propuesta 1: Clásico Hospitalario */',
+      'body.tpl-clasico .as-sec, .tpl-clasico .as-sec { background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; border-left: 4px solid var(--blue, ' + acc + ') !important; padding: 4px 8px !important; margin-top: 10px !important; font-size: 8.5pt !important; font-weight: 800 !important; }',
+      'body.tpl-clasico .as-field label, .tpl-clasico .as-field label { background: #f8fafc !important; color: #334155 !important; border-bottom: 1px solid #e2e8f0 !important; font-size: 6.8pt !important; padding: 2px 4px !important; }',
+      'body.tpl-clasico .as-field, .tpl-clasico .as-field { border: 1px solid #e2e8f0 !important; background: #ffffff !important; }',
+      '/* Propuesta 2: Editorial Clínico (EGM Recomendada) */',
+      'body.tpl-editorial .as-sec, .tpl-editorial .as-sec { background: transparent !important; color: #0f172a !important; border: none !important; border-bottom: 1.5pt solid #0f172a !important; padding: 3px 0 !important; margin-top: 10px !important; font-size: 9pt !important; font-weight: 800 !important; text-transform: uppercase !important; letter-spacing: 0.5px !important; }',
+      'body.tpl-editorial .as-field label, .tpl-editorial .as-field label { background: transparent !important; color: #64748b !important; border-bottom: 0.5pt solid #cbd5e1 !important; font-weight: 700 !important; font-size: 6.8pt !important; padding: 1px 0 !important; }',
+      'body.tpl-editorial .as-field, .tpl-editorial .as-field { border: none !important; border-bottom: 0.5pt solid #e2e8f0 !important; background: transparent !important; padding: 2px 4px !important; }',
+      'body.tpl-editorial .as-grid, .tpl-editorial .as-grid { border: none !important; gap: 4px 8px !important; }',
+      'body.tpl-editorial .as-block-body, .tpl-editorial .as-block-body { border: none !important; border-bottom: 0.5pt solid #e2e8f0 !important; padding: 6px 0 !important; }',
+      '/* Propuesta 3: Ejecutivo Compacto (1 Página) */',
+      'body.tpl-compacto .as-header, .tpl-compacto .as-header { padding-bottom: 1mm !important; margin-bottom: 1.5mm !important; }',
+      'body.tpl-compacto .as-header img, .tpl-compacto .as-header img { max-height: 12mm !important; }',
+      'body.tpl-compacto .as-header h2, .tpl-compacto .as-header h2 { font-size: 10.5pt !important; }',
+      'body.tpl-compacto .as-sec, .tpl-compacto .as-sec { background: #1e293b !important; color: #ffffff !important; font-size: 7.5pt !important; padding: 1.5px 4px !important; margin-top: 4px !important; }',
+      'body.tpl-compacto .as-field label, .tpl-compacto .as-field label { font-size: 6pt !important; padding: 1px 2px !important; }',
+      'body.tpl-compacto .as-field .val, .tpl-compacto .val, .tpl-compacto .as-block-body { font-size: 7.5pt !important; line-height: 1.25 !important; }',
+      'body.tpl-compacto .as-grid, .tpl-compacto .as-grid { margin-bottom: 4px !important; }',
+      'body.tpl-compacto .doc-container, body.tpl-compacto .as-doc-shell { padding: 10px 14px !important; }',
       extraCss ? String(extraCss) : ''
     ].join('\n');
   }
@@ -398,7 +452,7 @@
       m.fecha != null ? m.fecha : (p.fecha || p.fecha_hc || p.ne_fecha || p.fechaAtencion || p.fechaIngreso),
       m.fallbackTimestamp || p.createdAt || p.fechaIngreso
     );
-    var hora = formatHourAmPm(
+    var hora = formatHour24(
       m.hora != null ? m.hora : (p.hora || p.ne_hora || p.horaRecepcion || p.horaAtencion),
       m.horaIsoFallback || m.fecha || p.fechaIngreso || p.createdAt || p.fecha
     );
@@ -571,6 +625,7 @@
     resolveCleanFolio: resolveCleanFolio,
     splitPatientName: splitPatientName,
     formatDateYYYYMMDD: formatDateYYYYMMDD,
+    formatHour24: formatHour24,
     formatHourAmPm: formatHourAmPm,
     formatAgeYears: formatAgeYears,
     formatSexLabel: formatSexLabel,

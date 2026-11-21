@@ -290,6 +290,28 @@ export const AS_PRINT_CSS = `
     }
   }
 
+  /* Propuesta 1: Clásico Hospitalario */
+  body.tpl-clasico .as-sec, .tpl-clasico .as-sec { background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; border-left: 4px solid var(--as-blue, #1F4E79) !important; padding: 4px 8px !important; margin-top: 10px !important; font-size: 8.5pt !important; font-weight: 800 !important; }
+  body.tpl-clasico .as-field label, .tpl-clasico .as-field label { background: #f8fafc !important; color: #334155 !important; border-bottom: 1px solid #e2e8f0 !important; font-size: 6.8pt !important; padding: 2px 4px !important; }
+  body.tpl-clasico .as-field, .tpl-clasico .as-field { border: 1px solid #e2e8f0 !important; background: #ffffff !important; }
+
+  /* Propuesta 2: Editorial Clínico (EGM Recomendada) */
+  body.tpl-editorial .as-sec, .tpl-editorial .as-sec { background: transparent !important; color: #0f172a !important; border: none !important; border-bottom: 1.5pt solid #0f172a !important; padding: 3px 0 !important; margin-top: 10px !important; font-size: 9pt !important; font-weight: 800 !important; text-transform: uppercase !important; letter-spacing: 0.5px !important; }
+  body.tpl-editorial .as-field label, .tpl-editorial .as-field label { background: transparent !important; color: #64748b !important; border-bottom: 0.5pt solid #cbd5e1 !important; font-weight: 700 !important; font-size: 6.8pt !important; padding: 1px 0 !important; }
+  body.tpl-editorial .as-field, .tpl-editorial .as-field { border: none !important; border-bottom: 0.5pt solid #e2e8f0 !important; background: transparent !important; padding: 2px 4px !important; }
+  body.tpl-editorial .as-grid, .tpl-editorial .as-grid { border: none !important; gap: 4px 8px !important; }
+  body.tpl-editorial .as-block-body, .tpl-editorial .as-block-body { border: none !important; border-bottom: 0.5pt solid #e2e8f0 !important; padding: 6px 0 !important; }
+
+  /* Propuesta 3: Ejecutivo Compacto (1 Página) */
+  body.tpl-compacto .as-header, .tpl-compacto .as-header { padding-bottom: 1mm !important; margin-bottom: 1.5mm !important; }
+  body.tpl-compacto .as-header img, .tpl-compacto .as-header img { max-height: 12mm !important; }
+  body.tpl-compacto .as-header h2, .tpl-compacto .as-header h2 { font-size: 10.5pt !important; }
+  body.tpl-compacto .as-sec, .tpl-compacto .as-sec { background: #1e293b !important; color: #ffffff !important; font-size: 7.5pt !important; padding: 1.5px 4px !important; margin-top: 4px !important; }
+  body.tpl-compacto .as-field label, .tpl-compacto .as-field label { font-size: 6pt !important; padding: 1px 2px !important; }
+  body.tpl-compacto .as-field .val, .tpl-compacto .val, .tpl-compacto .as-block-body { font-size: 7.5pt !important; line-height: 1.25 !important; }
+  body.tpl-compacto .as-grid, .tpl-compacto .as-grid { margin-bottom: 4px !important; }
+  body.tpl-compacto .doc-container { padding: 10px 14px !important; }
+
   .as-header {
     border-bottom: 2px solid #1F4E79;
     padding-bottom: 8px;
@@ -566,7 +588,16 @@ export function openAsDocWin(
   const instId = options?.institutionId || inst.id || 'mediswift-flagship';
   const pid = options?.patientId || '';
   const dt = options?.docType || 'general';
-  const createdAtMs = options?.createdAt || Date.now();
+  const rawCreated = options?.createdAt;
+  let createdAtMs = Date.now();
+  if (typeof rawCreated === 'number' && !isNaN(rawCreated) && rawCreated > 1577836800000) {
+    createdAtMs = rawCreated;
+  } else if (typeof rawCreated === 'string' && (rawCreated as string).trim() && !/^\d{1,9}$/.test((rawCreated as string).trim())) {
+    const parsed = new Date(rawCreated as string).getTime();
+    if (!isNaN(parsed) && parsed > 1577836800000) {
+      createdAtMs = parsed;
+    }
+  }
 
   const html = `<!DOCTYPE html>
 <html lang="es">
@@ -679,6 +710,14 @@ export function openAsDocWin(
         <button type="button" onclick="toggleBlockPageBreakPrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">Salto de Página</button>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
+        <label style="color:#94a3b8;font-weight:600;">Plantilla:</label>
+        <select id="templatePresetSelect" onchange="applyTemplatePreset(this.value)" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:4px;padding:2px 6px;font-size:11px;font-weight:600;">
+          <option value="editorial" selected>Editorial Clínico (EGM)</option>
+          <option value="clasico">Clásico Hospitalario</option>
+          <option value="compacto">Ejecutivo Compacto (1 Pág)</option>
+        </select>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
         <label style="color:#94a3b8;font-weight:600;">Margen Carta:</label>
         <select id="marginPresetSelect" onchange="applyMarginPreset(this.value)" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:4px;padding:2px 6px;font-size:11px;font-weight:600;">
           <option value="normal" selected>Normal (12 mm)</option>
@@ -740,6 +779,27 @@ export function openAsDocWin(
     setInterval(updateGraceTimer, 1000);
     setTimeout(updateGraceTimer, 10);
 
+    function applyTemplatePreset(preset) {
+      preset = preset || 'editorial';
+      document.body.classList.remove('tpl-clasico', 'tpl-editorial', 'tpl-compacto');
+      document.body.classList.add('tpl-' + preset);
+      try {
+        localStorage.setItem('ache_preferred_print_template', preset);
+      } catch(e) {}
+    }
+
+    function initPrintSuite() {
+      var preferredTemplate = 'editorial';
+      try {
+        preferredTemplate = localStorage.getItem('ache_preferred_print_template') || 'editorial';
+      } catch(e) {}
+      applyTemplatePreset(preferredTemplate);
+      var tplSelect = document.getElementById('templatePresetSelect');
+      if (tplSelect) tplSelect.value = preferredTemplate;
+      applyMarginPreset('normal');
+    }
+    setTimeout(initPrintSuite, 20);
+
     function toggleDocumentEditing(forceLock) {
       var canEdit = updateGraceTimer();
       var editBtn = document.getElementById('toggleEditBtn');
@@ -775,11 +835,24 @@ export function openAsDocWin(
 
     function applyMarginPreset(preset) {
       activeMargin = preset || 'normal';
+      var marginCss = '10mm 12mm 12mm 12mm';
       var docContainer = document.querySelector('.doc-container');
-      if (!docContainer) return;
-      if (preset === 'compact') docContainer.style.padding = '12px 16px';
-      else if (preset === 'narrow') docContainer.style.padding = '6px 10px';
-      else docContainer.style.padding = '18px 24px';
+      if (preset === 'compact') {
+        marginCss = '6mm 8mm 8mm 8mm';
+        if (docContainer) docContainer.style.padding = '12px 16px';
+      } else if (preset === 'narrow') {
+        marginCss = '4mm 5mm 5mm 5mm';
+        if (docContainer) docContainer.style.padding = '6px 10px';
+      } else {
+        if (docContainer) docContainer.style.padding = '18px 24px';
+      }
+      var styleEl = document.getElementById('dynamicPageMarginStyle');
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'dynamicPageMarginStyle';
+        document.head.appendChild(styleEl);
+      }
+      styleEl.textContent = '@media print { @page { size: letter portrait; margin: ' + marginCss + ' !important; } }';
     }
 
     function insertIntercalatedNotePrompt() {
@@ -793,10 +866,19 @@ export function openAsDocWin(
       var div = document.createElement('div');
       div.className = 'as-intercalated-note';
       div.setAttribute('data-note-id', nid);
-      div.innerHTML = '<div class="note-header"><span>Nota aclaratoria</span><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span></div><div class="note-content" contenteditable="true">' + cleanText + '</div>';
-      var firmaBox = document.querySelector('.as-firma-container');
+      div.innerHTML = '<div class="note-header"><span>Nota aclaratoria</span><div style="display:flex;align-items:center;gap:8px;"><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span><button type="button" class="btn-del-note no-print" onclick="deleteIntercalatedNote(\\'' + nid + '\\')" style="background:#fee2e2;color:#991b1b;border:1px solid #f87171;border-radius:3px;font-size:9px;padding:1px 6px;cursor:pointer;font-weight:700;">Eliminar</button></div></div><div class="note-content" contenteditable="true">' + cleanText + '</div>';
+      var firmaBox = document.querySelector('.as-firma-container') || document.querySelector('.as-signatures');
       if (firmaBox && firmaBox.parentNode) firmaBox.parentNode.insertBefore(div, firmaBox);
-      else document.querySelector('.doc-container').appendChild(div);
+      else {
+        var dc = document.querySelector('.doc-container') || document.body;
+        dc.appendChild(div);
+      }
+    }
+
+    function deleteIntercalatedNote(nid) {
+      var el = document.querySelector('.as-intercalated-note[data-note-id="' + nid + '"]');
+      if (el) el.remove();
+      intercalatedNotesList = intercalatedNotesList.filter(function(n) { return n.id !== nid; });
     }
 
     function toggleBlockPageBreakPrompt() {
@@ -821,6 +903,10 @@ export function openAsDocWin(
       var provenanceUpdates = {};
       var blockEdits = {};
       var nowIso = new Date().toISOString();
+
+      // Sellar notas aclaratorias eliminando botones de borrado para registro inmutable (append-only)
+      document.querySelectorAll('.btn-del-note').forEach(function(b) { b.remove(); });
+      document.querySelectorAll('.as-intercalated-note .note-content').forEach(function(nc) { nc.contentEditable = 'false'; });
 
       document.querySelectorAll('[data-fk], .editable-clinical-data').forEach(function(el) {
         var fk = el.getAttribute('data-fk') || el.getAttribute('data-field-key') || el.id;
