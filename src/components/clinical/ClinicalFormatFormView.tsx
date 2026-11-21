@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import type { ClinicalTemplateDef } from '../../constants/clinicalTemplates';
@@ -63,6 +63,31 @@ export function ClinicalFormatFormView({
 }: Props) {
   const isLab = template.id === 'sol_lab';
   const isImaging = template.id === 'sol_imagen';
+
+  const resolvedValues = useMemo(() => {
+    if (template.id === 'nota_evolucion' && !values['evolucion_continua']) {
+      const parts: string[] = [];
+      if (values['subjetivo'] || values['ne_evolucion']) {
+        parts.push(`1. EVOLUCIÓN Y CUADRO CLÍNICO:\n${values['subjetivo'] || values['ne_evolucion']}`);
+      }
+      if (values['objetivo'] || values['ne_labs']) {
+        parts.push(`2. EXPLORACIÓN FÍSICA Y ESTUDIOS:\n${values['objetivo'] || values['ne_labs']}`);
+      }
+      if (values['analisis'] || values['ne_dx']) {
+        parts.push(`3. DIAGNÓSTICO(S):\n${values['analisis'] || values['ne_dx']}`);
+      }
+      if (values['plan'] || values['ne_tratamiento']) {
+        parts.push(`4. TRATAMIENTO E INDICACIONES:\n${values['plan'] || values['ne_tratamiento']}`);
+      }
+      if (values['pronostico'] || values['ne_pronostico']) {
+        parts.push(`5. PRONÓSTICO:\n${values['pronostico'] || values['ne_pronostico']}`);
+      }
+      if (parts.length > 0) {
+        return { ...values, evolucion_continua: parts.join('\n\n') };
+      }
+    }
+    return values;
+  }, [template.id, values]);
 
   const appendStudy = useCallback(
     (fieldId: string, study: string) => {
@@ -212,8 +237,8 @@ export function ClinicalFormatFormView({
       {/* Formulario limpio de captura en pantalla */}
       <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
         {template.fields.map((field) => {
-          const val = values[field.id] ?? field.defaultValue ?? '';
-          const isMulti = Boolean(field.isMultiline) || field.id.includes('estudios') || field.id.includes('indicaciones') || field.id.includes('resumen') || field.id.includes('plan');
+          const val = resolvedValues[field.id] ?? field.defaultValue ?? '';
+          const isMulti = Boolean(field.isMultiline) || field.id.includes('estudios') || field.id.includes('indicaciones') || field.id.includes('resumen') || field.id.includes('plan') || field.id === 'evolucion_continua';
 
           // Ocultar campo redundante de título si no es necesario en pantalla
           if (field.id === 'titulo') return null;
@@ -230,7 +255,7 @@ export function ClinicalFormatFormView({
               {isMulti ? (
                 <textarea
                   id={`form-field-${field.id}`}
-                  rows={field.id.includes('estudios') ? 5 : 3}
+                  rows={field.id === 'evolucion_continua' ? 12 : field.id.includes('estudios') ? 5 : 3}
                   value={val}
                   disabled={readOnly}
                   onChange={(e) => onChange(field.id, e.target.value)}

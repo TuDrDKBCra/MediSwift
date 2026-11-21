@@ -939,10 +939,11 @@ export const HIS_MODULE_GROUPS: {
 ];
 
 export const MODULOS_HIS = [
-  { id: 'hub', label: 'Portada', iconKey: 'hub', group: 'clinica' as const, shortcut: '1' },
-  { id: 'nota', label: 'Expediente clínico', iconKey: 'nota', group: 'clinica' as const, shortcut: '2' },
-  { id: 'resultados', label: 'Resultados (PACS/LIS)', iconKey: 'resultados', group: 'clinica' as const, shortcut: '3' },
-
+  { id: 'hub', label: '1. Resumen', iconKey: 'hub', group: 'clinica' as const, shortcut: '1' },
+  { id: 'nota', label: '2. Notas y HC', iconKey: 'nota', group: 'clinica' as const, shortcut: '2' },
+  { id: 'solicitudes', label: '3. Órdenes y Recetas', iconKey: 'solicitudes', group: 'clinica' as const, shortcut: '3' },
+  { id: 'resultados', label: '4. Resultados', iconKey: 'resultados', group: 'clinica' as const, shortcut: '4' },
+  { id: 'seguros', label: '5. Aseguradora y Caja', iconKey: 'seguros', group: 'clinica' as const, shortcut: '5' },
 ] as const;
 
 export type SegurosSubTab = 'cobranza' | 'informes' | 'tarifario' | 'plantillas';

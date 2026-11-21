@@ -1191,9 +1191,13 @@ export function printAcheMirror(
   if (templateId === 'nota_evolucion') {
     openAsDocWin(
       'Nota de Evolución Médica',
-      `${asHeader('Nota Oficial de Evolución Médica (SOAP)')}
+      `${asHeader('Nota Oficial de Evolución Médica')}
        ${asPatientId(patient)}
        ${asVitals(patient)}
+       ${vals.evolucion_continua ? `
+       <div class="as-sec">Evolución Clínica, Exploración, Diagnóstico y Plan Terapéutico</div>
+       <div class="as-block-body" style="white-space:pre-wrap;line-height:1.6;">${escapeHtml(vals.evolucion_continua)}</div>
+       ` : `
        <div class="as-sec">1. Subjetivo: evolución y cuadro clínico actual</div>
        <div class="as-block-body">${escapeHtml(vals.subjetivo || nota.padecimientoActual || 'Paciente refiere adecuada tolerancia y evolución clínica estable.')}</div>
        <div class="as-sec">2. Objetivo: exploración física y estudios complementarios</div>
@@ -1204,6 +1208,7 @@ export function printAcheMirror(
        <div class="as-block-body">${escapeHtml(vals.plan || vals.tratamientoPlan || nota.tratamientoPlan || 'Continuar esquema prescrito.')}</div>
        <div class="as-sec">5. Pronóstico</div>
        <div class="as-block-body" style="min-height:24px;">${escapeHtml(vals.pronostico || nota.pronostico || 'Bueno para la vida y función.')}</div>
+       `}
        ${med}
        ${asFooter()}`,
     );

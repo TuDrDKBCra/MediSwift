@@ -113,6 +113,7 @@ export const MODULE_ICONS: Record<string, LucideIcon> = {
   resultados: Activity,
   finanzas: Wallet,
   informe: Shield,
+  seguros: Shield,
   tarifario: DollarSign,
   /** @deprecated alias */
   aseguradoras: Shield,

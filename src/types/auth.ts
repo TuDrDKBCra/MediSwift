@@ -25,7 +25,8 @@ export type ClinicalTabId =
   | 'receta'
   | 'nom004'
   | 'finanzas'
-  | 'informe';
+  | 'informe'
+  | 'seguros';
 
 /** @deprecated Use `informe` (informe médico de aseguradora). */
 export type LegacyClinicalTabId = ClinicalTabId | 'aseguradoras';

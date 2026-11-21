@@ -65,6 +65,7 @@ interface UnifiedDocumentRow {
   event?: ClinicalEvent;
   isInitialHc?: boolean;
   isDirectSolicitud?: boolean;
+  isDraft?: boolean;
 }
 
 function formatDateTimeShort(iso?: string): string {
@@ -166,6 +167,68 @@ export function PatientVisitHub({
     [patient.historiaClinicaNom004, patient.notaMedica],
   );
 
+  // Cálculos hemodinámicos y antropométricos (PAM, IMC, Índice de Choque)
+  const { pam, imc, choque } = useMemo(() => {
+    const sv = patient.signosVitales;
+    if (!sv) return { pam: null, imc: null, choque: null };
+
+    let pamVal: number | null = null;
+    let choqueVal: number | null = null;
+    let imcVal: number | null = null;
+
+    if (sv.ta) {
+      const parts = sv.ta.split(/[/|-]/).map((p) => parseFloat(p.trim())).filter((n) => !isNaN(n));
+      if (parts.length >= 2) {
+        const pas = parts[0];
+        const pad = parts[1];
+        pamVal = Math.round(pad + (pas - pad) / 3);
+
+        const fc = parseFloat(sv.fc || '');
+        if (!isNaN(fc) && pas > 0) {
+          choqueVal = parseFloat((fc / pas).toFixed(2));
+        }
+      }
+    }
+
+    const peso = parseFloat(sv.peso || '');
+    let talla = parseFloat(sv.talla || '');
+    if (!isNaN(peso) && !isNaN(talla) && talla > 0 && peso > 0) {
+      if (talla > 3) talla = talla / 100;
+      imcVal = parseFloat((peso / (talla * talla)).toFixed(1));
+    }
+
+    return { pam: pamVal, imc: imcVal, choque: choqueVal };
+  }, [patient.signosVitales]);
+
+  const { modalPam, modalImc, modalChoque } = useMemo(() => {
+    let pamVal: number | null = null;
+    let choqueVal: number | null = null;
+    let imcVal: number | null = null;
+
+    if (vitalsDraft.ta) {
+      const parts = vitalsDraft.ta.split(/[/|-]/).map((p) => parseFloat(p.trim())).filter((n) => !isNaN(n));
+      if (parts.length >= 2) {
+        const pas = parts[0];
+        const pad = parts[1];
+        pamVal = Math.round(pad + (pas - pad) / 3);
+
+        const fc = parseFloat(vitalsDraft.fc || '');
+        if (!isNaN(fc) && pas > 0) {
+          choqueVal = parseFloat((fc / pas).toFixed(2));
+        }
+      }
+    }
+
+    const peso = parseFloat(vitalsDraft.peso || '');
+    let talla = parseFloat(vitalsDraft.talla || '');
+    if (!isNaN(peso) && !isNaN(talla) && talla > 0 && peso > 0) {
+      if (talla > 3) talla = talla / 100;
+      imcVal = parseFloat((peso / (talla * talla)).toFixed(1));
+    }
+
+    return { modalPam: pamVal, modalImc: imcVal, modalChoque: choqueVal };
+  }, [vitalsDraft]);
+
   // Unificación de todos los documentos, solicitudes y notas en orden cronológico descendente
   const unifiedDocuments = useMemo<UnifiedDocumentRow[]>(() => {
     const rows: UnifiedDocumentRow[] = [];
@@ -263,6 +326,43 @@ export function PatientVisitHub({
         icon: Activity,
         isDirectSolicitud: true,
       });
+    }
+
+    // 5. Detección de borradores pendientes de edición en caché (para distinguir de documentos sellados)
+    const knownDraftKeys = ['nota_evolucion', 'nota_hc', 'sol_lab', 'sol_imagen', 'sol_interconsulta', 'nota_receta'];
+    for (const dKey of knownDraftKeys) {
+      try {
+        const rawLocal = localStorage.getItem(`mediswift_draft_formato_${patient.id}_${dKey}`);
+        if (rawLocal) {
+          const parsed = JSON.parse(rawLocal);
+          if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
+            const draftTitle =
+              dKey === 'nota_evolucion'
+                ? 'Nota de Evolución'
+                : dKey === 'nota_hc'
+                  ? 'Historia Clínica'
+                  : dKey === 'sol_lab'
+                    ? 'Solicitud de Laboratorio'
+                    : dKey === 'sol_imagen'
+                      ? 'Solicitud de Imagenología'
+                      : dKey === 'nota_receta'
+                        ? 'Receta Médica'
+                        : 'Documento Clínico';
+
+            rows.push({
+              id: `draft-${dKey}`,
+              type: dKey,
+              templateId: dKey,
+              title: `${draftTitle} (Borrador)`,
+              createdAt: new Date().toISOString(),
+              summary: 'Borrador pendiente guardado localmente. Haga clic en abrir para continuar editando.',
+              colorClass: 'bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-200 border-amber-300 dark:border-amber-700',
+              icon: FileText,
+              isDraft: true,
+            });
+          }
+        }
+      } catch {}
     }
 
     // Ordenar de forma estrictamente cronológica descendente (lo más nuevo al principio)
@@ -523,6 +623,18 @@ export function PatientVisitHub({
                 <span className={`block text-[10px] ${theme.muted}`}>Glucosa</span>
                 <span>{patient.signosVitales.glucosa ? `${patient.signosVitales.glucosa} mg` : '--'}</span>
               </div>
+              <div className="p-1.5 rounded-lg bg-teal-50/70 dark:bg-teal-950/40 border border-teal-200/60 dark:border-teal-800/60 text-center">
+                <span className={`block text-[10px] ${theme.muted}`}>PAM</span>
+                <span className="text-teal-700 dark:text-teal-300 font-black">{pam ? `${pam} mmHg` : '--'}</span>
+              </div>
+              <div className="p-1.5 rounded-lg bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-800/60 text-center">
+                <span className={`block text-[10px] ${theme.muted}`}>IMC</span>
+                <span className="text-blue-700 dark:text-blue-300 font-black">{imc ? `${imc} kg/m²` : '--'}</span>
+              </div>
+              <div className="p-1.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/60 text-center">
+                <span className={`block text-[10px] ${theme.muted}`}>Índice Choque</span>
+                <span className={`font-black ${choque && choque > 0.9 ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-300'}`}>{choque ? choque : '--'}</span>
+              </div>
             </div>
           ) : (
             <div className={`text-xs italic ${theme.muted}`}>Sin signos vitales registrados aún.</div>
@@ -622,7 +734,12 @@ export function PatientVisitHub({
                         <div className="font-bold text-slate-900 dark:text-white whitespace-nowrap">
                           {formatDateTimeShort(row.createdAt)}
                         </div>
-                        {row.event && (
+                        {row.isDraft ? (
+                          <div className="text-[10px] mt-0.5 font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                            (o) Borrador pendiente
+                          </div>
+                        ) : row.event ? (
                           <div className="text-[10px] mt-0.5 font-bold">
                             {isLocked ? (
                               <span className="text-slate-400 flex items-center gap-0.5">
@@ -634,7 +751,7 @@ export function PatientVisitHub({
                               </span>
                             )}
                           </div>
-                        )}
+                        ) : null}
                         {row.createdBy && (
                           <div className={`text-[10px] truncate max-w-[150px] ${theme.muted}`}>
                             {row.createdBy}
@@ -883,6 +1000,24 @@ export function PatientVisitHub({
                   onChange={(e) => setVitalsDraft({ ...vitalsDraft, talla: e.target.value })}
                   className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-bold"
                 />
+              </div>
+            </div>
+
+            {/* Indicadores calculados automáticamente */}
+            <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-center text-xs">
+              <div>
+                <span className="block text-[10px] text-slate-500 font-bold uppercase">PAM Calculada</span>
+                <span className="font-black text-teal-700 dark:text-teal-300">{modalPam ? `${modalPam} mmHg` : '—'}</span>
+              </div>
+              <div>
+                <span className="block text-[10px] text-slate-500 font-bold uppercase">IMC Calculado</span>
+                <span className="font-black text-blue-700 dark:text-blue-300">{modalImc ? `${modalImc} kg/m²` : '—'}</span>
+              </div>
+              <div>
+                <span className="block text-[10px] text-slate-500 font-bold uppercase">Índice Choque</span>
+                <span className={`font-black ${modalChoque && modalChoque > 0.9 ? 'text-red-600' : 'text-slate-800 dark:text-slate-200'}`}>
+                  {modalChoque ? modalChoque : '—'}
+                </span>
               </div>
             </div>
 

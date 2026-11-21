@@ -362,7 +362,7 @@ export const TEMPLATE_NOTA_EVOLUCION: ClinicalTemplateDef = {
   id: 'nota_evolucion',
   category: 'notas',
   title: 'Nota de Evolución Médica',
-  subtitle: 'Evolución, estudios, diagnóstico, tratamiento y pronóstico',
+  subtitle: 'Redacción clínica continua: evolución, exploración, diagnóstico y tratamiento',
   icon: 'Activity',
   headerTitle: 'NOTA DE EVOLUCIÓN',
   fields: [
@@ -372,46 +372,23 @@ export const TEMPLATE_NOTA_EVOLUCION: ClinicalTemplateDef = {
       defaultValue: 'NOTA DE EVOLUCIÓN',
     },
     {
-      id: 'subjetivo',
-      label: 'Evolución y actualización del cuadro clínico',
+      id: 'evolucion_continua',
+      label: 'Evolución Clínica, Exploración, Diagnóstico y Plan Terapéutico',
       defaultValue:
-        'Paciente refiere adecuada evolución clínica, con disminución progresiva del dolor y adecuado descanso nocturno. Tolera adecuadamente la vía oral sin náusea ni dolor abdominal.',
+        '1. EVOLUCIÓN Y CUADRO CLÍNICO:\nPaciente refiere adecuada evolución clínica, con disminución progresiva del dolor y adecuado descanso nocturno. Tolera adecuadamente la vía oral sin náusea ni dolor abdominal.\n\n2. EXPLORACIÓN FÍSICA Y ESTUDIOS:\nConsciente, orientado en tiempo, espacio y persona. Facies relajada. Normocéfalo. Mucosas orales bien hidratadas. Tórax normolíneo, adecuada amplexión y amplexación, campos pulmonares limpios y bien ventilados sin estertores. Ruidos cardíacos rítmicos, de buen tono e intensidad, sin soplos. Abdomen blando, depresible, no doloroso a la palpación, ruidos hidroaéreos normales. Extremidades íntegras, simétricas, sin edema, pulsos periféricos presentes y llenado capilar de 2 segundos.\n\n3. DIAGNÓSTICO(S):\nPaciente con evolución clínica y hemodinámica favorable, respondiendo de forma óptima al tratamiento médico instaurado.\n\n4. TRATAMIENTO E INDICACIONES:\n1. Continuar esquema farmacológico actual.\n2. Mantener vigilancia de constantes vitales por turno.\n3. Correlacionar con resultados paraclínicos pendientes.\n4. Valorar pase a manejo ambulatorio / alta según evolución.\n\n5. PRONÓSTICO:\nBueno para la vida y bueno para la función.',
       isMultiline: true,
-    },
-    {
-      id: 'objetivo',
-      label: 'Resultados de estudios de laboratorio y gabinete',
-      defaultValue:
-        'Consciente, orientado en tiempo, espacio y persona. Facies relajada. Normocéfalo. Mucosas orales bien hidratadas. Tórax normolíneo, adecuada amplexión y amplexación, campos pulmonares limpios y bien ventilados sin estertores. Ruidos cardíacos rítmicos, de buen tono e intensidad, sin soplos. Abdomen blando, depresible, no doloroso a la palpación, ruidos hidroaéreos normales. Extremidades íntegras, simétricas, sin edema, pulsos periféricos presentes y llenado capilar de 2 segundos.',
-      isMultiline: true,
-    },
-    {
-      id: 'analisis',
-      label: 'Diagnóstico',
-      defaultValue: 'Paciente con evolución clínica y hemodinámica favorable, respondiendo de forma óptima al tratamiento médico instaurado.',
-      isMultiline: true,
-    },
-    {
-      id: 'plan',
-      label: 'Tratamiento e indicaciones médicas',
-      defaultValue:
-        '1. Continuar esquema farmacológico actual.\n2. Mantener vigilancia de constantes vitales por turno.\n3. Correlacionar con resultados paraclínicos pendientes.\n4. Valorar pase a manejo ambulatorio / alta según evolución.',
-      isMultiline: true,
-    },
-    {
-      id: 'pronostico',
-      label: 'Pronóstico (Vida y Función)',
-      defaultValue: 'Bueno para la vida y bueno para la función.',
     },
   ],
   defaultFields: {
     titulo: 'NOTA DE EVOLUCIÓN',
+    evolucion_continua:
+      '1. EVOLUCIÓN Y CUADRO CLÍNICO:\nPaciente refiere adecuada evolución clínica, con disminución progresiva del dolor y adecuado descanso nocturno. Tolera adecuadamente la vía oral sin náusea ni dolor abdominal.\n\n2. EXPLORACIÓN FÍSICA Y ESTUDIOS:\nConsciente, orientado en tiempo, espacio y persona. Facies relajada. Normocéfalo. Mucosas orales bien hidratadas. Tórax normolíneo, adecuada amplexión y amplexación, campos pulmonares limpios y bien ventilados sin estertores. Ruidos cardíacos rítmicos, de buen tono e intensidad, sin soplos. Abdomen blando, depresible, no doloroso a la palpación, ruidos hidroaéreos normales. Extremidades íntegras, simétricas, sin edema, pulsos periféricos presentes y llenado capilar de 2 segundos.\n\n3. DIAGNÓSTICO(S):\nPaciente con evolución clínica y hemodinámica favorable, respondiendo de forma óptima al tratamiento médico instaurado.\n\n4. TRATAMIENTO E INDICACIONES:\n1. Continuar esquema farmacológico actual.\n2. Mantener vigilancia de constantes vitales por turno.\n3. Correlacionar con resultados paraclínicos pendientes.\n4. Valorar pase a manejo ambulatorio / alta según evolución.\n\n5. PRONÓSTICO:\nBueno para la vida y bueno para la función.',
     subjetivo:
       'Paciente refiere adecuada evolución clínica, con disminución progresiva del dolor y adecuado descanso nocturno. Tolera adecuadamente la vía oral sin náusea ni dolor abdominal.',
     objetivo:
-      'Consciente, orientado en tiempo, espacio y persona. Facies relajada. Normocéfalo. Mucosas orales bien hidratadas. Tórax normolíneo, adecuada amplexión y amplexación, campos pulmonares limpios y bien ventilados sin estertores. Ruidos cardíacos rítmicos, de buen tono e intensidad, sin soplos. Abdomen blando, depresible, no doloroso a la palpación, ruidos hidroaéreos normales. Extremidades íntegras, simétricas, sin edema, pulsos periféricos presentes y llenado capilar de 2 segundos.',
-    analisis: 'Paciente con evolución clínica y hemodinámica favorable, respondiendo de forma óptima al tratamiento médico instaurado.',
-    plan: '1. Continuar esquema farmacológico actual.\n2. Mantener vigilancia de constantes vitales por turno.\n3. Correlacionar con resultados paraclínicos pendientes.\n4. Valorar pase a manejo ambulatorio / alta según evolución.',
+      'Consciente, orientado en tiempo, espacio y persona. Facies relajada. Normocéfalo. Mucosas orales bien hidratadas. Tórax normolíneo, campos pulmonares limpios sin estertores. Ruidos cardíacos rítmicos sin soplos. Abdomen blando, no doloroso. Extremidades sin edema.',
+    analisis: 'Paciente con evolución clínica y hemodinámica favorable.',
+    plan: '1. Continuar esquema farmacológico actual.\n2. Mantener vigilancia de constantes vitales.',
     pronostico: 'Bueno para la vida y bueno para la función.',
   },
 };

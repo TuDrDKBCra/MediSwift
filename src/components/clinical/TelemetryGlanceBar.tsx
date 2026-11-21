@@ -164,7 +164,7 @@ export function TelemetryGlanceBar({
           <div
             className={`px-3 py-2 rounded-xl border flex flex-col justify-center min-w-[95px] ${
               telemetry.isShockAlert
-                ? 'bg-red-600 text-white font-bold shadow-md animate-pulse ring-2 ring-red-400'
+                ? 'bg-red-600 text-white font-bold shadow-md ring-2 ring-red-400'
                 : `${theme.panel} ${theme.border}`
             }`}
           >
@@ -202,7 +202,7 @@ export function TelemetryGlanceBar({
           <div
             className={`px-3 py-2 rounded-xl border flex flex-col justify-center min-w-[85px] ${
               telemetry.satLevel === 'severo'
-                ? 'bg-red-500/15 border-red-500 text-red-600 dark:text-red-400 animate-pulse'
+                ? 'bg-red-500/15 border-red-500 text-red-600 dark:text-red-400'
                 : telemetry.satLevel === 'leve'
                 ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
                 : `${theme.panel} ${theme.border}`
@@ -269,7 +269,7 @@ export function TelemetryGlanceBar({
             </span>
           </div>
 
-          {/* Allergy Shield */}
+          {/* Allergy Shield - Texto completo visible sin truncar ni animate-pulse */}
           <div
             className={`px-3 py-2 rounded-xl border flex items-center gap-2 min-h-[44px] ${
               telemetry.hasKnownAllergies
@@ -280,14 +280,14 @@ export function TelemetryGlanceBar({
           >
             <ShieldCheck
               className={`w-4 h-4 shrink-0 ${
-                telemetry.hasKnownAllergies ? 'text-red-600 animate-pulse' : 'text-emerald-600'
+                telemetry.hasKnownAllergies ? 'text-red-600' : 'text-emerald-600'
               }`}
             />
-            <div className="text-[11px] leading-tight">
+            <div className="text-[11px] leading-tight max-w-[280px]">
               <span className="block font-black uppercase">
                 {telemetry.hasKnownAllergies ? 'ALERGIAS' : 'Sin Alergias'}
               </span>
-              <span className="text-[10px] truncate max-w-[120px] block opacity-80">
+              <span className="text-[10px] block opacity-90 break-words font-semibold">
                 {telemetry.hasKnownAllergies ? telemetry.allergyText : 'Negadas'}
               </span>
             </div>

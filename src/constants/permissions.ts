@@ -151,6 +151,7 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
       nom004: 'write',
       consentimiento: 'write',
       informe: 'read',
+      seguros: 'read',
     },
     actions: ['changeStatus', 'saveClinical'],
   },
@@ -160,12 +161,14 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
       hub: 'write',
       signos: 'read',
       nota: 'write',
+      solicitudes: 'write',
       laboratorio: 'write',
       imagenologia: 'write',
       interconsultas: 'write',
       resultados: 'read',
       nom004: 'read',
       consentimiento: 'write',
+      seguros: 'read',
     },
     actions: ['changeStatus', 'saveClinical'],
   },
@@ -175,6 +178,7 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
       hub: 'write',
       signos: 'read',
       nota: 'write',
+      solicitudes: 'write',
       laboratorio: 'write',
       imagenologia: 'write',
       interconsultas: 'write',
@@ -182,27 +186,30 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
       nom004: 'read',
       consentimiento: 'write',
       informe: 'read',
+      seguros: 'read',
     },
     actions: ['saveClinical'],
   },
   farmacia: {
     sections: ['farmacia', 'compras', 'urgencias', 'comunicacion'],
-    tabs: { receta: 'read' },
+    tabs: { receta: 'read', solicitudes: 'read' },
     actions: ['managePharmacy'],
   },
   laboratorio: {
     sections: ['urgencias', 'comunicacion'],
-    tabs: { laboratorio: 'read', resultados: 'read' },
+    tabs: { laboratorio: 'read', resultados: 'read', solicitudes: 'read' },
     actions: [],
   },
   imagenologia: {
     sections: ['urgencias', 'comunicacion'],
-    tabs: { imagenologia: 'read', resultados: 'read' },
+    tabs: { imagenologia: 'read', resultados: 'read', solicitudes: 'read' },
     actions: [],
   },
   coordinadora_seguros: {
     sections: ['aseguradoras', 'pacientes', 'urgencias', 'comunicacion'],
     tabs: {
+      hub: 'read',
+      seguros: 'write',
       finanzas: 'write',
       informe: 'write',
       nom004: 'read',
@@ -218,6 +225,7 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
       hub: 'write',
       signos: 'write',
       nota: 'write',
+      solicitudes: 'write',
       laboratorio: 'write',
       imagenologia: 'write',
       interconsultas: 'write',
@@ -227,6 +235,7 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
       consentimiento: 'write',
       finanzas: 'write',
       informe: 'write',
+      seguros: 'write',
     },
     actions: [
       'createPatient',
@@ -266,6 +275,7 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
 export function normalizeClinicalTab(tab: string | null | undefined): ClinicalTabId | null {
   if (!tab) return null;
   if (tab === 'aseguradoras') return 'informe';
+  if (tab === 'caja' || tab === 'finanzas') return 'seguros';
   const known: ClinicalTabId[] = [
     'hub',
     'signos',
@@ -280,6 +290,7 @@ export function normalizeClinicalTab(tab: string | null | undefined): ClinicalTa
     'consentimiento',
     'finanzas',
     'informe',
+    'seguros',
   ];
   return known.includes(tab as ClinicalTabId) ? (tab as ClinicalTabId) : null;
 }

@@ -2099,7 +2099,7 @@ export function HistoriaClinicaSuite(props: Props) {
               </button>
             </div>
 
-            {/* Selector de Formato */}
+            {/* Selector de Formato con indicador de borrador (o) */}
             <select
               value={activeDocumentId}
               onChange={(e) => {
@@ -2109,17 +2109,21 @@ export function HistoriaClinicaSuite(props: Props) {
               className="text-xs font-bold py-1 px-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#1F4E79] min-h-[36px]"
               title="Cambiar formato activo en el lienzo de papel blanco"
             >
-              <option value="hc">Historia clínica</option>
-              <option value="nota_evolucion">Nota de evolución</option>
-              <option value="nota_egreso">Nota de egreso / alta</option>
+              <option value="hc">Historia clínica{localStorage.getItem(`mediswift_draft_formato_${patient.id}_hc`) || localStorage.getItem(`mediswift_draft_formato_${patient.id}_nota_hc`) ? ' (o)' : ''}</option>
+              <option value="nota_evolucion">Nota de evolución{localStorage.getItem(`mediswift_draft_formato_${patient.id}_nota_evolucion`) ? ' (o)' : ''}</option>
+              <option value="nota_egreso">Nota de egreso / alta{localStorage.getItem(`mediswift_draft_formato_${patient.id}_nota_egreso`) ? ' (o)' : ''}</option>
               <optgroup label="Solicitudes">
                 {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'solicitudes').map((t) => (
-                  <option key={t.id} value={t.id}>{t.title}</option>
+                  <option key={t.id} value={t.id}>
+                    {t.title}{localStorage.getItem(`mediswift_draft_formato_${patient.id}_${t.id}`) ? ' (o)' : ''}
+                  </option>
                 ))}
               </optgroup>
               <optgroup label="Notas">
                 {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'notas' && !['hc', 'nota_evolucion', 'nota_egreso'].includes(t.id)).map((t) => (
-                  <option key={t.id} value={t.id}>{t.title}</option>
+                  <option key={t.id} value={t.id}>
+                    {t.title}{localStorage.getItem(`mediswift_draft_formato_${patient.id}_${t.id}`) ? ' (o)' : ''}
+                  </option>
                 ))}
               </optgroup>
             </select>

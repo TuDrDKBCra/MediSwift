@@ -20,6 +20,8 @@ const HistoriaClinicaSuite = lazy(() =>
 );
 import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
 import { ResultadosTab } from '../clinical/ResultadosTab';
+import { OrdenesYRecetasTab } from '../clinical/OrdenesYRecetasTab';
+import { SegurosHub } from '../SegurosHub';
 import { Nom004Tab } from '../Nom004Tab';
 import { UrgenciasCensusPanel } from './UrgenciasCensusPanel';
 import { TriageDashboard } from './TriageDashboard';
@@ -89,9 +91,9 @@ export function UrgenciasWorkspace({
   canRequestPharmacy: _canRequestPharmacy,
   uiProfile,
   senderName: _senderName,
-  medStock: _medStock,
-  medStockLoading: _medStockLoading,
-  servicePrices: _servicePrices,
+  medStock = [],
+  medStockLoading = false,
+  servicePrices = [],
   setIsSidebarOpen,
   setSearchQuery,
   setStatusFilter,
@@ -182,6 +184,13 @@ export function UrgenciasWorkspace({
       throw err;
     }
   };
+
+  const handlePharmacyRequest = _onPharmacyRequest
+    ? async (items: PharmacyRequestItem[]) => {
+        if (!activePatient) return;
+        await _onPharmacyRequest(activePatient.id, activePatient.nombre, items);
+      }
+    : undefined;
 
   // Atajos 1–5 del expediente clínico (MODULOS_HIS), respetando allowedTabs
   useEffect(() => {
@@ -368,6 +377,41 @@ export function UrgenciasWorkspace({
                       patient={activePatient}
                       theme={theme}
                     />
+                  )}
+                  {(activeTab === 'solicitudes' || activeTab === 'receta') && (
+                    <div className="w-full h-full min-h-0 flex flex-col overflow-hidden">
+                      <ClinicalErrorBoundary fallbackTitle="No se pudieron cargar las Órdenes y Recetas">
+                        <OrdenesYRecetasTab
+                          patient={activePatient}
+                          onSave={handleSavePatient}
+                          onPharmacyRequest={handlePharmacyRequest}
+                          onCancelPharmacyRequest={_onCancelPharmacyRequest}
+                          pharmacyRequests={_pharmacyRequests}
+                          theme={theme}
+                          medStock={medStock}
+                          medStockLoading={medStockLoading}
+                          readOnly={tabReadOnly}
+                          profile={uiProfile}
+                        />
+                      </ClinicalErrorBoundary>
+                    </div>
+                  )}
+                  {(activeTab === 'seguros' || activeTab === 'finanzas' || activeTab === 'informe') && (
+                    <div className="w-full h-full min-h-0 flex flex-col overflow-hidden">
+                      <ClinicalErrorBoundary fallbackTitle="No se pudo cargar Aseguradora y Caja">
+                        <SegurosHub
+                          theme={theme}
+                          patients={patients}
+                          patient={activePatient}
+                          canOpenPatientInforme={true}
+                          canOpenPatientFinanzas={true}
+                          onSelectPatient={onSelectPatient}
+                          onSavePatient={handleSavePatient}
+                          servicePrices={servicePrices}
+                          profile={uiProfile}
+                        />
+                      </ClinicalErrorBoundary>
+                    </div>
                   )}
                   {activeTab === 'nom004' && (
                     <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />

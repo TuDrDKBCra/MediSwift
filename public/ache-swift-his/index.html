@@ -6821,29 +6821,16 @@
     <div class="field"><label>SPO2</label><div class="sv-field-wrap"><input name="sato2" type="text" placeholder=""><span class="sv-unit-suffix">%</span></div></div>
   </div>
 
-  <div class="sec">1. EVOLUCIÓN Y CUADRO CLÍNICO ACTUAL</div>
+  <div class="sec">EVOLUCIÓN CLÍNICA, EXPLORACIÓN, DIAGNÓSTICO Y PLAN TERAPÉUTICO</div>
   <div class="ne-block-body">
-    <textarea name="ne_evolucion" rows="2" class="auto-grow" placeholder=""></textarea>
+    <textarea name="ne_evolucion_continua" rows="10" class="auto-grow" placeholder="Redacción clínica continua: evolución del cuadro clínico, exploración física y estudios complementarios, diagnóstico(s), indicaciones médicas, tratamiento y pronóstico..."></textarea>
   </div>
-
-  <div class="sec">2. EXPLORACIÓN FÍSICA Y ESTUDIOS COMPLEMENTARIOS</div>
-  <div class="ne-block-body">
-    <textarea name="ne_labs" rows="2" class="auto-grow" placeholder=""></textarea>
-  </div>
-
-  <div class="sec">3. DIAGNÓSTICO(S)</div>
-  <div class="ne-block-body">
-    <textarea name="ne_dx" rows="2" class="auto-grow" placeholder=""></textarea>
-  </div>
-
-  <div class="sec">4. TRATAMIENTO E INDICACIONES MÉDICAS</div>
-  <div class="ne-block-body">
-    <textarea name="ne_tratamiento" rows="2" class="auto-grow" placeholder=""></textarea>
-  </div>
-
-  <div class="sec">5. PRONÓSTICO</div>
-  <div class="ne-block-body">
-    <textarea name="ne_pronostico" rows="2" class="auto-grow" placeholder=""></textarea>
+  <div style="display:none;" aria-hidden="true">
+    <textarea name="ne_evolucion"></textarea>
+    <textarea name="ne_labs"></textarea>
+    <textarea name="ne_dx"></textarea>
+    <textarea name="ne_tratamiento"></textarea>
+    <textarea name="ne_pronostico"></textarea>
   </div>
 
   <div class="sec">MÉDICO TRATANTE</div>
@@ -8687,6 +8674,10 @@ function getFormData() {
     data._rx_items = AcheFarmacia.getRecetaItemsFromDom();
   }
   try {
+    if (data.ne_evolucion_continua) {
+      if (!data.ne_evolucion) data.ne_evolucion = data.ne_evolucion_continua;
+      if (!data.subjetivo) data.subjetivo = data.ne_evolucion_continua;
+    }
     if (window.AcheExpediente && typeof AcheExpediente.patchGetFormDataIfConsent === 'function') {
       AcheExpediente.patchGetFormDataIfConsent(data);
     }
@@ -8798,6 +8789,19 @@ function setFormData(data, opts) {
         el.value = '';
       }
     });
+  }
+
+  // Retrocompatibilidad SOAP para Nota de Evolución: si no hay evolución continua pero hay campos individuales
+  if (!data.ne_evolucion_continua && (data.ne_evolucion || data.ne_labs || data.ne_dx || data.ne_tratamiento || data.ne_pronostico || data.subjetivo)) {
+    const parts = [];
+    if (data.ne_evolucion || data.subjetivo) parts.push('1. EVOLUCIÓN Y CUADRO CLÍNICO:\n' + (data.ne_evolucion || data.subjetivo));
+    if (data.ne_labs || data.objetivo) parts.push('2. EXPLORACIÓN FÍSICA Y ESTUDIOS:\n' + (data.ne_labs || data.objetivo));
+    if (data.ne_dx || data.analisis) parts.push('3. DIAGNÓSTICO(S):\n' + (data.ne_dx || data.analisis));
+    if (data.ne_tratamiento || data.plan) parts.push('4. TRATAMIENTO E INDICACIONES:\n' + (data.ne_tratamiento || data.plan));
+    if (data.ne_pronostico) parts.push('5. PRONÓSTICO:\n' + data.ne_pronostico);
+    if (parts.length > 0) {
+      data.ne_evolucion_continua = parts.join('\n\n');
+    }
   }
 
   // Garantizar limpieza explícita de campos de identidad en todos los paneles

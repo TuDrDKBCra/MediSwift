@@ -192,12 +192,12 @@ export function PatientBanner({
           <span
             className={`text-xs px-2.5 py-0.5 rounded-lg font-black shadow-sm border inline-flex items-center gap-1 shrink-0 ${
               tieneAlergias
-                ? 'bg-red-600/30 text-red-200 border-red-500 ring-1 ring-red-400/50 animate-pulse'
+                ? 'bg-red-600/30 text-red-200 border-red-500 ring-1 ring-red-400/50'
                 : 'bg-slate-800 text-slate-300 border-slate-700'
             }`}
             title={tieneAlergias ? `Alergias registradas: ${alergiasTexto}` : 'Sin alergias registradas o negadas'}
           >
-            {tieneAlergias ? `Alergias: ${alergiasTexto.slice(0, 24)}${alergiasTexto.length > 24 ? '…' : ''}` : 'Sin alergias'}
+            {tieneAlergias ? `Alergias: ${alergiasTexto}` : 'Sin alergias'}
           </span>
 
           {/* Tiempo transcurrido en hospital */}
