@@ -4277,8 +4277,93 @@
   body.rol-recepcion { background: #e9eef4; }
   body.modal-open { overflow: hidden; }
 
-  /* Documentos: HC vs Nota de evolución */
-  .doc-panel[hidden] { display: none !important; }
+  /* Documentos: HC vs Nota de evolución & Lazy DOM Optimization */
+  .doc-panel[hidden] {
+    display: none !important;
+    content-visibility: hidden !important;
+    contain: strict !important;
+  }
+  #historial_panel:not(.visible),
+  #recepcion_panel[hidden],
+  #config_panel[hidden],
+  #papelera_panel[hidden],
+  #as_resumen_tab_view[hidden] {
+    content-visibility: hidden !important;
+    contain: strict !important;
+  }
+
+  /* Subinterfaz del Paciente (5 Pestañas Unificadas) */
+  .as-patient-subnav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #0f172a;
+    padding: 6px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+  }
+  .as-subtab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.05);
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    min-height: 40px;
+    white-space: nowrap;
+  }
+  .as-subtab-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+  }
+  .as-subtab-btn.is-active {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #3b82f6;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  }
+  .as-draft-badge {
+    background: #f59e0b;
+    color: #0f172a;
+    font-weight: 900;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    margin-left: 2px;
+  }
+
+  /* Lente Efímero In-Place: Captura táctil ágil con guantes en pantalla (≥44px) */
+  @media screen {
+    .field input:not([type="checkbox"]):not([type="radio"]),
+    .field select,
+    .as-field input:not([type="checkbox"]):not([type="radio"]),
+    .as-field select {
+      min-height: 44px !important;
+      font-size: 13.5px !important;
+      box-sizing: border-box !important;
+    }
+    .field label, .as-field label {
+      cursor: pointer;
+      font-size: 11px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.25px;
+      padding: 3px 6px !important;
+    }
+    .field:focus-within, .as-field:focus-within {
+      outline: 2px solid #2563eb !important;
+      outline-offset: -1px;
+      background: #f8fafc !important;
+    }
+  }
+
   body.doc-evol .toolbar h1::after {
     content: none;
   }
@@ -5200,7 +5285,7 @@
           <button type="button" class="lr-sub-btn" onclick="irAMenuPrincipal()">Listado de pacientes</button>
           <button type="button" class="lr-sub-btn" onclick="abrirNuevoDocumento()">Nuevo documento</button>
           <button type="button" class="lr-sub-btn" onclick="irAMenuPrincipal();setTimeout(function(){var p=document.getElementById('his_work_panel');if(p){p.classList.remove('is-collapsed');var b=document.getElementById('menu_sec_pendientes_body');if(b)b.removeAttribute('hidden');p.scrollIntoView({behavior:'smooth'});}},80)">Pendientes de firma</button>
-          <button type="button" class="lr-sub-btn" onclick="abrirPapelera()">Papelera</button>
+          <button type="button" class="lr-sub-btn" onclick="abrirPapelera()">Papelera (30 días)</button>
         </div>
       </div>
     </div>
@@ -5208,19 +5293,22 @@
     <div class="lr-branch-group" data-branch="documento">
       <div class="lr-nav-row">
         <button type="button" class="lr-nav-btn tb-nav-active" id="btn_nav_doc" role="tab" aria-selected="true"
-          onclick="irADocumentoActivo()" title="Historia clínica (Alt+2)">
+          onclick="irADocumentoActivo()" title="Consulta / Expediente (Alt+2)">
           <i data-lucide="clipboard-plus" class="ico" aria-hidden="true"></i>
-          <span>Historia clínica</span>
+          <span>Consulta / Expediente</span>
           <span class="lr-nav-hint">2</span>
         </button>
-        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Historia clínica">
+        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Consulta y Expediente">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
       </div>
       <div class="lr-branch-panel">
         <div class="lr-branch-inner">
-          <button type="button" class="lr-sub-btn" onclick="irADocumentoActivo()">Documento activo</button>
-          <button type="button" class="lr-sub-btn" onclick="abrirNuevoDocumento()">Nuevo documento</button>
+          <button type="button" class="lr-sub-btn" onclick="irADocumentoActivo();setPatientSubTab('resumen');">1. Resumen y Signos</button>
+          <button type="button" class="lr-sub-btn" onclick="irADocumentoActivo();setPatientSubTab('notas');">2. Notas y HC</button>
+          <button type="button" class="lr-sub-btn" onclick="irADocumentoActivo();setPatientSubTab('ordenes');">3. Órdenes y Recetas</button>
+          <button type="button" class="lr-sub-btn" onclick="irADocumentoActivo();setPatientSubTab('resultados');">4. Resultados</button>
+          <button type="button" class="lr-sub-btn" onclick="irADocumentoActivo();setPatientSubTab('seguros');">5. Aseguradora y Caja</button>
           <div class="lr-subbranch-group" data-branch="tipos_doc">
             <button type="button" class="lr-sub-btn" onclick="toggleBranchGroup(this.closest('.lr-subbranch-group'))">
               <span>Tipo de documento</span>
@@ -5263,13 +5351,33 @@
       </div>
     </div>
 
+    <div class="lr-branch-group" data-branch="farmacia">
+      <div class="lr-nav-row">
+        <button type="button" class="lr-nav-btn" id="btn_nav_farmacia" role="tab" aria-selected="false"
+          onclick="irAFarmacia()" title="Farmacia / Recetas (Alt+4)">
+          <i data-lucide="pill" class="ico" aria-hidden="true"></i>
+          <span>Farmacia / Recetas</span>
+          <span class="lr-nav-hint">4</span>
+        </button>
+        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Farmacia">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+      <div class="lr-branch-panel">
+        <div class="lr-branch-inner">
+          <button type="button" class="lr-sub-btn" onclick="if(window.AcheFarmacia) AcheFarmacia.openDrawer('receta');">Catálogo y Stock</button>
+          <button type="button" class="lr-sub-btn" onclick="setDocMode('receta');irADocumentoActivo();">Receta Activa</button>
+        </div>
+      </div>
+    </div>
+
     <div class="lr-branch-group" data-branch="config">
       <div class="lr-nav-row">
         <button type="button" class="lr-nav-btn" id="btn_nav_config" role="tab" aria-selected="false"
-          onclick="irAConfiguracion()" title="Configuración (Alt+4)">
+          onclick="irAConfiguracion()" title="Configuración (Alt+5)">
           <i data-lucide="settings" class="ico" aria-hidden="true"></i>
           <span>Configuración</span>
-          <span class="lr-nav-hint">4</span>
+          <span class="lr-nav-hint">5</span>
         </button>
         <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Configuración">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -5277,13 +5385,13 @@
       </div>
       <div class="lr-branch-panel">
         <div class="lr-branch-inner">
-          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('identidad')">Clínica y membrete</button>
+          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('identidad')">Clínica y membrete (Zero-Box)</button>
           <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('medico')">Médicos y prefill</button>
           <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('formatos')">Formatos y seguros</button>
           <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('camas')">Camas y censo</button>
           <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('apariencia')">Apariencia y atajos</button>
           <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('auditoria')">Permisos y auditoría</button>
-          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('nube')">Nube y respaldo</button>
+          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('nube')">Nube y sincronía</button>
         </div>
       </div>
     </div>
@@ -6161,6 +6269,36 @@
     <button type="button" class="btn-ui soft-blue" style="padding:4px 10px;font-size:11px;font-weight:700;" onclick="verHistorialPacienteActivo()" title="Ver atenciones previas de este paciente">Previa</button>
     <button type="button" class="btn-ui muted dcb-tools-btn" id="btn_tools_bar_toggle" onclick="toggleToolsDrawerDesktop()" title="Abrir panel de herramientas clínicas" aria-expanded="false" aria-controls="doc_sidebar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg><span>Herramientas</span></button>
   </div>
+</div>
+
+<!-- Subinterfaz del Paciente: 5 Pestañas Unificadas -->
+<nav class="as-patient-subnav no-print" id="as_patient_tabs" role="tablist" aria-label="Subinterfaz del paciente">
+  <button type="button" class="as-subtab-btn is-active" id="as_tab_resumen" onclick="setPatientSubTab('resumen')" role="tab" aria-selected="true" title="Alt+1: Resumen del paciente">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span>1. Resumen</span>
+  </button>
+  <button type="button" class="as-subtab-btn" id="as_tab_notas" onclick="setPatientSubTab('notas')" role="tab" aria-selected="false" title="Alt+2: Notas y HC">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+    <span>2. Notas y HC</span>
+    <span class="as-draft-badge" id="as_draft_badge_notas" style="display:none;">(o)</span>
+  </button>
+  <button type="button" class="as-subtab-btn" id="as_tab_ordenes" onclick="setPatientSubTab('ordenes')" role="tab" aria-selected="false" title="Alt+3: Órdenes y Recetas">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+    <span>3. Órdenes y Recetas</span>
+  </button>
+  <button type="button" class="as-subtab-btn" id="as_tab_resultados" onclick="setPatientSubTab('resultados')" role="tab" aria-selected="false" title="Alt+4: Resultados">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    <span>4. Resultados</span>
+  </button>
+  <button type="button" class="as-subtab-btn" id="as_tab_seguros" onclick="setPatientSubTab('seguros')" role="tab" aria-selected="false" title="Alt+5: Aseguradora y Caja">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    <span>5. Aseguradora y Caja</span>
+  </button>
+</nav>
+
+<!-- Vista en Contenedor Central para Tab 1 (Resumen), Tab 4 (Resultados) y Tab 5 (Seguros) -->
+<div id="as_resumen_tab_view" class="no-print" style="max-width:1100px;margin:16px auto;padding:0 16px;box-sizing:border-box;" hidden>
+  <div id="as_resumen_tab_content"></div>
 </div>
 
 <!-- Barra Sticky de Navegación Rápida por Secciones Clínicas -->
@@ -7951,6 +8089,7 @@ document.addEventListener('DOMContentLoaded', () => {
   try { syncToolsPinButton(); } catch (e) {}
   try { syncToolsTriggerState(); } catch (e) {}
   try { initBranchHoverMenus(); } catch (e) {}
+  try { ensureAccessibleLabelsAndInputs(); } catch (e) {}
 });
 
 function ensureToolsPanelVisible() {
@@ -7991,7 +8130,7 @@ function setAppView(view, opts) {
   opts = opts || {};
   // PAPELERA_VIEW_EXIT
   try { if (typeof cerrarPapelera === 'function') cerrarPapelera(); } catch (e) {}
-  const allowed = { menu: 1, documento: 1, recepcion: 1, config: 1 };
+  const allowed = { menu: 1, documento: 1, recepcion: 1, farmacia: 1, config: 1 };
   let next = allowed[view] ? view : 'documento';
   if (isEmbedHc() && next !== 'documento') next = 'documento';
 
@@ -8004,7 +8143,7 @@ function setAppView(view, opts) {
   }
 
   currentAppView = next;
-  document.body.classList.remove('app-view-menu', 'app-view-documento', 'app-view-recepcion', 'app-view-config');
+  document.body.classList.remove('app-view-menu', 'app-view-documento', 'app-view-recepcion', 'app-view-farmacia', 'app-view-config');
   document.body.classList.add('app-view-' + next);
   try {
     requestAnimationFrame(() => {
@@ -8050,6 +8189,16 @@ function setAppView(view, opts) {
       try { startColaListenerIfNeeded(); } catch (e) {}
     }
     try { renderColaRecepcion(); } catch (e) {}
+  } else if (next === 'farmacia') {
+    if (shell) shell.style.display = 'none';
+    if (wrap) wrap.style.display = 'none';
+    if (hist) hist.classList.remove('visible');
+    try { setRecepcionVisible(false); } catch (e) {}
+    try {
+      if (window.AcheFarmacia && typeof window.AcheFarmacia.openDrawer === 'function') {
+        window.AcheFarmacia.openDrawer('receta');
+      }
+    } catch (e) {}
   } else if (next === 'config') {
     if (shell) shell.style.display = 'none';
     if (wrap) wrap.style.display = 'none';
@@ -8058,7 +8207,7 @@ function setAppView(view, opts) {
     try { refreshConfigStats(); } catch (e) {}
     try { window.scrollTo(0, 0); } catch (e) {}
   } else {
-    // documento
+    // documento / consulta
     if (shell) shell.style.display = '';
     if (wrap) wrap.style.display = '';
     if (hist) hist.classList.remove('visible');
@@ -8072,17 +8221,28 @@ function setAppView(view, opts) {
   return true;
 }
 
+function irAFarmacia() {
+  setAppView('farmacia');
+}
+
 function updateNavChrome() {
   const chip = document.getElementById('tb_view_chip');
   if (chip) {
-    const labels = { menu: 'Pacientes', documento: 'Historia clínica', recepcion: 'Recepción', config: 'Configuración' };
-    chip.textContent = labels[currentAppView] || 'Historia clínica';
+    const labels = {
+      menu: 'Pacientes',
+      documento: 'Consulta / Expediente',
+      recepcion: 'Recepción',
+      farmacia: 'Farmacia / Recetas',
+      config: 'Configuración'
+    };
+    chip.textContent = labels[currentAppView] || 'Consulta / Expediente';
     chip.setAttribute('data-view', currentAppView);
   }
   const map = {
     menu: 'btn_nav_menu',
     documento: 'btn_nav_doc',
     recepcion: 'btn_nav_rec',
+    farmacia: 'btn_nav_farmacia',
     config: 'btn_nav_config'
   };
   Object.keys(map).forEach(v => {
@@ -8094,7 +8254,7 @@ function updateNavChrome() {
     }
   });
   // Menús verticales del rail (uno visible por vista)
-  ['menu', 'documento', 'recepcion', 'config'].forEach(v => {
+  ['menu', 'documento', 'recepcion', 'farmacia', 'config'].forEach(v => {
     const el = document.getElementById('lr_menu_' + v);
     if (!el) return;
     el.classList.toggle('is-active', currentAppView === v);
@@ -8132,6 +8292,323 @@ function updateNavChrome() {
       setTimeout(() => { try { lucide.createIcons(); } catch (e) {} }, 30);
     }
   } catch (e) {}
+}
+
+/* ===== Subinterfaz del Paciente: 5 Pestañas Unificadas (AcheSwift-First) ===== */
+let currentPatientSubTab = 'resumen';
+
+function setPatientSubTab(tabId) {
+  const allowed = { resumen: 1, notas: 1, ordenes: 1, resultados: 1, seguros: 1 };
+  currentPatientSubTab = allowed[tabId] ? tabId : 'notas';
+
+  ['resumen', 'notas', 'ordenes', 'resultados', 'seguros'].forEach(t => {
+    const btn = document.getElementById('as_tab_' + t);
+    if (btn) {
+      const active = (t === currentPatientSubTab);
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+  });
+
+  const resView = document.getElementById('as_resumen_tab_view');
+  const quickNav = document.getElementById('as_clinical_quick_nav');
+  const wrap = document.querySelector('.wrap');
+
+  if (currentPatientSubTab === 'resumen') {
+    if (resView) {
+      resView.removeAttribute('hidden');
+      renderPatientSubTabResumen(selectedPatientKey);
+    }
+    if (quickNav) quickNav.style.display = 'none';
+    if (wrap) wrap.style.display = 'none';
+  } else if (currentPatientSubTab === 'notas') {
+    if (resView) resView.setAttribute('hidden', '');
+    if (quickNav) quickNav.style.display = '';
+    if (wrap) wrap.style.display = '';
+    if (typeof docMode === 'undefined' || docMode === 'receta' || docMode === 'lab' || docMode === 'imagen') {
+      setDocMode('hc');
+    }
+    ensureAccessibleLabelsAndInputs();
+  } else if (currentPatientSubTab === 'ordenes') {
+    if (resView) resView.setAttribute('hidden', '');
+    if (quickNav) quickNav.style.display = '';
+    if (wrap) wrap.style.display = '';
+    setDocMode('receta');
+    if (window.AcheFarmacia && typeof window.AcheFarmacia.openDrawer === 'function') {
+      window.AcheFarmacia.openDrawer('receta');
+    }
+    ensureAccessibleLabelsAndInputs();
+  } else if (currentPatientSubTab === 'resultados') {
+    if (resView) {
+      resView.removeAttribute('hidden');
+      renderPatientSubTabResultados(selectedPatientKey);
+    }
+    if (quickNav) quickNav.style.display = 'none';
+    if (wrap) wrap.style.display = 'none';
+  } else if (currentPatientSubTab === 'seguros') {
+    if (resView) {
+      resView.removeAttribute('hidden');
+      renderPatientSubTabSeguros(selectedPatientKey);
+    }
+    if (quickNav) quickNav.style.display = 'none';
+    if (wrap) wrap.style.display = 'none';
+  }
+}
+
+function renderPatientSubTabResumen(patientKey) {
+  const container = document.getElementById('as_resumen_tab_content');
+  if (!container) return;
+
+  const pacientes = typeof getPacientesAgrupados === 'function' ? getPacientesAgrupados() : [];
+  let p = pacientes.find(x => x.key === patientKey);
+  if (!p && pacientes.length > 0) p = pacientes[0];
+
+  if (!p) {
+    container.innerHTML = `
+      <div style="background:#fff;border:1px dashed #cbd5e1;border-radius:12px;padding:36px;text-align:center;color:#64748b;">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" style="margin-bottom:8px;"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>
+        <div style="font-weight:700;font-size:14px;color:#1e293b;">Sin paciente seleccionado</div>
+        <div style="font-size:12px;margin-top:4px;">Seleccione un paciente de la lista para visualizar su resumen y signos vitales.</div>
+      </div>`;
+    return;
+  }
+
+  const latestDoc = (p.docs && p.docs[0]) || {};
+  const d = latestDoc.data || {};
+  const nombre = p.nombre || d.nombre || 'Paciente';
+  const edad = p.edad || d.edad || '—';
+  const genero = p.genero || d.genero || '—';
+  const curp = d.curp || '—';
+  const tel = d.tel || '—';
+  const fnac = d.fnac || '—';
+  const aseguradora = p.aseguradora || d.aseguradora || 'Particular';
+  const modalidad = d.modalidad || (d.hospitalizado ? 'Hospitalizado' : 'Ambulatorio');
+  const cama = d.cama || d.camaLabel || '';
+  const alergias = d.alergias_lista || d.alergias || '';
+
+  // Signos Vitales y Métricas Calculadas
+  const pas = parseFloat(d.pa || d.sv_ta_sis || 0) || (d.ta ? parseFloat(String(d.ta).split('/')[0]) : 0) || 0;
+  const pad = parseFloat(d.sv_ta_dia || 0) || (d.ta && String(d.ta).includes('/') ? parseFloat(String(d.ta).split('/')[1]) : 0) || 0;
+  const fc = parseFloat(d.fc || d.sv_fc || 0) || 0;
+  const fr = parseFloat(d.fr || d.sv_fr || 0) || 0;
+  const temp = parseFloat(d.temp || d.sv_temp || 0) || 0;
+  const sat = parseFloat(d.sato2 || d.sv_sat || 0) || 0;
+  const peso = parseFloat(d.peso || 0) || 0;
+  const talla = parseFloat(d.talla || 0) || 0;
+
+  // Cálculos en vivo
+  let pamStr = '—';
+  if (pas > 0 && pad > 0) {
+    pamStr = (pad + (pas - pad) / 3).toFixed(1) + ' mmHg';
+  }
+  let imcStr = '—';
+  if (peso > 0 && talla > 0) {
+    const hM = talla > 3 ? talla / 100 : talla;
+    if (hM > 0) imcStr = (peso / (hM * hM)).toFixed(1) + ' kg/m²';
+  }
+  let choqueStr = '—';
+  if (fc > 0 && pas > 0) {
+    choqueStr = (fc / pas).toFixed(2);
+  }
+
+  // Comprobar borrador pendiente
+  const hasDraft = !!(latestDoc.isDraft || latestDoc.draftId || latestDoc.estado === 'borrador');
+  const draftBadgeEl = document.getElementById('as_draft_badge_notas');
+  if (draftBadgeEl) draftBadgeEl.style.display = hasDraft ? 'inline-block' : 'none';
+
+  let html = `
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.04);margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;border-bottom:1px solid #f1f5f9;padding-bottom:14px;margin-bottom:14px;">
+        <div>
+          <div style="font-size:20px;font-weight:900;color:#0f172a;letter-spacing:-0.3px;">${escapeHtml(nombre)}</div>
+          <div style="display:flex;align-items:center;gap:12px;margin-top:4px;font-size:12px;color:#64748b;flex-wrap:wrap;">
+            <span><b>Edad:</b> ${escapeHtml(edad)}</span>
+            <span>·</span>
+            <span><b>Sexo:</b> ${escapeHtml(genero)}</span>
+            <span>·</span>
+            <span><b>F. Nac:</b> ${escapeHtml(fnac)}</span>
+            <span>·</span>
+            <span><b>CURP:</b> <code style="font-size:11px;background:#f8fafc;padding:1px 4px;border-radius:3px;">${escapeHtml(curp)}</code></span>
+            <span>·</span>
+            <span><b>Tel:</b> ${escapeHtml(tel)}</span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;background:${modalidad === 'Hospitalizado' ? '#fee2e2;color:#991b1b;border:1px solid #fca5a5;' : '#f1f5f9;color:#334155;border:1px solid #cbd5e1;'}">
+            ${escapeHtml(modalidad)}${cama ? ' · Cama ' + escapeHtml(cama) : ''}
+          </span>
+          <span style="font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;">
+            ${escapeHtml(aseguradora)}
+          </span>
+          <button type="button" class="btn-ui primary" onclick="setPatientSubTab('notas')" style="font-size:11px;padding:5px 12px;font-weight:700;">
+            Redactar Nota
+          </button>
+        </div>
+      </div>
+
+      <!-- Alergias Visibles Completas (Sin truncar) -->
+      <div style="margin-bottom:14px;padding:8px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;display:flex;align-items:center;gap:8px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span style="font-size:11.5px;font-weight:800;color:#991b1b;">Alergias:</span>
+        <span style="font-size:11.5px;color:#7f1d1d;font-weight:600;">${alergias ? escapeHtml(alergias) : 'Interrogadas y Negadas'}</span>
+      </div>
+
+      <!-- Signos Vitales y Métricas Fisiológicas Calculadas -->
+      <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;">
+        <div style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px;">
+          Últimos Signos Vitales y Métricas Calculadas
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(110px, 1fr));gap:8px;font-size:12px;">
+          <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;">
+            <div style="color:#64748b;font-size:10px;font-weight:700;">T/A</div>
+            <div style="font-weight:900;color:#0f172a;font-size:13px;">${pas && pad ? pas + '/' + pad : (d.ta || '—')}</div>
+          </div>
+          <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;">
+            <div style="color:#64748b;font-size:10px;font-weight:700;">FC / Pulso</div>
+            <div style="font-weight:900;color:#0f172a;font-size:13px;">${fc ? fc + ' bpm' : '—'}</div>
+          </div>
+          <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;">
+            <div style="color:#64748b;font-size:10px;font-weight:700;">FR</div>
+            <div style="font-weight:900;color:#0f172a;font-size:13px;">${fr ? fr + ' rpm' : '—'}</div>
+          </div>
+          <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;">
+            <div style="color:#64748b;font-size:10px;font-weight:700;">Temperatura</div>
+            <div style="font-weight:900;color:#0f172a;font-size:13px;">${temp ? temp + ' °C' : '—'}</div>
+          </div>
+          <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;">
+            <div style="color:#64748b;font-size:10px;font-weight:700;">SpO₂</div>
+            <div style="font-weight:900;color:#0f172a;font-size:13px;">${sat ? sat + ' %' : '—'}</div>
+          </div>
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:6px 10px;">
+            <div style="color:#1e40af;font-size:10px;font-weight:800;">PAM (Calculada)</div>
+            <div style="font-weight:900;color:#1e3a8a;font-size:13px;">${pamStr}</div>
+          </div>
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:6px 10px;">
+            <div style="color:#1e40af;font-size:10px;font-weight:800;">IMC (Calculado)</div>
+            <div style="font-weight:900;color:#1e3a8a;font-size:13px;">${imcStr}</div>
+          </div>
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:6px 10px;">
+            <div style="color:#1e40af;font-size:10px;font-weight:800;">Índice Choque</div>
+            <div style="font-weight:900;color:#1e3a8a;font-size:13px;">${choqueStr}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Historial Cronológico de Documentos y Solicitudes -->
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h4 style="margin:0;font-size:15px;font-weight:800;color:#0f172a;">Historial Cronológico del Expediente</h4>
+        <span style="font-size:11px;color:#64748b;font-weight:600;">${p.docs ? p.docs.length : 0} documento(s)</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">`;
+
+  if (!p.docs || !p.docs.length) {
+    html += `
+      <div style="text-align:center;padding:24px;color:#94a3b8;font-size:12px;background:#f8fafc;border-radius:8px;border:1px dashed #cbd5e1;">
+        Sin documentos expedidos aún para este paciente.
+      </div>`;
+  } else {
+    p.docs.forEach(doc => {
+      const tipo = doc.tipo || (doc.data && doc.data._doc_tipo === 'nota_evolucion' ? 'Nota evol.' : (doc.data && doc.data._doc_tipo === 'receta_medica' ? 'Receta' : 'HC'));
+      const dx = doc.dx || (doc.data ? (doc.data.dx || doc.data.ne_dx || doc.data.ci_procedimiento || '') : '') || 'Documento clínico';
+      const isDraft = !!(doc.isDraft || doc.draftId || doc.estado === 'borrador');
+      const rawFecha = doc.fecha || (doc.data ? (doc.data.fecha_hc || doc.data.ne_fecha) : '');
+
+      html += `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;gap:12px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:240px;flex:1;">
+            <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:4px;background:#dbeafe;color:#1e40af;">
+              ${escapeHtml(tipo)}
+            </span>
+            ${isDraft ? '<span style="font-size:10px;font-weight:900;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;">(o) Borrador pendiente</span>' : '<span style="font-size:10px;font-weight:700;color:#059669;">✓ Oficial</span>'}
+            <span style="font-size:12px;font-weight:600;color:#1e293b;">${escapeHtml(dx)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:11px;color:#64748b;">${escapeHtml(String(rawFecha || ''))}</span>
+            <button type="button" class="btn-ui soft-blue" onclick="abrirDocumentoPaciente('${doc.id}', false);setPatientSubTab('notas');" style="font-size:11px;padding:3px 9px;">
+              Editar
+            </button>
+            <button type="button" class="btn-ui muted" onclick="abrirDocumentoPaciente('${doc.id}', true);imprimirDocumento();" style="font-size:11px;padding:3px 9px;">
+              Imprimir
+            </button>
+          </div>
+        </div>`;
+    });
+  }
+
+  html += `</div></div>`;
+  container.innerHTML = html;
+}
+
+function renderPatientSubTabResultados(patientKey) {
+  const container = document.getElementById('as_resumen_tab_content');
+  if (!container) return;
+  container.innerHTML = `
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div>
+          <h4 style="margin:0;font-size:16px;font-weight:800;color:#0f172a;">Resultados de Laboratorio (LIS) e Imagenología (PACS)</h4>
+          <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Estudios de gabinete, biometrías y reportes diagnósticos oficiales.</p>
+        </div>
+        <button type="button" class="btn-ui primary" onclick="setPatientSubTab('ordenes')" style="font-size:11px;font-weight:700;">
+          Nueva Solicitud
+        </button>
+      </div>
+      <div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:36px;text-align:center;color:#64748b;font-size:12px;">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" style="margin-bottom:8px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <div style="font-weight:700;color:#334155;">Sin reportes pendientes o adjuntos recientes</div>
+        <div style="margin-top:4px;">Los estudios solicitados se sincronizan automáticamente con el laboratorio y gabinete.</div>
+      </div>
+    </div>`;
+}
+
+function renderPatientSubTabSeguros(patientKey) {
+  const container = document.getElementById('as_resumen_tab_content');
+  if (!container) return;
+  container.innerHTML = `
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div>
+          <h4 style="margin:0;font-size:16px;font-weight:800;color:#0f172a;">Aseguradora, Informes Médicos y Caja</h4>
+          <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Formatos oficiales de reclamación médica (Quálitas, Chubb) y estado de cuenta.</p>
+        </div>
+        <button type="button" class="btn-ui soft-blue" onclick="if(window.abrirGestorAseguradoras)window.abrirGestorAseguradoras();" style="font-size:11px;font-weight:700;">
+          Gestionar Aseguradoras
+        </button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px;">
+        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:16px;background:#f8fafc;">
+          <div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:4px;">Informe Oficial Quálitas</div>
+          <div style="font-size:11.5px;color:#64748b;margin-bottom:12px;">Plantilla PDF nativa oficial con desglose de diagnósticos y honorarios.</div>
+          <button type="button" class="btn-ui primary" onclick="if(window.abrirInformeAseguradora)window.abrirInformeAseguradora('qualitas');else toast('Generando informe...');" style="font-size:11px;width:100%;font-weight:700;">
+            Llenar Informe Quálitas
+          </button>
+        </div>
+        <div style="border:1px solid #cbd5e1;border-radius:8px;padding:16px;background:#f8fafc;">
+          <div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:4px;">Informe Oficial Chubb</div>
+          <div style="font-size:11.5px;color:#64748b;margin-bottom:12px;">Formato institucional Chubb con firmas y resumen de estancia.</div>
+          <button type="button" class="btn-ui primary" onclick="if(window.abrirInformeAseguradora)window.abrirInformeAseguradora('chubb');else toast('Generando informe...');" style="font-size:11px;width:100%;font-weight:700;">
+            Llenar Informe Chubb
+          </button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function ensureAccessibleLabelsAndInputs() {
+  try {
+    document.querySelectorAll('.field, .as-field').forEach(function(f, idx) {
+      const lbl = f.querySelector('label');
+      const inp = f.querySelector('input:not([type="hidden"]), textarea, select');
+      if (lbl && inp) {
+        if (!inp.id) inp.id = (inp.name ? 'fld_' + inp.name : 'fld_auto_' + idx);
+        if (!lbl.htmlFor) lbl.htmlFor = inp.id;
+      }
+    });
+  } catch (e) {
+    console.warn('[ensureAccessibleLabelsAndInputs]', e);
+  }
 }
 
 function switchConfigTab(tabId) {
@@ -9725,6 +10202,7 @@ function setDocMode(mode, silent) {
       AcheMedicos.ensureInjected({ preferSession: true });
     }
   } catch (e) {}
+  try { ensureAccessibleLabelsAndInputs(); } catch (e) {}
 }
 
 /** Select o menú del rail izquierdo → cambia tipo de documento */
@@ -15459,11 +15937,14 @@ function filtrarSelectorPacientes() {
 /* ===== Modal Interfaz del Paciente (Historial & Expedición Documental) ===== */
 function abrirInterfazPaciente(patientKey) {
   if (patientKey) selectedPatientKey = patientKey;
-  renderModalInterfazPaciente();
-  setOverlayOpen('modal_interfaz_paciente', true);
+  setAppView('documento');
+  setPatientSubTab('resumen');
+  try { renderPatientSubTabResumen(selectedPatientKey); } catch (e) {}
+  try { renderModalInterfazPaciente(); } catch (e) {}
 }
 
 function cerrarInterfazPaciente() {
+  setPatientSubTab('notas');
   setOverlayOpen('modal_interfaz_paciente', false);
 }
 

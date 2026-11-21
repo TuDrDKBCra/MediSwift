@@ -658,12 +658,12 @@
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>' +
             '<h3>Farmacia e Inventario en Tiempo Real</h3>' +
           '</div>' +
-          '<button type="button" class="afd-btn-close" onclick="AcheFarmacia.closeDrawer()">' +
+          '<button type="button" class="afd-btn-close" aria-label="Cerrar búsqueda de farmacia" title="Cerrar" onclick="AcheFarmacia.closeDrawer()">' +
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
           '</button>' +
         '</div>' +
         '<div class="afd-search-bar">' +
-          '<input type="text" id="afd_search_input" placeholder="" oninput="AcheFarmacia.filterDrawer()">' +
+          '<input type="text" id="afd_search_input" aria-label="Buscar medicamento o insumo" placeholder="Buscar medicamento o insumo..." oninput="AcheFarmacia.filterDrawer()">' +
         '</div>' +
         '<div class="afd-categories" id="afd_categories_bar">' +
           // Categorías dinámicas
@@ -683,7 +683,7 @@
       '<div class="apm-dialog">' +
         '<div class="apm-header">' +
           '<h3 id="apm_title">Prescribir Medicamento</h3>' +
-          '<button type="button" class="apm-btn-close" onclick="AcheFarmacia.closePosologyModal()">' +
+          '<button type="button" class="apm-btn-close" aria-label="Cerrar prescripción" title="Cerrar" onclick="AcheFarmacia.closePosologyModal()">' +
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
           '</button>' +
         '</div>' +
