@@ -352,7 +352,7 @@
           </button>` : ''}
 
           <button type="button" onclick="window.print()" class="print-btn btn-print-action">
-            Imprimir
+            ${options.isPdfAction ? 'Guardar como PDF / Imprimir' : 'Imprimir'}
           </button>
           <button type="button" onclick="window.close()" class="print-btn btn-close-action">
             Cerrar
@@ -1186,6 +1186,15 @@
       : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(docTitle) + '</title>' +
          '<style>' + (fmt ? fmt.buildCss(cfg.accentColor) : '') + '</style>' +
          '</head><body>' + toolbar + '<div class="doc-container">' + body + '</div></body></html>');
+
+    if (options && options.autoPrint) {
+      var autoPrintScript = '<script>(function(){ window.addEventListener("load", function(){ setTimeout(function(){ try{ window.print(); }catch(e){} }, 350); }); setTimeout(function(){ try{ window.print(); }catch(e){} }, 650); })();<\/script>';
+      if (fullHtml.indexOf('</body>') !== -1) {
+        fullHtml = fullHtml.replace('</body>', autoPrintScript + '</body>');
+      } else {
+        fullHtml += autoPrintScript;
+      }
+    }
 
     return openHtmlInPrintWindow(fullHtml, docTitle);
   }
