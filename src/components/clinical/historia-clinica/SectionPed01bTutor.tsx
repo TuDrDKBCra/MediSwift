@@ -15,7 +15,7 @@ export const SectionPed01bTutor: React.FC<BaseSectionProps> = ({
         Identificación del responsable legal
       </div>
 
-      <div className="as-grid border-t-0 grid-cols-1 sm:grid-cols-3">
+      <div className="as-grid as-g3 border-t-0 grid-cols-1 sm:grid-cols-3">
         <AcheField
           label="Nombre del tutor"
           name="tutor_nombre"

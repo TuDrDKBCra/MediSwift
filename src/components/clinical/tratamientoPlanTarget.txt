@@ -1,3 +1,0 @@
-                    <div className="flex flex-col min-h-0">
-                      <label className="bg-[#D6E3F0] dark:bg-slate-800 text-[#1a3a5c] dark:text-blue-200 font-bold text-[10px] uppercase px-2 py-0.5">Plan de Manejo e Indicaciones Terapéuticas</label>
-                      <textarea

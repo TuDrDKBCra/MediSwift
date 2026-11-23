@@ -1,6 +1,7 @@
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import { tenantService } from './tenantService';
+import { tenantDatabaseBridge } from './tenantDatabaseBridge';
+import { normalizeInstitutionId } from './tenantStorage';
 import type { ServicePrice } from '../types/settings';
 import { DEFAULT_SERVICE_PRICES, slug } from '../constants/services';
 
@@ -490,7 +491,7 @@ function getStorageKey(tenantId?: string): string {
 }
 
 export function getHospitalStudiesCatalog(tenantId?: string): HospitalStudiesCatalog {
-  const resolvedTenant = tenantId || tenantService.getActiveTenant().id || 'default';
+  const resolvedTenant = normalizeInstitutionId(tenantId || tenantService.getActiveTenant().id);
   try {
     const raw = localStorage.getItem(getStorageKey(resolvedTenant));
     if (raw) {
@@ -501,7 +502,7 @@ export function getHospitalStudiesCatalog(tenantId?: string): HospitalStudiesCat
         Array.isArray(parsed.labStudies) &&
         Array.isArray(parsed.labPackages)
       ) {
-        return parsed;
+        return { ...parsed, tenantId: resolvedTenant };
       }
     }
   } catch {
@@ -516,11 +517,69 @@ export function getHospitalStudiesCatalog(tenantId?: string): HospitalStudiesCat
   };
 }
 
+/**
+ * Carga el catálogo de estudios y paquetes desde Firestore aislado por tenant activo
+ * (`/institutions/{tenantId}/config/catalogs`, con fallback solo lectura al documento legacy del mismo tenant).
+ */
+export async function loadHospitalStudiesCatalog(tenantId?: string): Promise<HospitalStudiesCatalog> {
+  const resolvedTenant = normalizeInstitutionId(tenantId || tenantService.getActiveTenant().id);
+  const localCatalog = getHospitalStudiesCatalog(resolvedTenant);
+  try {
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+    const canonicalPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', resolvedTenant);
+    let data: Partial<HospitalStudiesCatalog> | null = null;
+
+    try {
+      const canonicalSnap = await getDoc(doc(targetDb, canonicalPath));
+      if (canonicalSnap.exists()) {
+        data = canonicalSnap.data() as Partial<HospitalStudiesCatalog>;
+      }
+    } catch {
+      // Fallback a settings específico del tenant si la colección canónica no está inicializada
+    }
+
+    if (!data) {
+      try {
+        const legacySnap = await getDoc(doc(targetDb, 'settings', `hospitalStudiesCatalog_${resolvedTenant}`));
+        if (legacySnap.exists()) {
+          data = legacySnap.data() as Partial<HospitalStudiesCatalog>;
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    if (
+      data &&
+      Array.isArray(data.imagingStudies) &&
+      Array.isArray(data.labStudies) &&
+      Array.isArray(data.labPackages)
+    ) {
+      const merged: HospitalStudiesCatalog = {
+        tenantId: resolvedTenant,
+        imagingStudies: data.imagingStudies,
+        labStudies: data.labStudies,
+        labPackages: data.labPackages,
+        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString(),
+      };
+      try {
+        localStorage.setItem(getStorageKey(resolvedTenant), JSON.stringify(merged));
+      } catch {
+        // ignore storage quota
+      }
+      return merged;
+    }
+  } catch (e) {
+    console.warn('[HospitalStudiesCatalog] No se pudo cargar catálogo remoto del tenant:', e);
+  }
+  return localCatalog;
+}
+
 export async function saveHospitalStudiesCatalog(
   catalog: HospitalStudiesCatalog,
   syncToServicePrices = true,
 ): Promise<void> {
-  const resolvedTenant = catalog.tenantId || tenantService.getActiveTenant().id || 'default';
+  const resolvedTenant = normalizeInstitutionId(catalog.tenantId || tenantService.getActiveTenant().id);
   const nextCatalog: HospitalStudiesCatalog = {
     ...catalog,
     tenantId: resolvedTenant,
@@ -534,20 +593,57 @@ export async function saveHospitalStudiesCatalog(
     console.warn('[HospitalStudiesCatalog] Error guardando en localStorage:', e);
   }
 
-  // Sincronizar con Firestore y con el Tabulador de Precios del Hospital (settings/servicePrices)
+  // Sincronizar con Firestore estrictamente aislado al tenant activo (NUNCA escribir en settings/servicePrices global)
   try {
-    const catalogRef = doc(db, 'settings', `hospitalStudiesCatalog_${resolvedTenant}`);
-    await setDoc(catalogRef, { ...nextCatalog, syncedAt: serverTimestamp() }, { merge: true });
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+    const canonicalCatalogPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', resolvedTenant);
+    try {
+      await setDoc(doc(targetDb, canonicalCatalogPath), { ...nextCatalog, syncedAt: serverTimestamp() }, { merge: true });
+    } catch {
+      const tenantSettingsCatalogRef = doc(targetDb, 'settings', `hospitalStudiesCatalog_${resolvedTenant}`);
+      await setDoc(tenantSettingsCatalogRef, { ...nextCatalog, syncedAt: serverTimestamp() }, { merge: true });
+    }
 
     if (syncToServicePrices) {
-      const pricesRef = doc(db, 'settings', 'servicePrices');
-      const snap = await getDoc(pricesRef);
-      const currentItems: ServicePrice[] = snap.exists()
-        ? ((snap.data().items as ServicePrice[]) ?? [...DEFAULT_SERVICE_PRICES])
-        : [...DEFAULT_SERVICE_PRICES];
+      const canonicalPricesPath = tenantDatabaseBridge.getInstitutionConfigDocPath('service_prices', resolvedTenant);
+      const tenantPricesFallbackRef = doc(targetDb, 'settings', `servicePrices_${resolvedTenant}`);
+      let currentItems: ServicePrice[] | null = null;
+
+      // 1. Leer precios del tenant activo
+      try {
+        const tenantSnap = await getDoc(doc(targetDb, canonicalPricesPath));
+        if (tenantSnap.exists() && Array.isArray(tenantSnap.data().items)) {
+          currentItems = tenantSnap.data().items as ServicePrice[];
+        }
+      } catch {
+        // ignore
+      }
+
+      if (!currentItems) {
+        try {
+          const fallbackSnap = await getDoc(tenantPricesFallbackRef);
+          if (fallbackSnap.exists() && Array.isArray(fallbackSnap.data().items)) {
+            currentItems = fallbackSnap.data().items as ServicePrice[];
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      // 2. Fallback SOLO LECTURA al tabulador global para inicializar catálogo del tenant
+      if (!currentItems) {
+        try {
+          const globalReadOnlySnap = await getDoc(doc(targetDb, 'settings', 'servicePrices'));
+          if (globalReadOnlySnap.exists() && Array.isArray(globalReadOnlySnap.data().items)) {
+            currentItems = globalReadOnlySnap.data().items as ServicePrice[];
+          }
+        } catch {
+          // ignore
+        }
+      }
 
       const byId = new Map<string, ServicePrice>();
-      for (const item of currentItems) {
+      for (const item of currentItems ?? [...DEFAULT_SERVICE_PRICES]) {
         byId.set(item.id, { ...item });
       }
 
@@ -598,11 +694,18 @@ export async function saveHospitalStudiesCatalog(
         });
       }
 
-      await setDoc(
-        pricesRef,
-        { items: Array.from(byId.values()), updatedAt: serverTimestamp() },
-        { merge: true },
-      );
+      const pricesPayload = {
+        tenantId: resolvedTenant,
+        items: Array.from(byId.values()),
+        updatedAt: serverTimestamp(),
+      };
+
+      // 3. Escribir EXCLUSIVAMENTE en el documento del tenant activo
+      try {
+        await setDoc(doc(targetDb, canonicalPricesPath), pricesPayload, { merge: true });
+      } catch {
+        await setDoc(tenantPricesFallbackRef, pricesPayload, { merge: true });
+      }
     }
   } catch (e) {
     console.warn('[HospitalStudiesCatalog] No se pudo sincronizar catálogo con Firestore:', e);

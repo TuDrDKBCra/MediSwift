@@ -112,6 +112,17 @@
     options = options || {};
     var patientId = options.patientId ? esc(options.patientId) : '';
     var docType = options.docType ? esc(options.docType) : 'general';
+    var resolvedClinicId = options.clinicId || options.institutionId || '';
+    if (!resolvedClinicId) {
+      try {
+        if (typeof global.getAcheClinicContext === 'function') {
+          var ctx = global.getAcheClinicContext();
+          resolvedClinicId = (ctx && (ctx.institutionId || ctx.clinicId)) || '';
+        }
+      } catch (e) {}
+    }
+    if (!resolvedClinicId) resolvedClinicId = 'mediswift-flagship';
+    var clinicIdEsc = esc(resolvedClinicId);
     var rawCreated = options.createdAt;
     var createdAtMs = Date.now();
     var hasExplicitTimestamp = false;
@@ -221,7 +232,8 @@
         background: #475569;
       }
       .print-overlay-subbar {
-        display: none;
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
         gap: 10px;
@@ -395,6 +407,7 @@
 
     <div id="lockExpiredAlert" class="print-alert-box no-print" style="display:none;max-width:840px;margin:0 auto 12px;background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:10px 14px;border-radius:6px;font-size:11.5px;font-weight:700;font-family:sans-serif;">
       <strong>Documento cerrado (más de 30 min).</strong> Solo se admiten notas aclaratorias.
+      <button type="button" onclick="insertIntercalatedNotePrompt()" style="margin-left:10px;background:#ffffff;color:#991b1b;border:1px solid #f87171;border-radius:5px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;">+ Nota aclaratoria</button>
     </div>
 
     <script>
@@ -403,9 +416,16 @@
       var GRACE_PERIOD_MS = 30 * 60 * 1000; // 30 minutos exactos NOM-004
       var patientId = '${patientId}';
       var docType = '${docType}';
+      var clinicId = '${clinicIdEsc}';
       var intercalatedNotesList = [];
       var pageBreaksList = [];
       var activeMarginPreset = 'normal';
+
+      function escapeNoteHtml(str) {
+        return String(str == null ? '' : str).replace(/[&<>"']/g, function(c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      }
 
       function updateGraceTimer() {
         var now = Date.now();
@@ -555,20 +575,6 @@
         }
       }
 
-      function applyMarginPreset(preset) {
-        activeMarginPreset = preset || 'normal';
-        var docContainer = document.querySelector('.doc-container') || document.querySelector('.as-doc-shell');
-        if (!docContainer) return;
-
-        if (preset === 'compact') {
-          docContainer.style.padding = '14px 18px';
-        } else if (preset === 'narrow') {
-          docContainer.style.padding = '8px 12px';
-        } else {
-          docContainer.style.padding = '22px 30px';
-        }
-      }
-
       function insertIntercalatedNotePrompt() {
         var text = prompt('Escriba la nota aclaratoria:');
         if (!text || !text.trim()) return;
@@ -576,6 +582,7 @@
         var cleanText = text.trim();
         var nowIso = new Date().toISOString();
         var noteId = 'note_' + Date.now();
+        var isSealedOrReadonly = !isEditing;
 
         var noteObj = {
           id: noteId,
@@ -588,7 +595,8 @@
         var noteHtml = document.createElement('div');
         noteHtml.className = 'as-intercalated-note';
         noteHtml.setAttribute('data-note-id', noteId);
-        noteHtml.innerHTML = '<div class="note-header"><span>Nota aclaratoria</span><div style="display:flex;align-items:center;gap:8px;"><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span><button type="button" class="btn-del-note no-print" onclick="deleteIntercalatedNote(\\'' + noteId + '\\')" style="background:#fee2e2;color:#991b1b;border:1px solid #f87171;border-radius:3px;font-size:9px;padding:1px 6px;cursor:pointer;font-weight:700;">Eliminar</button></div></div><div class="note-content" contenteditable="true">' + cleanText + '</div>';
+        var delBtnHtml = isSealedOrReadonly ? '' : ('<button type="button" class="btn-del-note no-print" onclick="deleteIntercalatedNote(\\'' + noteId + '\\')" style="background:#fee2e2;color:#991b1b;border:1px solid #f87171;border-radius:3px;font-size:9px;padding:1px 6px;cursor:pointer;font-weight:700;">Eliminar</button>');
+        noteHtml.innerHTML = '<div class="note-header"><span>Nota aclaratoria</span><div style="display:flex;align-items:center;gap:8px;"><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span>' + delBtnHtml + '</div></div><div class="note-content" contenteditable="' + (isSealedOrReadonly ? 'false' : 'true') + '">' + escapeNoteHtml(cleanText) + '</div>';
 
         // Anexar antes de las firmas o al final del contenido
         var firmaBox = document.querySelector('.as-firma-container') || document.querySelector('.as-signatures');
@@ -597,6 +605,11 @@
         } else {
           var container = document.querySelector('.doc-container') || document.body;
           container.appendChild(noteHtml);
+        }
+
+        // Si el documento está sellado o fuera de edición directa, guardar inmediatamente la adenda append-only
+        if (isSealedOrReadonly) {
+          saveEditedContent({ addendumOnly: true });
         }
       }
 
@@ -632,7 +645,9 @@
         }
       }
 
-      function saveEditedContent() {
+      function saveEditedContent(saveOpts) {
+        saveOpts = saveOpts || {};
+        var addendumOnly = !!saveOpts.addendumOnly;
         var valuesUpdates = {};
         var provenanceUpdates = {};
         var blockEdits = {};
@@ -642,42 +657,44 @@
         document.querySelectorAll('.btn-del-note').forEach(function(b) { b.remove(); });
         document.querySelectorAll('.as-intercalated-note .note-content').forEach(function(nc) { nc.contentEditable = 'false'; });
 
-        // 1. Recolección de valores en nodos [data-fk] y .editable-clinical-data
-        var editables = document.querySelectorAll('[data-fk], .editable-clinical-data');
-        editables.forEach(function(el) {
-          var fk = el.getAttribute('data-fk') || el.getAttribute('data-field-key') || el.getAttribute('name') || el.id;
-          if (fk) {
-            var val = '';
-            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
-              val = el.value || '';
-            } else {
-              val = el.innerText || el.textContent || '';
+        // 1. Recolección de valores en nodos [data-fk] y .editable-clinical-data (omitido si es solo adenda post-30 min)
+        if (!addendumOnly) {
+          var editables = document.querySelectorAll('[data-fk], .editable-clinical-data');
+          editables.forEach(function(el) {
+            var fk = el.getAttribute('data-fk') || el.getAttribute('data-field-key') || el.getAttribute('name') || el.id;
+            if (fk) {
+              var val = '';
+              if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') {
+                val = el.value || '';
+              } else {
+                val = el.innerText || el.textContent || '';
+              }
+              valuesUpdates[fk] = val;
+              provenanceUpdates[fk] = {
+                src: 'final_edit',
+                at: nowIso,
+                reason: 'Edición post-llenado en vista de impresión oficial'
+              };
             }
-            valuesUpdates[fk] = val;
-            provenanceUpdates[fk] = {
-              src: 'final_edit',
-              at: nowIso,
-              reason: 'Edición post-llenado en vista de impresión oficial'
-            };
-          }
-        });
+          });
 
-        // 2. Recolección de redacción en bloques [data-block]
-        var blockElements = document.querySelectorAll('.as-block-body[data-block]');
-        blockElements.forEach(function(el) {
-          var blockId = el.getAttribute('data-block');
-          if (blockId) {
-            var text = el.innerText || el.textContent || '';
-            blockEdits[blockId] = [{
-              fieldId: blockId,
-              action: 'replace',
-              text: text,
-              at: nowIso,
-              byUid: '',
-              byName: 'Médico Editor'
-            }];
-          }
-        });
+          // 2. Recolección de redacción en bloques [data-block]
+          var blockElements = document.querySelectorAll('.as-block-body[data-block]');
+          blockElements.forEach(function(el) {
+            var blockId = el.getAttribute('data-block');
+            if (blockId) {
+              var text = el.innerText || el.textContent || '';
+              blockEdits[blockId] = [{
+                fieldId: blockId,
+                action: 'replace',
+                text: text,
+                at: nowIso,
+                byUid: '',
+                byName: 'Médico Editor'
+              }];
+            }
+          });
+        }
 
         // 3. Recolección de notas intercaladas dinámicas
         var domNotes = document.querySelectorAll('.as-intercalated-note');
@@ -727,16 +744,22 @@
           }
         } catch (e) {}
 
-        // 6. Sincronización vía BroadcastChannel particionado por institución
+        // 6. Sincronización vía BroadcastChannel (canal unificado + particionado por institución)
         try {
           if ('BroadcastChannel' in window) {
-            var clinicCtx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
-            var instId = (clinicCtx && (clinicCtx.institutionId || clinicCtx.clinicId)) || 'mediswift-flagship';
-            var channelName = 'ms:v2:' + instId + ':ache_swift_mediswift_bridge';
-            var bc = new BroadcastChannel(channelName);
-            bc.postMessage({
+            var openerCtx = null;
+            try {
+              if (window.opener && typeof window.opener.getAcheClinicContext === 'function') {
+                openerCtx = window.opener.getAcheClinicContext();
+              } else if (typeof window.getAcheClinicContext === 'function') {
+                openerCtx = window.getAcheClinicContext();
+              }
+            } catch (eCtx) {}
+            var instId = clinicId || (openerCtx && (openerCtx.institutionId || openerCtx.clinicId)) || 'mediswift-flagship';
+            var msgPayload = {
               type: 'MEDISWIFT_FINAL_EDIT_DOCUMENT',
               institutionId: instId,
+              tenantId: instId,
               patientId: patientId,
               docType: docType,
               values: valuesUpdates,
@@ -744,7 +767,15 @@
               overlay: overlayData,
               payload: valuesUpdates,
               clinicId: instId,
+              addendumOnly: addendumOnly,
               timestamp: Date.now()
+            };
+            ['ache_swift_mediswift_bridge', 'ms:v2:' + instId + ':ache_swift_mediswift_bridge'].forEach(function(chName) {
+              try {
+                var bc = new BroadcastChannel(chName);
+                bc.postMessage(msgPayload);
+                bc.close();
+              } catch (eCh) {}
             });
           }
         } catch (e) {}
@@ -1188,7 +1219,7 @@
          '</head><body>' + toolbar + '<div class="doc-container">' + body + '</div></body></html>');
 
     if (options && options.autoPrint) {
-      var autoPrintScript = '<script>(function(){ window.addEventListener("load", function(){ setTimeout(function(){ try{ window.print(); }catch(e){} }, 350); }); setTimeout(function(){ try{ window.print(); }catch(e){} }, 650); })();<\/script>';
+      var autoPrintScript = '<script>(function(){ var _printed = false; function _doPrint(){ if (_printed) return; _printed = true; try{ window.print(); }catch(e){} } window.addEventListener("load", function(){ setTimeout(_doPrint, 350); }); setTimeout(_doPrint, 800); })();<\/script>';
       if (fullHtml.indexOf('</body>') !== -1) {
         fullHtml = fullHtml.replace('</body>', autoPrintScript + '</body>');
       } else {

@@ -257,6 +257,7 @@ export interface BaseSectionProps {
   readOnly?: boolean;
   printPreviewMode?: boolean;
   patient?: Patient;
+  sectionNumber?: string;
 }
 
 /**

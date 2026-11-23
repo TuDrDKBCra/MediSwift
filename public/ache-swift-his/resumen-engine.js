@@ -5,6 +5,7 @@
   let _resumenPreviewWin = null;
   let _rmAutosaveTimer = null;
   let _rmAutosaveBound = false;
+  let _lastResumenPatientKey = '';
   function isFlagshipClinicActive() {
     try {
       if (typeof global.getAcheClinicContext === 'function') {
@@ -72,6 +73,11 @@
   }
 
   function getResumenField(n) {
+    const activePanel = document.querySelector('#print-area .doc-panel:not([hidden])');
+    if (activePanel) {
+      const elActive = activePanel.querySelector('[name="' + n + '"]');
+      if (elActive && String(elActive.value || '').trim()) return String(elActive.value).trim();
+    }
     const el = document.querySelector('#print-area [name="' + n + '"]');
     return el ? (el.value || '').trim() : '';
   }
@@ -343,6 +349,7 @@
 
   function saveResumenDraftNow(text, silent) {
     const pk = currentResumenPatientKey();
+    if (!pk || pk === 'general') return false;
     const payload = {
       text: text != null ? String(text) : getResumenEditorHtml(),
       t: Date.now(),
@@ -350,8 +357,6 @@
     };
     try {
       localStorage.setItem(draftStorageKey(pk), JSON.stringify(payload));
-      // legacy key for compatibility (scoped por clínica)
-      localStorage.setItem(legacyDraftStorageKey(), payload.text);
       const hh = new Date(payload.t);
       const stamp = hh.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       setAutosaveStatus('Autoguardado · ' + stamp, 'saved');
@@ -380,16 +385,35 @@
 
   function loadResumenDraft() {
     const pk = currentResumenPatientKey();
+    if (!pk || pk === 'general') return null;
     try {
       const raw = localStorage.getItem(draftStorageKey(pk));
       if (raw) {
         const data = JSON.parse(raw);
-        if (data && typeof data.text === 'string' && data.text.trim()) return data;
+        if (data && typeof data.text === 'string' && data.text.trim()) {
+          if (!data.patientKey || data.patientKey === pk) return data;
+        }
       }
-      const legacy = localStorage.getItem(legacyDraftStorageKey());
-      if (legacy && legacy.trim()) return { text: legacy, t: 0, patientKey: pk };
     } catch (e) {}
     return null;
+  }
+
+  function resetResumenPanelForPatient() {
+    _lastResumenPatientKey = '';
+    try {
+      const ed = document.getElementById('rm_editor');
+      if (ed) {
+        if (isResumenEditorEl(ed)) ed.innerHTML = '';
+        else ed.value = '';
+      }
+      const dxIn = document.getElementById('rm_dx_input') || document.querySelector('#resumen_dual_panel [name="rm_dx"]');
+      if (dxIn) dxIn.value = '';
+      const body = document.getElementById('rm_body');
+      if (body) body.innerHTML = '';
+      const st = document.getElementById('rm_ai_status');
+      if (st) st.textContent = '';
+      setAutosaveStatus('Autoguardado listo', '');
+    } catch (e) {}
   }
 
   function bindResumenAutosave() {
@@ -525,6 +549,12 @@
       toast('No disponible en recepción');
       return;
     }
+    // Cerrar drawer de farmacia automáticamente si estuviera abierto
+    try {
+      if (global.AcheFarmacia && typeof global.AcheFarmacia.closeDrawer === 'function') global.AcheFarmacia.closeDrawer();
+      if (global.AcheFarmacia && typeof global.AcheFarmacia.closePosologyModal === 'function') global.AcheFarmacia.closePosologyModal();
+    } catch (e) {}
+
     // Asegurar vista documento + panel dual en la misma página
     try {
       if (typeof global.setAppView === 'function' && global.currentAppView !== 'documento') {
@@ -548,6 +578,10 @@
       }
     } catch (e) {}
 
+    const pk = currentResumenPatientKey();
+    const hasActivePatient = Boolean(pk && pk !== 'general');
+    document.body.classList.toggle('rm-no-patient', !hasActivePatient);
+
     document.body.classList.add('modo-resumen-dual');
     panel.removeAttribute('hidden');
     panel.style.display = 'flex';
@@ -558,17 +592,22 @@
       if (typeof global.updateWorkspaceChromeHeight === 'function') global.updateWorkspaceChromeHeight();
     } catch (e) {}
 
+    const switchedPatient = pk !== _lastResumenPatientKey;
+    _lastResumenPatientKey = pk;
     const draft = loadResumenDraft();
     const st = document.getElementById('rm_ai_status');
     const m = mode || 'auto';
     try {
       const dxIn = document.getElementById('rm_dx_input') || document.querySelector('#resumen_dual_panel [name="rm_dx"]');
-      if (dxIn && !String(dxIn.value || '').trim()) {
-        dxIn.value = getResumenField('dx') || getResumenField('ne_dx') || getResumenField('ic_diagnostico') || getResumenField('cie10') || '';
+      if (dxIn) {
+        const activeDx = getResumenField('dx') || getResumenField('ne_dx') || getResumenField('ic_diagnostico') || getResumenField('cie10') || '';
+        if (switchedPatient || !String(dxIn.value || '').trim()) {
+          dxIn.value = activeDx;
+        }
       }
     } catch (e) {}
 
-    // Si hay borrador autoguardado y el modo no es regeneración forzada de IA,
+    // Si hay borrador autoguardado para ESTE paciente y el modo no es regeneración forzada de IA,
     // recuperar borrador y avisar (los botones del panel regeneran).
     if (draft && draft.text && draft.text.trim() && m !== 'ai' && m !== 'force-auto' && m !== 'force-blank') {
       setResumenEditorText(draft.text, { skipSave: true });
@@ -579,6 +618,9 @@
       }
       toast('Vista dividida: HC + resumen (borrador recuperado)');
     } else {
+      if (switchedPatient && !hasActivePatient) {
+        setResumenEditorText('', { skipSave: true });
+      }
       rellenarEditorResumen(m === 'ai' ? 'auto' : m);
       if (m === 'ai') setTimeout(() => sintetizarResumenIa(), 60);
       toast('Vista dividida: historia clínica | resumen médico');
@@ -598,6 +640,7 @@
       saveResumenDraftNow(getResumenEditorHtml(), true);
     } catch (e) {}
     document.body.classList.remove('modo-resumen-dual');
+    document.body.classList.remove('rm-no-patient');
     const panel = document.getElementById('resumen_dual_panel');
     if (panel) {
       panel.setAttribute('hidden', '');
@@ -862,12 +905,49 @@
 
     const previewScripts = [
       '<script>',
+      '  function __sanitizePreviewHtml(rawHtml) {',
+      '    var tmp = document.createElement("div");',
+      '    tmp.innerHTML = String(rawHtml || "");',
+      '    var allowed = { B:1, I:1, U:1, STRONG:1, EM:1, P:1, BR:1, DIV:1, UL:1, OL:1, LI:1, SPAN:1, BLOCKQUOTE:1 };',
+      '    function walk(node) {',
+      '      Array.from(node.childNodes).forEach(function(ch) {',
+      '        if (ch.nodeType !== 1) return;',
+      '        if (ch.tagName === "SCRIPT" || ch.tagName === "STYLE" || ch.tagName === "IFRAME" || ch.tagName === "OBJECT") {',
+      '          ch.remove();',
+      '          return;',
+      '        }',
+      '        if (!allowed[ch.tagName]) {',
+      '          var parent = ch.parentNode;',
+      '          while (ch.firstChild) parent.insertBefore(ch.firstChild, ch);',
+      '          parent.removeChild(ch);',
+      '          return;',
+      '        }',
+      '        var style = ch.getAttribute("style") || "";',
+      '        Array.from(ch.attributes).forEach(function(a) { ch.removeAttribute(a.name); });',
+      '        var keep = [];',
+      '        var align = style.match(/text-align\\s*:\\s*(left|right|center|justify)/i);',
+      '        var size = style.match(/font-size\\s*:\\s*[\\d.]+p[tx]/i);',
+      '        var weight = style.match(/font-weight\\s*:\\s*(bold|[6-9]00)/i);',
+      '        var italic = style.match(/font-style\\s*:\\s*italic/i);',
+      '        var deco = style.match(/text-decoration\\s*:\\s*underline/i);',
+      '        if (align) keep.push(align[0]);',
+      '        if (size) keep.push(size[0]);',
+      '        if (weight) keep.push(weight[0]);',
+      '        if (italic) keep.push(italic[0]);',
+      '        if (deco) keep.push(deco[0]);',
+      '        if (keep.length) ch.setAttribute("style", keep.join("; "));',
+      '        walk(ch);',
+      '      });',
+      '    }',
+      '    walk(tmp);',
+      '    return tmp.innerHTML;',
+      '  }',
       '  window.__applyResumenText = function(t) {',
       '    var el = document.getElementById("rm_preview_body");',
       '    if (!el || t == null) return;',
       '    var raw = String(t);',
       '    if (/<[a-z][\\s\\S]*>/i.test(raw)) {',
-      '      el.innerHTML = \'<div class="rm-prose">\' + raw + \'</div>\';',
+      '      el.innerHTML = \'<div class="rm-prose">\' + __sanitizePreviewHtml(raw) + \'</div>\';',
       '      return;',
       '    }',
       '    var parts = raw.split(/\\n\\s*\\n/).map(function(s){ return s.trim(); }).filter(Boolean);',
@@ -1130,6 +1210,7 @@
 
   global.abrirEditorResumen = abrirEditorResumen;
   global.cerrarEditorResumen = cerrarEditorResumen;
+  global.resetResumenPanelForPatient = resetResumenPanelForPatient;
   global.rellenarEditorResumen = rellenarEditorResumen;
   global.elaborarSintesisConRedaccionGuardada = elaborarSintesisConRedaccionGuardada;
   global.getStoredDoctorDraft = getStoredDoctorDraft;

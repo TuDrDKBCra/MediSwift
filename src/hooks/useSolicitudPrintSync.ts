@@ -6,7 +6,7 @@
  * garantizando cero pérdida de datos (resguardo de orphanedValues) y ventana de 30 min (NOM-004).
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   collection,
   doc,
@@ -17,7 +17,6 @@ import {
   where,
   serverTimestamp,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
 import { actorFromProfile, appendAudit } from '../utils/auditLog';
@@ -79,13 +78,27 @@ export function useSolicitudPrintSync(
   const profileRef = useRef(profile);
   profileRef.current = profile;
 
+  const [activeTenantId, setActiveTenantId] = useState<string>(() =>
+    normalizeInstitutionId(tenantService.getActiveTenant().id)
+  );
+
+  useEffect(() => {
+    return tenantService.subscribe((t) => {
+      setActiveTenantId(normalizeInstitutionId(t.id));
+    });
+  }, []);
+
   useEffect(() => {
     const activeTenant = tenantService.getActiveTenant();
-    const instId = normalizeInstitutionId(activeTenant.id);
+    const instId = normalizeInstitutionId(activeTenantId || activeTenant.id);
+    const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(activeTenant);
     const tenantStorage = createTenantStorage(instId);
 
     const handleSync = async (data: SolicitudPrintSyncMessage) => {
       if (!data || !data.patientId) return;
+      if (data.institutionId && normalizeInstitutionId(data.institutionId) !== instId) {
+        return;
+      }
 
       const { patientId, docType } = data;
       const currentPatient = patientsRef.current.find((p) => p.id === patientId);
@@ -192,7 +205,7 @@ export function useSolicitudPrintSync(
         const targetCol = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', activeTenant);
         try {
           const q = query(
-            collection(db, targetCol),
+            collection(tenantDb, targetCol),
             where('patientId', '==', patientId),
             where('type', '==', reqType),
             where('status', '==', 'pendiente'),
@@ -208,7 +221,7 @@ export function useSolicitudPrintSync(
             });
           } else if (cleanList.length > 0) {
             const reqId = crypto.randomUUID();
-            await setDoc(doc(db, targetCol, reqId), {
+            await setDoc(doc(tenantDb, targetCol, reqId), {
               patientId: patientId,
               patientNombre: currentPatient.nombreCompleto || currentPatient.nombre,
               type: reqType,
@@ -338,5 +351,5 @@ export function useSolicitudPrintSync(
       channel.close();
       window.removeEventListener('message', onMessage);
     };
-  }, []);
+  }, [activeTenantId]);
 }

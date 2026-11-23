@@ -98,9 +98,10 @@
       '<div class="header-spacer"></div></div>';
   }
 
-  function fichaBase(prefixFecha) {
+  function fichaBase(prefixFecha, prefix) {
+    const secId = prefix ? (' id="as_' + prefix + '_sec_ficha"') : '';
     return (
-      '<div class="sec">1. FICHA DE IDENTIFICACIÓN</div>' +
+      '<div class="sec"' + secId + '>1. FICHA DE IDENTIFICACIÓN</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>Apellido paterno</label><input name="apellido_paterno" type="text" autocomplete="family-name"></div>' +
       '<div class="field"><label>Apellido materno</label><input name="apellido_materno" type="text"></div>' +
@@ -140,9 +141,11 @@
     );
   }
 
-  function medicoBlock() {
+  function medicoBlock(secNum, prefix) {
+    const label = (secNum ? (secNum + '. ') : '') + 'MÉDICO TRATANTE';
+    const secId = prefix ? (' id="as_' + prefix + '_sec_med"') : '';
     return (
-      '<div class="sec no-print">MÉDICO TRATANTE</div>' +
+      '<div class="sec no-print"' + secId + '>' + label + '</div>' +
       '<div class="firma-box no-print">' +
       '<div><h4>DATOS DEL MÉDICO</h4>' +
       '<label style="font-size:10px;font-weight:800;color:#1e3a8a;">Médico / Médica que firma</label>' +
@@ -163,23 +166,54 @@
     );
   }
 
-  function dxPlanPronostico() {
+  function dxPlanPronostico(startNum, prefix) {
+    const nDx = startNum || 11;
+    const nPron = nDx + 1;
+    const nPlan = nDx + 2;
+    const pfx = prefix || 'ped';
+    const radioName = 'pronostico_' + pfx;
     return (
-      '<div class="sec">DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>' +
-      '<div class="grid"><div class="field full"><label>Diagnóstico(s)</label>' +
-      '<textarea name="dx" rows="2" placeholder=""></textarea></div></div>' +
-      '<div class="sec">PRONÓSTICO</div>' +
+      '<div class="sec" id="as_' + pfx + '_sec_dx">' + nDx + '. DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>' +
+      '<div class="grid"><div class="field full">' +
+      '<div class="no-print-dx no-print" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:8px;">' +
+      '<label style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px;">' +
+      '<span style="font-weight:700;color:#1e3a8a;font-size:12px;">DIRECTORIO Y BUSCADOR COMPLETO CIE-10 / CIE-11</span>' +
+      '<span style="display:inline-flex;border:1px solid #1F4E79;border-radius:6px;overflow:hidden;margin-left:auto;">' +
+      '<button type="button" id="btn_cie10_' + pfx + '" class="btn-cie10-mode" onclick="setCIEVersion(\'10\')" style="padding:4px 12px;border:none;cursor:pointer;font-weight:700;background:#1F4E79;color:#fff;">CIE-10</button>' +
+      '<button type="button" id="btn_cie11_' + pfx + '" class="btn-cie11-mode" onclick="setCIEVersion(\'11\')" style="padding:4px 12px;border:none;cursor:pointer;font-weight:700;background:#eee;color:#333;">CIE-11</button>' +
+      '</span>' +
+      '<span id="cie_status_' + pfx + '" class="cie-status-label" style="font-weight:600;color:#64748b;text-transform:none;letter-spacing:0;font-size:11px;"></span>' +
+      '</label>' +
+      '<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;">' +
+      '<div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px;">' +
+      '<input type="search" id="cie_search_' + pfx + '" class="cie-search-input" placeholder="Buscar diagnóstico o código CIE-10..." style="width:100%;background:#fff;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;font-size:12px;box-sizing:border-box;" onfocus="if(typeof cargarCatalogoCIE10Espanol===\'function\')cargarCatalogoCIE10Espanol(false);if(typeof filtrarCIE===\'function\')filtrarCIE();" oninput="if(typeof filtrarCIE===\'function\')filtrarCIE()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();if(typeof agregarCIESeleccionado===\'function\')agregarCIESeleccionado();}">' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+      '<button type="button" onclick="if(typeof agregarCIESeleccionado===\'function\')agregarCIESeleccionado()" style="padding:6px 12px;background:#1F4E79;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Agregar seleccionado</button>' +
+      '<button type="button" onclick="if(typeof cargarCatalogoCIE10Espanol===\'function\')cargarCatalogoCIE10Espanol(true).then(()=>{if(typeof depurarCIE10ListaEspanol===\'function\')depurarCIE10ListaEspanol();if(typeof filtrarCIE===\'function\')filtrarCIE(true);if(typeof toast===\'function\')toast(\'Catálogo CIE-10 en español actualizado\');});" style="padding:6px 10px;background:#0f766e;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;" title="Recargar catálogo completo CIE-10 en español">Actualizar catálogo ES</button>' +
+      '<button type="button" id="btn_cie11_oms_' + pfx + '" class="btn-cie11-oms" onclick="if(typeof abrirCIE11OMS===\'function\')abrirCIE11OMS()" style="padding:6px 10px;background:#1565c0;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;display:none;">Buscar CIE-11 (OMS, español)</button>' +
+      '</div>' +
+      '<div style="font-size:10px;color:#64748b;"><i>Catálogo en <b>español</b> ordenado por diagnósticos frecuentes y contexto clínico. CIE-11 disponible en pestaña OMS.</i></div>' +
+      '</div>' +
+      '<select id="cie_lista_' + pfx + '" class="cie-lista-select" size="7" ondblclick="if(typeof agregarCIESeleccionado===\'function\')agregarCIESeleccionado()" title="Doble clic para agregar diagnóstico" style="flex:2;min-width:260px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;max-height:200px;font-size:12px;"></select>' +
+      '</div>' +
+      '<div id="cie_tags_' + pfx + '" class="cie-tags-box" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;"></div>' +
+      '</div>' +
+      '<input type="hidden" name="cie10" value="">' +
+      '<label>Diagnóstico(s) seleccionados</label>' +
+      '<textarea name="dx" id="dx_textarea_' + pfx + '" rows="2" placeholder=""></textarea></div></div>' +
+      '<div class="sec" id="as_' + pfx + '_sec_pron">' + nPron + '. PRONÓSTICO</div>' +
       '<div class="prognostico-box"><div class="label-title">Pronóstico</div>' +
       '<div class="prognostico-opts">' +
-      '<label><input type="radio" name="pronostico" value="Bueno"> Bueno</label>' +
-      '<label><input type="radio" name="pronostico" value="Regular"> Regular</label>' +
-      '<label><input type="radio" name="pronostico" value="Malo"> Malo</label>' +
-      '<label><input type="radio" name="pronostico" value="Reservado"> Reservado</label>' +
-      '<label><input type="radio" name="pronostico" value="Grave"> Grave</label>' +
+      '<label><input type="radio" name="' + radioName + '" data-field-name="pronostico" value="Bueno"> Bueno</label>' +
+      '<label><input type="radio" name="' + radioName + '" data-field-name="pronostico" value="Regular"> Regular</label>' +
+      '<label><input type="radio" name="' + radioName + '" data-field-name="pronostico" value="Malo"> Malo</label>' +
+      '<label><input type="radio" name="' + radioName + '" data-field-name="pronostico" value="Reservado"> Reservado</label>' +
+      '<label><input type="radio" name="' + radioName + '" data-field-name="pronostico" value="Grave"> Grave</label>' +
+      '<label><input type="radio" name="' + radioName + '" data-field-name="pronostico" value="Otro"> Otro</label>' +
       '</div>' +
       '<input name="pronostico_fund" type="text" placeholder="" style="background:#fff;border:1px solid #bcd;padding:6px 8px;width:100%;border-radius:4px;box-sizing:border-box;">' +
       '</div>' +
-      '<div class="sec">PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>' +
+      '<div class="sec" id="as_' + pfx + '_sec_plan">' + nPlan + '. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>' +
       '<div class="grid"><div class="field full"><label>Plan (farmacológico, no farmacológico, interconsultas, cita)</label>' +
       '<textarea name="plan" rows="2"></textarea></div></div>'
     );
@@ -189,13 +223,13 @@
     return (
       '<div id="doc_hc_ped" class="doc-panel" hidden data-doc-kind="hc_ped">' +
       buildOfficialHeaderBlock('HISTORIA CLÍNICA PEDIÁTRICA') +
-      fichaBase('fecha_hc') +
+      fichaBase('fecha_hc', 'ped') +
       tutorSection() +
-      '<div class="sec">2. MOTIVO DE CONSULTA</div>' +
+      '<div class="sec" id="as_ped_sec_motivo">2. MOTIVO DE CONSULTA</div>' +
       '<div class="grid"><div class="field full"><label>Motivo (referido por tutor / paciente)</label><textarea name="motivo" rows="1"></textarea></div></div>' +
-      '<div class="sec">3. PADECIMIENTO ACTUAL</div>' +
+      '<div class="sec" id="as_ped_sec_pad">3. PADECIMIENTO ACTUAL</div>' +
       '<div class="grid"><div class="field full"><textarea name="padecimiento" rows="2"></textarea></div></div>' +
-      '<div class="sec">4. ANTECEDENTES PERINATALES</div>' +
+      '<div class="sec" id="as_ped_sec_perinatales">4. ANTECEDENTES PERINATALES</div>' +
       '<div class="sub">Gestación, parto y periodo neonatal</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>Gesta / Para / Abortos / Cesáreas</label><input name="ped_gesta" type="text" placeholder=""></div>' +
@@ -214,27 +248,27 @@
       '<div class="field"><label>Escolaridad / guardería</label><input name="ped_escuela" type="text"></div>' +
       '<div class="field"><label>Sueño / conducta</label><input name="ped_sueno" type="text"></div>' +
       '</div>' +
-      '<div class="sec">6. ESQUEMA DE VACUNACIÓN</div>' +
+      '<div class="sec" id="as_ped_sec_vacunas">6. ESQUEMA DE VACUNACIÓN</div>' +
       '<div class="sub">Cartilla Nacional de Salud / esquema vigente</div>' +
       '<div class="grid">' +
       '<div class="field full"><label>Vacunas (completas / incompletas / pendientes)</label><textarea name="ped_vacunas" rows="2" placeholder=""></textarea></div>' +
       '</div>' +
-      '<div class="sec">7. ANTECEDENTES HEREDOFAMILIARES</div>' +
+      '<div class="sec" id="as_ped_sec_ahf">7. ANTECEDENTES HEREDOFAMILIARES</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>Diabetes / HTA / Cardiopatías</label><input name="ahf_dm" type="text" placeholder=""></div>' +
       '<div class="field"><label>Asma / Alergias / Atopia</label><input name="ahf_asma" type="text"></div>' +
       '<div class="field"><label>Convulsiones / Neurológicos</label><input name="ahf_mental" type="text"></div>' +
       '<div class="field full"><label>Otros</label><input name="ahf_otros" type="text"></div>' +
       '</div>' +
-      '<div class="sec">8. ANTECEDENTES PERSONALES PATOLÓGICOS</div>' +
+      '<div class="sec" id="as_ped_sec_app">8. ANTECEDENTES PERSONALES PATOLÓGICOS</div>' +
       '<div class="grid g2">' +
       '<div class="field"><label>Enfermedades previas / hospitalizaciones</label><input name="app_hosp" type="text"></div>' +
       '<div class="field"><label>Cirugías / traumatismos</label><input name="app_qx" type="text"></div>' +
       '<div class="field"><label>Medicamentos actuales</label><input name="app_meds" type="text"></div>' +
       '<div class="field"><label>Transfusiones</label><input name="app_tx" type="text"></div>' +
       '</div>' +
-      '<div class="sec">9. EXPLORACIÓN FÍSICA PEDIÁTRICA</div>' +
-      '<div class="sub">Signos vitales y somatometría</div>' +
+      '<div class="sec" id="as_ped_sec_ef">9. EXPLORACIÓN FÍSICA PEDIÁTRICA</div>' +
+      '<div class="sub" id="as_ped_sec_signos">Signos vitales y somatometría</div>' +
       '<div class="grid g4">' +
       '<div class="field"><label>Peso (kg)</label><input name="peso" type="text" inputmode="decimal" oninput="calcularIMC()" onchange="calcularIMC()"></div>' +
       '<div class="field"><label>Talla / Longitud (cm)</label><input name="talla" type="text" inputmode="decimal" oninput="calcularIMC()" onchange="calcularIMC()"></div>' +
@@ -258,10 +292,10 @@
       '<div class="field full"><label>Neurológico / reflejos</label><textarea name="ef_neuro" rows="1"></textarea></div>' +
       '<div class="field full"><label>Piel y anexos</label><textarea name="ef_piel" rows="1"></textarea></div>' +
       '</div>' +
-      '<div class="sec">10. ESTUDIOS DE LABORATORIO Y GABINETE</div>' +
+      '<div class="sec" id="as_ped_sec_estudios">10. ESTUDIOS DE LABORATORIO Y GABINETE</div>' +
       '<div class="grid"><div class="field full"><textarea name="estudios" rows="1"></textarea></div></div>' +
-      dxPlanPronostico() +
-      medicoBlock() +
+      dxPlanPronostico(11, 'ped') +
+      medicoBlock(14, 'ped') +
       buildDynamicFooterHtml() +
       '</div>'
     );
@@ -271,7 +305,7 @@
     return (
       '<div id="doc_hc_rn" class="doc-panel" hidden data-doc-kind="hc_rn">' +
       buildOfficialHeaderBlock('HISTORIA CLÍNICA · RECIÉN NACIDO') +
-      fichaBase('fecha_hc') +
+      fichaBase('fecha_hc', 'rn') +
       '<div class="sec">1b. DATOS DE LA MADRE</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>Nombre de la madre</label><input name="rn_madre_nombre" type="text"></div>' +
@@ -282,7 +316,7 @@
       '<div class="field"><label>Patologías maternas</label><input name="rn_madre_pat" type="text" placeholder=""></div>' +
       '<div class="field full"><label>Medicamentos / exposiciones en el embarazo</label><input name="rn_madre_meds" type="text"></div>' +
       '</div>' +
-      '<div class="sec">2. DATOS DEL PARTO Y NACIMIENTO</div>' +
+      '<div class="sec" id="as_rn_sec_parto">2. DATOS DEL PARTO Y NACIMIENTO</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>Fecha y hora de nacimiento</label><input name="rn_fecha_nac" type="datetime-local"></div>' +
       '<div class="field"><label>Lugar del nacimiento</label><input name="rn_lugar" type="text" placeholder=""></div>' +
@@ -295,7 +329,7 @@
       '<div class="field"><label>Perímetro cefálico (cm)</label><input name="rn_pc" type="text"></div>' +
       '<div class="field"><label>Clasificación peso/EG</label><select name="rn_clasif"><option value="">—</option><option>Adecuado para EG (AEG)</option><option>Pequeño para EG (PEG)</option><option>Grande para EG (GEG)</option><option>Prematuro</option><option>Postérmino</option></select></div>' +
       '</div>' +
-      '<div class="sec">3. VALORACIÓN INMEDIATA DEL RN</div>' +
+      '<div class="sec" id="as_rn_sec_apgar">3. VALORACIÓN INMEDIATA DEL RN</div>' +
       '<div class="sub">APGAR y valoración respiratoria (Silverman-Andersen)</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>APGAR 1 min</label><input name="rn_apgar1" type="text" placeholder=""></div>' +
@@ -304,9 +338,9 @@
       '<div class="field"><label>Silverman-Andersen</label><input name="rn_silverman" type="text" placeholder=""></div>' +
       '<div class="field"><label>Reanimación</label><select name="rn_reanim"><option value="">No</option><option>Estímulos</option><option>VPP</option><option>Intubación</option><option>Masaje / fármacos</option></select></div>' +
       '<div class="field"><label>Método EG clínica</label><select name="rn_metodo_eg"><option value="">—</option><option>Capurro</option><option>Ballard</option><option>USG obstétrico</option><option>FUM</option></select></div>' +
-      '<div class="field full"><label>Observaciones del reanimación / transición</label><textarea name="rn_reanim_obs" rows="1"></textarea></div>' +
+      '<div class="field full"><label>Observaciones de la reanimación / transición</label><textarea name="rn_reanim_obs" rows="1"></textarea></div>' +
       '</div>' +
-      '<div class="sec">4. TAMIZAJES Y PROFILAXIS</div>' +
+      '<div class="sec" id="as_rn_sec_tamiz">4. TAMIZAJES Y PROFILAXIS</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>Vitamina K</label><select name="rn_vitk"><option value="">—</option><option>Aplicada</option><option>No</option><option>Pendiente</option></select></div>' +
       '<div class="field"><label>Profilaxis oftálmica</label><select name="rn_oftal"><option value="">—</option><option>Aplicada</option><option>No</option></select></div>' +
@@ -322,9 +356,10 @@
       '<div class="field"><label>Primera orina / meconio</label><input name="rn_orina_mec" type="text" placeholder=""></div>' +
       '<div class="field full"><label>Cuidados / alojamiento conjunto / incubadora</label><textarea name="rn_cuidados" rows="1"></textarea></div>' +
       '</div>' +
-      '<div class="sec">6. MOTIVO DE ATENCIÓN / PADECIMIENTO ACTUAL</div>' +
+      '<div class="sec" id="as_rn_sec_pad">6. MOTIVO DE ATENCIÓN / PADECIMIENTO ACTUAL</div>' +
       '<div class="grid"><div class="field full"><textarea name="padecimiento" rows="2" placeholder=""></textarea></div></div>' +
-      '<div class="sec">7. EXPLORACIÓN FÍSICA DEL RECIÉN NACIDO</div>' +
+      '<div class="sec" id="as_rn_sec_ef">7. EXPLORACIÓN FÍSICA DEL RECIÉN NACIDO</div>' +
+      '<div class="sub" id="as_rn_sec_signos">Signos vitales y somatometría neonatal</div>' +
       '<div class="grid g4">' +
       '<div class="field"><label>Peso actual (g o kg)</label><input name="peso" type="text"></div>' +
       '<div class="field"><label>Longitud (cm)</label><input name="talla" type="text"></div>' +
@@ -345,10 +380,10 @@
       '<div class="field full"><label>Piel (eritema tóxico, mancha mongólica…)</label><textarea name="ef_piel" rows="1"></textarea></div>' +
       '<div class="field full"><label>Neurológico / reflejos primitivos</label><textarea name="ef_neuro" rows="1" placeholder=""></textarea></div>' +
       '</div>' +
-      '<div class="sec">8. ESTUDIOS</div>' +
+      '<div class="sec" id="as_rn_sec_estudios">8. ESTUDIOS</div>' +
       '<div class="grid"><div class="field full"><textarea name="estudios" rows="1" placeholder=""></textarea></div></div>' +
-      dxPlanPronostico() +
-      medicoBlock() +
+      dxPlanPronostico(9, 'rn') +
+      medicoBlock(12, 'rn') +
       buildDynamicFooterHtml() +
       '</div>'
     );

@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import type { Patient } from '../../types';
 import type { NotaMedicaNom004 } from '../../types/nom004';
 import { Nom004AuditEngine } from '../../services/clinicalEngine/nom004Audit';
@@ -18,6 +18,25 @@ export function Nom004AuditBadge({
   className = '',
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [isOpen]);
 
   const audit = useMemo(() => {
     return Nom004AuditEngine.auditExpediente(patient, nota, modalidad);
@@ -31,7 +50,7 @@ export function Nom004AuditBadge({
   }, [audit.score]);
 
   return (
-    <div className={`relative inline-block text-xs ${className}`}>
+    <div ref={containerRef} className={`relative inline-block text-xs ${className}`}>
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -83,7 +102,7 @@ export function Nom004AuditBadge({
                   <span className="w-3.5 h-3.5 rounded-full border border-slate-300 dark:border-slate-600 flex-shrink-0 mt-0.5" />
                 )}
                 <div className="flex-1">
-                  <p className={item.cumplido ? 'text-slate-700 dark:text-slate-300' : 'text-slate-400 line-through'}>
+                  <p className={item.cumplido ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-200 font-medium'}>
                     {item.label}
                   </p>
                   {item.observacion && (

@@ -15,7 +15,7 @@ export const SectionRn02PartoNacimiento: React.FC<BaseSectionProps> = ({
         Detalles del nacimiento y somatometría inicial al nacer
       </div>
 
-      <div className="as-grid border-t-0 grid-cols-1 sm:grid-cols-3">
+      <div className="as-grid as-g3 border-t-0 grid-cols-1 sm:grid-cols-3">
         <AcheField
           label="Fecha y hora de nacimiento"
           name="rn_fecha_nac"

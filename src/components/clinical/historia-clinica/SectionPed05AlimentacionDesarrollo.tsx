@@ -7,15 +7,16 @@ export const SectionPed05AlimentacionDesarrollo: React.FC<BaseSectionProps> = ({
   onChangeField,
   readOnly,
   printPreviewMode,
+  sectionNumber = '5',
 }) => {
   return (
     <div className="as-section-group" id="sec-ped-alimentacion">
-      <div className="as-sec">5. ALIMENTACIÓN Y DESARROLLO</div>
+      <div className="as-sec">{sectionNumber}. ALIMENTACIÓN Y DESARROLLO</div>
       <div className="as-sub text-[11px] text-[#1e3a8a] font-semibold px-2 py-0.5 bg-sky-50/50 border-b border-slate-200">
         Nutrición infantil e hitos del desarrollo psicomotor
       </div>
 
-      <div className="as-grid border-t-0 grid-cols-1 sm:grid-cols-2">
+      <div className="as-grid as-g2 border-t-0 grid-cols-1 sm:grid-cols-2">
         <AcheField
           label="Alimentación actual"
           name="ped_alimentacion"

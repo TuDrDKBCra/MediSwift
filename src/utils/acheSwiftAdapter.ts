@@ -37,6 +37,8 @@ export interface AcheSwiftFormData {
   tel?: string;
   direccion?: string;
   correo?: string;
+  etnico?: string;
+  origen?: string;
   ocupacion?: string;
   ecivil?: string;
   religion?: string;
@@ -152,8 +154,24 @@ export interface AcheSwiftFormData {
   tutor?: string;
   tutorParentesco?: string;
   tutor_parentesco?: string;
+  tutor_edad?: string;
+  tutor_ocupacion?: string;
+  tutor_escolaridad?: string;
   tutorTel?: string;
   tutor_tel?: string;
+  ped_eg_sem?: string;
+  ped_parto?: string;
+  ped_peso_nacer?: string | number;
+  ped_apgar?: string;
+  ped_perinatal_comp?: string;
+  ped_ablactacion?: string;
+  ped_desarrollo?: string;
+  ped_escuela?: string;
+  ped_sueno?: string;
+  ped_vacunas?: string;
+  ped_pc?: string;
+  ped_percentiles?: string;
+  pronostico_ped?: string;
   semanasGestacion?: string;
   sdg?: string;
   semanas_gestacion?: string;
@@ -175,6 +193,44 @@ export interface AcheSwiftFormData {
   ped_vacunacion?: string;
   desarrolloPsicomotor?: string;
   desarrollo_psicomotor?: string;
+  // Recién Nacido (36 campos completos)
+  rn_madre_nombre?: string;
+  rn_madre_edad?: string;
+  rn_gesta?: string;
+  rn_madre_grupo?: string;
+  rn_cpn?: string;
+  rn_madre_pat?: string;
+  rn_madre_meds?: string;
+  rn_fecha_nac?: string;
+  rn_lugar?: string;
+  rn_parto?: string;
+  rn_presentacion?: string;
+  rn_la?: string;
+  rn_eg?: string;
+  rn_peso?: string;
+  rn_talla?: string;
+  rn_pc?: string;
+  rn_clasif?: string;
+  rn_apgar1?: string;
+  rn_apgar5?: string;
+  rn_apgar10?: string;
+  rn_silverman?: string;
+  rn_reanim?: string;
+  rn_metodo_eg?: string;
+  rn_reanim_obs?: string;
+  rn_vitk?: string;
+  rn_oftal?: string;
+  rn_vacunas_nac?: string;
+  rn_tamiz_met?: string;
+  rn_tamiz_aud?: string;
+  rn_tamiz_card?: string;
+  rn_tamiz_obs?: string;
+  rn_lactancia?: string;
+  rn_orina_mec?: string;
+  rn_cuidados?: string;
+  rn_pc_act?: string;
+  rn_ictericia?: string;
+  pronostico_rn?: string;
   pediatrico?: PediatricoInfo;
   tipoModalidad?: 'adulto' | 'pediatrico' | 'rn';
 
@@ -231,13 +287,28 @@ export interface AcheSwiftFormData {
   diagnostico?: string;
   dx?: string;
   pronostico?: string;
+  pronostico_fund?: string;
   plan_tratamiento?: string;
   plan?: string;
   tratamientoPlan?: string;
 
+  // Firma y Médico Tratante
+  med_firmante_id?: string;
+  med_nombre?: string;
+  med_cedula?: string;
+  med_universidad?: string;
+  med_caracter?: string;
+  med_firma?: string;
+  med_fecha?: string;
+  med_estab?: string;
+  med_dom?: string;
+  med_clues?: string;
+
   // Receta Farmacológica
   receta?: Array<{ med?: string; medicamento?: string; ind?: string; indicacion?: string; cantidad?: number; medId?: string } | string> | string | RecetaItem[];
+  _rx_items?: Array<Record<string, unknown>>;
   receta_medica?: string;
+  papelera?: boolean;
 
   // Meta y Documentos Cloud Storage
   _doc_tipo?: string;
@@ -308,6 +379,38 @@ export function resolveImportedPatientId(opts: {
   return { targetId: incomingId, reason: 'new' };
 }
 
+const PROTECTED_IDENTITY_KEYS = new Set(['id', 'folio', 'nombre', 'fecha_hc', 'rev']);
+const SKIP_NESTED_META_KEYS = new Set([
+  'data',
+  'actualizado_server',
+  'updatedAt',
+  'identificacionScan',
+  'paseMedicoScan',
+  'cargos_servicios',
+]);
+
+function isSparseAuxPayload(asData: AcheSwiftFormData): boolean {
+  const docTipo = String(asData._doc_tipo || asData.tipo_documento || '').toLowerCase();
+  if (
+    docTipo === 'nota_evolucion' ||
+    docTipo === 'interconsulta_medica' ||
+    docTipo === 'resumen_medico'
+  ) {
+    return true;
+  }
+  return Object.keys(asData).length <= 8;
+}
+
+function sanitizeAcheSwiftFields(raw: AcheSwiftFormData): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (SKIP_NESTED_META_KEYS.has(k)) continue;
+    if (v === undefined || v === null) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
 function attachAcheSwiftPayload(
   patient: Patient,
   asData: AcheSwiftFormData,
@@ -315,9 +418,12 @@ function attachAcheSwiftPayload(
 ): Patient {
   const prev = (patient.acheSwift?.data || {}) as Record<string, unknown>;
   const incoming = { ...asData } as Record<string, unknown>;
+  const sparseAux = isSparseAuxPayload(asData);
   const data: Record<string, unknown> = { ...prev };
   for (const [k, v] of Object.entries(incoming)) {
-    if (v === undefined || v === null || v === '') continue;
+    if (SKIP_NESTED_META_KEYS.has(k)) continue;
+    if (v === undefined || v === null) continue;
+    if (v === '' && (PROTECTED_IDENTITY_KEYS.has(k) || sparseAux)) continue;
     data[k] = v;
   }
   const rev = Number(asData.rev || patient.acheSwift?.rev || Date.now());
@@ -380,18 +486,106 @@ export function extractPadecimiento(asData: AcheSwiftFormData): string {
   return String(asData.rm_texto || '').trim();
 }
 
-function mergeNom004(incoming: NotaMedicaNom004, existing?: NotaMedicaNom004 | null): NotaMedicaNom004 {
+const NOM004_CLEAR_SOURCE_KEYS: Partial<Record<keyof NotaMedicaNom004, string[]>> = {
+  motivoConsulta: ['motivo', 'motivo_consulta', 'motivoConsulta'],
+  padecimientoActual: ['padecimiento', 'padecimiento_actual', 'padecimientoActual'],
+  antecedentesHeredofamiliares: ['ahf_dm', 'ahf_hta', 'ahf_otros', 'antecedentesHeredofamiliares'],
+  antecedentesPersonalesNoPatologicos: ['apnp_higiene', 'apnp_vivienda', 'apnp_otros', 'antecedentesPersonalesNoPatologicos'],
+  antecedentesPersonalesPatologicos: ['app_cirugias', 'app_dm', 'app_otros', 'antecedentesPersonalesPatologicos'],
+  alergias: ['alergias_lista', 'app_alergias', 'alergias'],
+  antecedentesGinecoObstetricos: ['go_menarca', 'go_fum', 'antecedentesGinecoObstetricos', 'ago'],
+  interrogatorioAparatosSistemas: ['interrogatorio', 'interrogatorioAparatosSistemas', 'interrogatorio_sistemas'],
+  exploracionFisica: ['habitus', 'ef_piel', 'ef_cabeza', 'ef_torax', 'exploracionFisica', 'exploracion_fisica'],
+  estudiosAuxiliares: ['estudios', 'estudios_auxiliares', 'estudiosAuxiliares'],
+  diagnostico: ['dx', 'diagnostico'],
+  codigoCie10: ['cie10', 'codigoCie10'],
+  pronostico: ['pronostico', 'pronostico_ped', 'pronostico_rn'],
+  tratamientoPlan: ['plan', 'plan_tratamiento', 'tratamientoPlan'],
+};
+
+function mergeNom004(
+  incoming: NotaMedicaNom004,
+  existing?: NotaMedicaNom004 | null,
+  explicitSource?: AcheSwiftFormData,
+): NotaMedicaNom004 {
   if (!existing) return incoming;
   const out: NotaMedicaNom004 = { ...existing };
+  const allowClear = Boolean(explicitSource && !isSparseAuxPayload(explicitSource));
+  const srcObj = (explicitSource || {}) as Record<string, unknown>;
+
   (Object.keys(incoming) as (keyof NotaMedicaNom004)[]).forEach((key) => {
     const val = incoming[key];
-    if (typeof val === 'string' && val.trim()) {
-      (out as unknown as Record<string, unknown>)[key] = val;
+    if (key === 'acheSwiftData' && val && typeof val === 'object') {
+      const mergedAs: Record<string, unknown> = { ...((existing.acheSwiftData as Record<string, unknown>) || {}) };
+      for (const [ak, av] of Object.entries(val as Record<string, unknown>)) {
+        if (av === undefined || av === null) continue;
+        if (av === '' && (!allowClear || PROTECTED_IDENTITY_KEYS.has(ak))) continue;
+        mergedAs[ak] = av;
+      }
+      out.acheSwiftData = mergedAs;
+      return;
+    }
+    if (typeof val === 'string') {
+      if (val.trim()) {
+        (out as unknown as Record<string, unknown>)[key] = val;
+      } else if (allowClear && val === '') {
+        const sourceKeys = NOM004_CLEAR_SOURCE_KEYS[key];
+        if (sourceKeys && sourceKeys.some((sk) => Object.prototype.hasOwnProperty.call(srcObj, sk))) {
+          (out as unknown as Record<string, unknown>)[key] = '';
+        }
+      }
     } else if (val && typeof val === 'object' && !Array.isArray(val)) {
       (out as unknown as Record<string, unknown>)[key] = { ...((existing[key] as object) || {}), ...val };
     }
   });
   return out;
+}
+
+const RN_FIELD_KEYS = [
+  'rn_madre_nombre', 'rn_madre_edad', 'rn_gesta', 'rn_madre_grupo', 'rn_cpn', 'rn_madre_pat', 'rn_madre_meds',
+  'rn_fecha_nac', 'rn_lugar', 'rn_parto', 'rn_presentacion', 'rn_la', 'rn_eg', 'rn_peso', 'rn_talla', 'rn_pc', 'rn_clasif',
+  'rn_apgar1', 'rn_apgar5', 'rn_apgar10', 'rn_silverman', 'rn_reanim', 'rn_metodo_eg', 'rn_reanim_obs',
+  'rn_vitk', 'rn_oftal', 'rn_vacunas_nac', 'rn_tamiz_met', 'rn_tamiz_aud', 'rn_tamiz_card', 'rn_tamiz_obs',
+  'rn_lactancia', 'rn_orina_mec', 'rn_cuidados', 'rn_pc_act', 'rn_ictericia',
+] as const;
+
+const PED_EXTRA_FIELD_KEYS = [
+  'tutor_nombre', 'tutor_parentesco', 'tutor_edad', 'tutor_ocupacion', 'tutor_escolaridad', 'tutor_tel',
+  'ped_gesta', 'ped_cpn', 'ped_eg_sem', 'ped_parto', 'ped_peso_nacer', 'ped_apgar', 'ped_perinatal_comp',
+  'ped_alimentacion', 'ped_ablactacion', 'ped_desarrollo', 'ped_escuela', 'ped_sueno', 'ped_vacunas',
+  'ped_pc', 'ped_percentiles',
+] as const;
+
+function resolveModalidadFromAcheSwift(asData: AcheSwiftFormData, hasPedData: boolean): 'adulto' | 'pediatrico' | 'rn' {
+  if (asData.tipoModalidad === 'adulto' || asData.tipoModalidad === 'pediatrico' || asData.tipoModalidad === 'rn') {
+    return asData.tipoModalidad;
+  }
+  const docTipo = String(asData._doc_tipo || asData.tipo_documento || '').toLowerCase().trim();
+  if (docTipo === 'hc_rn' || docTipo === 'nota_hc_rn' || docTipo === 'historia_clinica_rn' || docTipo === 'rn') {
+    return 'rn';
+  }
+  if (
+    docTipo === 'hc_ped' ||
+    docTipo === 'nota_hc_ped' ||
+    docTipo === 'historia_clinica_pediatrica' ||
+    docTipo === 'pediatrico'
+  ) {
+    return 'pediatrico';
+  }
+  if (docTipo === 'hc' || docTipo === 'nota_hc' || docTipo === 'historia_clinica' || docTipo === 'adulto') {
+    return 'adulto';
+  }
+  const hasRnData = RN_FIELD_KEYS.some((k) => {
+    const v = asData[k];
+    return v !== undefined && v !== null && String(v).trim().length > 0;
+  });
+  if (hasRnData) return 'rn';
+  const hasExplicitPedField = PED_EXTRA_FIELD_KEYS.some((k) => {
+    const v = asData[k];
+    return v !== undefined && v !== null && String(v).trim().length > 0;
+  });
+  if (hasExplicitPedField || hasPedData) return 'pediatrico';
+  return 'adulto';
 }
 
 /**
@@ -416,7 +610,12 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
   const apnpBits: string[] = [];
   if (asData.apnp_higiene) apnpBits.push(`Higiene: ${asData.apnp_higiene}`);
   if (asData.apnp_alim) apnpBits.push(`Alimentación: ${asData.apnp_alim}`);
+  if (asData.apnp_bano) apnpBits.push(`Baño: ${asData.apnp_bano}`);
+  if (asData.apnp_dientes) apnpBits.push(`Aseo dental: ${asData.apnp_dientes}`);
+  if (asData.apnp_ropa) apnpBits.push(`Cambio de ropa: ${asData.apnp_ropa}`);
   if (asData.apnp_vivienda) apnpBits.push(`Vivienda: ${asData.apnp_vivienda}`);
+  if (asData.apnp_hab) apnpBits.push(`Habitantes: ${asData.apnp_hab}`);
+  if (asData.apnp_zona) apnpBits.push(`Zona: ${asData.apnp_zona}`);
   if (asData.apnp_tabaco) apnpBits.push(`Tabaco: ${asData.apnp_tabaco}`);
   if (asData.apnp_alcohol) apnpBits.push(`Alcohol: ${asData.apnp_alcohol}`);
   if (asData.apnp_drogas) apnpBits.push(`Drogas: ${asData.apnp_drogas}`);
@@ -454,6 +653,10 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
   if (asData.go_mac) goBits.push(`MPF: ${asData.go_mac}`);
   if (asData.go_meno) goBits.push(`Menopausia: ${asData.go_meno}`);
   if (asData.go_pap) goBits.push(`Pap/Mamografía: ${asData.go_pap}`);
+  if (asData.go_pap_res) goBits.push(`Resultado Pap: ${asData.go_pap_res}`);
+  if (asData.go_emb) goBits.push(`Embarazo actual: ${asData.go_emb}`);
+  if (asData.go_fpp) goBits.push(`FPP: ${asData.go_fpp}`);
+  if (asData.go_otros) goBits.push(`Otros AGO: ${asData.go_otros}`);
   const ago = goBits.join(' · ') || (asData.antecedentesGinecoObstetricos as string) || (asData.ago as string) || '';
 
   // 6. Combinar Exploración Física Segmentaria
@@ -475,6 +678,20 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
     (asData.ne_objetivo as string) ||
     '';
 
+  const efStructuredRaw = stripUndefined({
+    habitus: asData.habitus ? String(asData.habitus) : undefined,
+    piel: asData.ef_piel ? String(asData.ef_piel) : undefined,
+    cabeza: asData.ef_cabeza ? String(asData.ef_cabeza) : undefined,
+    torax: asData.ef_torax ? String(asData.ef_torax) : undefined,
+    cardiovascular: asData.ef_cv ? String(asData.ef_cv) : undefined,
+    abdomen: asData.ef_abd ? String(asData.ef_abd) : undefined,
+    genitales: asData.ef_gen ? String(asData.ef_gen) : undefined,
+    extremidades: asData.ef_ext ? String(asData.ef_ext) : undefined,
+    neurologico: asData.ef_neuro ? String(asData.ef_neuro) : undefined,
+    columna: asData.ef_columna ? String(asData.ef_columna) : undefined,
+  });
+  const efStructured = Object.keys(efStructuredRaw).length > 0 ? efStructuredRaw : undefined;
+
   // 7. Somatometría y Cálculo de IMC
   const rawPeso = asData.peso ?? asData.sv_peso;
   const rawTalla = asData.talla ?? asData.sv_talla;
@@ -491,7 +708,8 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
     }
   }
   const cinturaStr = (asData.cintura || asData.cintura_abd) != null ? String(asData.cintura || asData.cintura_abd) : '';
-  const perimCefStr = (asData.perimetroCefalico || asData.perimetro_cefalico) != null ? String(asData.perimetroCefalico || asData.perimetro_cefalico) : '';
+  const perimCefRaw = asData.perimetroCefalico || asData.perimetro_cefalico || asData.ped_pc || asData.rn_pc_act || asData.rn_pc;
+  const perimCefStr = perimCefRaw != null ? String(perimCefRaw) : '';
 
   const somatometria: SomatometriaInfo | undefined =
     pesoStr || tallaStr || imcStr || cinturaStr || perimCefStr
@@ -505,34 +723,62 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
       : undefined;
 
   // 8. Pediátrico / Recién Nacido
-  const apgarVal = asData.apgar || (asData.apgar_1 != null || asData.apgar_5 != null ? `${asData.apgar_1 ?? '-'}/${asData.apgar_5 ?? '-'}` : undefined);
-  const pedInfo: PediatricoInfo = {
-    tutorNombre: (asData.tutorNombre || asData.tutor_nombre || asData.tutor) as string | undefined,
-    tutorParentesco: (asData.tutorParentesco || asData.tutor_parentesco) as string | undefined,
-    tutorTel: (asData.tutorTel || asData.tutor_tel) as string | undefined,
-    gesta: asData.ped_gesta != null ? String(asData.ped_gesta) : undefined,
-    cpn: asData.ped_cpn ? String(asData.ped_cpn) : undefined,
-    semanasGestacion: (asData.semanasGestacion || asData.sdg || asData.semanas_gestacion) as string | undefined,
-    tipoParto: (asData.tipoParto || asData.tipo_parto) as string | undefined,
-    apgar: apgarVal as string | undefined,
-    silverman: asData.silverman != null ? String(asData.silverman) : undefined,
-    pesoNacer: (asData.pesoNacer || asData.peso_nacer) != null ? String(asData.pesoNacer || asData.peso_nacer) : undefined,
-    tallaNacer: (asData.tallaNacer || asData.talla_nacer) != null ? String(asData.tallaNacer || asData.talla_nacer) : undefined,
-    complicacionesPerinatales: (asData.complicacionesPerinatales || asData.complicaciones_perinatales) as string | undefined,
-    alimentacion: (asData.alimentacion || asData.ped_alimentacion) as string | undefined,
-    vacunacion: (asData.vacunacion || asData.ped_vacunacion) as string | undefined,
-    desarrolloPsicomotor: (asData.desarrolloPsicomotor || asData.desarrollo_psicomotor) as string | undefined,
-    ...(asData.pediatrico || {}),
-  };
-
-  const hasPedData = Object.values(pedInfo).some((v) => v !== undefined && String(v).trim().length > 0);
-  const tipoModalidad = (asData.tipoModalidad as 'adulto' | 'pediatrico' | 'rn') || (hasPedData ? (asData.tipoModalidad || 'pediatrico') : 'adulto');
-
   const asStr = (v: unknown): string | undefined => {
     if (v == null) return undefined;
     const t = String(v).trim();
     return t ? t : undefined;
   };
+  const apgarVal =
+    asStr(asData.ped_apgar) ||
+    asStr(asData.apgar) ||
+    (asData.rn_apgar1 || asData.rn_apgar5 ? `${asData.rn_apgar1 ?? '-'}/${asData.rn_apgar5 ?? '-'}` : undefined) ||
+    (asData.apgar_1 != null || asData.apgar_5 != null ? `${asData.apgar_1 ?? '-'}/${asData.apgar_5 ?? '-'}` : undefined);
+
+  const pedInfo: PediatricoInfo = stripUndefined({
+    tutorNombre: asStr(asData.tutorNombre || asData.tutor_nombre || asData.tutor),
+    tutorParentesco: asStr(asData.tutorParentesco || asData.tutor_parentesco),
+    tutorTel: asStr(asData.tutorTel || asData.tutor_tel),
+    gesta: asStr(asData.ped_gesta ?? asData.rn_gesta),
+    cpn: asStr(asData.ped_cpn || asData.rn_cpn),
+    semanasGestacion: asStr(asData.ped_eg_sem || asData.rn_eg || asData.semanasGestacion || asData.sdg || asData.semanas_gestacion),
+    tipoParto: asStr(asData.ped_parto || asData.rn_parto || asData.tipoParto || asData.tipo_parto),
+    apgar: apgarVal,
+    silverman: asStr(asData.rn_silverman ?? asData.silverman),
+    pesoNacer: asStr(asData.ped_peso_nacer ?? asData.rn_peso ?? asData.pesoNacer ?? asData.peso_nacer),
+    tallaNacer: asStr(asData.rn_talla ?? asData.tallaNacer ?? asData.talla_nacer),
+    complicacionesPerinatales: asStr(asData.ped_perinatal_comp || asData.complicacionesPerinatales || asData.complicaciones_perinatales),
+    alimentacion: asStr(asData.ped_alimentacion || asData.rn_lactancia || asData.alimentacion),
+    ablactacion: asStr(asData.ped_ablactacion),
+    vacunacion: asStr(asData.ped_vacunas || asData.ped_vacunacion || asData.rn_vacunas_nac || asData.vacunacion),
+    desarrolloPsicomotor: asStr(asData.ped_desarrollo || asData.desarrolloPsicomotor || asData.desarrollo_psicomotor),
+    escolaridad: asStr(asData.ped_escuela),
+    maternoEdad: asStr(asData.rn_madre_edad),
+    maternoGrupoyRh: asStr(asData.rn_madre_grupo),
+    maternoCpn: asStr(asData.rn_cpn),
+    maternoPatologias: asStr(asData.rn_madre_pat),
+    nacimientoLugar: asStr(asData.rn_lugar),
+    nacimientoHora: asStr(asData.rn_fecha_nac),
+    presentacion: asStr(asData.rn_presentacion),
+    liquidoAmniotico: asStr(asData.rn_la),
+    clasificacionPeso: asStr(asData.rn_clasif),
+    reanimacion: asStr(asData.rn_reanim),
+    apgar1Min: asStr(asData.rn_apgar1),
+    apgar5Min: asStr(asData.rn_apgar5),
+    apgar10Min: asStr(asData.rn_apgar10),
+    vitaminaK: asStr(asData.rn_vitk),
+    profilaxisOftalmica: asStr(asData.rn_oftal),
+    vacunaBcg: asStr(asData.rn_vacunas_nac),
+    tamizMetabolico: asStr(asData.rn_tamiz_met),
+    tamizAuditivo: asStr(asData.rn_tamiz_aud),
+    tamizCardiaco: asStr(asData.rn_tamiz_card),
+    lactanciaMaterna: asStr(asData.rn_lactancia),
+    primeraMiccion: asStr(asData.rn_orina_mec),
+    alojamientoConjunto: asStr(asData.rn_cuidados),
+    ...(asData.pediatrico || {}),
+  });
+
+  const hasPedData = Object.values(pedInfo).some((v) => v !== undefined && String(v).trim().length > 0);
+  const tipoModalidad = resolveModalidadFromAcheSwift(asData, hasPedData);
   const siniestroRaw = stripUndefined<SiniestroAseguradoraInfo>({
     aseguradora: asStr(asData.expediente || asData.aseguradora),
     nSiniestro: asStr(asData.n_siniestro),
@@ -604,12 +850,14 @@ export function acheSwiftToNom004(asData: AcheSwiftFormData): NotaMedicaNom004 {
       .join('\n'),
     diagnostico: asData.diagnostico || asData.dx || asData.ne_dx || '',
     codigoCie10: asData.cie10 || (asData.codigoCie10 as string) || '',
-    pronostico: asData.pronostico || asData.ne_pronostico || '',
+    pronostico: asData.pronostico || asData.pronostico_ped || asData.pronostico_rn || asData.ne_pronostico || '',
     tratamientoPlan: asData.plan_tratamiento || asData.plan || asData.ne_plan || (asData.tratamientoPlan as string) || '',
     tipoModalidad,
     pediatrico: hasPedData ? pedInfo : undefined,
+    ...(efStructured ? { efStructured } : {}),
     ...(siniestro ? { siniestro } : {}),
     ...(demograficos ? { demograficos } : {}),
+    acheSwiftData: sanitizeAcheSwiftFields(asData),
   };
 }
 
@@ -647,11 +895,17 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
   const nombre = assembleFullName(asData);
   const id = asData.folio || asData.id || existing?.id || `MC-${Date.now().toString(36).toUpperCase()}`;
   
-  let edadNum = typeof asData.edad === 'number' ? asData.edad : parseInt(String(asData.edad || '0'), 10);
-  if (isNaN(edadNum)) edadNum = existing?.edad || 0;
+  let edadNum: number;
+  if (typeof asData.edad === 'number' && !isNaN(asData.edad)) {
+    edadNum = asData.edad;
+  } else {
+    const edadMatch = String(asData.edad ?? '').match(/\d+/);
+    const parsedEdad = edadMatch ? parseInt(edadMatch[0], 10) : NaN;
+    edadNum = !isNaN(parsedEdad) ? parsedEdad : (existing?.edad || 0);
+  }
 
   let sexoVal: 'M' | 'F' | '' = '';
-  const g = String(asData.genero || asData.sexo || '').toLowerCase();
+  const g = String(asData.genero || asData.sexo || '').toLowerCase().trim();
   if (g.startsWith('m') || g === 'masculino' || g === 'hombre') sexoVal = 'M';
   else if (g.startsWith('f') || g === 'femenino' || g === 'mujer') sexoVal = 'F';
 
@@ -721,7 +975,10 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
   if (isAuxDoc && existing?.historiaClinicaNom004 && (isEvolution ? hasHistoriaClinicaInicial(existing) : true)) {
     finalNom004 = applyInformeToHc(existing.historiaClinicaNom004, fromInforme);
   } else {
-    finalNom004 = applyInformeToHc(mergeNom004(nom004, existing?.historiaClinicaNom004), fromInforme);
+    finalNom004 = applyInformeToHc(
+      mergeNom004(nom004, existing?.historiaClinicaNom004, !isAuxDoc ? asData : undefined),
+      fromInforme,
+    );
   }
 
   const finalNotaMedica =
@@ -782,7 +1039,14 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
     rawHora = `${h12}:${mins} ${period}`;
   }
 
-  const resolvedDx = String(asData.dx || asData.diagnostico || finalNom004.diagnostico || existing?.diagnostico || '').trim();
+  const dxExplicitlyCleared =
+    !isAuxDoc &&
+    !isSparseAuxPayload(asData) &&
+    (Object.prototype.hasOwnProperty.call(asData, 'dx') || Object.prototype.hasOwnProperty.call(asData, 'diagnostico')) &&
+    String(asData.dx ?? asData.diagnostico ?? '').trim() === '';
+  const resolvedDx = dxExplicitlyCleared
+    ? ''
+    : String(asData.dx || asData.diagnostico || finalNom004.diagnostico || existing?.diagnostico || '').trim();
 
   let primerNombre = existing?.primerNombre;
   let segundoNombre = existing?.segundoNombre;
@@ -888,7 +1152,60 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
       };
     })(),
   };
-  return attachAcheSwiftPayload(merged, asData, existing?.acheSwift ? 'ache-swift' : 'import');
+  const attached = attachAcheSwiftPayload(merged, asData, existing?.acheSwift ? 'ache-swift' : 'import');
+  if (attached.historiaClinicaNom004 && attached.acheSwift?.data) {
+    attached.historiaClinicaNom004 = {
+      ...attached.historiaClinicaNom004,
+      acheSwiftData: { ...attached.acheSwift.data },
+    };
+  }
+  return attached;
+}
+
+const AHF_STRUCTURED_KEYS = [
+  'ahf_dm', 'ahf_hta', 'ahf_cardio', 'ahf_tiroides', 'ahf_ca',
+  'ahf_nefro', 'ahf_mental', 'ahf_tb', 'ahf_asma',
+] as const;
+
+const APNP_STRUCTURED_KEYS = [
+  'apnp_higiene', 'apnp_alim', 'apnp_bano', 'apnp_dientes', 'apnp_ropa',
+  'apnp_vivienda', 'apnp_hab', 'apnp_zona', 'apnp_tabaco', 'apnp_alcohol', 'apnp_drogas',
+] as const;
+
+const APP_STRUCTURED_KEYS = [
+  'app_cirugias', 'app_hosp', 'app_dm', 'app_hta', 'app_tiroides',
+  'app_ca', 'app_trauma', 'app_transf', 'app_infec', 'app_meds',
+] as const;
+
+const COMPOSITE_SUMMARY_RE =
+  /\b(?:DM|HTA|Cardiopatías|Tiroides|Cáncer|Nefropatías|Mentales|TB|Asma\/Alergias|Higiene|Alimentación|Baño|Vivienda|Tabaco|Alcohol|Drogas|Cirugías|Hospitalizaciones|Traumatismos|Transfusiones|Infecciones|Meds actuales|Habitus|Piel|Cabeza\/Cuello|Tórax|CV|Abdomen|Genitales|Extremidades|Neurológico|Columna|Otros):/;
+
+function hasAnyStructuredField(src: Record<string, unknown>, keys: readonly string[]): boolean {
+  return keys.some((k) => {
+    const v = src[k];
+    return v !== undefined && v !== null && String(v).trim().length > 0;
+  });
+}
+
+function resolveOtrosWithoutDuplication(
+  key: 'ahf_otros' | 'apnp_otros' | 'app_otros',
+  hcAsData: Record<string, unknown>,
+  preserved: Record<string, unknown>,
+  compositeSummary: string | undefined,
+  structuredKeys: readonly string[],
+): string {
+  if (Object.prototype.hasOwnProperty.call(hcAsData, key) && hcAsData[key] !== undefined && hcAsData[key] !== null) {
+    return String(hcAsData[key]);
+  }
+  if (preserved[key] !== undefined && preserved[key] !== null) {
+    return String(preserved[key]);
+  }
+  const summary = String(compositeSummary || '').trim();
+  if (!summary) return '';
+  if (hasAnyStructuredField(preserved, structuredKeys) || COMPOSITE_SUMMARY_RE.test(summary)) {
+    return '';
+  }
+  return summary;
 }
 
 /**
@@ -905,7 +1222,9 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
         materno: nameParts.apellidoMaterno,
       }
     : splitFullName(patient.nombre);
-  const preserved = { ...((patient.acheSwift?.data || {}) as AcheSwiftFormData) };
+  const hcAsData = ((hc.acheSwiftData || {}) as AcheSwiftFormData);
+  const prevAsData = ((patient.acheSwift?.data || {}) as AcheSwiftFormData);
+  const preserved: AcheSwiftFormData = { ...prevAsData, ...hcAsData };
 
   // Formatear receta para Ache-Swift
   let recetaAs: AcheSwiftFormData['receta'] = undefined;
@@ -923,157 +1242,257 @@ export function mediSwiftToAcheSwiftFormData(patient: Patient, nom004?: NotaMedi
   }
 
   const ped = hc.pediatrico;
-  const keep = (next: unknown, fallback: unknown) => {
+  const hasHcAsKey = (k: string): boolean =>
+    Object.prototype.hasOwnProperty.call(hcAsData, k) && hcAsData[k] !== undefined && hcAsData[k] !== null;
+
+  const keep = (next: unknown, fallback: unknown, hcAsKey?: string): string => {
     const s = next == null ? '' : String(next);
     if (s.trim()) return s;
+    if (hcAsKey && hasHcAsKey(hcAsKey)) {
+      return String(hcAsData[hcAsKey] ?? '');
+    }
     if (fallback == null || fallback === '') return s;
-    return fallback as typeof s;
+    return String(fallback);
   };
+
+  const resolvedMotivo = hasHcAsKey('motivo') && String(hcAsData.motivo ?? '').trim() === '' && !String(hc.motivoConsulta || '').trim()
+    ? ''
+    : firstClinicalText(
+        patient,
+        hc.motivoConsulta,
+        hcAsData.motivo,
+        preserved.motivo,
+        preserved.motivoConsulta,
+        patient.mecanismo,
+      );
+
+  const resolvedDx = keep(hc.diagnostico || patient.diagnostico, preserved.dx || preserved.diagnostico, 'dx');
+  const resolvedAlergias = keep(hc.alergias, preserved.alergias_lista || preserved.app_alergias || preserved.alergias, 'alergias_lista');
+  const resolvedPronostico = keep(hc.pronostico, preserved.pronostico || preserved.pronostico_ped || preserved.pronostico_rn, 'pronostico');
+  const resolvedModalidad = hc.tipoModalidad || resolveModalidadFromAcheSwift(preserved, Boolean(ped));
+  const resolvedDocTipo =
+    resolvedModalidad === 'rn'
+      ? 'hc_rn'
+      : resolvedModalidad === 'pediatrico'
+        ? 'hc_ped'
+        : String(hcAsData._doc_tipo || preserved._doc_tipo || 'hc');
+
+  const resolvedEdad =
+    hasHcAsKey('edad') && String(hcAsData.edad ?? '').trim() !== ''
+      ? hcAsData.edad
+      : patient.edad > 0
+        ? patient.edad
+        : preserved.edad !== undefined && String(preserved.edad).trim() !== ''
+          ? preserved.edad
+          : patient.edad === 0 && resolvedModalidad === 'rn'
+            ? 0
+            : '';
+
+  const resolvedGenero =
+    patient.sexo === 'M'
+      ? 'Masculino'
+      : patient.sexo === 'F'
+        ? 'Femenino'
+        : hasHcAsKey('genero')
+          ? String(hcAsData.genero ?? '')
+          : String(preserved.genero || '');
+
+  const resolvedSexo =
+    patient.sexo ||
+    (resolvedGenero === 'Masculino' ? 'M' : resolvedGenero === 'Femenino' ? 'F' : '');
+
+  const rnFieldsOut: Partial<AcheSwiftFormData> = {};
+  for (const k of RN_FIELD_KEYS) {
+    if (hasHcAsKey(k)) {
+      rnFieldsOut[k] = String(hcAsData[k] ?? '');
+    } else if (preserved[k] !== undefined && preserved[k] !== null) {
+      rnFieldsOut[k] = String(preserved[k]);
+    }
+  }
+
+  const pedFieldsOut: Partial<AcheSwiftFormData> = {};
+  for (const k of PED_EXTRA_FIELD_KEYS) {
+    if (hasHcAsKey(k)) {
+      pedFieldsOut[k] = String(hcAsData[k] ?? '');
+    } else if (preserved[k] !== undefined && preserved[k] !== null) {
+      pedFieldsOut[k] = String(preserved[k]);
+    }
+  }
 
   const result: AcheSwiftFormData = {
     ...preserved,
+    ...pedFieldsOut,
+    ...rnFieldsOut,
+    _doc_tipo: resolvedDocTipo,
     id: String(patient.id || preserved.id || ''),
     folio: String(patient.id || preserved.folio || ''),
     nombre: String(patient.nombre || formatPatientFullName(patient) || preserved.nombre || ''),
     nombres: String(names.nombres || preserved.nombres || ''),
     apellido_paterno: String(names.paterno || preserved.apellido_paterno || ''),
     apellido_materno: String(names.materno || preserved.apellido_materno || ''),
-    edad: patient.edad || preserved.edad,
-    genero: patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : String(preserved.genero || ''),
-    sexo: patient.sexo || preserved.sexo || '',
-    fnac: keep(patient.fechaNacimiento, preserved.fnac),
-    fechaNacimiento: keep(patient.fechaNacimiento, preserved.fechaNacimiento),
-    curp: keep(patient.curp, preserved.curp),
-    ocupacion: keep(hc.demograficos?.ocupacion || patient.ocupacion, preserved.ocupacion),
-    tel: keep(hc.demograficos?.tel || patient.telefono, preserved.tel),
-    direccion: keep(hc.demograficos?.direccion || patient.direccion, preserved.direccion),
-    correo: keep(hc.demograficos?.correo, preserved.correo),
-    expediente: keep(patient.aseguradora, preserved.expediente || preserved.aseguradora || 'Particular'),
-    aseguradora: keep(patient.aseguradora, preserved.aseguradora || 'Particular'),
-    n_poliza: keep(hc.siniestro?.nPoliza || patient.poliza, preserved.n_poliza),
-    n_siniestro: keep(hc.siniestro?.nSiniestro || patient.siniestro, preserved.n_siniestro),
-    n_reporte: keep(hc.siniestro?.nReporte, preserved.n_reporte),
-    n_inciso: keep(hc.siniestro?.nInciso, preserved.n_inciso),
-    fecha_ocurrido: keep(hc.siniestro?.fechaOcurrido, preserved.fecha_ocurrido),
-    cinematica: keep(hc.siniestro?.cinematica || patient.mecanismo, preserved.cinematica),
-    plan_tipo: keep(hc.siniestro?.planTipo, preserved.plan_tipo),
-    causa_atencion_chubb: keep(hc.siniestro?.causaAtencion, preserved.causa_atencion_chubb),
-    tipo_padecimiento: keep(hc.siniestro?.tipoPadecimiento, preserved.tipo_padecimiento),
-    referido: keep(hc.siniestro?.referido, preserved.referido),
-    relacionado_otro: keep(hc.siniestro?.relacionadoOtro, preserved.relacionado_otro),
-    relacionado_otro_cual: keep(hc.siniestro?.relacionadoOtroCual, preserved.relacionado_otro_cual),
-    cpt: keep(hc.siniestro?.cpt, preserved.cpt),
-    complicaciones: keep(hc.siniestro?.complicaciones, preserved.complicaciones),
-    incapacidad_tipo: keep(hc.siniestro?.incapacidadTipo, preserved.incapacidad_tipo),
-    incapacidad_inicio: keep(hc.siniestro?.incapacidadInicio, preserved.incapacidad_inicio),
-    incapacidad_termino: keep(hc.siniestro?.incapacidadTermino, preserved.incapacidad_termino),
-    terapias_inicio: keep(hc.siniestro?.terapiasInicio, preserved.terapias_inicio),
+    edad: resolvedEdad,
+    genero: resolvedGenero,
+    sexo: resolvedSexo,
+    fnac: keep(patient.fechaNacimiento, preserved.fnac, 'fnac'),
+    fechaNacimiento: keep(patient.fechaNacimiento, preserved.fechaNacimiento, 'fnac'),
+    curp: keep(patient.curp, preserved.curp, 'curp'),
+    ocupacion: keep(hc.demograficos?.ocupacion || patient.ocupacion, preserved.ocupacion, 'ocupacion'),
+    tel: keep(hc.demograficos?.tel || patient.telefono, preserved.tel, 'tel'),
+    direccion: keep(hc.demograficos?.direccion || patient.direccion, preserved.direccion, 'direccion'),
+    correo: keep(hc.demograficos?.correo, preserved.correo, 'correo'),
+    etnico: keep(hc.demograficos?.etnico, preserved.etnico, 'etnico'),
+    origen: keep(hc.demograficos?.origen, preserved.origen, 'origen'),
+    ecivil: keep(hc.demograficos?.ecivil, preserved.ecivil, 'ecivil'),
+    religion: keep(hc.demograficos?.religion, preserved.religion, 'religion'),
+    escolaridad: keep(hc.demograficos?.escolaridad, preserved.escolaridad, 'escolaridad'),
+    hemotipo: keep(hc.demograficos?.hemotipo, preserved.hemotipo, 'hemotipo'),
+    fuente: keep(hc.demograficos?.fuente, preserved.fuente, 'fuente'),
+    servicio: keep(hc.demograficos?.servicio, preserved.servicio, 'servicio'),
+    expediente: keep(patient.aseguradora, preserved.expediente || preserved.aseguradora || 'Particular', 'expediente'),
+    aseguradora: keep(patient.aseguradora, preserved.aseguradora || 'Particular', 'expediente'),
+    n_poliza: keep(hc.siniestro?.nPoliza || patient.poliza, preserved.n_poliza, 'n_poliza'),
+    n_siniestro: keep(hc.siniestro?.nSiniestro || patient.siniestro, preserved.n_siniestro, 'n_siniestro'),
+    n_reporte: keep(hc.siniestro?.nReporte, preserved.n_reporte, 'n_reporte'),
+    n_inciso: keep(hc.siniestro?.nInciso, preserved.n_inciso, 'n_inciso'),
+    fecha_ocurrido: keep(hc.siniestro?.fechaOcurrido, preserved.fecha_ocurrido, 'fecha_ocurrido'),
+    cinematica: keep(hc.siniestro?.cinematica || patient.mecanismo, preserved.cinematica, 'cinematica'),
+    plan_tipo: keep(hc.siniestro?.planTipo, preserved.plan_tipo, 'plan_tipo'),
+    causa_atencion_chubb: keep(hc.siniestro?.causaAtencion, preserved.causa_atencion_chubb, 'causa_atencion_chubb'),
+    tipo_padecimiento: keep(hc.siniestro?.tipoPadecimiento, preserved.tipo_padecimiento, 'tipo_padecimiento'),
+    referido: keep(hc.siniestro?.referido, preserved.referido, 'referido'),
+    relacionado_otro: keep(hc.siniestro?.relacionadoOtro, preserved.relacionado_otro, 'relacionado_otro'),
+    relacionado_otro_cual: keep(hc.siniestro?.relacionadoOtroCual, preserved.relacionado_otro_cual, 'relacionado_otro_cual'),
+    cpt: keep(hc.siniestro?.cpt, preserved.cpt, 'cpt'),
+    complicaciones: keep(hc.siniestro?.complicaciones, preserved.complicaciones, 'complicaciones'),
+    incapacidad_tipo: keep(hc.siniestro?.incapacidadTipo, preserved.incapacidad_tipo, 'incapacidad_tipo'),
+    incapacidad_inicio: keep(hc.siniestro?.incapacidadInicio, preserved.incapacidad_inicio, 'incapacidad_inicio'),
+    incapacidad_termino: keep(hc.siniestro?.incapacidadTermino, preserved.incapacidad_termino, 'incapacidad_termino'),
+    terapias_inicio: keep(hc.siniestro?.terapiasInicio, preserved.terapias_inicio, 'terapias_inicio'),
     fecha_hc: patient.fechaIngreso ? String(patient.fechaIngreso).slice(0, 10) : localDateISO(),
 
     ...acheSwiftVitalsFromSignos(sv),
-    pa: keep(sv.ta, preserved.pa || preserved.sv_ta),
-    sv_ta: keep(sv.ta, preserved.sv_ta),
-    fc: keep(sv.fc, preserved.fc || preserved.sv_fc),
-    sv_fc: keep(sv.fc, preserved.sv_fc),
-    fr: keep(sv.fr, preserved.fr || preserved.sv_fr),
-    sv_fr: keep(sv.fr, preserved.sv_fr),
-    temp: keep(sv.temp, preserved.temp || preserved.sv_temp),
-    sv_temp: keep(sv.temp, preserved.sv_temp),
-    sato2: keep(sv.satO2, preserved.sato2 || preserved.sv_sato2),
-    satO2: keep(sv.satO2, preserved.satO2),
-    sv_sato2: keep(sv.satO2, preserved.sv_sato2),
-    sv_spo2: keep(sv.satO2, preserved.sv_spo2 || preserved.sv_sato2),
-    glucosa: keep(sv.glucosa, preserved.glucosa || preserved.sv_glucosa),
-    sv_glucosa: keep(sv.glucosa, preserved.sv_glucosa),
-    peso: keep(sv.peso || hc.somatometria?.peso, preserved.peso),
-    talla: keep(sv.talla || hc.somatometria?.talla, preserved.talla),
-    imc: keep(hc.somatometria?.imc, preserved.imc),
-    sv_peso: keep(sv.peso || hc.somatometria?.peso, preserved.sv_peso || preserved.peso),
-    sv_talla: keep(sv.talla || hc.somatometria?.talla, preserved.sv_talla || preserved.talla),
-    sv_imc: keep(hc.somatometria?.imc, preserved.sv_imc || preserved.imc),
-    cintura: keep(hc.somatometria?.cintura, preserved.cintura),
-    perimetroCefalico: keep(hc.somatometria?.perimetroCefalico, preserved.perimetroCefalico),
+    pa: keep(sv.ta, preserved.pa || preserved.sv_ta, 'pa'),
+    sv_ta: keep(sv.ta, preserved.sv_ta, 'pa'),
+    fc: keep(sv.fc, preserved.fc || preserved.sv_fc, 'fc'),
+    sv_fc: keep(sv.fc, preserved.sv_fc, 'fc'),
+    fr: keep(sv.fr, preserved.fr || preserved.sv_fr, 'fr'),
+    sv_fr: keep(sv.fr, preserved.sv_fr, 'fr'),
+    temp: keep(sv.temp, preserved.temp || preserved.sv_temp, 'temp'),
+    sv_temp: keep(sv.temp, preserved.sv_temp, 'temp'),
+    sato2: keep(sv.satO2, preserved.sato2 || preserved.sv_sato2, 'sato2'),
+    satO2: keep(sv.satO2, preserved.satO2, 'sato2'),
+    sv_sato2: keep(sv.satO2, preserved.sv_sato2, 'sato2'),
+    sv_spo2: keep(sv.satO2, preserved.sv_spo2 || preserved.sv_sato2, 'sato2'),
+    glucosa: keep(sv.glucosa, preserved.glucosa || preserved.sv_glucosa, 'glucosa'),
+    sv_glucosa: keep(sv.glucosa, preserved.sv_glucosa, 'glucosa'),
+    peso: keep(sv.peso || hc.somatometria?.peso, preserved.peso, 'peso'),
+    talla: keep(sv.talla || hc.somatometria?.talla, preserved.talla, 'talla'),
+    imc: keep(hc.somatometria?.imc, preserved.imc, 'imc'),
+    sv_peso: keep(sv.peso || hc.somatometria?.peso, preserved.sv_peso || preserved.peso, 'peso'),
+    sv_talla: keep(sv.talla || hc.somatometria?.talla, preserved.sv_talla || preserved.talla, 'talla'),
+    sv_imc: keep(hc.somatometria?.imc, preserved.sv_imc || preserved.imc, 'imc'),
+    cintura: keep(hc.somatometria?.cintura, preserved.cintura, 'cintura'),
+    perimetroCefalico: keep(hc.somatometria?.perimetroCefalico, preserved.perimetroCefalico || preserved.ped_pc || preserved.rn_pc_act),
 
-    motivo: firstClinicalText(
-      patient,
-      hc.motivoConsulta,
-      preserved.motivo,
-      preserved.motivoConsulta,
-      patient.mecanismo,
-    ),
-    motivoConsulta: firstClinicalText(
-      patient,
-      hc.motivoConsulta,
-      preserved.motivoConsulta,
-      preserved.motivo,
-      patient.mecanismo,
-    ),
-    padecimiento: keep(hc.padecimientoActual, preserved.padecimiento || preserved.padecimientoActual),
-    padecimientoActual: keep(hc.padecimientoActual, preserved.padecimientoActual),
-    padecimiento_informe: keep(hc.padecimientoActual, preserved.padecimiento_informe),
-    ahf_otros: keep(hc.antecedentesHeredofamiliares, preserved.ahf_otros),
+    motivo: resolvedMotivo,
+    motivoConsulta: resolvedMotivo,
+    padecimiento: keep(hc.padecimientoActual, preserved.padecimiento || preserved.padecimientoActual, 'padecimiento'),
+    padecimientoActual: keep(hc.padecimientoActual, preserved.padecimientoActual, 'padecimiento'),
+    padecimiento_informe: keep(hc.padecimientoActual, preserved.padecimiento_informe, 'padecimiento'),
+    ahf_otros: resolveOtrosWithoutDuplication('ahf_otros', hcAsData, preserved, hc.antecedentesHeredofamiliares, AHF_STRUCTURED_KEYS),
     antecedentesHeredofamiliares: keep(hc.antecedentesHeredofamiliares, preserved.antecedentesHeredofamiliares),
-    apnp_otros: keep(hc.antecedentesPersonalesNoPatologicos, preserved.apnp_otros),
+    apnp_otros: resolveOtrosWithoutDuplication('apnp_otros', hcAsData, preserved, hc.antecedentesPersonalesNoPatologicos, APNP_STRUCTURED_KEYS),
     antecedentesPersonalesNoPatologicos: keep(hc.antecedentesPersonalesNoPatologicos, preserved.antecedentesPersonalesNoPatologicos),
-    app_otros: keep(hc.antecedentesPersonalesPatologicos, preserved.app_otros),
+    app_otros: resolveOtrosWithoutDuplication('app_otros', hcAsData, preserved, hc.antecedentesPersonalesPatologicos, APP_STRUCTURED_KEYS),
     antecedentesPersonalesPatologicos: keep(hc.antecedentesPersonalesPatologicos, preserved.antecedentesPersonalesPatologicos),
-    alergias_lista: keep(hc.alergias, preserved.alergias_lista || preserved.alergias),
-    alergias: keep(hc.alergias, preserved.alergias),
+    alergias_lista: resolvedAlergias,
+    app_alergias: keep(hcAsData.app_alergias, resolvedAlergias, 'app_alergias'),
+    alergias: resolvedAlergias,
     antecedentesGinecoObstetricos: keep(hc.antecedentesGinecoObstetricos, preserved.antecedentesGinecoObstetricos),
     ago: keep(hc.antecedentesGinecoObstetricos, preserved.ago),
-    interrogatorio: keep(hc.interrogatorioAparatosSistemas, preserved.interrogatorio),
-    interrogatorioAparatosSistemas: keep(hc.interrogatorioAparatosSistemas, preserved.interrogatorioAparatosSistemas),
-    habitus: keep(hc.efStructured?.habitus, preserved.habitus),
-    ef_piel: keep(hc.exploracionFisica, preserved.ef_piel),
+    interrogatorio: keep(hc.interrogatorioAparatosSistemas, preserved.interrogatorio, 'interrogatorio'),
+    interrogatorioAparatosSistemas: keep(hc.interrogatorioAparatosSistemas, preserved.interrogatorioAparatosSistemas, 'interrogatorio'),
+
+    // Exploración física 1:1 (sin volcar exploracionFisica en ef_piel)
+    habitus: keep(hcAsData.habitus ?? hc.efStructured?.habitus, preserved.habitus, 'habitus'),
+    ef_piel: keep(hcAsData.ef_piel ?? hc.efStructured?.piel, preserved.ef_piel, 'ef_piel'),
+    ef_cabeza: keep(hcAsData.ef_cabeza ?? hc.efStructured?.cabeza, preserved.ef_cabeza, 'ef_cabeza'),
+    ef_torax: keep(hcAsData.ef_torax ?? hc.efStructured?.torax, preserved.ef_torax, 'ef_torax'),
+    ef_cv: keep(hcAsData.ef_cv ?? hc.efStructured?.cardiovascular, preserved.ef_cv, 'ef_cv'),
+    ef_abd: keep(hcAsData.ef_abd ?? hc.efStructured?.abdomen, preserved.ef_abd, 'ef_abd'),
+    ef_gen: keep(hcAsData.ef_gen ?? hc.efStructured?.genitales, preserved.ef_gen, 'ef_gen'),
+    ef_ext: keep(hcAsData.ef_ext ?? hc.efStructured?.extremidades, preserved.ef_ext, 'ef_ext'),
+    ef_neuro: keep(hcAsData.ef_neuro ?? hc.efStructured?.neurologico, preserved.ef_neuro, 'ef_neuro'),
+    ef_columna: keep(hcAsData.ef_columna ?? hc.efStructured?.columna, preserved.ef_columna, 'ef_columna'),
     exploracionFisica: keep(hc.exploracionFisica, preserved.exploracionFisica),
-    estudios: keep(hc.estudiosAuxiliares, preserved.estudios),
-    estudiosAuxiliares: keep(hc.estudiosAuxiliares, preserved.estudiosAuxiliares),
-    diagnostico: keep(hc.diagnostico || patient.diagnostico, preserved.diagnostico),
-    cie10: keep(hc.codigoCie10, preserved.cie10),
-    codigoCie10: keep(hc.codigoCie10, preserved.codigoCie10),
-    pronostico: keep(hc.pronostico, preserved.pronostico),
-    plan_tratamiento: keep(hc.tratamientoPlan, preserved.plan_tratamiento),
-    plan: keep(hc.tratamientoPlan, preserved.plan),
-    tratamientoPlan: keep(hc.tratamientoPlan, preserved.tratamientoPlan),
+
+    estudios: keep(hc.estudiosAuxiliares, preserved.estudios, 'estudios'),
+    estudiosAuxiliares: keep(hc.estudiosAuxiliares, preserved.estudiosAuxiliares, 'estudios'),
+    dx: resolvedDx,
+    diagnostico: resolvedDx,
+    cie10: keep(hc.codigoCie10, preserved.cie10, 'cie10'),
+    codigoCie10: keep(hc.codigoCie10, preserved.codigoCie10, 'cie10'),
+    pronostico: resolvedPronostico,
+    pronostico_fund: keep(hcAsData.pronostico_fund, preserved.pronostico_fund, 'pronostico_fund'),
+    ...(resolvedModalidad === 'pediatrico' ? { pronostico_ped: resolvedPronostico } : {}),
+    ...(resolvedModalidad === 'rn' ? { pronostico_rn: resolvedPronostico } : {}),
+    plan_tratamiento: keep(hc.tratamientoPlan, preserved.plan_tratamiento, 'plan'),
+    plan: keep(hc.tratamientoPlan, preserved.plan, 'plan'),
+    tratamientoPlan: keep(hc.tratamientoPlan, preserved.tratamientoPlan, 'plan'),
     ne_folio: keep(patient.id, preserved.ne_folio),
     ne_fecha: patient.fechaIngreso ? String(patient.fechaIngreso).slice(0, 10) : localDateISO(),
     ne_hora: keep(patient.horaRecepcion, preserved.ne_hora),
     ne_cama: keep(patient.cama || patient.camaLabel, preserved.ne_cama || preserved.cama),
-    ne_subjetivo: keep(hc.padecimientoActual, preserved.ne_subjetivo),
+    ne_subjetivo: keep(hc.padecimientoActual, preserved.ne_subjetivo, 'padecimiento'),
     ne_objetivo: keep(hc.exploracionFisica, preserved.ne_objetivo),
-    ne_dx: keep(hc.diagnostico || patient.diagnostico, preserved.ne_dx),
-    ne_plan: keep(hc.tratamientoPlan, preserved.ne_plan),
-    ne_pronostico: keep(hc.pronostico, preserved.ne_pronostico),
+    ne_dx: resolvedDx,
+    ne_plan: keep(hc.tratamientoPlan, preserved.ne_plan, 'plan'),
+    ne_pronostico: resolvedPronostico,
     receta: recetaAs || preserved.receta,
+    papelera: Boolean(patient.anulado),
 
     // Sección 14: Médico tratante (paridad con AcheSwift)
-    med_firmante_id: keep(hc.acheSwiftData?.med_firmante_id, preserved.med_firmante_id),
-    med_nombre: keep(hc.acheSwiftData?.med_nombre || patient.medicoAtencion || patient.medicoTratante, preserved.med_nombre),
-    med_cedula: keep(hc.acheSwiftData?.med_cedula, preserved.med_cedula),
-    med_universidad: keep(hc.acheSwiftData?.med_universidad, preserved.med_universidad),
-    med_caracter: keep(hc.acheSwiftData?.med_caracter, preserved.med_caracter),
-    med_firma: keep(hc.acheSwiftData?.med_firma, preserved.med_firma),
-    med_fecha: keep(hc.acheSwiftData?.med_fecha, preserved.med_fecha),
-    med_estab: keep(hc.acheSwiftData?.med_estab, preserved.med_estab),
-    med_dom: keep(hc.acheSwiftData?.med_dom, preserved.med_dom),
+    med_firmante_id: keep(hcAsData.med_firmante_id, preserved.med_firmante_id, 'med_firmante_id'),
+    med_nombre: keep(hcAsData.med_nombre || patient.medicoAtencion || patient.medicoTratante, preserved.med_nombre, 'med_nombre'),
+    med_cedula: keep(hcAsData.med_cedula, preserved.med_cedula, 'med_cedula'),
+    med_universidad: keep(hcAsData.med_universidad, preserved.med_universidad, 'med_universidad'),
+    med_caracter: keep(hcAsData.med_caracter, preserved.med_caracter, 'med_caracter'),
+    med_firma: keep(hcAsData.med_firma, preserved.med_firma, 'med_firma'),
+    med_fecha: keep(hcAsData.med_fecha, preserved.med_fecha, 'med_fecha'),
+    med_estab: keep(hcAsData.med_estab, preserved.med_estab, 'med_estab'),
+    med_dom: keep(hcAsData.med_dom, preserved.med_dom, 'med_dom'),
+    med_clues: keep(hcAsData.med_clues, preserved.med_clues, 'med_clues'),
 
-    // Pediátrico / RN
-    tipoModalidad: hc.tipoModalidad,
-    tutorNombre: ped?.tutorNombre,
-    tutorParentesco: ped?.tutorParentesco,
-    tutorTel: ped?.tutorTel,
-    ped_gesta: keep(ped?.gesta, preserved.ped_gesta),
-    ped_cpn: keep(ped?.cpn, preserved.ped_cpn),
-    semanasGestacion: ped?.semanasGestacion,
-    tipoParto: ped?.tipoParto,
-    apgar: ped?.apgar,
-    silverman: ped?.silverman,
-    pesoNacer: ped?.pesoNacer,
-    tallaNacer: ped?.tallaNacer,
-    complicacionesPerinatales: ped?.complicacionesPerinatales,
-    alimentacion: ped?.alimentacion,
-    vacunacion: ped?.vacunacion,
-    desarrolloPsicomotor: ped?.desarrolloPsicomotor,
+    // Pediátrico / RN (armonizado con campos estructurados y PediatricoInfo)
+    tipoModalidad: resolvedModalidad,
+    tutor_nombre: keep(hcAsData.tutor_nombre ?? ped?.tutorNombre, preserved.tutor_nombre, 'tutor_nombre'),
+    tutorNombre: keep(hcAsData.tutor_nombre ?? ped?.tutorNombre, preserved.tutorNombre || preserved.tutor_nombre, 'tutor_nombre'),
+    tutor_parentesco: keep(hcAsData.tutor_parentesco ?? ped?.tutorParentesco, preserved.tutor_parentesco, 'tutor_parentesco'),
+    tutorParentesco: keep(hcAsData.tutor_parentesco ?? ped?.tutorParentesco, preserved.tutorParentesco || preserved.tutor_parentesco, 'tutor_parentesco'),
+    tutor_tel: keep(hcAsData.tutor_tel ?? ped?.tutorTel, preserved.tutor_tel, 'tutor_tel'),
+    tutorTel: keep(hcAsData.tutor_tel ?? ped?.tutorTel, preserved.tutorTel || preserved.tutor_tel, 'tutor_tel'),
+    ped_gesta: keep(hcAsData.ped_gesta ?? ped?.gesta, preserved.ped_gesta, 'ped_gesta'),
+    ped_cpn: keep(hcAsData.ped_cpn ?? ped?.cpn, preserved.ped_cpn, 'ped_cpn'),
+    ped_eg_sem: keep(hcAsData.ped_eg_sem ?? ped?.semanasGestacion, preserved.ped_eg_sem, 'ped_eg_sem'),
+    semanasGestacion: keep(hcAsData.ped_eg_sem ?? hcAsData.rn_eg ?? ped?.semanasGestacion, preserved.semanasGestacion),
+    ped_parto: keep(hcAsData.ped_parto ?? ped?.tipoParto, preserved.ped_parto, 'ped_parto'),
+    tipoParto: keep(hcAsData.ped_parto ?? hcAsData.rn_parto ?? ped?.tipoParto, preserved.tipoParto),
+    ped_apgar: keep(hcAsData.ped_apgar ?? ped?.apgar, preserved.ped_apgar, 'ped_apgar'),
+    apgar: keep(hcAsData.ped_apgar ?? ped?.apgar, preserved.apgar),
+    silverman: keep(hcAsData.rn_silverman ?? ped?.silverman, preserved.silverman),
+    ped_peso_nacer: keep(hcAsData.ped_peso_nacer ?? ped?.pesoNacer, preserved.ped_peso_nacer, 'ped_peso_nacer'),
+    pesoNacer: keep(hcAsData.ped_peso_nacer ?? hcAsData.rn_peso ?? ped?.pesoNacer, preserved.pesoNacer),
+    tallaNacer: keep(hcAsData.rn_talla ?? ped?.tallaNacer, preserved.tallaNacer),
+    ped_perinatal_comp: keep(hcAsData.ped_perinatal_comp ?? ped?.complicacionesPerinatales, preserved.ped_perinatal_comp, 'ped_perinatal_comp'),
+    complicacionesPerinatales: keep(hcAsData.ped_perinatal_comp ?? ped?.complicacionesPerinatales, preserved.complicacionesPerinatales),
+    ped_alimentacion: keep(hcAsData.ped_alimentacion ?? ped?.alimentacion, preserved.ped_alimentacion, 'ped_alimentacion'),
+    alimentacion: keep(hcAsData.ped_alimentacion ?? hcAsData.rn_lactancia ?? ped?.alimentacion, preserved.alimentacion),
+    ped_ablactacion: keep(hcAsData.ped_ablactacion ?? ped?.ablactacion, preserved.ped_ablactacion, 'ped_ablactacion'),
+    ped_vacunas: keep(hcAsData.ped_vacunas ?? ped?.vacunacion, preserved.ped_vacunas, 'ped_vacunas'),
+    vacunacion: keep(hcAsData.ped_vacunas ?? ped?.vacunacion, preserved.vacunacion),
+    ped_desarrollo: keep(hcAsData.ped_desarrollo ?? ped?.desarrolloPsicomotor, preserved.ped_desarrollo, 'ped_desarrollo'),
+    desarrolloPsicomotor: keep(hcAsData.ped_desarrollo ?? ped?.desarrolloPsicomotor, preserved.desarrolloPsicomotor),
+    ped_escuela: keep(hcAsData.ped_escuela ?? ped?.escolaridad, preserved.ped_escuela, 'ped_escuela'),
 
     // Documentos Cloud Storage
     identificacionScan: patient.identificacionScan,

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import type { Patient, Med, Theme } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import type { PharmacyRequest, PharmacyRequestItem } from '../../types/pharmacy';
@@ -12,7 +12,13 @@ import {
   type ClinicalTemplateDef,
 } from '../../constants/clinicalTemplates';
 import { printOfficialByTemplateId } from '../../utils/clinicalPrint';
-import { makeClinicalEvent, mapTemplateIdToEventType } from '../../utils/clinicalEvents';
+import {
+  makeClinicalEvent,
+  mapTemplateIdToEventType,
+  parseCleanStudiesArray,
+} from '../../utils/clinicalEvents';
+import { actorFromProfile, appendAudit } from '../../utils/auditLog';
+import { useAuxiliaryRequests } from '../../hooks/useAuxiliaryRequests';
 import {
   Pill,
   FlaskConical,
@@ -21,6 +27,7 @@ import {
   ShieldCheck,
   Check,
 } from '../../constants/icons';
+import { AlertCircle } from 'lucide-react';
 
 interface Props {
   patient: Patient;
@@ -57,17 +64,29 @@ export function OrdenesYRecetasTab({
   readOnly = false,
   profile,
 }: Props) {
+  const { createRequest } = useAuxiliaryRequests(patient.id);
   const [activeSubTab, setActiveSubTab] = useState<OrdenSubTab>('receta');
-  const [formatValues, setFormatValues] = useState<Record<string, Record<string, string>>>(() => {
+  const readStoredValues = (patientId: string): Record<string, Record<string, string>> => {
     try {
-      const stored = localStorage.getItem(`mediswift_ordenes_values_${patient.id}`);
+      const stored = localStorage.getItem(`mediswift_ordenes_values_${patientId}`);
       return stored ? JSON.parse(stored) : {};
     } catch {
       return {};
     }
-  });
+  };
+  const [formatValues, setFormatValues] = useState<Record<string, Record<string, string>>>(() =>
+    readStoredValues(patient.id),
+  );
   const [isSavingFormat, setIsSavingFormat] = useState(false);
   const [saveToast, setSaveToast] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Reiniciar borradores de formato al cambiar de paciente para evitar fuga cross-paciente
+  useEffect(() => {
+    setFormatValues(readStoredValues(patient.id));
+    setSaveToast(null);
+    setSaveError(null);
+  }, [patient.id]);
 
   const activeTemplate: ClinicalTemplateDef | null = useMemo(() => {
     switch (activeSubTab) {
@@ -85,38 +104,101 @@ export function OrdenesYRecetasTab({
   }, [activeSubTab]);
 
   const handleFormatChange = (fieldId: string, val: string) => {
-    if (!activeTemplate) return;
+    if (!activeTemplate || readOnly) return;
     const tplId = activeTemplate.id;
     setFormatValues((prev) => {
       const nextDoc = { ...(prev[tplId] || {}), [fieldId]: val };
       const next = { ...prev, [tplId]: nextDoc };
       try {
         localStorage.setItem(`mediswift_ordenes_values_${patient.id}`, JSON.stringify(next));
-      } catch {}
+      } catch {
+        // ignore storage quota
+      }
       return next;
     });
   };
 
   const handleSaveActiveFormat = async () => {
-    if (!activeTemplate) return;
+    if (!activeTemplate || readOnly) return;
     setIsSavingFormat(true);
+    setSaveError(null);
     try {
       const tplId = activeTemplate.id;
-      const currentVals = { ...activeTemplate.defaultFields, ...(formatValues[tplId] || {}) };
+      const currentVals: Record<string, string> = {
+        ...activeTemplate.defaultFields,
+        ...(formatValues[tplId] || {}),
+        __templateId: tplId,
+      };
       const eventType = mapTemplateIdToEventType(tplId);
+      const actor = actorFromProfile(profile);
+      const patientDisplayName =
+        typeof patient.nombreCompleto === 'string' && patient.nombreCompleto.trim()
+          ? patient.nombreCompleto
+          : patient.nombre;
       const ev = makeClinicalEvent({
         type: eventType,
         title: activeTemplate.title,
         body: JSON.stringify(currentVals),
-        createdBy: profile?.nombre || 'Médico tratante',
+        createdBy: actor.actorNombre || 'Médico tratante',
       });
 
-      const existingEvents = (patient.eventosClinicos || []).filter((e) => !e.deleted);
+      // Preservar eventos previos (incluyendo los marcados con deleted para cumplir Soft Delete NOM-004)
+      const existingEvents = Array.isArray(patient.eventosClinicos) ? patient.eventosClinicos : [];
       const updatedEvents = [ev, ...existingEvents];
+
+      const isLabOrder = tplId === 'sol_lab';
+      const isImgOrder = tplId === 'sol_imagen';
+      const nextSolicitudes = { ...(patient.solicitudes || {}) };
+
+      if (isLabOrder) {
+        const rawEstudios = String(currentVals.estudios || '').trim();
+        const rawNotas = String(currentVals.indicacionesMuestra || currentVals.observaciones || '').trim();
+        nextSolicitudes.lab = rawEstudios;
+        if (rawNotas) nextSolicitudes.labNotas = rawNotas;
+        const cleanStudies = parseCleanStudiesArray(rawEstudios);
+        if (cleanStudies.length > 0) {
+          await createRequest({
+            patientId: patient.id,
+            patientNombre: patientDisplayName,
+            type: 'laboratorio',
+            studies: cleanStudies,
+            priority: currentVals.urgencia?.toLowerCase().includes('urgen') ? 'urgente' : 'rutina',
+            requestedBy: actor.actorNombre || 'Médico tratante',
+            notes: rawNotas || undefined,
+          });
+        }
+      } else if (isImgOrder) {
+        const rawEstudios = String(currentVals.estudios || '').trim();
+        const rawNotas = String(
+          currentVals.indicacionesPreparacion || currentVals.regionAnatomica || currentVals.observaciones || '',
+        ).trim();
+        nextSolicitudes.imaging = rawEstudios;
+        if (rawNotas) nextSolicitudes.imagingNotas = rawNotas;
+        const cleanStudies = parseCleanStudiesArray(rawEstudios);
+        if (cleanStudies.length > 0) {
+          await createRequest({
+            patientId: patient.id,
+            patientNombre: patientDisplayName,
+            type: 'imagenologia',
+            studies: cleanStudies,
+            priority: currentVals.urgencia?.toLowerCase().includes('urgen') ? 'urgente' : 'rutina',
+            requestedBy: actor.actorNombre || 'Médico tratante',
+            notes: rawNotas || undefined,
+          });
+        }
+      }
+
+      const nextBitacora = appendAudit(patient, {
+        ...actor,
+        action: 'nota',
+        detalle: `Emisión de ${activeTemplate.title}`,
+      });
 
       await onSave({
         id: patient.id,
         eventosClinicos: updatedEvents,
+        ...(isLabOrder || isImgOrder ? { solicitudes: nextSolicitudes } : {}),
+        bitacora: nextBitacora,
       });
 
       // Abrir vista oficial de impresión
@@ -126,6 +208,11 @@ export function OrdenesYRecetasTab({
       setTimeout(() => setSaveToast(null), 4000);
     } catch (err) {
       console.error('Error al guardar formato en OrdenesYRecetasTab:', err);
+      setSaveError(
+        err instanceof Error
+          ? `No se pudo guardar ${activeTemplate.title}: ${err.message}`
+          : `No se pudo guardar ${activeTemplate.title}. Intenta nuevamente.`,
+      );
     } finally {
       setIsSavingFormat(false);
     }
@@ -156,6 +243,13 @@ export function OrdenesYRecetasTab({
             );
           })}
         </div>
+
+        {saveError && (
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-500/20 text-rose-200 border border-rose-400/40 text-xs font-bold shrink-0">
+            <AlertCircle className="w-3.5 h-3.5" />
+            <span>{saveError}</span>
+          </div>
+        )}
 
         {saveToast && (
           <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-xs font-bold shrink-0">

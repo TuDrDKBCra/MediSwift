@@ -127,10 +127,12 @@ export function AppSidebar({
     seguros: false,
   });
 
+  const suppressedHoverRef = useRef<Partial<Record<BranchKey, boolean>>>({});
   const branchTimers = useRef<Partial<Record<BranchKey, number>>>({});
 
   const openBranchHover = (key: BranchKey) => {
     if (!canHoverDesktop) return;
+    if (suppressedHoverRef.current[key]) return;
     if (branchTimers.current[key]) {
       window.clearTimeout(branchTimers.current[key]);
     }
@@ -138,6 +140,7 @@ export function AppSidebar({
   };
 
   const closeBranchHover = (key: BranchKey, delayMs = 190) => {
+    suppressedHoverRef.current[key] = false;
     if (!canHoverDesktop) return;
     if (branchTimers.current[key]) {
       window.clearTimeout(branchTimers.current[key]);
@@ -184,7 +187,15 @@ export function AppSidebar({
   }, [activeSection]);
 
   const toggleAccordion = (id: BranchKey) => {
-    setOpenAccordions((prev) => ({ ...prev, [id]: !prev[id] }));
+    const currentlyOpen = openAccordions[id] || hoveredBranch[id];
+    if (currentlyOpen) {
+      suppressedHoverRef.current[id] = true;
+      setOpenAccordions((prev) => ({ ...prev, [id]: false }));
+      setHoveredBranch((prev) => ({ ...prev, [id]: false }));
+    } else {
+      suppressedHoverRef.current[id] = false;
+      setOpenAccordions((prev) => ({ ...prev, [id]: true }));
+    }
   };
 
   const closeMobileDrawer = useCallback(() => {

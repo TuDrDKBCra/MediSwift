@@ -13,6 +13,7 @@ import type { ClinicalTabId } from '../../types/auth';
 import type { AppNavigationState } from '../../hooks/useAppNavigation';
 import type { RoleSimulationState } from '../../hooks/useRoleSimulation';
 import { getAllowedTabs, canAccessSection } from '../../constants/permissions';
+import { tenantService } from '../../services/tenantService';
 import { HomeDashboard } from './HomeDashboard';
 import { SegurosHub } from '../SegurosHub';
 import type { SegurosSubTab } from '../../constants/catalogs';
@@ -385,19 +386,53 @@ export function AppMainContent({
         </main>
       )}
 
-      {(activeSection === 'laboratorio' || activeSection === 'imagenologia') && (
-        <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
-          <ClinicalErrorBoundary fallbackTitle={`No se pudo abrir ${activeSection}`}>
-            <SuspenseWithRetry>
-              <AuxiliaryView
-                theme={theme}
-                type={activeSection}
-                onTypeChange={(t) => onNavigate(t)}
-              />
-            </SuspenseWithRetry>
-          </ClinicalErrorBoundary>
-        </main>
-      )}
+      {(activeSection === 'laboratorio' || activeSection === 'imagenologia') && (() => {
+        const activeTenant = tenantService.getActiveTenant();
+        const isModuleEnabled =
+          activeSection === 'laboratorio'
+            ? activeTenant.modules?.laboratorio !== false
+            : activeTenant.modules?.imagenologia !== false;
+        const canSwitchToOther =
+          activeSection === 'laboratorio'
+            ? activeTenant.modules?.imagenologia !== false && allowedSections.includes('imagenologia')
+            : activeTenant.modules?.laboratorio !== false && allowedSections.includes('laboratorio');
+
+        if (!isModuleEnabled) {
+          return (
+            <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-4 lg:p-6 pb-24 md:pb-6 ${theme.content}`}>
+              <div className={`max-w-lg mx-auto mt-10 rounded-2xl border p-6 text-center space-y-3 ${theme.panel} ${theme.border}`}>
+                <h2 className={`text-base font-bold ${theme.text}`}>
+                  Módulo de {activeSection === 'laboratorio' ? 'Laboratorio Clínico' : 'Imagenología'} no habilitado
+                </h2>
+                <p className={`text-sm ${theme.muted}`}>
+                  Esta clínica no tiene activo el módulo solicitado en su configuración institucional.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('inicio')}
+                  className="his-btn-primary text-xs px-4 py-2 cursor-pointer"
+                >
+                  Volver al Inicio
+                </button>
+              </div>
+            </main>
+          );
+        }
+
+        return (
+          <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>
+            <ClinicalErrorBoundary fallbackTitle={`No se pudo abrir ${activeSection}`}>
+              <SuspenseWithRetry>
+                <AuxiliaryView
+                  theme={theme}
+                  type={activeSection}
+                  onTypeChange={canSwitchToOther ? (t) => onNavigate(t) : undefined}
+                />
+              </SuspenseWithRetry>
+            </ClinicalErrorBoundary>
+          </main>
+        );
+      })()}
 
       {activeSection === 'pacientes' && (
         <main className={`flex-1 min-h-0 min-w-0 w-full overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content}`}>

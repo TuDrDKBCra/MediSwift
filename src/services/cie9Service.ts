@@ -54,12 +54,23 @@ export const CIE9_CATALOG: Cie9Item[] = [
   { codigo: '88.01', descripcion: 'Tomografía axial computarizada de abdomen y pelvis', categoria: 'Imagenología' },
 ];
 
+function normalizeCie9Text(text: string): string {
+  return (text || '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
+
 export class Cie9Service {
   static search(query: string, limit = 10): Cie9Item[] {
-    const q = (query || '').trim().toLowerCase();
+    const q = normalizeCie9Text(query);
     if (!q) return CIE9_CATALOG.slice(0, limit);
     return CIE9_CATALOG.filter(
-      (item) => item.codigo.toLowerCase().includes(q) || item.descripcion.toLowerCase().includes(q),
+      (item) =>
+        normalizeCie9Text(item.codigo).includes(q) ||
+        normalizeCie9Text(item.descripcion).includes(q) ||
+        normalizeCie9Text(item.categoria || '').includes(q),
     ).slice(0, limit);
   }
 

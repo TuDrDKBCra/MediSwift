@@ -38,6 +38,7 @@ export function canDeleteDocument(createdAt?: string, isAdmin = false, now = Dat
   return canEditDocument(createdAt, isAdmin, now);
 }
 
-export function canHardDeleteDocument(isAdmin: boolean): boolean {
-  return isAdmin;
+/** Borrado físico prohibido por NOM-004: solo se permite borrado lógico (soft delete) con bitácora. */
+export function canHardDeleteDocument(_isAdmin: boolean): boolean {
+  return false;
 }

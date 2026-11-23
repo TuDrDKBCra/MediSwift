@@ -7,10 +7,11 @@ export const SectionPed06Vacunacion: React.FC<BaseSectionProps> = ({
   onChangeField,
   readOnly,
   printPreviewMode,
+  sectionNumber = '6',
 }) => {
   return (
     <div className="as-section-group" id="sec-ped-vacunas">
-      <div className="as-sec">6. ESQUEMA DE VACUNACIÓN</div>
+      <div className="as-sec">{sectionNumber}. ESQUEMA DE VACUNACIÓN</div>
       <div className="as-sub text-[11px] text-[#1e3a8a] font-semibold px-2 py-0.5 bg-sky-50/50 border-b border-slate-200">
         Cartilla Nacional de Salud / esquema vigente
       </div>

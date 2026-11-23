@@ -7,15 +7,16 @@ export const SectionPed04Perinatales: React.FC<BaseSectionProps> = ({
   onChangeField,
   readOnly,
   printPreviewMode,
+  sectionNumber = '4',
 }) => {
   return (
     <div className="as-section-group" id="sec-ped-perinatales">
-      <div className="as-sec">4. ANTECEDENTES PERINATALES</div>
+      <div className="as-sec">{sectionNumber}. ANTECEDENTES PERINATALES</div>
       <div className="as-sub text-[11px] text-[#1e3a8a] font-semibold px-2 py-0.5 bg-sky-50/50 border-b border-slate-200">
         Gestación, parto y periodo neonatal
       </div>
 
-      <div className="as-grid border-t-0 grid-cols-1 sm:grid-cols-3">
+      <div className="as-grid as-g3 border-t-0 grid-cols-1 sm:grid-cols-3">
         <AcheField
           label="Gesta / Para / Abortos / Cesáreas"
           name="ped_gesta"

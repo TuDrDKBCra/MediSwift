@@ -22,12 +22,12 @@ function parseDxTextToTags(dxText: string): CieTagItem[] {
     .filter(Boolean);
 
   return rawSegments.map((seg) => {
-    // Coincide con patrones como: "M54.2 — Cervicalgia", "M54.2 Cervicalgia", "FA80: Osteoartritis", "[M54.2] Cervicalgia"
-    const match = seg.match(/^\[?([A-Z0-9.]+)(?:\]|\s*[-—:]\s*|\s+)(.*)$/i);
-    if (match) {
+    // Coincide solo con códigos diagnósticos CIE-10 / CIE-11 reales (al menos un dígito), sin corromper texto libre
+    const match = seg.match(/^\[?([A-Z0-9]{1,2}\d[A-Z0-9.]{0,6})\]?(?:\s*[-—:]\s*|\s+)(.*)$/i);
+    if (match && match[2]?.trim()) {
       return {
         code: match[1].trim().toUpperCase(),
-        desc: match[2]?.trim() || match[1].trim(),
+        desc: match[2].trim(),
       };
     }
     return { code: seg, desc: seg };
@@ -43,6 +43,7 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
   onChangeField,
   readOnly,
   printPreviewMode,
+  sectionNumber = '11',
 }) => {
   const [activeCatalog, setActiveCatalog] = useState<'cie10' | 'cie11'>('cie10');
   const [searchQuery, setSearchQuery] = useState('');
@@ -75,12 +76,21 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
     setSelectedResult(null);
   }, [searchResults, activeCatalog]);
 
+  useEffect(() => {
+    if (selectedIndex < 0 || !resultsContainerRef.current) return;
+    const optionEl = resultsContainerRef.current.querySelector<HTMLElement>(
+      `[data-option-idx="${selectedIndex}"]`,
+    );
+    optionEl?.scrollIntoView({ block: 'nearest' });
+  }, [selectedIndex]);
+
   const tags = useMemo(() => {
     return parseDxTextToTags(String(data.dx || ''));
   }, [data.dx]);
 
   const handleAddDiagnosis = useCallback(
     (item: { code: string; desc: string }) => {
+      if (readOnly) return;
       if (!item.code && !item.desc) return;
       registrarFrecuenciaCie(item.code);
 
@@ -100,7 +110,7 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
       setSelectedResult(null);
       setSearchQuery('');
     },
-    [data.dx, data.cie10, onChangeField],
+    [readOnly, data.dx, data.cie10, onChangeField],
   );
 
   const handleRemoveTag = (indexToRemove: number) => {
@@ -142,16 +152,16 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
 
   return (
     <div className="as-section-group" id="sec-cie10">
-      <div className="as-sec">11. DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>
+      <div className="as-sec">{sectionNumber}. DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>
 
       <div className="as-grid border-t-0">
         <div className="as-field as-full">
           {!printPreviewMode && (
-            <div className="no-print-dx bg-slate-50 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-lg p-3 mb-2.5 print:hidden">
+            <div className="no-print-dx bg-slate-50 border border-slate-300 rounded-lg p-3 mb-2.5 print:hidden text-slate-900">
               {/* Cabecera del buscador */}
               <div className="flex items-center justify-between gap-3 flex-wrap mb-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-[#1F4E79] dark:text-sky-400 text-xs tracking-wide">
+                  <span className="font-bold text-[#1F4E79] text-xs tracking-wide">
                     DIRECTORIO Y BUSCADOR COMPLETO CIE-10 / CIE-11
                   </span>
                   {activeCatalog === 'cie10' && ready && (
@@ -168,7 +178,7 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
 
                 <div className="flex items-center gap-2">
                   {/* Selector CIE-10 / CIE-11 */}
-                  <div className="inline-flex border border-[#1F4E79] dark:border-sky-500 rounded-md overflow-hidden text-xs">
+                  <div className="inline-flex border border-[#1F4E79] rounded-md overflow-hidden text-xs">
                     <button
                       type="button"
                       onClick={() => setActiveCatalog('cie10')}
@@ -196,8 +206,11 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
                   {/* Botón de apertura a navegador OMS (Zero-Emoji) */}
                   <button
                     type="button"
-                    onClick={() => setIsWhoModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 rounded-md hover:bg-sky-100 transition-colors shadow-xs"
+                    disabled={readOnly}
+                    onClick={() => {
+                      if (!readOnly) setIsWhoModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-sky-700 bg-sky-50 border border-sky-200 rounded-md hover:bg-sky-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors shadow-xs"
                     title="Consultar catálogo oficial CIE-11 en la OMS"
                   >
                     <Globe className="w-3.5 h-3.5 text-sky-600" />
@@ -262,14 +275,20 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
                       return (
                         <div
                           key={`${item.code}-${idx}`}
+                          data-option-idx={idx}
                           role="option"
                           aria-selected={isSelected}
                           onClick={() => {
+                            if (readOnly) return;
                             setSelectedResult(item);
                             setSelectedIndex(idx);
                           }}
-                          onDoubleClick={() => handleAddDiagnosis(item)}
-                          className={`flex items-center justify-between px-2.5 py-1.5 text-xs cursor-pointer select-none transition-colors ${
+                          onDoubleClick={() => {
+                            if (!readOnly) handleAddDiagnosis(item);
+                          }}
+                          className={`flex items-center justify-between px-2.5 py-1.5 text-xs select-none transition-colors ${
+                            readOnly ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+                          } ${
                             isSelected
                               ? 'bg-sky-100/90 text-sky-900 font-medium'
                               : 'hover:bg-slate-50 text-slate-700'

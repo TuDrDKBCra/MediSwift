@@ -58,6 +58,7 @@ export interface DicomMetadata {
   bitsAllocated?: number;
   windowWidth?: number;
   windowCenter?: number;
+  pixelSpacing?: [number, number];
 }
 
 export interface DicomSlice {
@@ -73,6 +74,11 @@ export interface DicomSlice {
   sliceLocation?: number;
   sopInstanceUid?: string;
   title?: string;
+  pixelSpacing?: [number, number];
+  minVal?: number;
+  maxVal?: number;
+  defaultWw?: number;
+  defaultWc?: number;
 }
 
 export interface DicomViewerProps {
@@ -322,12 +328,14 @@ export function DicomViewer({
   const [showROI, setShowROI] = useState(true);
   const [selectedPattern, setSelectedPattern] = useState<string>('normal');
 
-  // Estados de carga
+  // Estados de carga y seguridad clínica
   const [loadingPatient, setLoadingPatient] = useState(false);
   const [loadingRef, setLoadingRef] = useState(false);
   const [patientError, setPatientError] = useState<string | null>(null);
   const [metadata, setMetadata] = useState<DicomMetadata | null>(null);
   const [decoderUsed, setDecoderUsed] = useState<'native_dicom' | 'image' | null>(null);
+  const [hasPatientStudy, setHasPatientStudy] = useState(false);
+  const [isDidacticSample, setIsDidacticSample] = useState(false);
 
   // Transformación de la vista del paciente
   const [scale, setScale] = useState(1);
@@ -338,10 +346,11 @@ export function DicomViewer({
   const [windowWidth, setWindowWidth] = useState(100);
   const [windowCenter, setWindowCenter] = useState(100);
   const [isInverted, setIsInverted] = useState(false);
-  const baseWindowingRef = useRef({ ww: 100, wc: 100 });
 
-  // Píxeles y corte DICOM activo para renderizado
+  // Píxeles y corte DICOM activo para renderizado offscreen con caché
   const rawDataRef = useRef<DicomSlice | null>(null);
+  const offscreenCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const offscreenCacheKeyRef = useRef<string>('');
 
   // Imágenes cargadas en memoria
   const patientImageRef = useRef<HTMLImageElement | null>(null);
@@ -361,6 +370,7 @@ export function DicomViewer({
   // Calipers
   const [rulerLine, setRulerLine] = useState<LineCoords | null>(null);
   const [ctrLines, setCtrLines] = useState<CtrLines>({ cardiac: null, thoracic: null, step: 0 });
+  const ctrLinesRef = useRef<CtrLines>({ cardiac: null, thoracic: null, step: 0 });
   const [calculatedIct, setCalculatedIct] = useState<string | null>(null);
 
   // Reporte Sistemático ABCDE
@@ -387,6 +397,80 @@ export function DicomViewer({
   // RENDERIZADO DE LIENZOS
   // ============================================================================
 
+  const getRenderedDicomOffscreen = useCallback(
+    (slice: DicomSlice): HTMLCanvasElement | null => {
+      if (!slice.pixelValues || !slice.rows || !slice.cols) return null;
+      const cacheKey = `${slice.sliceIndex}_${slice.sopInstanceUid || ''}_${slice.rows}x${slice.cols}_${windowWidth}_${windowCenter}_${isInverted ? 1 : 0}`;
+      if (offscreenCanvasRef.current && offscreenCacheKeyRef.current === cacheKey) {
+        return offscreenCanvasRef.current;
+      }
+
+      const offscreen = offscreenCanvasRef.current || document.createElement('canvas');
+      if (offscreen.width !== slice.cols || offscreen.height !== slice.rows) {
+        offscreen.width = slice.cols;
+        offscreen.height = slice.rows;
+      }
+      offscreenCanvasRef.current = offscreen;
+
+      const oCtx = offscreen.getContext('2d');
+      if (!oCtx) return null;
+
+      const { pixelValues, rows, cols, rescaleSlope, rescaleIntercept, photometricInterpretation } = slice;
+      let minVal = slice.minVal;
+      let maxVal = slice.maxVal;
+      if (minVal === undefined || maxVal === undefined) {
+        minVal = Infinity;
+        maxVal = -Infinity;
+        for (let i = 0; i < pixelValues.length; i++) {
+          const v = pixelValues[i] * rescaleSlope + rescaleIntercept;
+          if (v < minVal) minVal = v;
+          if (v > maxVal) maxVal = v;
+        }
+        slice.minVal = minVal;
+        slice.maxVal = maxVal;
+      }
+
+      const dataRange = Math.max(1, maxVal - minVal);
+      const hasValidDicomWindow =
+        slice.defaultWw !== undefined &&
+        slice.defaultWc !== undefined &&
+        slice.defaultWw > 0 &&
+        slice.defaultWc >= minVal - dataRange &&
+        slice.defaultWc <= maxVal + dataRange;
+
+      const baseWidth = hasValidDicomWindow ? slice.defaultWw! : dataRange;
+      const baseCenter = hasValidDicomWindow ? slice.defaultWc! : (minVal + maxVal) / 2;
+
+      const effWidth = Math.max(1, baseWidth * (100 / Math.max(15, windowWidth)));
+      const effCenter = baseCenter - ((windowCenter - 100) / 100) * (baseWidth * 0.5);
+      const low = effCenter - effWidth / 2;
+      const invWidth = 255 / effWidth;
+      const flipIntensity = (photometricInterpretation === 'MONOCHROME1') !== isInverted;
+
+      const imgData = oCtx.createImageData(cols, rows);
+      const out = imgData.data;
+      const total = Math.min(pixelValues.length, rows * cols);
+
+      for (let i = 0; i < total; i++) {
+        const val = pixelValues[i] * rescaleSlope + rescaleIntercept;
+        let norm = Math.round((val - low) * invWidth);
+        if (norm < 0) norm = 0;
+        else if (norm > 255) norm = 255;
+        if (flipIntensity) norm = 255 - norm;
+        const idx = i * 4;
+        out[idx] = norm;
+        out[idx + 1] = norm;
+        out[idx + 2] = norm;
+        out[idx + 3] = 255;
+      }
+
+      oCtx.putImageData(imgData, 0, 0);
+      offscreenCacheKeyRef.current = cacheKey;
+      return offscreen;
+    },
+    [windowWidth, windowCenter, isInverted]
+  );
+
   const renderSingleCanvas = useCallback(
     (
       ctx: CanvasRenderingContext2D,
@@ -400,7 +484,22 @@ export function DicomViewer({
 
       // Si es el lienzo de paciente y hay píxeles nativos DICOM procesados:
       if (isPatient && rawDataRef.current) {
-        // Los píxeles DICOM se actualizan porImageData cuando cambia WW/WC
+        const slice = rawDataRef.current;
+        const offscreen = getRenderedDicomOffscreen(slice);
+        const source: CanvasImageSource | null = offscreen || (img && img.width > 0 ? img : null);
+        const srcW = offscreen ? slice.cols : img?.width || 0;
+        const srcH = offscreen ? slice.rows : img?.height || 0;
+
+        if (source && srcW > 0 && srcH > 0) {
+          ctx.translate(canvas.width / 2 + pan.x, canvas.height / 2 + pan.y);
+          ctx.rotate((rotation * Math.PI) / 180);
+          ctx.scale(scale, scale);
+
+          const ratio = Math.min(canvas.width / srcW, canvas.height / srcH);
+          const w = srcW * ratio;
+          const h = srcH * ratio;
+          ctx.drawImage(source, -w / 2, -h / 2, w, h);
+        }
       } else if (img) {
         // Filtro de contraste / brillo / inversión
         if (isPatient || syncViewports) {
@@ -434,11 +533,25 @@ export function DicomViewer({
 
       // Marcadores en el Lienzo del Paciente: Calipers y Lupa
       if (isPatient) {
-        // Regla (Ruler)
+        // Regla (Ruler): usa Pixel Spacing DICOM (0028,0030) si existe; si no, reporta píxeles sin calibrar
         if (rulerLine) {
-          const distPx = Math.hypot(rulerLine.x2 - rulerLine.x1, rulerLine.y2 - rulerLine.y1);
-          const approxMm = (distPx * (0.55 / scale)).toFixed(1);
-          drawCaliperSegment(ctx, rulerLine, '#00d2ff', `${approxMm} mm (${Math.round(distPx)} px)`);
+          const dx = rulerLine.x2 - rulerLine.x1;
+          const dy = rulerLine.y2 - rulerLine.y1;
+          const distPx = Math.hypot(dx, dy);
+          const spacing = rawDataRef.current?.pixelSpacing || metadata?.pixelSpacing;
+          const srcW = rawDataRef.current?.cols || img?.width || 0;
+          const srcH = rawDataRef.current?.rows || img?.height || 0;
+          let rulerLabel = `${Math.round(distPx)} px (sin calibrar)`;
+          if (spacing && spacing[0] > 0 && spacing[1] > 0 && srcW > 0 && srcH > 0) {
+            const fitRatio = Math.min(canvas.width / srcW, canvas.height / srcH);
+            const pxPerImgPx = fitRatio * scale;
+            const rotatedQuarter = Math.abs(rotation % 180) === 90;
+            const colSpacingMm = rotatedQuarter ? spacing[0] : spacing[1];
+            const rowSpacingMm = rotatedQuarter ? spacing[1] : spacing[0];
+            const mm = Math.hypot((dx / pxPerImgPx) * colSpacingMm, (dy / pxPerImgPx) * rowSpacingMm);
+            rulerLabel = `${mm.toFixed(1)} mm (${Math.round(distPx)} px)`;
+          }
+          drawCaliperSegment(ctx, rulerLine, '#00d2ff', rulerLabel);
         }
 
         // Caliper ICT (Cardíaco y Torácico)
@@ -450,12 +563,12 @@ export function DicomViewer({
         }
 
         // Lupa Radiológica 2.5x
-        if (activeTool === 'magnify' && mousePosRef.current.inside && img) {
+        if (activeTool === 'magnify' && mousePosRef.current.inside && (rawDataRef.current || img)) {
           drawMagnifierLens(ctx, canvas, mousePosRef.current.x, mousePosRef.current.y);
         }
       }
     },
-    [scale, pan, rotation, windowWidth, windowCenter, isInverted, syncViewports, showROI, selectedPattern, rulerLine, ctrLines, activeTool]
+    [scale, pan, rotation, windowWidth, windowCenter, isInverted, syncViewports, showROI, selectedPattern, rulerLine, ctrLines, activeTool, metadata?.pixelSpacing, getRenderedDicomOffscreen]
   );
 
   const renderAll = useCallback(() => {
@@ -574,6 +687,18 @@ export function DicomViewer({
   // DECODIFICACIÓN NATIVA DE ARCHIVOS DICOM DEL PACIENTE
   // ============================================================================
 
+  const parseDicomPixelSpacing = (dataSet: any): [number, number] | undefined => {
+    const raw = dataSet.string?.('x00280030') || dataSet.string?.('x00181164');
+    if (!raw || typeof raw !== 'string') return undefined;
+    const parts = raw
+      .split('\\')
+      .map((p: string) => parseFloat(p.trim()))
+      .filter((n: number) => Number.isFinite(n) && n > 0);
+    if (parts.length >= 2) return [parts[0], parts[1]];
+    if (parts.length === 1) return [parts[0], parts[0]];
+    return undefined;
+  };
+
   const createSliceFromPixelData = useCallback(
     (
       pixelValues: Int16Array | Uint16Array | Uint8Array,
@@ -585,7 +710,10 @@ export function DicomViewer({
       sliceIndex: number,
       instanceNumber?: number,
       sliceLocation?: number,
-      sopInstanceUid?: string
+      sopInstanceUid?: string,
+      pixelSpacing?: [number, number],
+      defaultWw?: number,
+      defaultWc?: number
     ): Promise<DicomSlice> => {
       return new Promise((resolve) => {
         const tmpCanvas = document.createElement('canvas');
@@ -605,6 +733,9 @@ export function DicomViewer({
             instanceNumber,
             sliceLocation,
             sopInstanceUid,
+            pixelSpacing,
+            defaultWw,
+            defaultWc,
           });
           return;
         }
@@ -646,6 +777,11 @@ export function DicomViewer({
             instanceNumber,
             sliceLocation,
             sopInstanceUid,
+            pixelSpacing,
+            minVal: min,
+            maxVal: max,
+            defaultWw,
+            defaultWc,
           });
         };
         dcmImg.src = tmpCanvas.toDataURL();
@@ -655,7 +791,7 @@ export function DicomViewer({
   );
 
   const loadWithNativeDicomParser = useCallback(
-    async (arrayBuffer: ArrayBuffer) => {
+    async (arrayBuffer: ArrayBuffer, options?: { didactic?: boolean }) => {
       const dicomParser = (window as unknown as { dicomParser?: any }).dicomParser;
       if (!dicomParser) {
         throw new Error('El analizador dicomParser no está disponible en el entorno');
@@ -675,9 +811,14 @@ export function DicomViewer({
       const rescaleIntercept = parseFloat(dataSet.string('x00281052') || '0') || 0;
       const rescaleSlope = parseFloat(dataSet.string('x00281053') || '1') || 1;
       const photometricInterpretation = dataSet.string('x00280004') || 'MONOCHROME2';
+      const pixelSpacing = parseDicomPixelSpacing(dataSet);
 
-      const parsedWc = parseFloat(dataSet.string('x00281050') || '100') || 100;
-      const parsedWw = parseFloat(dataSet.string('x00281051') || '100') || 100;
+      const rawWcStr = dataSet.string('x00281050');
+      const rawWwStr = dataSet.string('x00281051');
+      const parsedWc = rawWcStr ? parseFloat(rawWcStr.split('\\')[0]) : NaN;
+      const parsedWw = rawWwStr ? parseFloat(rawWwStr.split('\\')[0]) : NaN;
+      const defaultWc = Number.isFinite(parsedWc) ? parsedWc : undefined;
+      const defaultWw = Number.isFinite(parsedWw) && parsedWw > 0 ? parsedWw : undefined;
 
       const pixelDataElement = dataSet.elements.x7fe00010;
       if (!pixelDataElement) {
@@ -694,6 +835,7 @@ export function DicomViewer({
       const extractedSlices: DicomSlice[] = [];
       for (let f = 0; f < numberOfFrames; f++) {
         const fOffset = pixelOffset + f * frameByteLength;
+        if (fOffset + frameByteLength > arrayBuffer.byteLength) break;
         let fPixels: Int16Array | Uint16Array | Uint8Array;
         if (bitsAllocated === 16) {
           const sliceBuf = arrayBuffer.slice(fOffset, fOffset + frameByteLength);
@@ -712,33 +854,58 @@ export function DicomViewer({
           f,
           f + 1,
           undefined,
-          dataSet.string('x00080018')
+          dataSet.string('x00080018'),
+          pixelSpacing,
+          defaultWw,
+          defaultWc
         );
         extractedSlices.push(slice);
       }
 
-      setSlices(extractedSlices);
-      setCurrentSliceIndex(0);
-      if (extractedSlices.length > 0) {
-        patientImageRef.current = extractedSlices[0].image;
-        rawDataRef.current = extractedSlices[0];
+      if (extractedSlices.length === 0) {
+        throw new Error('No se pudieron extraer cuadros válidos de Pixel Data del archivo DICOM.');
       }
 
-      const modality = dataSet.string('x00080060') || (numberOfFrames > 1 ? 'CT' : 'CR');
-      const meta: DicomMetadata = {
-        patientName: dataSet.string('x00100010') || patient?.nombre || 'PACIENTE REGISTRADO',
-        patientId: dataSet.string('x00100020') || patient?.folioNumero || patient?.id?.slice(0, 8) || 'ID-DICOM',
-        modality,
-        studyDescription: dataSet.string('x00081030') || title || (modality === 'CT' ? 'Tomografía Multicorte' : 'Estudio Radiológico'),
-        studyDate: dataSet.string('x00080020') || new Date().toLocaleDateString('es-MX'),
-        institutionName: dataSet.string('x00080080') || 'MEDISWIFT',
-        rows,
-        columns: cols,
-        bitsAllocated,
-        windowWidth: parsedWw,
-        windowCenter: parsedWc,
-      };
+      offscreenCacheKeyRef.current = '';
+      setSlices(extractedSlices);
+      setCurrentSliceIndex(0);
+      patientImageRef.current = extractedSlices[0].image;
+      rawDataRef.current = extractedSlices[0];
 
+      const isDidactic = Boolean(options?.didactic);
+      const modality = dataSet.string('x00080060') || (numberOfFrames > 1 ? 'CT' : 'CR');
+      const meta: DicomMetadata = isDidactic
+        ? {
+            patientName: 'MUESTRA DIDÁCTICA (SIN DATOS DE PACIENTE)',
+            patientId: 'DEMO-EDUCATIVO',
+            modality,
+            studyDescription: 'Placa DICOM de demostración educativa',
+            studyDate: 'Demostración',
+            institutionName: 'CATÁLOGO EDUCATIVO',
+            rows,
+            columns: cols,
+            bitsAllocated,
+            windowWidth: defaultWw,
+            windowCenter: defaultWc,
+            pixelSpacing,
+          }
+        : {
+            patientName: dataSet.string('x00100010') || patient?.nombre || 'PACIENTE REGISTRADO',
+            patientId: dataSet.string('x00100020') || patient?.folioNumero || patient?.id?.slice(0, 8) || 'ID-DICOM',
+            modality,
+            studyDescription: dataSet.string('x00081030') || title || (modality === 'CT' ? 'Tomografía Multicorte' : 'Estudio Radiológico'),
+            studyDate: dataSet.string('x00080020') || new Date().toLocaleDateString('es-MX'),
+            institutionName: dataSet.string('x00080080') || 'MEDISWIFT',
+            rows,
+            columns: cols,
+            bitsAllocated,
+            windowWidth: defaultWw,
+            windowCenter: defaultWc,
+            pixelSpacing,
+          };
+
+      setIsDidacticSample(isDidactic);
+      setHasPatientStudy(true);
       setMetadata(meta);
       setDecoderUsed('native_dicom');
       setLoadingPatient(false);
@@ -771,6 +938,13 @@ export function DicomViewer({
           const rescaleIntercept = parseFloat(dataSet.string('x00281052') || '0') || 0;
           const rescaleSlope = parseFloat(dataSet.string('x00281053') || '1') || 1;
           const photometricInterpretation = dataSet.string('x00280004') || 'MONOCHROME2';
+          const pixelSpacing = parseDicomPixelSpacing(dataSet);
+          const rawWcStr = dataSet.string('x00281050');
+          const rawWwStr = dataSet.string('x00281051');
+          const parsedWc = rawWcStr ? parseFloat(rawWcStr.split('\\')[0]) : NaN;
+          const parsedWw = rawWwStr ? parseFloat(rawWwStr.split('\\')[0]) : NaN;
+          const defaultWc = Number.isFinite(parsedWc) ? parsedWc : undefined;
+          const defaultWw = Number.isFinite(parsedWw) && parsedWw > 0 ? parsedWw : undefined;
           const instanceNumber = parseInt(dataSet.string('x00200013') || String(i + 1), 10);
           const sliceLocation = parseFloat(dataSet.string('x00201041') || '0');
           const pixelElement = dataSet.elements.x7fe00010;
@@ -794,7 +968,10 @@ export function DicomViewer({
             i,
             instanceNumber,
             sliceLocation,
-            dataSet.string('x00080018')
+            dataSet.string('x00080018'),
+            pixelSpacing,
+            defaultWw,
+            defaultWc
           );
           loadedSlices.push(sliceObj);
 
@@ -810,6 +987,9 @@ export function DicomViewer({
               rows,
               columns: cols,
               bitsAllocated,
+              windowWidth: defaultWw,
+              windowCenter: defaultWc,
+              pixelSpacing,
             };
           }
         } catch {
@@ -832,11 +1012,14 @@ export function DicomViewer({
         return 0;
       });
 
+      offscreenCacheKeyRef.current = '';
       setSlices(loadedSlices);
       setCurrentSliceIndex(0);
       patientImageRef.current = loadedSlices[0].image;
       rawDataRef.current = loadedSlices[0];
       if (firstMeta) setMetadata(firstMeta);
+      setIsDidacticSample(false);
+      setHasPatientStudy(true);
       setDecoderUsed('native_dicom');
       setLoadingPatient(false);
       renderAll();
@@ -849,6 +1032,7 @@ export function DicomViewer({
     setCurrentSliceIndex(idx);
     const targetSlice = slices[idx];
     if (targetSlice) {
+      offscreenCacheKeyRef.current = '';
       patientImageRef.current = targetSlice.image;
       rawDataRef.current = targetSlice;
       renderAll();
@@ -873,6 +1057,7 @@ export function DicomViewer({
         const next = (prev + 1) % slices.length;
         const target = slices[next];
         if (target) {
+          offscreenCacheKeyRef.current = '';
           patientImageRef.current = target.image;
           rawDataRef.current = target;
           renderAll();
@@ -883,12 +1068,24 @@ export function DicomViewer({
     return () => clearInterval(interval);
   }, [isPlayingCine, slices, cineFps, renderAll]);
 
-  // Atajos de teclado (Escape para cerrar, flechas para cortes, espacio para cine)
+  // Atajos de teclado (Escape para cerrar, flechas para cortes, espacio para cine; ignorados dentro de inputs)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditable = Boolean(
+        target &&
+          (target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' ||
+            target.isContentEditable)
+      );
       if (e.key === 'Escape') {
-        onClose();
-      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        if (!isEditable) onClose();
+        return;
+      }
+      if (isEditable) return;
+
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
         if (slices.length > 1) {
           e.preventDefault();
           nextSlice();
@@ -908,33 +1105,89 @@ export function DicomViewer({
   }, [onClose, slices.length, nextSlice, prevSlice]);
 
   // Cargar imagen estándar de paciente (JPEG / PNG / WebP)
-  const loadStandardPatientImage = useCallback(async (blobOrUrl: string | Blob) => {
-    return new Promise<void>((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        patientImageRef.current = img;
-        setMetadata({
-          patientName: patient?.nombre || 'PACIENTE REGISTRADO',
-          patientId: patient?.folioNumero || patient?.id?.slice(0, 8) || 'ID-IMG',
-          modality: 'DX',
-          studyDescription: title || 'Estudio de Imagenología',
-          studyDate: new Date().toLocaleDateString('es-MX'),
-          institutionName: 'MEDISWIFT',
-          rows: img.height,
-          columns: img.width,
-        });
-        setDecoderUsed('image');
+  const loadStandardPatientImage = useCallback(
+    async (blobOrUrl: string | Blob, options?: { didactic?: boolean }) => {
+      return new Promise<void>((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          rawDataRef.current = null;
+          offscreenCacheKeyRef.current = '';
+          setSlices([]);
+          setCurrentSliceIndex(0);
+          setIsPlayingCine(false);
+          patientImageRef.current = img;
+
+          const isDidactic = Boolean(options?.didactic);
+          setIsDidacticSample(isDidactic);
+          setHasPatientStudy(true);
+          setMetadata(
+            isDidactic
+              ? {
+                  patientName: 'MUESTRA DIDÁCTICA (SIN DATOS DE PACIENTE)',
+                  patientId: 'DEMO-EDUCATIVO',
+                  modality: 'DX',
+                  studyDescription: 'Radiografía didáctica de referencia (CC0)',
+                  studyDate: 'Demostración',
+                  institutionName: 'CATÁLOGO EDUCATIVO',
+                  rows: img.height,
+                  columns: img.width,
+                }
+              : {
+                  patientName: patient?.nombre || 'PACIENTE REGISTRADO',
+                  patientId: patient?.folioNumero || patient?.id?.slice(0, 8) || 'ID-IMG',
+                  modality: 'DX',
+                  studyDescription: title || 'Estudio de Imagenología',
+                  studyDate: new Date().toLocaleDateString('es-MX'),
+                  institutionName: 'MEDISWIFT',
+                  rows: img.height,
+                  columns: img.width,
+                }
+          );
+          setDecoderUsed('image');
+          setLoadingPatient(false);
+          renderAll();
+          resolve();
+        };
+        img.onerror = () => {
+          reject(new Error('No se pudo decodificar el archivo como imagen estándar.'));
+        };
+        img.src = typeof blobOrUrl === 'string' ? blobOrUrl : URL.createObjectURL(blobOrUrl);
+      });
+    },
+    [patient, title, renderAll]
+  );
+
+  // Cargar muestra didáctica explícitamente bajo demanda del usuario (sin asociar datos del paciente)
+  const handleLoadDidacticSample = useCallback(async () => {
+    setPatientError(null);
+    setLoadingPatient(true);
+    try {
+      const resp = await fetch('/samples/radiografia_ejemplo.dcm');
+      if (resp.ok) {
+        const buf = await resp.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const isDcm =
+          bytes.length > 132 &&
+          bytes[128] === 0x44 &&
+          bytes[129] === 0x49 &&
+          bytes[130] === 0x43 &&
+          bytes[131] === 0x4d;
+        if (isDcm) {
+          await loadWithNativeDicomParser(buf, { didactic: true });
+          return;
+        }
+      }
+      await loadStandardPatientImage(BASE_OPEN_CXR_URL, { didactic: true });
+    } catch {
+      try {
+        await loadStandardPatientImage(BASE_OPEN_CXR_URL, { didactic: true });
+      } catch {
+        setPatientError('No se pudo cargar la muestra didáctica.');
         setLoadingPatient(false);
-        renderAll();
-        resolve();
-      };
-      img.onerror = () => {
-        reject(new Error('No se pudo decodificar el archivo como imagen estándar.'));
-      };
-      img.src = typeof blobOrUrl === 'string' ? blobOrUrl : URL.createObjectURL(blobOrUrl);
-    });
-  }, [patient, title, renderAll]);
+      }
+    }
+  }, [loadWithNativeDicomParser, loadStandardPatientImage]);
 
   // Carga e inicialización principal del estudio del paciente
   useEffect(() => {
@@ -947,18 +1200,26 @@ export function DicomViewer({
     setWindowWidth(100);
     setWindowCenter(100);
     setRulerLine(null);
-    setCtrLines({ cardiac: null, thoracic: null, step: 0 });
+    const emptyCtr: CtrLines = { cardiac: null, thoracic: null, step: 0 };
+    ctrLinesRef.current = emptyCtr;
+    setCtrLines(emptyCtr);
     setCalculatedIct(null);
 
     const loadStudy = async () => {
       if (!url) {
-        // Si no se proporcionó URL, cargamos la imagen base para permitir prueba inmediata
-        setLoadingPatient(true);
-        try {
-          await loadStandardPatientImage(BASE_OPEN_CXR_URL);
-        } catch {
-          setLoadingPatient(false);
-        }
+        // Seguridad clínica: sin archivo del paciente, mostrar estado vacío explícito (nunca imagen ajena con nombre del paciente)
+        rawDataRef.current = null;
+        offscreenCacheKeyRef.current = '';
+        patientImageRef.current = null;
+        setSlices([]);
+        setCurrentSliceIndex(0);
+        setIsPlayingCine(false);
+        setMetadata(null);
+        setDecoderUsed(null);
+        setHasPatientStudy(false);
+        setIsDidacticSample(false);
+        setLoadingPatient(false);
+        renderAll();
         return;
       }
 
@@ -1016,7 +1277,7 @@ export function DicomViewer({
     return () => {
       active = false;
     };
-  }, [url, loadWithNativeDicomParser, loadStandardPatientImage]);
+  }, [url, loadWithNativeDicomParser, loadStandardPatientImage, renderAll]);
 
   // ============================================================================
   // INTERACCIÓN CON EL RATÓN / GESTOS TÁCTILES
@@ -1024,7 +1285,7 @@ export function DicomViewer({
 
   const handlePatientMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = patientCanvasRef.current;
-    if (!canvas || loadingPatient) return;
+    if (!canvas || loadingPatient || !hasPatientStudy) return;
 
     const rect = canvas.getBoundingClientRect();
     const x = (e.clientX - rect.left) * (canvas.width / rect.width);
@@ -1042,17 +1303,22 @@ export function DicomViewer({
     if (activeTool === 'ruler') {
       setRulerLine({ x1: x, y1: y, x2: x, y2: y });
     } else if (activeTool === 'ctr') {
-      if (ctrLines.step === 1 || ctrLines.step === 0) {
-        setCtrLines({
+      const currentCtr = ctrLinesRef.current;
+      if (currentCtr.step === 1 || currentCtr.step === 0) {
+        const nextCtr: CtrLines = {
           cardiac: { x1: x, y1: y, x2: x, y2: y },
           thoracic: null,
           step: 1,
-        });
-      } else if (ctrLines.step === 2) {
-        setCtrLines((prev) => ({
-          ...prev,
+        };
+        ctrLinesRef.current = nextCtr;
+        setCtrLines(nextCtr);
+      } else if (currentCtr.step === 2) {
+        const nextCtr: CtrLines = {
+          ...currentCtr,
           thoracic: { x1: x, y1: y, x2: x, y2: y },
-        }));
+        };
+        ctrLinesRef.current = nextCtr;
+        setCtrLines(nextCtr);
       }
     }
   };
@@ -1092,13 +1358,32 @@ export function DicomViewer({
     } else if (activeTool === 'ruler') {
       setRulerLine((prev) => (prev ? { ...prev, x2: x, y2: y } : null));
     } else if (activeTool === 'ctr') {
-      if (ctrLines.step === 1) {
-        setCtrLines((prev) => (prev.cardiac ? { ...prev, cardiac: { ...prev.cardiac, x2: x, y2: y } } : prev));
-      } else if (ctrLines.step === 2) {
-        setCtrLines((prev) => (prev.thoracic ? { ...prev, thoracic: { ...prev.thoracic, x2: x, y2: y } } : prev));
+      const cur = ctrLinesRef.current;
+      if (cur.step === 1 && cur.cardiac) {
+        const nextCtr: CtrLines = { ...cur, cardiac: { ...cur.cardiac, x2: x, y2: y } };
+        ctrLinesRef.current = nextCtr;
+        setCtrLines(nextCtr);
+      } else if (cur.step === 2 && cur.thoracic) {
+        const nextCtr: CtrLines = { ...cur, thoracic: { ...cur.thoracic, x2: x, y2: y } };
+        ctrLinesRef.current = nextCtr;
+        setCtrLines(nextCtr);
       }
     }
     renderAll();
+  };
+
+  // Cálculo del Índice Cardiotorácico (ICT) usando coordenadas frescas sin closure obsoleto
+  const calcularICT = (lines: CtrLines) => {
+    if (!lines.cardiac || !lines.thoracic) return;
+    const dCard = Math.hypot(lines.cardiac.x2 - lines.cardiac.x1, lines.cardiac.y2 - lines.cardiac.y1);
+    const dThor = Math.hypot(lines.thoracic.x2 - lines.thoracic.x1, lines.thoracic.y2 - lines.thoracic.y1);
+    if (dThor > 10) {
+      const ictVal = dCard / dThor;
+      const ictStr = ictVal.toFixed(2);
+      const estado = ictVal > 0.5 ? 'Cardiomegalia (> 0.50)' : 'Normal (≤ 0.50)';
+      setCalculatedIct(ictStr);
+      setObsC(`Silueta cardíaca con ICT medido en ${ictStr} (${estado}).`);
+    }
   };
 
   const handlePatientMouseUp = () => {
@@ -1106,11 +1391,16 @@ export function DicomViewer({
     isDraggingRef.current = false;
 
     if (activeTool === 'ctr') {
-      if (ctrLines.step === 1) {
-        setCtrLines((prev) => ({ ...prev, step: 2 }));
-      } else if (ctrLines.step === 2) {
-        setCtrLines((prev) => ({ ...prev, step: 1 }));
-        calcularICT();
+      const cur = ctrLinesRef.current;
+      if (cur.step === 1) {
+        const nextCtr: CtrLines = { ...cur, step: 2 };
+        ctrLinesRef.current = nextCtr;
+        setCtrLines(nextCtr);
+      } else if (cur.step === 2) {
+        const nextCtr: CtrLines = { ...cur, step: 1 };
+        ctrLinesRef.current = nextCtr;
+        setCtrLines(nextCtr);
+        calcularICT(nextCtr);
       }
     }
     renderAll();
@@ -1136,20 +1426,6 @@ export function DicomViewer({
     }
   };
 
-  // Cálculo del Índice Cardiotorácico (ICT)
-  const calcularICT = () => {
-    if (!ctrLines.cardiac || !ctrLines.thoracic) return;
-    const dCard = Math.hypot(ctrLines.cardiac.x2 - ctrLines.cardiac.x1, ctrLines.cardiac.y2 - ctrLines.cardiac.y1);
-    const dThor = Math.hypot(ctrLines.thoracic.x2 - ctrLines.thoracic.x1, ctrLines.thoracic.y2 - ctrLines.thoracic.y1);
-    if (dThor > 10) {
-      const ictVal = dCard / dThor;
-      const ictStr = ictVal.toFixed(2);
-      const estado = ictVal > 0.5 ? 'Cardiomegalia (> 0.50)' : 'Normal (≤ 0.50)';
-      setCalculatedIct(ictStr);
-      setObsC(`Silueta cardíaca con ICT medido en ${ictStr} (${estado}).`);
-    }
-  };
-
   // ============================================================================
   // PRESETS RADIOLÓGICOS Y CONTROLES
   // ============================================================================
@@ -1168,7 +1444,9 @@ export function DicomViewer({
     setWindowWidth(100);
     setWindowCenter(100);
     setRulerLine(null);
-    setCtrLines({ cardiac: null, thoracic: null, step: 0 });
+    const emptyCtr: CtrLines = { cardiac: null, thoracic: null, step: 0 };
+    ctrLinesRef.current = emptyCtr;
+    setCtrLines(emptyCtr);
     setCalculatedIct(null);
   };
 
@@ -1290,6 +1568,14 @@ export function DicomViewer({
   // ============================================================================
 
   const handleAnalyzeWithGemini = async () => {
+    if (!hasPatientStudy) {
+      setAiError('Carga primero una placa o archivo DICOM del paciente para ejecutar el cotejo con IA.');
+      return;
+    }
+    if (viewMode !== 'dual' || !refCanvasRef.current) {
+      setAiError('Activa el modo "Comparativa Dual" en la barra superior para cotejar la placa con el atlas de referencia.');
+      return;
+    }
     const pCanvas = patientCanvasRef.current;
     const rCanvas = refCanvasRef.current;
     if (!pCanvas || !rCanvas) return;
@@ -1419,10 +1705,17 @@ export function DicomViewer({
 
     onTransferReport({
       hallazgos: hallazgosText,
-      conclusion: conclusion || 'Correlacionar con clínica y evolución del paciente.',
+      conclusion: conclusion.trim(),
     });
     onClose();
   };
+
+  const stonePacsBaseUrl = (import.meta.env.VITE_STONE_PACS_URL || 'http://localhost:8042/stone-webviewer/index.html').trim();
+  const stonePacsUrl = `${stonePacsBaseUrl}${studyInstanceUid ? `?study=${encodeURIComponent(studyInstanceUid)}` : ''}`;
+  const isMixedContentStone =
+    typeof window !== 'undefined' &&
+    window.location.protocol === 'https:' &&
+    /^http:\/\//i.test(stonePacsUrl);
 
   // ============================================================================
   // RENDERIZADO VISUAL
@@ -1553,6 +1846,20 @@ export function DicomViewer({
 
           <button
             type="button"
+            onClick={() => setActiveTool('zoom')}
+            className={`px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 text-xs font-semibold cursor-pointer ${
+              activeTool === 'zoom'
+                ? 'bg-cyan-500 text-slate-950 font-bold shadow-xs'
+                : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+            }`}
+            title="Acercar o alejar imagen (arrastra arriba o abajo)"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+            <span>Zoom</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTool('magnify')}
             className={`px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 text-xs font-semibold cursor-pointer ${
               activeTool === 'magnify'
@@ -1583,7 +1890,9 @@ export function DicomViewer({
             type="button"
             onClick={() => {
               setActiveTool('ctr');
-              setCtrLines({ cardiac: null, thoracic: null, step: 1 });
+              const initCtr: CtrLines = { cardiac: null, thoracic: null, step: 1 };
+              ctrLinesRef.current = initCtr;
+              setCtrLines(initCtr);
             }}
             className={`px-2.5 py-1.5 rounded-lg transition flex items-center gap-1 text-xs font-semibold cursor-pointer ${
               activeTool === 'ctr'
@@ -1769,12 +2078,11 @@ export function DicomViewer({
             <div className="bg-slate-900 border-b border-slate-800 px-4 py-2 flex items-center justify-between text-xs text-slate-300 flex-wrap gap-2">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="font-bold text-white">Stone Web Viewer PACS Local (Orthanc)</span>
-                <span className="text-slate-400 text-[11px]">· Puerto 8042</span>
+                <span className="font-bold text-white">Stone Web Viewer PACS (Orthanc)</span>
               </div>
               <div className="flex items-center gap-3 text-xs">
                 <span className="text-slate-400 text-[11px]">
-                  Si solicita acceso: usuario <code className="text-cyan-400 bg-slate-800 px-1 py-0.5 rounded font-mono">orthanc</code> / clave <code className="text-cyan-400 bg-slate-800 px-1 py-0.5 rounded font-mono">orthanc</code>
+                  Requiere autenticación institucional del servidor Orthanc configurado.
                 </span>
                 <button
                   type="button"
@@ -1785,9 +2093,28 @@ export function DicomViewer({
                 </button>
               </div>
             </div>
+            {isMixedContentStone && (
+              <div className="bg-amber-950/80 border-b border-amber-700/60 px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-amber-200 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>
+                    Stone PACS apunta a un servidor local HTTP (<code className="font-mono text-amber-100">{stonePacsBaseUrl}</code>) desde HTTPS. El navegador puede bloquear el marco embebido por contenido mixto.
+                  </span>
+                </div>
+                <a
+                  href={stonePacsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold inline-flex items-center gap-1 shrink-0"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Abrir en pestaña externa</span>
+                </a>
+              </div>
+            )}
             <div className="flex-1 w-full h-full relative bg-black">
               <iframe
-                src={`http://localhost:8042/stone-webviewer/index.html${studyInstanceUid ? `?study=${encodeURIComponent(studyInstanceUid)}` : ''}`}
+                src={stonePacsUrl}
                 className="w-full h-full border-0 bg-black"
                 title="Stone Web Viewer PACS"
               />
@@ -1833,6 +2160,37 @@ export function DicomViewer({
                   >
                     Cargar archivo local
                   </button>
+                </div>
+              </div>
+            )}
+
+            {!loadingPatient && !patientError && !hasPatientStudy && (
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/90 p-5 text-center">
+                <div className="bg-slate-900/95 border border-slate-700 rounded-2xl p-6 max-w-md w-full space-y-3.5 shadow-2xl">
+                  <FileUp className="w-10 h-10 text-cyan-400 mx-auto" />
+                  <h3 className="font-bold text-white text-sm">Sin estudio de imagen cargado</h3>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    No hay un archivo DICOM o placa adjunta para visualizar. Selecciona uno o varios archivos DICOM (.dcm), una carpeta de tomografía o una imagen del paciente.
+                  </p>
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => patientFileInputRef.current?.click()}
+                      className="w-full sm:w-auto px-3.5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-lg transition cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <FileUp className="w-3.5 h-3.5" />
+                      <span>Cargar DICOM / Imagen</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleLoadDidacticSample}
+                      className="w-full sm:w-auto px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 text-xs font-bold rounded-lg transition cursor-pointer flex items-center justify-center gap-1.5"
+                      title="Abrir imagen didáctica de prueba sin datos del paciente"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>Abrir muestra didáctica</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -1925,21 +2283,42 @@ export function DicomViewer({
               </div>
             )}
 
+            {/* Banner visible si se está visualizando muestra didáctica */}
+            {hasPatientStudy && isDidacticSample && (
+              <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none px-3 py-1 rounded-full bg-amber-500/95 text-slate-950 font-black text-[10px] tracking-wide uppercase shadow-lg">
+                Muestra didáctica · No corresponde al paciente
+              </div>
+            )}
+
             {/* HUD Esquina Superior Izquierda */}
-            <div className="absolute top-2 left-2 pointer-events-none text-[11px] font-mono text-cyan-400 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] bg-black/40 p-2 rounded border border-cyan-500/20 backdrop-blur-xs space-y-0.5 leading-tight">
-              <p className="font-bold text-white">{metadata?.patientName || patient?.nombre || 'PACIENTE REGISTRADO'}</p>
-              <p>ID: {metadata?.patientId || patient?.folioNumero || patient?.id?.slice(0, 8) || 'SIN ID'}</p>
-              <p>
-                Mod: <span className="font-bold text-teal-400">{metadata?.modality || 'DX'}</span> · {metadata?.studyDescription || 'Tórax PA'}
-              </p>
-            </div>
+            {hasPatientStudy && (
+              <div className="absolute top-2 left-2 pointer-events-none text-[11px] font-mono text-cyan-400 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] bg-black/40 p-2 rounded border border-cyan-500/20 backdrop-blur-xs space-y-0.5 leading-tight">
+                <p className="font-bold text-white">
+                  {isDidacticSample
+                    ? metadata?.patientName || 'MUESTRA DIDÁCTICA'
+                    : metadata?.patientName || patient?.nombre || 'PACIENTE REGISTRADO'}
+                </p>
+                <p>
+                  ID:{' '}
+                  {isDidacticSample
+                    ? metadata?.patientId || 'DEMO-EDUCATIVO'
+                    : metadata?.patientId || patient?.folioNumero || patient?.id?.slice(0, 8) || 'SIN ID'}
+                </p>
+                <p>
+                  Mod: <span className="font-bold text-teal-400">{metadata?.modality || 'DX'}</span> ·{' '}
+                  {metadata?.studyDescription || (isDidacticSample ? 'Demostración' : 'Estudio de Imagenología')}
+                </p>
+              </div>
+            )}
 
             {/* HUD Esquina Superior Derecha */}
-            <div className="absolute top-2 right-2 pointer-events-none text-right text-[11px] font-mono text-cyan-400 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] bg-black/40 p-2 rounded border border-cyan-500/20 backdrop-blur-xs space-y-0.5 leading-tight">
-              <p className="font-bold text-white">{metadata?.institutionName || 'MEDISWIFT CLINICAL'}</p>
-              <p className="text-[10px] text-slate-300">ESTACIÓN PACS · URGENCIA</p>
-              <p className="text-[10px] text-teal-300">{metadata?.columns || 650} × {metadata?.rows || 650} px</p>
-            </div>
+            {hasPatientStudy && (
+              <div className="absolute top-2 right-2 pointer-events-none text-right text-[11px] font-mono text-cyan-400 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] bg-black/40 p-2 rounded border border-cyan-500/20 backdrop-blur-xs space-y-0.5 leading-tight">
+                <p className="font-bold text-white">{metadata?.institutionName || 'MEDISWIFT CLINICAL'}</p>
+                <p className="text-[10px] text-slate-300">ESTACIÓN PACS · URGENCIA</p>
+                <p className="text-[10px] text-teal-300">{metadata?.columns || 650} × {metadata?.rows || 650} px</p>
+              </div>
+            )}
 
             {/* HUD Esquina Inferior Izquierda */}
             <div className="absolute bottom-2 left-2 pointer-events-none text-[11px] font-mono text-slate-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] bg-black/40 p-1.5 rounded border border-white/10 backdrop-blur-xs leading-tight">
@@ -2103,8 +2482,8 @@ export function DicomViewer({
                   type="password"
                   value={apiKey}
                   onChange={(e) => handleApiKeyChange(e.target.value)}
-                  placeholder=""
-                  className="w-full bg-transparent border-none text-cyan-300 text-xs outline-none placeholder:text-slate-600 font-mono"
+                  placeholder="Clave API de Gemini (opcional)"
+                  className="w-full bg-transparent border-none text-cyan-300 text-xs outline-none placeholder:text-slate-500 font-mono"
                 />
               </div>
 
@@ -2166,8 +2545,8 @@ export function DicomViewer({
                     type="text"
                     value={obsA}
                     onChange={(e) => setObsA(e.target.value)}
-                    placeholder=""
-                    className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
+                    placeholder="Vía aérea, tráquea y mediastino..."
+                    className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 placeholder:text-slate-500 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
                   />
                 </div>
 
@@ -2179,8 +2558,8 @@ export function DicomViewer({
                     type="text"
                     value={obsB}
                     onChange={(e) => setObsB(e.target.value)}
-                    placeholder=""
-                    className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
+                    placeholder="Campos pulmonares, pleura y senos costofrénicos..."
+                    className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 placeholder:text-slate-500 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
                   />
                 </div>
 
@@ -2192,8 +2571,8 @@ export function DicomViewer({
                     type="text"
                     value={obsC}
                     onChange={(e) => setObsC(e.target.value)}
-                    placeholder=""
-                    className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
+                    placeholder="Silueta cardíaca, ICT y grandes vasos..."
+                    className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 placeholder:text-slate-500 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
                   />
                 </div>
 
@@ -2205,8 +2584,8 @@ export function DicomViewer({
                     type="text"
                     value={obsD}
                     onChange={(e) => setObsD(e.target.value)}
-                    placeholder=""
-                    className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
+                    placeholder="Marco óseo y partes blandas..."
+                    className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 placeholder:text-slate-500 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
                   />
                 </div>
 
@@ -2218,8 +2597,8 @@ export function DicomViewer({
                     type="text"
                     value={obsE}
                     onChange={(e) => setObsE(e.target.value)}
-                    placeholder=""
-                    className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
+                    placeholder="Dispositivos, sondas u otros hallazgos..."
+                    className="w-full bg-slate-800/90 border border-slate-700 text-slate-200 placeholder:text-slate-500 rounded p-1.5 text-xs outline-none focus:border-cyan-500"
                   />
                 </div>
 
@@ -2231,8 +2610,8 @@ export function DicomViewer({
                     rows={2}
                     value={conclusion}
                     onChange={(e) => setConclusion(e.target.value)}
-                    placeholder=""
-                    className="w-full bg-slate-800/90 border border-slate-700 text-slate-100 rounded-lg p-2 text-xs outline-none focus:border-cyan-500 leading-relaxed resize-none"
+                    placeholder="Resumen e impresión diagnóstica radiológica..."
+                    className="w-full bg-slate-800/90 border border-slate-700 text-slate-100 placeholder:text-slate-500 rounded-lg p-2 text-xs outline-none focus:border-cyan-500 leading-relaxed resize-none"
                   />
                 </div>
               </div>

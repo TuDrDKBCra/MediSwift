@@ -65,7 +65,7 @@
       checks: [
         { name: 'gu_disu', label: 'Disuria' },
         { name: 'gu_pola', label: 'Polaquiuria' },
-        { name: 'gu_hem', label: 'Hematúria' },
+        { name: 'gu_hem', label: 'Hematuria' },
         { name: 'gu_sec', label: 'Secreción' },
         { name: 'gu_inc', label: 'Incontinencia' },
         { name: 'gu_lumb', label: 'Dolor lumbar' },
@@ -252,19 +252,29 @@
     });
 
     positiveChecks.forEach(function (c) {
-      if (existingNames.has(c.name)) return;
+      var evolVal = initialValues && initialValues[c.name + '_evol'] != null ? String(initialValues[c.name + '_evol']) : '';
+      var detVal = initialValues && initialValues[c.name + '_det'] != null ? String(initialValues[c.name + '_det']) : '';
+      if (existingNames.has(c.name)) {
+        if (initialValues) {
+          var exItem = panel.querySelector('.sys-pos-item[data-chk-name="' + c.name + '"]');
+          if (exItem) {
+            var exEvol = exItem.querySelector('input[name="' + c.name + '_evol"]');
+            var exDet = exItem.querySelector('input[name="' + c.name + '_det"]');
+            if (exEvol) exEvol.value = evolVal;
+            if (exDet) exDet.value = detVal;
+          }
+        }
+        return;
+      }
 
       var div = document.createElement('div');
       div.className = 'sys-pos-item';
       div.setAttribute('data-chk-name', c.name);
 
-      var evolVal = initialValues && initialValues[c.name + '_evol'] ? initialValues[c.name + '_evol'] : '';
-      var detVal = initialValues && initialValues[c.name + '_det'] ? initialValues[c.name + '_det'] : '';
-
       div.innerHTML =
         '<div class="sys-pos-lbl">Refiere ' + c.label.toLowerCase() + '</div>' +
-        '<input type="text" name="' + c.name + '_evol" placeholder="" class="sys-input-evol" value="' + evolVal.replace(/"/g, '&quot;') + '">' +
-        '<input type="text" name="' + c.name + '_det" placeholder="" class="sys-input-det" value="' + detVal.replace(/"/g, '&quot;') + '">';
+        '<input type="text" name="' + c.name + '_evol" placeholder="" class="sys-input-evol" value="' + evolVal.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">' +
+        '<input type="text" name="' + c.name + '_det" placeholder="" class="sys-input-det" value="' + detVal.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">';
 
       // Event listeners para actualizar narrativa
       div.querySelectorAll('input').forEach(function (input) {
@@ -390,19 +400,42 @@
       });
     });
 
+    function resetIpas() {
+      var rowsContainer = container.querySelector('#ipas-rows-container') || container;
+      SYSTEMS.forEach(function (sys) {
+        var row = container.querySelector('.row-sys[data-sys-id="' + sys.id + '"]');
+        if (!row) return;
+        row.classList.remove('subfocus-active');
+        row.querySelectorAll('input[type="checkbox"]').forEach(function (chk) { chk.checked = false; });
+        var panel = row.querySelector('.sys-positives-panel');
+        if (panel) {
+          panel.innerHTML = '';
+          panel.style.display = 'none';
+        }
+        var badge = row.querySelector('.sys-badge-pos');
+        if (badge) {
+          badge.textContent = '';
+          badge.style.display = 'none';
+        }
+        if (rowsContainer && row.parentNode === rowsContainer) {
+          rowsContainer.appendChild(row);
+        }
+      });
+      var indicator = document.getElementById('ipas-focus-indicator');
+      if (indicator) indicator.style.display = 'none';
+    }
+
     // Hook a setFormData si existe
     if (typeof window.setFormData === 'function') {
       var originalSetFormData = window.setFormData;
       window.setFormData = function (data) {
         var res = originalSetFormData.apply(this, arguments);
         try {
-          if (data) {
-            SYSTEMS.forEach(function (sys) {
-              var row = container.querySelector('.row-sys[data-sys-id="' + sys.id + '"]');
-              if (row) updatePositivesPanel(sys, row, data);
-            });
-            reorderIpasRows();
-          }
+          SYSTEMS.forEach(function (sys) {
+            var row = container.querySelector('.row-sys[data-sys-id="' + sys.id + '"]');
+            if (row) updatePositivesPanel(sys, row, data || {});
+          });
+          reorderIpasRows();
         } catch (e) {
           console.error('[IPAS] Error al sincronizar con setFormData', e);
         }
@@ -413,10 +446,11 @@
     // Exponer API global
     window.AcheIpas = {
       reorder: reorderIpasRows,
+      reset: resetIpas,
       syncAll: function (initialData) {
         SYSTEMS.forEach(function (sys) {
           var row = container.querySelector('.row-sys[data-sys-id="' + sys.id + '"]');
-          if (row) updatePositivesPanel(sys, row, initialData);
+          if (row) updatePositivesPanel(sys, row, initialData || {});
         });
         reorderIpasRows();
       }

@@ -7,15 +7,16 @@ export const SectionRn07ExploracionFisica: React.FC<BaseSectionProps> = ({
   onChangeField,
   readOnly,
   printPreviewMode,
+  sectionNumber = '8',
 }) => {
   return (
-    <div className="as-section-group" id="sec-rn-ef">
-      <div className="as-sec">7. EXPLORACIÓN FÍSICA DEL RECIÉN NACIDO</div>
+    <div className="as-section-group" id="sec-exploracion">
+      <div className="as-sec">{sectionNumber}. EXPLORACIÓN FÍSICA DEL RECIÉN NACIDO</div>
       <div className="as-sub text-[11px] text-[#0f766e] font-semibold px-2 py-0.5 bg-teal-50/50 border-b border-slate-200">
         Somatometría actual, reflejos arcaicos y exploración neonatal minuciosa
       </div>
 
-      <div className="as-grid border-t-0 grid-cols-2 sm:grid-cols-4">
+      <div className="as-grid as-g4 border-t-0 grid-cols-2 sm:grid-cols-4">
         <AcheField
           label="Peso actual (g o kg)"
           name="peso"

@@ -730,7 +730,7 @@
           '</div>' +
         '</div>' +
         '<div class="apm-footer">' +
-          '<button type="button" class="apm-btn-cancel" onclick="AcheFarmacia.closePosologyModal()">Cancelar</button>' +
+          '<button type="button" class="apm-btn-cancel" onclick="AcheFarmacia.closePosologyModal()">Cerrar</button>' +
           '<button type="button" class="apm-btn-confirm" id="apm_btn_confirm" onclick="AcheFarmacia.confirmAddPrescription()">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>' +
             '<span>Insertar al Tratamiento y Receta</span>' +

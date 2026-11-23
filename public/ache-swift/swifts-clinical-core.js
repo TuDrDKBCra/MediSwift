@@ -355,11 +355,21 @@
     return alerts;
   }
 
+  function getActiveClinicalPanel() {
+    var candidates = ['doc_hc_ped', 'doc_hc_rn', 'doc_hc'];
+    for (var i = 0; i < candidates.length; i++) {
+      var el = document.getElementById(candidates[i]);
+      if (el && !el.hidden && !el.hasAttribute('hidden')) return el;
+    }
+    return document.getElementById('doc_hc') || document;
+  }
+
   function getPreviousVisitVitalsForActivePatient() {
     try {
-      var nombreInput = document.querySelector('#doc_hc [name="nombres"]');
-      var apPatInput = document.querySelector('#doc_hc [name="apellido_paterno"]');
-      var apMatInput = document.querySelector('#doc_hc [name="apellido_materno"]');
+      var panel = getActiveClinicalPanel();
+      var nombreInput = panel.querySelector('[name="nombres"]') || document.querySelector('#doc_hc [name="nombres"]');
+      var apPatInput = panel.querySelector('[name="apellido_paterno"]') || document.querySelector('#doc_hc [name="apellido_paterno"]');
+      var apMatInput = panel.querySelector('[name="apellido_materno"]') || document.querySelector('#doc_hc [name="apellido_materno"]');
       var fullName = [apPatInput && apPatInput.value, apMatInput && apMatInput.value, nombreInput && nombreInput.value]
         .filter(Boolean)
         .join(' ')
@@ -367,7 +377,9 @@
         .toLowerCase();
       if (!fullName || typeof global.getHistorial !== 'function') return null;
       var hist = global.getHistorial() || [];
-      var curId = global.currentEditingId != null ? String(global.currentEditingId) : '';
+      var curId = global.currentDocHistorialId != null
+        ? String(global.currentDocHistorialId)
+        : (global.currentEditingId != null ? String(global.currentEditingId) : '');
       for (var i = 0; i < hist.length; i++) {
         var h = hist[i];
         if (!h || h.papelera) continue;
@@ -385,22 +397,28 @@
   }
 
   function renderAcheSwiftVitalsBar() {
-    var secSignos = document.getElementById('as_sec_signos');
+    var panel = getActiveClinicalPanel();
+    var panelId = (panel && panel.id) || 'doc_hc';
+    var secSignosId = panelId === 'doc_hc_ped'
+      ? 'as_ped_sec_signos'
+      : (panelId === 'doc_hc_rn' ? 'as_rn_sec_signos' : 'as_sec_signos');
+    var secSignos = document.getElementById(secSignosId);
     if (!secSignos) return;
     var grid = secSignos.nextElementSibling;
     if (!grid) return;
 
-    var bar = document.getElementById('as_vitals_clinical_scores_bar');
+    var barId = panelId === 'doc_hc' ? 'as_vitals_clinical_scores_bar' : ('as_vitals_clinical_scores_bar_' + panelId);
+    var bar = document.getElementById(barId);
     if (!bar) {
       bar = document.createElement('div');
-      bar.id = 'as_vitals_clinical_scores_bar';
+      bar.id = barId;
       bar.className = 'no-print';
       bar.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:7px 10px;margin:4px 0 8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;color:#1e293b;';
       grid.parentNode.insertBefore(bar, grid.nextSibling);
     }
 
     var getVal = function (name) {
-      var el = document.querySelector('#doc_hc [name="' + name + '"]');
+      var el = panel.querySelector('[name="' + name + '"]');
       return el ? el.value : '';
     };
 
@@ -479,19 +497,25 @@
   }
 
   function renderAcheSwiftMedicationSafety() {
-    var secPlan = document.getElementById('as_sec_plan');
+    var panel = getActiveClinicalPanel();
+    var panelId = (panel && panel.id) || 'doc_hc';
+    var secPlanId = panelId === 'doc_hc_ped'
+      ? 'as_ped_sec_plan'
+      : (panelId === 'doc_hc_rn' ? 'as_rn_sec_plan' : 'as_sec_plan');
+    var secPlan = document.getElementById(secPlanId);
     if (!secPlan) return;
-    var box = document.getElementById('as_plan_safety_alerts');
+    var boxId = panelId === 'doc_hc' ? 'as_plan_safety_alerts' : ('as_plan_safety_alerts_' + panelId);
+    var box = document.getElementById(boxId);
     if (!box) {
       box = document.createElement('div');
-      box.id = 'as_plan_safety_alerts';
+      box.id = boxId;
       box.className = 'no-print';
       secPlan.parentNode.insertBefore(box, secPlan.nextSibling);
     }
 
-    var alergiasInput = document.querySelector('#doc_hc [name="alergias_lista"]');
-    var appAlergiasInput = document.querySelector('#doc_hc [name="app_alergias_det"]');
-    var planInput = document.querySelector('#doc_hc [name="plan"]');
+    var alergiasInput = panel.querySelector('[name="alergias_lista"]');
+    var appAlergiasInput = panel.querySelector('[name="app_alergias_det"]');
+    var planInput = panel.querySelector('[name="plan"]');
 
     var alergiasRaw = [alergiasInput && alergiasInput.value, appAlergiasInput && appAlergiasInput.value].filter(Boolean).join('; ');
     var planRaw = planInput ? planInput.value : '';
@@ -525,9 +549,10 @@
       }
     }
     if (!tpl) return;
+    var panel = getActiveClinicalPanel();
     var fields = tpl.fields || {};
     Object.keys(fields).forEach(function (fieldName) {
-      var el = document.querySelector('#doc_hc [name="' + fieldName + '"]');
+      var el = panel.querySelector('[name="' + fieldName + '"]') || document.querySelector('#doc_hc [name="' + fieldName + '"]');
       if (el) {
         var cur = (el.value || '').trim();
         el.value = cur ? cur + '\n' + fields[fieldName] : fields[fieldName];
@@ -591,15 +616,27 @@
 
     document.body.appendChild(backdrop);
 
+    function closeMacrosModal() {
+      document.removeEventListener('keydown', onEscMacros);
+      if (backdrop.parentNode) backdrop.remove();
+    }
+    function onEscMacros(ev) {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        closeMacrosModal();
+      }
+    }
+    document.addEventListener('keydown', onEscMacros);
+
     backdrop.addEventListener('click', function (ev) {
       if (ev.target === backdrop || ev.target.id === 'ache_snippets_close_btn') {
-        backdrop.remove();
+        closeMacrosModal();
         return;
       }
       var specBtn = ev.target.closest('[data-specialty-id]');
       if (specBtn) {
         applySpecialtyTemplateInAcheSwift(specBtn.getAttribute('data-specialty-id'));
-        backdrop.remove();
+        closeMacrosModal();
         return;
       }
       var btn = ev.target.closest('[data-macro-code]');
@@ -607,7 +644,10 @@
         var code = btn.getAttribute('data-macro-code');
         var found = SMART_PHRASES.find(function (x) { return x.code === code; });
         if (found) {
-          var targetEl = global._lastFocusedClinicalInput || document.querySelector('#doc_hc [name="' + found.acheField + '"]');
+          var panel = getActiveClinicalPanel();
+          var lastEl = global._lastFocusedClinicalInput;
+          var validLast = lastEl && document.contains(lastEl) && !lastEl.disabled && !lastEl.readOnly && (!lastEl.closest('.doc-panel') || !lastEl.closest('.doc-panel').hasAttribute('hidden'));
+          var targetEl = (validLast ? lastEl : null) || panel.querySelector('[name="' + found.acheField + '"]') || document.querySelector('#doc_hc [name="' + found.acheField + '"]');
           if (targetEl) {
             var cur = targetEl.value ? targetEl.value.trim() + '\n' : '';
             targetEl.value = cur + found.text;
@@ -616,7 +656,7 @@
             if (typeof global.toast === 'function') global.toast('Macro ' + found.code + ' insertada');
           }
         }
-        backdrop.remove();
+        closeMacrosModal();
       }
     });
   }

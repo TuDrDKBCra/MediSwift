@@ -10,7 +10,7 @@ import {
   Sparkles,
   FileText,
 } from '../../constants/icons';
-import { UserCheck, Layers } from 'lucide-react';
+import { UserCheck, Layers, AlertCircle } from 'lucide-react';
 import { DicomViewer } from '../dicom/DicomViewer';
 import { printInterpretacionImagenologia } from '../../utils/printInterpretacionImagenologia';
 
@@ -77,8 +77,12 @@ export function InterpretacionImagenModal({
   const [radiologoEspecialidad, setRadiologoEspecialidad] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [isPacsOpen, setIsPacsOpen] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isOpen) return;
+    setValidationError(null);
+    setIsPacsOpen(false);
     if (request?.interpretacion) {
       setEstudio(request.interpretacion.estudio || defaultStudy);
       setTecnica(request.interpretacion.tecnica || '');
@@ -99,7 +103,7 @@ export function InterpretacionImagenModal({
       setRadiologoCedula(profile?.cedulaProfesional || '');
       setRadiologoEspecialidad(profile?.especialidad || '');
     }
-  }, [request, defaultStudy, profile]);
+  }, [isOpen, request, defaultStudy, profile]);
 
   if (!isOpen) return null;
 
@@ -107,6 +111,18 @@ export function InterpretacionImagenModal({
     setTecnica(tpl.tecnica);
     setHallazgos(tpl.hallazgos);
     setConclusion(tpl.conclusion);
+    setValidationError(null);
+  };
+
+  const validateInterpretation = (): boolean => {
+    if (!hallazgos.trim() && !conclusion.trim()) {
+      setValidationError(
+        'Captura al menos los hallazgos radiológicos o la conclusión diagnóstica antes de guardar o imprimir.',
+      );
+      return false;
+    }
+    setValidationError(null);
+    return true;
   };
 
   const buildInterpretationObject = (): ImagingInterpretation => ({
@@ -121,6 +137,7 @@ export function InterpretacionImagenModal({
   });
 
   const handleSaveOnly = async () => {
+    if (!validateInterpretation()) return;
     setIsSaving(true);
     try {
       const interp = buildInterpretationObject();
@@ -128,12 +145,18 @@ export function InterpretacionImagenModal({
       onClose();
     } catch (err) {
       console.error('Error guardando interpretación radiológica:', err);
+      setValidationError(
+        err instanceof Error
+          ? `No se pudo guardar la interpretación: ${err.message}`
+          : 'No se pudo guardar la interpretación radiológica.',
+      );
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleSaveAndPrint = async () => {
+    if (!validateInterpretation()) return;
     setIsSaving(true);
     try {
       const interp = buildInterpretationObject();
@@ -150,6 +173,11 @@ export function InterpretacionImagenModal({
       onClose();
     } catch (err) {
       console.error('Error procesando reporte radiológico:', err);
+      setValidationError(
+        err instanceof Error
+          ? `No se pudo procesar el reporte: ${err.message}`
+          : 'No se pudo guardar e imprimir el reporte radiológico.',
+      );
     } finally {
       setIsSaving(false);
     }
@@ -182,6 +210,13 @@ export function InterpretacionImagenModal({
 
         {/* Contenido con Scroll */}
         <div className="p-6 space-y-5 overflow-y-auto flex-1">
+          {validationError && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+              <span>{validationError}</span>
+            </div>
+          )}
+
           {/* Plantillas Rápidas y Visor PACS */}
           <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -223,8 +258,8 @@ export function InterpretacionImagenModal({
                 type="text"
                 value={estudio}
                 onChange={(e) => setEstudio(e.target.value)}
-                placeholder=""
-                className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold text-xs"
+                placeholder="Ej. Radiografía de Tórax PA"
+                className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 font-bold text-xs"
               />
             </div>
 
@@ -237,8 +272,8 @@ export function InterpretacionImagenModal({
                 type="text"
                 value={tecnica}
                 onChange={(e) => setTecnica(e.target.value)}
-                placeholder=""
-                className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium text-xs"
+                placeholder="Ej. Proyección PA en bipedestación con técnica estándar"
+                className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 font-medium text-xs"
               />
             </div>
           </div>
@@ -252,9 +287,12 @@ export function InterpretacionImagenModal({
             <textarea
               rows={6}
               value={hallazgos}
-              onChange={(e) => setHallazgos(e.target.value)}
-              placeholder=""
-              className="w-full p-3.5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-normal text-xs leading-relaxed focus:ring-2 focus:ring-cyan-500 outline-none"
+              onChange={(e) => {
+                setHallazgos(e.target.value);
+                if (validationError) setValidationError(null);
+              }}
+              placeholder="Describe los hallazgos anatómicos, densidad, lesiones focales y estructuras evaluadas..."
+              className="w-full p-3.5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 font-normal text-xs leading-relaxed focus:ring-2 focus:ring-cyan-500 outline-none"
             />
           </div>
 
@@ -267,9 +305,12 @@ export function InterpretacionImagenModal({
             <textarea
               rows={3}
               value={conclusion}
-              onChange={(e) => setConclusion(e.target.value)}
-              placeholder=""
-              className="w-full p-3 rounded-xl border border-blue-200 dark:border-blue-800/80 bg-blue-50/50 dark:bg-blue-950/20 font-bold text-xs text-blue-950 dark:text-blue-100 focus:ring-2 focus:ring-blue-500 outline-none"
+              onChange={(e) => {
+                setConclusion(e.target.value);
+                if (validationError) setValidationError(null);
+              }}
+              placeholder="Conclusión radiológica e impresión diagnóstica..."
+              className="w-full p-3 rounded-xl border border-blue-200 dark:border-blue-800/80 bg-blue-50/50 dark:bg-blue-950/20 font-bold text-xs text-blue-950 dark:text-blue-100 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
 
@@ -286,8 +327,8 @@ export function InterpretacionImagenModal({
                   type="text"
                   value={radiologoNombre}
                   onChange={(e) => setRadiologoNombre(e.target.value)}
-                  placeholder=""
-                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
+                  placeholder="Dr(a). Nombre completo"
+                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 font-bold"
                 />
               </div>
               <div>
@@ -296,8 +337,8 @@ export function InterpretacionImagenModal({
                   type="text"
                   value={radiologoCedula}
                   onChange={(e) => setRadiologoCedula(e.target.value)}
-                  placeholder=""
-                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
+                  placeholder="Número de cédula"
+                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 font-bold"
                 />
               </div>
               <div>
@@ -306,8 +347,8 @@ export function InterpretacionImagenModal({
                   type="text"
                   value={radiologoEspecialidad}
                   onChange={(e) => setRadiologoEspecialidad(e.target.value)}
-                  placeholder=""
-                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium"
+                  placeholder="Radiología e Imagen"
+                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 font-medium"
                 />
               </div>
             </div>

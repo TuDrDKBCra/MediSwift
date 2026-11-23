@@ -372,10 +372,12 @@ export function UrgenciasWorkspace({
                       </ClinicalErrorBoundary>
                     </div>
                   )}
-                  {activeTab === 'resultados' && (
+                  {(activeTab === 'resultados' || activeTab === 'laboratorio' || activeTab === 'imagenologia') && (
                     <ResultadosTab
                       patient={activePatient}
                       theme={theme}
+                      readOnly={tabReadOnly}
+                      profile={uiProfile}
                     />
                   )}
                   {(activeTab === 'solicitudes' || activeTab === 'receta') && (

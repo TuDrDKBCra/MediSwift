@@ -15,7 +15,7 @@ export const SectionRn01bMadre: React.FC<BaseSectionProps> = ({
         Antecedentes obstétricos y perinatales maternos
       </div>
 
-      <div className="as-grid border-t-0 grid-cols-1 sm:grid-cols-3">
+      <div className="as-grid as-g3 border-t-0 grid-cols-1 sm:grid-cols-3">
         <AcheField
           label="Nombre de la madre"
           name="rn_madre_nombre"

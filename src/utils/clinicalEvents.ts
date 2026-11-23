@@ -252,7 +252,13 @@ export function parseCleanStudiesArray(rawEstudios?: string): string[] {
   return rawEstudios
     .split('\n')
     .map((line) => line.replace(/^[•\-\d.)\s]+/, '').trim())
-    .filter((line) => Boolean(line) && !line.startsWith('📦 Paquete:'));
+    .filter(
+      (line) =>
+        Boolean(line) &&
+        !/^\[PAQUETE:/i.test(line) &&
+        !/^Paquete:/i.test(line) &&
+        !line.startsWith('📦 Paquete:')
+    );
 }
 
 export function summarizeClinicalEventBody(event: ClinicalEvent): string {

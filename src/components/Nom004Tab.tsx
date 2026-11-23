@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import type { Patient, Theme } from '../types';
 import type { UserProfile } from '../types/auth';
 import { HisPanel } from './ui/HisPanel';
@@ -6,10 +6,12 @@ import { NOM004_SECTIONS, parseNotaFromPatient } from '../types/nom004';
 import { formatBirthDate } from '../utils/datetime';
 import { ageLabel } from '../utils/patientAge';
 import { PatientScanLinks } from './PatientScanLinks';
-import { ResumenClinicoModal } from './ResumenClinicoModal';
 import { PatientDocumentedRecordsPanel } from './clinical/PatientDocumentedRecordsPanel';
+import { LetterSheetCanvas } from './clinical/LetterSheetCanvas';
 import { ExternalLink } from '../constants/icons';
 import { printAcheSwiftHistoriaClinica } from '../utils/clinicalPrint';
+import { printAcheSwiftHcPed } from '../utils/printAcheSwiftHcPed';
+import { printAcheSwiftHcRn } from '../utils/printAcheSwiftHcRn';
 
 interface Props {
   patient: Patient;
@@ -17,33 +19,29 @@ interface Props {
   profile?: UserProfile | null;
 }
 
-const Section: React.FC<{ title: string; children: React.ReactNode; theme: Theme }> = ({
+const SheetSection: React.FC<{ title: string; children: React.ReactNode }> = ({
   title,
   children,
-  theme,
 }) => (
   <div className="mb-4">
-    <h3 className={`font-bold text-mdc-teal border-b pb-1 mb-2 ${theme.border}`}>{title}</h3>
-    <div className={`whitespace-pre-wrap ${theme.text}`}>{children}</div>
+    <div className="as-sec">{title}</div>
+    <div className="whitespace-pre-wrap text-slate-900 bg-white border border-t-0 border-[#1F4E79]/30 p-3 text-xs leading-relaxed">
+      {children}
+    </div>
   </div>
 );
 
-const DataPoint: React.FC<{ label: string; value?: string | number | null; theme: Theme }> = ({
+const SheetDataPoint: React.FC<{ label: string; value?: string | number | null }> = ({
   label,
   value,
-  theme,
 }) => (
-  <div className="flex">
-    <span className={`w-40 ${theme.muted}`}>{label}:</span>
-    <span className={`font-medium ${theme.text}`}>{value || 'N/A'}</span>
+  <div className="flex gap-2 py-0.5">
+    <span className="w-40 shrink-0 text-slate-600 font-semibold">{label}:</span>
+    <span className="font-medium text-slate-900">{value || '—'}</span>
   </div>
 );
 
 export function Nom004Tab({ patient, theme, profile }: Props) {
-  const printRef = useRef<HTMLDivElement>(null);
-  const [showResumenModal, setShowResumenModal] = useState(false);
-
-
   const nota = useMemo(() => {
     return parseNotaFromPatient(
       patient.historiaClinicaNom004,
@@ -65,7 +63,13 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
   } = patient;
 
   const handleOpenInNewWindow = () => {
-    printAcheSwiftHistoriaClinica(patient, nota, profile);
+    if (nota.tipoModalidad === 'pediatrico') {
+      printAcheSwiftHcPed(patient, nota, profile);
+    } else if (nota.tipoModalidad === 'rn') {
+      printAcheSwiftHcRn(patient, nota, profile);
+    } else {
+      printAcheSwiftHistoriaClinica(patient, nota, profile);
+    }
   };
 
   return (
@@ -82,133 +86,108 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
         subtitle="Documentos clínicos del expediente hospitalario"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-
             <button
               type="button"
               onClick={handleOpenInNewWindow}
               className="his-btn-primary min-h-[44px] flex items-center gap-1.5 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-500 hover:to-blue-500 shadow-xs font-bold"
-              title="Abrir el formato completo diligenciado en una nueva ventana con membrete, timestamp oficial y firma digital"
+              title="Abrir el formato completo diligenciado en una nueva ventana con membrete oficial"
             >
               <ExternalLink className="w-4 h-4" />
               <span>Abrir en Nueva Ventana</span>
             </button>
-
           </div>
         }
       >
-        <div ref={printRef} className="font-mono text-sm">
-          <div className="hidden print:block">
-            <h2>Expediente Clínico: {nombre}</h2>
+        <LetterSheetCanvas
+          id="print-area-expediente"
+          docId="expediente_resumen"
+          patientId={patient.id}
+          enableInlineEdit={false}
+          showMarginControls={true}
+        >
+          <div className="as-doc w-full bg-white text-slate-900 font-sans text-xs">
+            <div className="as-header mb-4 pb-2 border-b-2 border-[#1F4E79]">
+              <h2>EXPEDIENTE CLÍNICO: {nombre}</h2>
+            </div>
+
+            <SheetSection title="FICHA DE IDENTIFICACIÓN">
+              <SheetDataPoint label="Nombre" value={nombre} />
+              <SheetDataPoint label="Edad" value={ageLabel(patient)} />
+              <SheetDataPoint label="Fecha de nacimiento" value={formatBirthDate(fechaNacimiento)} />
+              <SheetDataPoint label="Sexo" value={sexo as string} />
+              <SheetDataPoint label="Fecha de Ingreso" value={fechaIngreso} />
+              <SheetDataPoint label="Aseguradora" value={aseguradora} />
+              <SheetDataPoint label="Póliza" value={poliza} />
+              <SheetDataPoint label="Siniestro" value={siniestro} />
+              <div className="mt-3">
+                <p className="text-[10px] font-bold uppercase text-slate-600 mb-1">
+                  Documentos de ingreso
+                </p>
+                <PatientScanLinks patient={patient} />
+              </div>
+            </SheetSection>
+
+            <SheetSection title="SIGNOS VITALES Y TRIAGE">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+                <SheetDataPoint label="T/A" value={signosVitales?.ta} />
+                <SheetDataPoint
+                  label="Frec. Cardiaca"
+                  value={signosVitales?.fc ? `${signosVitales.fc} lpm` : '—'}
+                />
+                <SheetDataPoint
+                  label="Frec. Respiratoria"
+                  value={signosVitales?.fr ? `${signosVitales.fr} rpm` : '—'}
+                />
+                <SheetDataPoint
+                  label="Temperatura"
+                  value={signosVitales?.temp ? `${signosVitales.temp} °C` : '—'}
+                />
+                <SheetDataPoint
+                  label="Glucosa"
+                  value={signosVitales?.glucosa ? `${signosVitales.glucosa} mg/dL` : '—'}
+                />
+                <SheetDataPoint
+                  label="Sat O₂"
+                  value={signosVitales?.satO2 ? `${signosVitales.satO2} %` : '—'}
+                />
+              </div>
+              {signosVitales?.notasTriage && (
+                <p className="mt-2 text-slate-700">{signosVitales.notasTriage}</p>
+              )}
+            </SheetSection>
+
+            <SheetSection title="HISTORIA CLÍNICA HOSPITALARIA">
+              {NOM004_SECTIONS.map((s) => {
+                const raw = nota[s.key];
+                const val = typeof raw === 'string' ? raw.trim() : '';
+                if (!val && s.key !== 'diagnostico') return null;
+                return (
+                  <div key={s.key} className="mb-3">
+                    <p className="text-[10px] font-bold uppercase text-[#1F4E79]">{s.label}</p>
+                    <p className="mt-0.5 text-slate-900">{val || 'Sin registrar.'}</p>
+                  </div>
+                );
+              })}
+              {nota.codigoCie10?.trim() && (
+                <SheetDataPoint label="CIE-10" value={nota.codigoCie10} />
+              )}
+            </SheetSection>
+
+            <SheetSection title="SOLICITUDES">
+              <SheetDataPoint label="Laboratorio" value={solicitudes?.lab || 'Sin registrar.'} />
+              <SheetDataPoint label="Imagenología" value={solicitudes?.imaging || 'Sin registrar.'} />
+            </SheetSection>
+
+            <SheetSection title="RECETA MÉDICA">
+              {typeof receta === 'string'
+                ? receta
+                : Array.isArray(receta)
+                  ? receta.map((r, i) => `${i + 1}. ${r.medicamento} — ${r.indicacion}`).join('\n')
+                  : 'Sin registrar.'}
+            </SheetSection>
           </div>
-          <Section title="FICHA DE IDENTIFICACIÓN" theme={theme}>
-            <DataPoint label="Nombre" value={nombre} theme={theme} />
-            <DataPoint label="Edad" value={ageLabel(patient)} theme={theme} />
-            <DataPoint
-              label="Fecha de nacimiento"
-              value={formatBirthDate(fechaNacimiento)}
-              theme={theme}
-            />
-            <DataPoint label="Sexo" value={sexo as string} theme={theme} />
-            <DataPoint label="Fecha de Ingreso" value={fechaIngreso} theme={theme} />
-            <DataPoint label="Aseguradora" value={aseguradora} theme={theme} />
-            <DataPoint label="Póliza" value={poliza} theme={theme} />
-            <DataPoint label="Siniestro" value={siniestro} theme={theme} />
-            <div className="mt-3">
-              <p className={`text-[10px] font-bold uppercase ${theme.muted} mb-1`}>
-                Documentos de ingreso
-              </p>
-              <PatientScanLinks patient={patient} />
-            </div>
-          </Section>
-
-          <Section title="SIGNOS VITALES Y TRIAGE" theme={theme}>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-              <DataPoint label="T/A" value={signosVitales?.ta} theme={theme} />
-              <DataPoint
-                label="Frec. Cardiaca"
-                value={signosVitales?.fc ? `${signosVitales.fc} lpm` : 'N/A'}
-                theme={theme}
-              />
-              <DataPoint
-                label="Frec. Respiratoria"
-                value={signosVitales?.fr ? `${signosVitales.fr} rpm` : 'N/A'}
-                theme={theme}
-              />
-              <DataPoint
-                label="Temperatura"
-                value={signosVitales?.temp ? `${signosVitales.temp} °C` : 'N/A'}
-                theme={theme}
-              />
-              <DataPoint
-                label="Glucosa"
-                value={signosVitales?.glucosa ? `${signosVitales.glucosa} mg/dL` : 'N/A'}
-                theme={theme}
-              />
-              <DataPoint
-                label="Sat O₂"
-                value={signosVitales?.satO2 ? `${signosVitales.satO2} %` : 'N/A'}
-                theme={theme}
-              />
-            </div>
-            {signosVitales?.notasTriage && (
-              <p className={`mt-2 ${theme.muted}`}>{signosVitales.notasTriage}</p>
-            )}
-          </Section>
-
-          <Section title="HISTORIA CLÍNICA HOSPITALARIA" theme={theme}>
-            {NOM004_SECTIONS.map((s) => {
-              const raw = nota[s.key];
-              const val = typeof raw === 'string' ? raw.trim() : '';
-              if (!val && s.key !== 'diagnostico') return null;
-              return (
-                <div key={s.key} className="mb-3">
-                  <p className={`text-[10px] font-bold uppercase ${theme.muted}`}>{s.label}</p>
-                  <p className="mt-0.5">{val || 'Sin registrar.'}</p>
-                </div>
-              );
-            })}
-            {nota.codigoCie10?.trim() && (
-              <DataPoint label="CIE-10" value={nota.codigoCie10} theme={theme} />
-            )}
-          </Section>
-
-          <Section title="SOLICITUDES" theme={theme}>
-            <DataPoint
-              label="Laboratorio"
-              value={solicitudes?.lab || 'Sin registrar.'}
-              theme={theme}
-            />
-            <DataPoint
-              label="Imagenología"
-              value={solicitudes?.imaging || 'Sin registrar.'}
-              theme={theme}
-            />
-          </Section>
-
-          <Section title="RECETA MÉDICA" theme={theme}>
-            {typeof receta === 'string'
-              ? receta
-              : Array.isArray(receta)
-              ? receta
-                  .map((r, i) => `${i + 1}. ${r.medicamento} — ${r.indicacion}`)
-                  .join('\n')
-              : 'Sin registrar.'}
-          </Section>
-        </div>
+        </LetterSheetCanvas>
       </HisPanel>
-
-      {/* Modal Interactivo de Resumen Clínico / Derechohabiencia */}
-      <ResumenClinicoModal
-        isOpen={showResumenModal}
-        onClose={() => setShowResumenModal(false)}
-        patient={patient}
-        nota={nota}
-        theme={theme}
-        profile={profile}
-      />
-
-
     </div>
   );
-};
-
+}

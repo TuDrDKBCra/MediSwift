@@ -165,6 +165,10 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
     ${footerHtml}
   `;
 
-  const opened = openAsDocWin(`Informe de Laboratorio — ${studyName} — ${patient.nombre || 'Paciente'}`, body);
-  return opened != null || true;
+  const opened = openAsDocWin(
+    `Informe de Laboratorio — ${studyName} — ${patient.nombre || 'Paciente'}`,
+    body,
+    { patientId: patient.id, docType: 'resultado_laboratorio' },
+  );
+  return Boolean(opened);
 }

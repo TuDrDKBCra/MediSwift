@@ -8,19 +8,20 @@ export const Section13Plan: React.FC<BaseSectionProps> = ({
   onChangeField,
   readOnly,
   printPreviewMode,
+  sectionNumber = '13',
 }) => {
   const safetyAlerts = useMemo(
     () =>
       checkMedicationSafety(
-        [data.alergias_lista, data.app_alergias_det].filter(Boolean).join('; '),
+        [data.alergias_lista, data.app_alergias].filter(Boolean).join('; '),
         data.plan || '',
       ),
-    [data.alergias_lista, data.app_alergias_det, data.plan],
+    [data.alergias_lista, data.app_alergias, data.plan],
   );
 
   return (
-    <div className="as-section-group" id="sec-13">
-      <div className="as-sec">13. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
+    <div className="as-section-group" id="sec-plan">
+      <div className="as-sec">{sectionNumber}. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
 
       {/* Detector en vivo de Alergias Cruzadas e Interacciones Medicamentosas */}
       {!printPreviewMode && safetyAlerts.length > 0 && (

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Edit3, ArrowUp, ArrowDown, Undo2, Redo2 } from 'lucide-react';
 import type { Theme } from '../../types';
 import type { MarkdownFormat } from '../../utils/clinicalEditor';
@@ -81,6 +81,25 @@ export function ClinicalEditorToolbar({
 }: ClinicalEditorToolbarProps) {
   void activeFieldKey;
   const [showEfDropdown, setShowEfDropdown] = useState(false);
+  const efDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showEfDropdown) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (efDropdownRef.current && !efDropdownRef.current.contains(e.target as Node)) {
+        setShowEfDropdown(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowEfDropdown(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [showEfDropdown]);
   const [internalCollapsed, setInternalCollapsed] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('mediswift_toolbar_collapsed');
@@ -191,11 +210,11 @@ export function ClinicalEditorToolbar({
         theme?.border ? theme.border : ''
       } ${className}`}
     >
-      <div className="flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap hide-scrollbar">
+      <div className="flex flex-wrap items-center justify-between gap-2 overflow-visible">
         {/* =====================================================================
             LADO IZQUIERDO: FORMATO + INSERCIONES CLÍNICAS
             ===================================================================== */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {/* Indicador Contextual de Campo Activo */}
           {activeFieldLabel && (
             <div className="hidden sm:flex items-center gap-1 px-2 py-1 rounded bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-[11px] font-bold text-[#1F4E79] dark:text-blue-300 shrink-0">
@@ -323,7 +342,7 @@ export function ClinicalEditorToolbar({
             </button>
 
             {/* 3. Plantillas de Exploración Física Normal */}
-            <div className="relative">
+            <div ref={efDropdownRef} className="relative">
               <div className="inline-flex rounded-md shadow-xs">
                 <button
                   type="button"
@@ -349,7 +368,11 @@ export function ClinicalEditorToolbar({
 
               {/* Menú desplegable de variantes EF */}
               {showEfDropdown && (
-                <div className="absolute left-0 top-full mt-1 w-48 bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700 py-1 z-50 text-xs animate-in fade-in">
+                <div
+                  className={`absolute left-0 ${
+                    dockPosition === 'bottom' ? 'bottom-full mb-1' : 'top-full mt-1'
+                  } w-48 bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700 py-1 z-[60] text-xs animate-in fade-in`}
+                >
                   <button
                     type="button"
                     onMouseDown={preventBlur}

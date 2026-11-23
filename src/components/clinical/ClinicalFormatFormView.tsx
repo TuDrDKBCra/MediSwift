@@ -2,15 +2,15 @@ import React, { useCallback, useMemo } from 'react';
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import type { ClinicalTemplateDef } from '../../constants/clinicalTemplates';
+import { displayFolio } from '../../utils/patientFolio';
+import { LetterSheetCanvas } from './LetterSheetCanvas';
 import {
   Check,
   ChevronLeft,
   FileText,
   FlaskConical,
   Activity,
-  Printer,
   Sparkles,
-  User,
   Clock,
 } from '../../constants/icons';
 
@@ -100,100 +100,10 @@ export function ClinicalFormatFormView({
   );
 
   return (
-    <div className="w-full max-w-5xl mx-auto space-y-4 p-2 sm:p-4">
-      {/* Barra superior de encabezado y acciones del formato activo */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[#0B2F64]/10 dark:bg-cyan-500/10 text-[#0B2F64] dark:text-cyan-400 flex items-center justify-center shrink-0">
-            {isLab ? (
-              <FlaskConical className="w-5 h-5" />
-            ) : isImaging ? (
-              <Activity className="w-5 h-5" />
-            ) : (
-              <FileText className="w-5 h-5" />
-            )}
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-100 text-[#0B2F64] dark:bg-blue-950 dark:text-cyan-300 border border-blue-200 dark:border-blue-800">
-                {template.category === 'solicitudes' ? 'Solicitud Médica' : 'Nota Clínica'}
-              </span>
-              <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate">
-                {template.title}
-              </h2>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-              {template.subtitle}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          {onCancel && (
-            <button
-              type="button"
-              onClick={onCancel}
-              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 cursor-pointer min-h-[38px]"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span>Volver a HC</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={readOnly || isSaving}
-            className="px-5 py-2 rounded-xl bg-[#0B2F64] hover:bg-blue-800 active:bg-blue-900 text-white text-xs font-black shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50 min-h-[38px]"
-            title="Guardar solicitud y mostrar vista de impresión oficial"
-          >
-            <Check className="w-4 h-4 text-cyan-300" />
-            <span>{isSaving ? 'Guardando…' : 'Guardar y Emitir'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Ficha sintética del paciente para contexto clínico inmediato */}
-      <div className="p-3 sm:p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 text-xs">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Paciente
-            </span>
-            <span className="font-black text-slate-900 dark:text-white truncate block">
-              {String(patient.nombreCompleto || (typeof patient.nombre === 'string' ? patient.nombre : 'Paciente'))}
-            </span>
-          </div>
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Folio / Exp.
-            </span>
-            <span className="font-mono font-bold text-slate-900 dark:text-white">
-              {String(patient.id || '').slice(0, 8).toUpperCase()}
-            </span>
-          </div>
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Edad / Sexo
-            </span>
-            <span className="font-bold text-slate-900 dark:text-white">
-              {patient.edad ? `${patient.edad} años` : '—'} · {String(patient.sexo || patient.genero || '—')}
-            </span>
-          </div>
-          <div>
-            <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Modalidad
-            </span>
-            <span className="font-bold text-slate-900 dark:text-white">
-              {patient.hospitalizado ? 'Hospitalizado' : 'Ambulatorio'} · {String(patient.camaLabel || patient.areaId || 'Sin cama')}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Atajos de 1-click para estudios frecuentes (Laboratorio / Imagenología) */}
+    <div className="w-full max-w-5xl mx-auto space-y-3 p-1 sm:p-2">
+      {/* Atajos de 1-click para estudios frecuentes (fuera de la hoja blanca de impresión) */}
       {isLab && !readOnly && (
-        <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-slate-800/80 border border-blue-200/80 dark:border-slate-700 space-y-2">
+        <div className="print:hidden p-3 rounded-xl bg-blue-50/70 dark:bg-slate-800/80 border border-blue-200/80 dark:border-slate-700 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B2F64] dark:text-cyan-400">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Estudios frecuentes de Laboratorio Clínico:</span>
@@ -214,7 +124,7 @@ export function ClinicalFormatFormView({
       )}
 
       {isImaging && !readOnly && (
-        <div className="p-3 rounded-xl bg-blue-50/70 dark:bg-slate-800/80 border border-blue-200/80 dark:border-slate-700 space-y-2">
+        <div className="print:hidden p-3 rounded-xl bg-blue-50/70 dark:bg-slate-800/80 border border-blue-200/80 dark:border-slate-700 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B2F64] dark:text-cyan-400">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Estudios frecuentes de Imagenología y Rayos X:</span>
@@ -234,66 +144,148 @@ export function ClinicalFormatFormView({
         </div>
       )}
 
-      {/* Formulario limpio de captura en pantalla */}
-      <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-        {template.fields.map((field) => {
-          const val = resolvedValues[field.id] ?? field.defaultValue ?? '';
-          const isMulti = Boolean(field.isMultiline) || field.id.includes('estudios') || field.id.includes('indicaciones') || field.id.includes('resumen') || field.id.includes('plan') || field.id === 'evolucion_continua';
-
-          // Ocultar campo redundante de título si no es necesario en pantalla
-          if (field.id === 'titulo') return null;
-
-          return (
-            <div key={field.id} className="space-y-1.5">
-              <label
-                htmlFor={`form-field-${field.id}`}
-                className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300"
-              >
-                {field.label}
-              </label>
-
-              {isMulti ? (
-                <textarea
-                  id={`form-field-${field.id}`}
-                  rows={field.id === 'evolucion_continua' ? 12 : field.id.includes('estudios') ? 5 : 3}
-                  value={val}
-                  disabled={readOnly}
-                  onChange={(e) => onChange(field.id, e.target.value)}
-                  placeholder={`Capture ${field.label.toLowerCase()}...`}
-                  className="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-medium focus:ring-2 focus:ring-[#0B2F64] dark:focus:ring-cyan-500 focus:outline-none transition leading-relaxed resize-y"
-                />
-              ) : field.id.toLowerCase().includes('prioridad') ? (
-                <select
-                  id={`form-field-${field.id}`}
-                  value={val || 'Ordinaria / Rutina'}
-                  disabled={readOnly}
-                  onChange={(e) => onChange(field.id, e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-bold focus:ring-2 focus:ring-[#0B2F64] dark:focus:ring-cyan-500 focus:outline-none transition"
-                >
-                  <option value="Ordinaria / Rutina">Ordinaria / Rutina</option>
-                  <option value="Urgente">Urgente</option>
-                </select>
-              ) : (
-                <input
-                  id={`form-field-${field.id}`}
-                  type="text"
-                  value={val}
-                  disabled={readOnly}
-                  onChange={(e) => onChange(field.id, e.target.value)}
-                  placeholder={`Capture ${field.label.toLowerCase()}...`}
-                  className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm font-medium focus:ring-2 focus:ring-[#0B2F64] dark:focus:ring-cyan-500 focus:outline-none transition"
-                />
-              )}
+      {/* Documento clínico en hoja blanca oficial (LetterSheetCanvas + clases .as-doc) */}
+      <LetterSheetCanvas
+        id={`print-area-${template.id}`}
+        docId={template.id}
+        patientId={patient.id}
+        enableInlineEdit={false}
+        showMarginControls={true}
+      >
+        <div className="as-doc w-full bg-white text-slate-900 space-y-4">
+          {/* Encabezado del documento en hoja blanca */}
+          <div className="as-header pb-3 border-b-2 border-[#1F4E79] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-[#E8F0F7] text-[#1F4E79] flex items-center justify-center shrink-0">
+                {isLab ? (
+                  <FlaskConical className="w-5 h-5" />
+                ) : isImaging ? (
+                  <Activity className="w-5 h-5" />
+                ) : (
+                  <FileText className="w-5 h-5" />
+                )}
+              </div>
+              <div className="min-w-0 text-left">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#E8F0F7] text-[#0B2F64] border border-[#bcd]">
+                    {template.category === 'solicitudes' ? 'Solicitud Médica' : 'Nota Clínica'}
+                  </span>
+                  <h2 className="!m-0 !text-base sm:!text-lg !font-black !text-[#0B2F64] truncate">
+                    {template.title}
+                  </h2>
+                </div>
+                <p className="!m-0 !mt-0.5 text-xs text-slate-600 truncate">
+                  {template.subtitle}
+                </p>
+              </div>
             </div>
-          );
-        })}
-      </div>
+          </div>
 
-      {/* Barra de pie de página para guardar con botón de impresión */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <Clock className="w-4 h-4 text-[#0B2F64] dark:text-cyan-400" />
-          <span>Al presionar <strong>Guardar y Emitir</strong>, el formato se asienta en el expediente y se despliega la vista oficial de impresión con temporizador de edición.</span>
+          {/* Ficha sintética del paciente en la hoja blanca */}
+          <div className="as-sec">FICHA DE IDENTIFICACIÓN DEL PACIENTE</div>
+          <div className="as-grid as-g4 border-t-0 text-xs">
+            <div className="as-field">
+              <label>Paciente</label>
+              <div className="as-val font-bold text-slate-900 truncate">
+                {String(patient.nombreCompleto || (typeof patient.nombre === 'string' ? patient.nombre : 'Paciente'))}
+              </div>
+            </div>
+            <div className="as-field">
+              <label>Folio / Expediente</label>
+              <div className="as-val font-mono font-bold text-slate-900">
+                {displayFolio(patient)}
+              </div>
+            </div>
+            <div className="as-field">
+              <label>Edad / Sexo</label>
+              <div className="as-val font-semibold text-slate-900">
+                {patient.edad != null ? `${patient.edad} años` : '—'} · {String(patient.sexo || (patient as any).genero || '—')}
+              </div>
+            </div>
+            <div className="as-field">
+              <label>Tipo de estancia</label>
+              <div className="as-val font-semibold text-slate-900">
+                {patient.hospitalizado ? 'Hospitalizado' : 'Ambulatorio'} · {String(patient.camaLabel || patient.areaId || 'Sin cama')}
+              </div>
+            </div>
+          </div>
+
+          {/* Campos del formato dentro de la hoja blanca */}
+          <div className="as-sec">CONTENIDO CLÍNICO DEL DOCUMENTO</div>
+          <div className="space-y-3 pt-1">
+            {template.fields.map((field) => {
+              const val = resolvedValues[field.id] ?? field.defaultValue ?? '';
+              const isMulti =
+                Boolean(field.isMultiline) ||
+                field.id.includes('estudios') ||
+                field.id.includes('indicaciones') ||
+                field.id.includes('resumen') ||
+                field.id.includes('plan') ||
+                field.id === 'evolucion_continua';
+
+              if (field.id === 'titulo') return null;
+
+              return (
+                <div key={field.id} className="space-y-1">
+                  <label
+                    htmlFor={`form-field-${field.id}`}
+                    className="block text-[11px] font-bold uppercase tracking-wider text-[#1a3a5c]"
+                  >
+                    {field.label}
+                  </label>
+
+                  {isMulti ? (
+                    <textarea
+                      id={`form-field-${field.id}`}
+                      name={field.id}
+                      data-field-id={field.id}
+                      rows={field.id === 'evolucion_continua' ? 12 : field.id.includes('estudios') ? 5 : 3}
+                      value={val}
+                      disabled={readOnly}
+                      onChange={(e) => onChange(field.id, e.target.value)}
+                      placeholder={`Capture ${field.label.toLowerCase()}...`}
+                      className="w-full p-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-[#1F4E79] focus:outline-none transition leading-relaxed resize-y"
+                    />
+                  ) : field.id.toLowerCase().includes('prioridad') ? (
+                    <select
+                      id={`form-field-${field.id}`}
+                      name={field.id}
+                      data-field-id={field.id}
+                      value={val || 'Ordinaria / Rutina'}
+                      disabled={readOnly}
+                      onChange={(e) => onChange(field.id, e.target.value)}
+                      className="w-full p-2 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs sm:text-sm font-bold focus:ring-2 focus:ring-[#1F4E79] focus:outline-none transition"
+                    >
+                      <option value="Ordinaria / Rutina">Ordinaria / Rutina</option>
+                      <option value="Urgente">Urgente</option>
+                    </select>
+                  ) : (
+                    <input
+                      id={`form-field-${field.id}`}
+                      name={field.id}
+                      data-field-id={field.id}
+                      type="text"
+                      value={val}
+                      disabled={readOnly}
+                      onChange={(e) => onChange(field.id, e.target.value)}
+                      placeholder={`Capture ${field.label.toLowerCase()}...`}
+                      className="w-full p-2 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-[#1F4E79] focus:outline-none transition"
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </LetterSheetCanvas>
+
+      {/* Barra única de pie de página (un control por acción, sin botones duplicados arriba/abajo) */}
+      <div className="print:hidden p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+          <Clock className="w-4 h-4 text-[#0B2F64] dark:text-cyan-400 shrink-0" />
+          <span>
+            Al presionar <strong>Guardar y Emitir</strong>, el formato se asienta en el expediente y se despliega la vista oficial de impresión.
+          </span>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -301,7 +293,7 @@ export function ClinicalFormatFormView({
             <button
               type="button"
               onClick={onCancel}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1.5 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
               <span>Volver a HC</span>
@@ -312,7 +304,7 @@ export function ClinicalFormatFormView({
             type="button"
             onClick={onSave}
             disabled={readOnly || isSaving}
-            className="px-6 py-2.5 rounded-xl bg-[#0B2F64] hover:bg-blue-800 active:bg-blue-900 text-white text-sm font-black shadow-lg transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="px-6 py-2 rounded-xl bg-[#0B2F64] hover:bg-blue-800 active:bg-blue-900 text-white text-sm font-black shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <Check className="w-4 h-4 text-cyan-300" />
             <span>{isSaving ? 'Guardando…' : 'Guardar y Emitir'}</span>

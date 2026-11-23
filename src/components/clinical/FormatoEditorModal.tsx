@@ -315,10 +315,14 @@ export function FormatoEditorModal({
         const cleanList = parseCleanStudiesArray(currentValues.estudios);
         const reqId = crypto.randomUUID();
         const tenant = tenantService.getActiveTenant();
-        const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
-        setDoc(doc(db, colName, reqId), {
-          tenantId: tenant.id,
-          clinicId: tenant.id,
+        const instId = tenantDatabaseBridge.getInstitutionId(tenant);
+        const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
+        const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', instId);
+        setDoc(doc(targetDb, colName, reqId), {
+          id: reqId,
+          tenantId: instId,
+          clinicId: instId,
+          institutionId: instId,
           patientId: patient.id,
           patientNombre: patient.nombreCompleto || patient.nombre,
           type: currentDef.id === 'sol_lab' ? 'laboratorio' : 'imagenologia',
@@ -517,19 +521,26 @@ export function FormatoEditorModal({
                 </span>
               </div>
 
-              {/* Botón de guardado directo del formato */}
+              {/* Acciones secundarias (el botón Guardar único está en el pie de página) */}
               <div className="flex items-center gap-2 flex-wrap">
-                {onSavePatient && (
-                  <button
-                    type="button"
-                    onClick={handleSaveToPatientRecord}
-                    className="py-1.5 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-blue-700 hover:from-teal-700 hover:to-blue-800 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition active:scale-95 min-h-[36px] cursor-pointer"
-                    title="Guardar solicitud y asentar en el expediente del paciente"
-                  >
-                    <Check className="w-4 h-4 text-teal-200" />
-                    <span>Guardar</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={handleResetDefault}
+                  className="py-1.5 px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs font-semibold flex items-center gap-1.5 transition min-h-[34px] cursor-pointer"
+                  title="Restaurar campos predeterminados de este formato"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Restaurar</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenWindow}
+                  className="py-1.5 px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 text-[#0B2F64] dark:text-cyan-300 border border-slate-300 dark:border-slate-600 text-xs font-bold flex items-center gap-1.5 transition min-h-[34px] cursor-pointer"
+                  title="Abrir vista previa de impresión"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>Vista previa</span>
+                </button>
               </div>
             </div>
 

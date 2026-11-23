@@ -7,10 +7,11 @@ export const Section04Heredofamiliares: React.FC<BaseSectionProps> = ({
   onChangeField,
   readOnly,
   printPreviewMode,
+  sectionNumber = '4',
 }) => {
   return (
     <div className="as-section-group" id="sec-ahf">
-      <div className="as-sec">4. ANTECEDENTES HEREDOFAMILIARES</div>
+      <div className="as-sec">{sectionNumber}. ANTECEDENTES HEREDOFAMILIARES</div>
       <div className="as-grid as-g3 border-t-0">
         <AcheField
           label="Diabetes mellitus"

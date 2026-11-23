@@ -8,12 +8,13 @@ export const Section12Pronostico: React.FC<BaseSectionProps> = ({
   onChangeField,
   readOnly,
   printPreviewMode,
+  sectionNumber = '12',
 }) => {
-  const selectedPronostico = data.pronostico || 'Bueno';
+  const selectedPronostico = data.pronostico || '';
 
   return (
-    <div className="as-section-group" id="sec-plan">
-      <div className="as-sec">12. PRONÓSTICO</div>
+    <div className="as-section-group" id="sec-pronostico">
+      <div className="as-sec">{sectionNumber}. PRONÓSTICO</div>
 
       <div className="as-prognostico-box">
         <div className="as-prognostico-title">Pronóstico</div>
@@ -21,7 +22,7 @@ export const Section12Pronostico: React.FC<BaseSectionProps> = ({
         {printPreviewMode ? (
           <div className="flex items-center gap-3">
             <span className="font-bold text-xs px-2.5 py-0.5 rounded bg-blue-50 text-[#1F4E79] border border-blue-200">
-              {selectedPronostico}
+              {selectedPronostico || 'No referido'}
             </span>
             {data.pronostico_fund && (
               <span className="text-xs text-slate-700">

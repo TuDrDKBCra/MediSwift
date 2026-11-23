@@ -160,14 +160,61 @@ export function parseCopiedLabText(text: string): LabResultItem[] {
 }
 
 /**
- * Extrae texto de un archivo PDF utilizando descomposición de flujos y objetos de pdf-lib.
+ * Extrae texto de un archivo PDF usando `window.pdfjsLib` (soporta FlateDecode/comprimidos)
+ * reconstruyendo filas tabulares por coordenada Y, con fallback a pdf-lib si no está disponible.
  */
 export async function extractTextFromPdfFile(file: File): Promise<string> {
   const arrayBuffer = await file.arrayBuffer();
+
+  // 1. Extractor primario: PDF.js (descomprime FlateDecode y respeta texto real)
+  try {
+    const pdfjsLib = (window as unknown as { pdfjsLib?: any }).pdfjsLib;
+    if (pdfjsLib && typeof pdfjsLib.getDocument === 'function') {
+      const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer.slice(0)) });
+      const pdf = await loadingTask.promise;
+      const pageTexts: string[] = [];
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+        const items = Array.isArray(content?.items) ? content.items : [];
+
+        // Agrupar fragmentos por línea (coordenada Y aproximada) y ordenar por X
+        const rows: { y: number; cells: { x: number; str: string }[] }[] = [];
+        for (const item of items) {
+          const str = typeof item?.str === 'string' ? item.str.trim() : '';
+          if (!str) continue;
+          const transform = Array.isArray(item.transform) ? item.transform : [1, 0, 0, 1, 0, 0];
+          const x = Number(transform[4]) || 0;
+          const y = Number(transform[5]) || 0;
+
+          let row = rows.find((r) => Math.abs(r.y - y) <= 3.5);
+          if (!row) {
+            row = { y, cells: [] };
+            rows.push(row);
+          }
+          row.cells.push({ x, str });
+        }
+
+        rows.sort((a, b) => b.y - a.y);
+        for (const row of rows) {
+          row.cells.sort((a, b) => a.x - b.x);
+          const line = row.cells.map((c) => c.str).join('\t').trim();
+          if (line) pageTexts.push(line);
+        }
+      }
+
+      const joined = pageTexts.join('\n').trim();
+      if (joined) return joined;
+    }
+  } catch (err) {
+    console.warn('[labExtractor] pdfjsLib fallback a pdf-lib:', err);
+  }
+
+  // 2. Fallback: descomposición directa con pdf-lib (para PDFs sin compresión de flujo)
   const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
   const textSegments: string[] = [];
 
-  // 1. Recorrer objetos indirectos y flujos
   const context = pdfDoc.context;
   const indirectObjects = context.enumerateIndirectObjects();
 
@@ -177,7 +224,6 @@ export async function extractTextFromPdfFile(file: File): Promise<string> {
         const bytes = (obj as any).getContents();
         if (bytes && bytes.length > 0) {
           const rawText = new TextDecoder('latin1').decode(bytes);
-          // Buscar operadores Tj y TJ de PDF
           const tjRegex = /\(([^)]+)\)\s*Tj/g;
           let match: RegExpExecArray | null;
           while ((match = tjRegex.exec(rawText)) !== null) {
@@ -196,7 +242,6 @@ export async function extractTextFromPdfFile(file: File): Promise<string> {
     }
   }
 
-  // 2. Si no se obtuvieron segmentos mediante getContents, intentar escaneo directo
   if (textSegments.length === 0) {
     const rawBytes = new Uint8Array(arrayBuffer);
     const latinText = new TextDecoder('latin1').decode(rawBytes);

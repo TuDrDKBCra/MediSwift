@@ -56,7 +56,7 @@
   };
 
   function wrapPdfFns() {
-    ['generarPDF', 'generarPdfHcBytes', 'vistaPreviaHC', 'generarInformeAseg', 'generarResumenMedico', 'generarPaqueteEntrega'].forEach(function (name) {
+    ['generarPDF', 'generarPdfHcBytes', 'generarInformeAseg', 'generarResumenMedico', 'generarPaqueteEntrega'].forEach(function (name) {
       var orig = window[name];
       if (typeof orig !== 'function' || orig._pdfWrapped) return;
       var wrapped = function () {

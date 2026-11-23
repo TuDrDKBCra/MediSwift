@@ -871,32 +871,53 @@ html.dark .hc-desk,
   background: #0B132B !important;
 }
 .dark .hc-sheet,
-html.dark .hc-sheet {
+html.dark .hc-sheet,
+[data-theme='dark'] .hc-sheet,
+html[data-theme='dark'] .hc-sheet,
+html[data-theme='dark'][data-contrast='high'] .hc-sheet {
   background-color: #ffffff !important;
   color: #0f172a !important;
   color-scheme: light;
 }
 .dark .hc-sheet .dark\:bg-slate-900,
-.dark .hc-sheet .dark\:bg-slate-950 {
+.dark .hc-sheet .dark\:bg-slate-950,
+[data-theme='dark'] .hc-sheet .dark\:bg-slate-900,
+[data-theme='dark'] .hc-sheet .dark\:bg-slate-950 {
   background-color: #ffffff !important;
 }
-.dark .hc-sheet .dark\:bg-slate-800 {
+.dark .hc-sheet .dark\:bg-slate-800,
+.dark .hc-sheet .dark\:bg-slate-800\/60,
+[data-theme='dark'] .hc-sheet .dark\:bg-slate-800,
+[data-theme='dark'] .hc-sheet .dark\:bg-slate-800\/60 {
   background-color: #d6e3f0 !important;
   color: #1a3a5c !important;
 }
 .dark .hc-sheet .dark\:text-slate-100,
 .dark .hc-sheet .dark\:text-slate-200,
 .dark .hc-sheet .dark\:text-slate-300,
-.dark .hc-sheet .dark\:text-white {
-  color: #0f172a !important;
+.dark .hc-sheet .dark\:text-white,
+[data-theme='dark'] .hc-sheet .dark\:text-slate-100,
+[data-theme='dark'] .hc-sheet .dark\:text-slate-200,
+[data-theme='dark'] .hc-sheet .dark\:text-slate-300,
+[data-theme='dark'] .hc-sheet .dark\:text-white,
+html[data-theme='dark'][data-contrast='high'] .hc-sheet p,
+html[data-theme='dark'][data-contrast='high'] .hc-sheet span,
+html[data-theme='dark'][data-contrast='high'] .hc-sheet div,
+html[data-theme='dark'][data-contrast='high'] .hc-sheet label {
+  color: #0f172a;
 }
 .dark .hc-sheet .dark\:text-blue-200,
 .dark .hc-sheet .dark\:text-blue-300,
-.dark .hc-sheet .dark\:text-blue-400 {
+.dark .hc-sheet .dark\:text-blue-400,
+[data-theme='dark'] .hc-sheet .dark\:text-blue-200,
+[data-theme='dark'] .hc-sheet .dark\:text-blue-300,
+[data-theme='dark'] .hc-sheet .dark\:text-blue-400 {
   color: #1a3a5c !important;
 }
 .dark .hc-sheet .dark\:border-slate-700,
-.dark .hc-sheet .dark\:border-slate-800 {
+.dark .hc-sheet .dark\:border-slate-800,
+[data-theme='dark'] .hc-sheet .dark\:border-slate-700,
+[data-theme='dark'] .hc-sheet .dark\:border-slate-800 {
   border-color: #bcd !important;
 }
 .dark .hc-sheet input,
@@ -904,10 +925,23 @@ html.dark .hc-sheet {
 .dark .hc-sheet select,
 html.dark .hc-sheet input,
 html.dark .hc-sheet textarea,
-html.dark .hc-sheet select {
+html.dark .hc-sheet select,
+[data-theme='dark'] .hc-sheet input,
+[data-theme='dark'] .hc-sheet textarea,
+[data-theme='dark'] .hc-sheet select,
+html[data-theme='dark'][data-contrast='high'] .hc-sheet input,
+html[data-theme='dark'][data-contrast='high'] .hc-sheet textarea,
+html[data-theme='dark'][data-contrast='high'] .hc-sheet select {
   background-color: #ffffff !important;
   color: #0f172a !important;
   color-scheme: light;
+}
+/* Preservar contraste en cintas azules de secciones dentro de hoja blanca */
+.hc-sheet .as-sec,
+[data-theme='dark'] .hc-sheet .as-sec,
+html[data-theme='dark'][data-contrast='high'] .hc-sheet .as-sec,
+html[data-theme='dark'][data-contrast='high'] .hc-sheet .as-sec span {
+  color: #ffffff !important;
 }
 /* Cintas navy del documento se quedan navy con texto blanco */
 .dark .hc-sheet .bg-\[\#1F4E79\],
@@ -1252,6 +1286,20 @@ html.dark .hc-sheet select {
   border-top: none;
   padding: 12px;
   background: #EDF3F9;
+}
+
+@media (max-width: 768px) {
+  .as-doc .as-row-sys {
+    grid-template-columns: 1fr;
+  }
+  .as-doc .as-sys-lab {
+    border-right: none;
+    border-bottom: 1px solid #bcd;
+  }
+  .as-doc .as-firma-box {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
 }
 
 .as-doc .as-firma-col h4 {

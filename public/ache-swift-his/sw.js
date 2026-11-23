@@ -1,8 +1,9 @@
 /* Ache-Swift PWA service worker - Lightweight Clinic-Isolated Build */
-const CACHE = 'ache-swift-v185';
+const CACHE = 'ache-swift-v188';
 const PRECACHE = [
   './',
   './index.html',
+  './cie10-catalog-es.json',
   './swifts-clinical-core.js',
   './ache-clinical-format.js',
   './ache-custom-dialogs.js',
@@ -38,7 +39,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
   );
 });
 

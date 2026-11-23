@@ -7,10 +7,11 @@ export const Section03Padecimiento: React.FC<BaseSectionProps> = ({
   onChangeField,
   readOnly,
   printPreviewMode,
+  sectionNumber = '3',
 }) => {
   return (
     <div className="as-section-group" id="sec-padecimiento">
-      <div className="as-sec">3. PADECIMIENTO ACTUAL (Principio y Evolución)</div>
+      <div className="as-sec">{sectionNumber}. PADECIMIENTO ACTUAL (Principio y Evolución)</div>
       <div className="as-grid border-t-0">
         <AcheField
           full

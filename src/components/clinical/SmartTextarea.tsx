@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import type { TextareaHTMLAttributes } from 'react';
-import { Mic, MicOff, ArrowRight } from 'lucide-react';
+import { Mic, ArrowRight } from 'lucide-react';
 
 const MEDICAL_TERMS: Record<string, string> = {
   'dolor de cabeza': 'cefalea',
@@ -27,47 +27,58 @@ export function SmartTextarea({ value, onChange, className, enableVoice = true, 
   const [speechSupported, setSpeechSupported] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<any>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
-  // Comprobar soporte de Web Speech API en el navegador
+  // Comprobar soporte de Web Speech API en el navegador (instancia estable + cleanup)
   useEffect(() => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (SpeechRecognition) {
-      setSpeechSupported(true);
-      const recognizer = new SpeechRecognition();
-      recognizer.continuous = true;
-      recognizer.interimResults = true;
-      recognizer.lang = 'es-MX';
+    if (!SpeechRecognition) return;
 
-      recognizer.onresult = (event: any) => {
-        let finalTranscript = '';
-        for (let i = event.resultIndex; i < event.results.length; ++i) {
-          if (event.results[i].isFinal) {
-            finalTranscript += event.results[i][0].transcript;
-          }
+    setSpeechSupported(true);
+    const recognizer = new SpeechRecognition();
+    recognizer.continuous = true;
+    recognizer.interimResults = true;
+    recognizer.lang = 'es-MX';
+
+    recognizer.onresult = (event: any) => {
+      let finalTranscript = '';
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
+        if (event.results[i].isFinal) {
+          finalTranscript += event.results[i][0].transcript;
         }
-        if (finalTranscript) {
-          const currentVal = textareaRef.current?.value || '';
-          const space = currentVal.length > 0 && !currentVal.endsWith(' ') && !currentVal.endsWith('\n') ? ' ' : '';
-          const updated = currentVal + space + finalTranscript.trim();
-          const fakeEvent = {
-            target: { value: updated },
-          } as React.ChangeEvent<HTMLTextAreaElement>;
-          onChange(fakeEvent);
-        }
-      };
+      }
+      if (finalTranscript) {
+        const currentVal = textareaRef.current?.value || '';
+        const space = currentVal.length > 0 && !currentVal.endsWith(' ') && !currentVal.endsWith('\n') ? ' ' : '';
+        const updated = currentVal + space + finalTranscript.trim();
+        const fakeEvent = {
+          target: { value: updated },
+        } as React.ChangeEvent<HTMLTextAreaElement>;
+        onChangeRef.current(fakeEvent);
+      }
+    };
 
-      recognizer.onerror = () => {
-        setIsListening(false);
-      };
+    recognizer.onerror = () => {
+      setIsListening(false);
+    };
 
-      recognizer.onend = () => {
-        setIsListening(false);
-      };
+    recognizer.onend = () => {
+      setIsListening(false);
+    };
 
-      recognitionRef.current = recognizer;
-    }
-  }, [onChange]);
+    recognitionRef.current = recognizer;
+
+    return () => {
+      try {
+        recognizer.stop();
+      } catch {
+        /* ignore stop errors if not started */
+      }
+      recognitionRef.current = null;
+    };
+  }, []);
 
   const toggleListening = useCallback(() => {
     if (!recognitionRef.current) return;
@@ -150,7 +161,7 @@ export function SmartTextarea({ value, onChange, className, enableVoice = true, 
           title={isListening ? 'Detener dictado por voz' : 'Dictar por voz (Español)'}
           aria-label={isListening ? 'Detener dictado' : 'Iniciar dictado'}
         >
-          {isListening ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
+          <Mic className="w-3.5 h-3.5" />
         </button>
       )}
       

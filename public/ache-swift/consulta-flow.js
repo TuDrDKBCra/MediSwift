@@ -135,7 +135,7 @@
     }
     if (typeof global.setDocMode === 'function') global.setDocMode(modeOk, true);
     if (typeof global.precargarDatosNota === 'function') {
-      global.precargarDatosNota(tipo === 'interconsulta' ? 'interconsulta' : (tipo === 'evol' ? 'evol' : (tipo === 'receta' ? 'receta' : 'hc')), {
+      global.precargarDatosNota(modeOk, {
         forceTime: true,
         forceMed: true,
         forceIcResumen: tipo === 'interconsulta'
@@ -155,7 +155,9 @@
       hc_rn: 'HC recién nacido',
       evol: 'Nota de evolución',
       interconsulta: 'Interconsulta',
-      receta: 'Receta médica'
+      receta: 'Receta médica',
+      lab: 'Solicitud de laboratorio',
+      imagen: 'Solicitud de imagenología'
     };
     toast('Nueva ' + (labels[tipo] || 'HC') + ' · ' + nombre + ' (ficha precargada)');
   }
@@ -236,15 +238,19 @@
     } else if (isText && !el.readOnly && !el.disabled && el.value && el.value.trim().length >= 12) {
       text = el.value.trim();
     } else {
-      // Preferir resumen dual o padecimiento
+      // Preferir resumen dual o el panel documental activo visible
+      const activePanel = document.querySelector('#print-area .doc-panel:not([hidden])') || document.getElementById('print-area') || document;
       const candidates = [
         document.getElementById('rm_editor'),
-        document.querySelector('#print-area [name="padecimiento"]'),
-        document.querySelector('#print-area [name="motivo"]'),
-        document.querySelector('#print-area [name="ne_evolucion"]'),
-        document.querySelector('#print-area [name="ic_resumen_clinico"]'),
-        document.querySelector('#print-area [name="plan"]'),
-        document.querySelector('#print-area [name="plan_t"]')
+        activePanel.querySelector('[name="padecimiento"]'),
+        activePanel.querySelector('[name="motivo"]'),
+        activePanel.querySelector('[name="ne_evolucion"]'),
+        activePanel.querySelector('[name="ic_resumen_clinico"]'),
+        activePanel.querySelector('[name="lab_indicaciones"]'),
+        activePanel.querySelector('[name="img_indicaciones"]'),
+        activePanel.querySelector('[name="plan"]'),
+        activePanel.querySelector('[name="plan_t"]'),
+        activePanel.querySelector('[name="dx"]')
       ].filter(Boolean);
       target = candidates.find(c => fieldText(c).length >= 12) || candidates[0];
       text = fieldText(target);

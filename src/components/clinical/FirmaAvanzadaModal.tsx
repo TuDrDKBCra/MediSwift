@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Patient, Theme } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import type { NotaMedicaNom004 } from '../../types/nom004';
@@ -42,17 +42,38 @@ export function FirmaAvanzadaModal({
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [cerFileName, setCerFileName] = useState<string>('');
   const [keyFileName, setKeyFileName] = useState<string>('');
+  const [cerFileBytes, setCerFileBytes] = useState<number>(0);
+  const [keyFileBytes, setKeyFileBytes] = useState<number>(0);
   const [password, setPassword] = useState<string>('');
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [signatureHash, setSignatureHash] = useState<string>('');
   const [signError, setSignError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setStep(1);
+      setCerFileName('');
+      setKeyFileName('');
+      setCerFileBytes(0);
+      setKeyFileBytes(0);
+      setPassword('');
+      setIsVerifying(false);
+      setSignatureHash('');
+      setSignError(null);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const handleCerUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (file.size === 0) {
+        setSignError('El archivo .cer seleccionado está vacío.');
+        return;
+      }
       setCerFileName(file.name);
+      setCerFileBytes(file.size);
       setSignError(null);
     }
   };
@@ -60,14 +81,19 @@ export function FirmaAvanzadaModal({
   const handleKeyUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (file.size === 0) {
+        setSignError('El archivo .key seleccionado está vacío.');
+        return;
+      }
       setKeyFileName(file.name);
+      setKeyFileBytes(file.size);
       setSignError(null);
     }
   };
 
   const handleVerifyCertificates = () => {
-    if (!cerFileName || !keyFileName) {
-      setSignError('Debe cargar ambos archivos (.cer y .key) del SAT/e.firma.');
+    if (!cerFileName || !keyFileName || cerFileBytes === 0 || keyFileBytes === 0) {
+      setSignError('Debe cargar ambos archivos válidos (.cer y .key) del SAT/e.firma.');
       return;
     }
     setStep(2);
@@ -87,10 +113,26 @@ export function FirmaAvanzadaModal({
     setSignError(null);
 
     try {
-      // Simular cálculo de digest criptográfico SHA-256 del contenido clínico NOM-024
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      const textToSign = `${patient.id}|${patient.nombre}|${nota?.diagnostico || ''}|${nota?.codigoCie10 || ''}|${Date.now()}`;
-      const msgBuffer = new TextEncoder().encode(textToSign);
+      const signedAt = new Date().toISOString();
+      const canonicalPayload = JSON.stringify({
+        patientId: patient.id,
+        paciente: patient.nombre,
+        motivo: nota?.motivoConsulta || '',
+        padecimiento: nota?.padecimientoActual || '',
+        exploracion: nota?.exploracionFisica || '',
+        diagnostico: nota?.diagnostico || '',
+        cie10: nota?.codigoCie10 || '',
+        plan: nota?.tratamientoPlan || '',
+        acheSwiftData: nota?.acheSwiftData || {},
+        cerFileName,
+        cerFileBytes,
+        keyFileName,
+        keyFileBytes,
+        signerName: profile?.nombre || 'Médico Adscrito',
+        cedula: profile?.cedulaProfesional || '',
+        timestamp: signedAt,
+      });
+      const msgBuffer = new TextEncoder().encode(canonicalPayload);
       const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
       const hashArray = Array.from(new Uint8Array(hashBuffer));
       const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -103,7 +145,7 @@ export function FirmaAvanzadaModal({
           signerName: profile?.nombre || 'Médico Adscrito',
           cedula: profile?.cedulaProfesional || 'SIN_CEDULA',
           hashSha256: hashHex,
-          timestamp: new Date().toISOString(),
+          timestamp: signedAt,
         });
       }
     } catch {
@@ -203,7 +245,7 @@ export function FirmaAvanzadaModal({
           {step === 2 && (
             <div className="space-y-4">
               <p className={`text-xs ${theme.muted}`}>
-                Ingrese la contraseña de protección de su clave privada (`{keyFileName}`).
+                Ingrese la contraseña de protección de su clave privada ({keyFileName}).
               </p>
               <div>
                 <label className="block text-xs font-bold uppercase text-slate-500 mb-1">
@@ -254,7 +296,7 @@ export function FirmaAvanzadaModal({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Diagnóstico CIE-10:</span>
-                  <span className="font-bold">{nota?.codigoCie10 || 'R69'}</span>
+                  <span className="font-bold">{nota?.codigoCie10 || 'Sin código'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Médico Firmante:</span>

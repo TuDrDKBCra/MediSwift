@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Lock, Pencil, X } from '../constants/icons';
+import { Lock, Pencil } from '../constants/icons';
 
 interface Props {
   isLocked: boolean;
@@ -9,6 +9,8 @@ interface Props {
   onCancel?: () => void;
   onSave?: () => void;
   saveLabel?: string;
+  saving?: boolean;
+  disabled?: boolean;
   extra?: ReactNode;
   /** Barra compacta sticky (Guardar/Imprimir) sin cubrir el canvas. */
   sticky?: boolean;
@@ -19,12 +21,15 @@ export function SectionLockActions({
   canEdit,
   editing,
   onEdit,
-  onCancel,
+  onCancel: _onCancel,
   onSave,
   saveLabel = 'Guardar',
+  saving = false,
+  disabled = false,
   extra,
   sticky = false,
 }: Props) {
+  const isSaveDisabled = saving || disabled;
   const inner = (
     <div className="flex flex-wrap items-center gap-2">
       {extra}
@@ -40,14 +45,14 @@ export function SectionLockActions({
           Bloqueado
         </span>
       )}
-      {editing && onCancel && (
-        <button type="button" onClick={onCancel} className="his-btn-secondary min-h-[40px] touch-manipulation">
-          <X className="w-4 h-4" strokeWidth={1.75} />
-          Cancelar
-        </button>
-      )}
       {editing && onSave && (
-        <button type="button" onClick={onSave} className="his-btn-primary min-h-[40px] touch-manipulation">
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={isSaveDisabled}
+          aria-busy={saving}
+          className="his-btn-primary min-h-[40px] touch-manipulation disabled:opacity-60 disabled:cursor-not-allowed"
+        >
           {saveLabel}
         </button>
       )}

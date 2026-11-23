@@ -10,6 +10,7 @@ export const Section10Estudios: React.FC<BaseSectionProps> = ({
   readOnly,
   printPreviewMode,
   patient,
+  sectionNumber = '10',
 }) => {
   const [isHistorialOpen, setIsHistorialOpen] = useState(false);
 
@@ -22,7 +23,7 @@ export const Section10Estudios: React.FC<BaseSectionProps> = ({
   return (
     <div className="as-section-group" id="sec-gabinete">
       <div className="as-sec flex items-center justify-between">
-        <span>10. RESULTADOS DE ESTUDIOS DE LABORATORIO, GABINETE Y OTROS</span>
+        <span>{sectionNumber}. RESULTADOS DE ESTUDIOS DE LABORATORIO, GABINETE Y OTROS</span>
         {!readOnly && !printPreviewMode && patient && (
           <button
             type="button"

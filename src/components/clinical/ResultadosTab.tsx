@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Patient, Theme } from '../../types';
+import type { UserProfile } from '../../types/auth';
 import type { AuxiliaryRequest } from '../../types/auxiliary';
 import { HisPanel } from '../ui/HisPanel';
 import { useAuxiliaryRequests } from '../../hooks/useAuxiliaryRequests';
@@ -11,14 +12,17 @@ import {
   Stethoscope,
   Image as ImageIcon,
   Upload,
-  Plus,
   Clock,
   Printer,
   Edit2,
   Building,
+  AlertCircle,
 } from 'lucide-react';
 import { DicomViewer } from '../dicom/DicomViewer';
 import { uploadFile } from '../../services/uploadService';
+import { tenantService } from '../../services/tenantService';
+import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../../services/tenantStorage';
 import { LaboratorioCaptureModal } from './LaboratorioCaptureModal';
 import { HistorialEstudiosModal } from './HistorialEstudiosModal';
 import { InterpretacionImagenModal } from './InterpretacionImagenModal';
@@ -30,13 +34,25 @@ import { Activity } from '../../constants/icons';
 interface Props {
   patient: Patient;
   theme: Theme;
+  readOnly?: boolean;
+  profile?: UserProfile | null;
 }
 
-export function ResultadosTab({ patient, theme }: Props) {
+function formatSafeDate(iso?: string, withTime = false): string {
+  if (!iso) return 'Sin fecha';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Sin fecha';
+  return withTime
+    ? d.toLocaleDateString('es-MX', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('es-MX');
+}
+
+export function ResultadosTab({ patient, theme, readOnly = false, profile }: Props) {
   const { requests: auxRequests, updateRequest, createRequest } = useAuxiliaryRequests(patient.id);
   const [viewingDicomUrl, setViewingDicomUrl] = useState<string | null>(null);
   const [uploadingDicom, setUploadingDicom] = useState(false);
   const [uploadedDicomUrl, setUploadedDicomUrl] = useState<string | null>(null);
+  const [dicomNotice, setDicomNotice] = useState<string | null>(null);
 
   // Modales de Laboratorio, Historial e Interpretación de Imagen
   const [isLabModalOpen, setIsLabModalOpen] = useState(false);
@@ -46,11 +62,27 @@ export function ResultadosTab({ patient, theme }: Props) {
   const [selectedImagingRequest, setSelectedImagingRequest] = useState<AuxiliaryRequest | null>(null);
   const [selectedStudyName, setSelectedStudyName] = useState<string>('Radiografía de Tórax PA');
 
+  // Aislamiento estricto cross-paciente al cambiar el expediente seleccionado
+  useEffect(() => {
+    setUploadedDicomUrl(null);
+    setViewingDicomUrl(null);
+    setDicomNotice(null);
+    setIsLabModalOpen(false);
+    setEditingRequest(null);
+    setIsHistorialModalOpen(false);
+    setIsInterpModalOpen(false);
+    setSelectedImagingRequest(null);
+  }, [patient.id]);
+
+  const actorNombre = profile?.nombre?.trim() || patient.medicoAtencion || 'Personal clínico';
   const resultadosCompletados = auxRequests.filter((r) => r.status === 'completado');
 
   const handleDicomUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (readOnly) return;
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = '';
+    setDicomNotice(null);
 
     // Crear URL local instantánea para visualización sin espera de red ni problemas de CORS
     const localUrl = URL.createObjectURL(file);
@@ -60,12 +92,34 @@ export function ResultadosTab({ patient, theme }: Props) {
     setUploadingDicom(true);
     try {
       const safeName = file.name.replace(/[^\w.\-]+/g, '_');
-      const path = `dicom_manual/${patient.id}/${Date.now()}_${safeName}`;
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const path = tenantDatabaseBridge.getStorageDicomPath(
+        instId,
+        `${patient.id}/${Date.now()}_${safeName}`,
+      );
       const contentType = /\.zip$/i.test(file.name) ? 'application/zip' : 'application/dicom';
       const url = await uploadFile(file, path, contentType);
       setUploadedDicomUrl(url);
+      await createRequest({
+        patientId: patient.id,
+        patientNombre:
+          typeof patient.nombreCompleto === 'string' && patient.nombreCompleto.trim()
+            ? patient.nombreCompleto
+            : patient.nombre,
+        type: 'imagenologia',
+        studies: [file.name.replace(/\.(dcm|dicom|zip)$/i, '') || 'Estudio DICOM'],
+        requestedBy: actorNombre,
+        completedBy: actorNombre,
+        status: 'completado',
+        completedAt: new Date().toISOString(),
+        resultsText: 'Archivo DICOM cargado en expediente.',
+        resultAttachments: [{ url, name: file.name }],
+      });
     } catch (err) {
-      console.warn('Subida de respaldo a la nube en segundo plano falló, estudio visible localmente:', err);
+      console.warn('Subida de respaldo a la nube falló, estudio visible localmente:', err);
+      setDicomNotice(
+        'El estudio DICOM se abrió localmente, pero no se pudo respaldar en la nube. Verifica permisos o tamaño (máx. 40 MB).',
+      );
     } finally {
       setUploadingDicom(false);
     }
@@ -87,28 +141,36 @@ export function ResultadosTab({ patient, theme }: Props) {
   };
 
   const handleOpenInterpretation = (req?: AuxiliaryRequest, study?: string) => {
+    if (readOnly) return;
     setSelectedImagingRequest(req || null);
     setSelectedStudyName(study || req?.studies?.[0] || 'Radiografía de Tórax PA');
     setIsInterpModalOpen(true);
   };
 
   const handleSaveInterpretation = async (interp: ImagingInterpretation, req?: AuxiliaryRequest) => {
+    if (readOnly) return;
+    const completedAt = interp.fechaInterpretacion || new Date().toISOString();
     if (req?.id) {
       await updateRequest(req.id, {
         interpretacion: interp,
         status: 'completado',
-        completedBy: interp.radiologoNombre,
-        completedAt: interp.fechaInterpretacion || new Date().toISOString(),
+        completedBy: interp.radiologoNombre || actorNombre,
+        completedAt,
       });
     } else {
       await createRequest({
         patientId: patient.id,
-        patientNombre: patient.nombre,
+        patientNombre:
+          typeof patient.nombreCompleto === 'string' && patient.nombreCompleto.trim()
+            ? patient.nombreCompleto
+            : patient.nombre,
         type: 'imagenologia',
         studies: [interp.estudio],
-        requestedBy: patient.medicoAtencion || '',
+        requestedBy: actorNombre,
         interpretacion: interp,
-        completedBy: interp.radiologoNombre,
+        status: 'completado',
+        completedBy: interp.radiologoNombre || actorNombre,
+        completedAt,
       });
     }
   };
@@ -124,7 +186,7 @@ export function ResultadosTab({ patient, theme }: Props) {
         isExternal: req.isExternal,
         externalLabName: req.externalInstitution,
       });
-    } else {
+    } else if (!readOnly) {
       handleOpenInterpretation(req);
     }
   };
@@ -133,15 +195,19 @@ export function ResultadosTab({ patient, theme }: Props) {
     <div className="space-y-4 animate-in fade-in duration-300">
       {/* Modal Visor DICOM */}
       {viewingDicomUrl && (
-        <DicomViewer url={viewingDicomUrl} onClose={() => setViewingDicomUrl(null)} />
+        <DicomViewer
+          url={viewingDicomUrl}
+          patient={patient}
+          onClose={() => setViewingDicomUrl(null)}
+        />
       )}
 
       {/* Modal de Captura y Edición de Laboratorio */}
-      {isLabModalOpen && (
+      {isLabModalOpen && !readOnly && (
         <LaboratorioCaptureModal
           patient={patient}
           theme={theme}
-          actorName="Personal de Laboratorio"
+          actorName={actorNombre}
           existingRequest={editingRequest}
           onClose={() => {
             setIsLabModalOpen(false);
@@ -166,7 +232,7 @@ export function ResultadosTab({ patient, theme }: Props) {
 
       {/* Modal de Interpretación Radiológica Oficial */}
       <InterpretacionImagenModal
-        isOpen={isInterpModalOpen}
+        isOpen={isInterpModalOpen && !readOnly}
         onClose={() => setIsInterpModalOpen(false)}
         patient={patient}
         theme={theme}
@@ -176,6 +242,13 @@ export function ResultadosTab({ patient, theme }: Props) {
       />
 
       <HisPanel title="Resultados de Estudios" subtitle="Laboratorio Clínico e Imagenología">
+        {dicomNotice && (
+          <div className="mx-4 mt-4 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-semibold flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>{dicomNotice}</span>
+          </div>
+        )}
+
         {resultadosCompletados.length > 0 && (
           <div className="p-4 bg-teal-50 dark:bg-teal-900/20 border-b border-teal-100 dark:border-teal-800 flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex-1">
@@ -183,7 +256,7 @@ export function ResultadosTab({ patient, theme }: Props) {
               <p className="text-xs text-teal-600 dark:text-teal-500 mb-2">
                 El paciente puede consultar sus resultados escaneando este código QR desde su celular, o ingresando a este enlace:
               </p>
-              <code className="text-xs font-bold inline-block bg-white dark:bg-slate-800 px-2 py-1 rounded select-all break-all border border-teal-200 dark:border-teal-700">
+              <code className="text-xs font-bold inline-block bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 px-2 py-1 rounded select-all break-all border border-teal-200 dark:border-teal-700">
                 {window.location.origin}/portal/{patient.id}
               </code>
             </div>
@@ -211,52 +284,56 @@ export function ResultadosTab({ patient, theme }: Props) {
         )}
 
         {/* --- Barra de Acciones Principales de Estudios --- */}
-        <div className="px-4 pt-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <div className="px-4 pt-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Botón Capturar Laboratorio */}
-            <button
-              type="button"
-              onClick={() => {
-                setEditingRequest(null);
-                setIsLabModalOpen(true);
-              }}
-              className="bg-[#0B2F64] hover:bg-[#1F4E79] text-white px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-sm transition cursor-pointer"
-            >
-              <FlaskConical className="w-4 h-4 text-teal-300" />
-              <span>+ Capturar Laboratorio</span>
-            </button>
+            {!readOnly && (
+              <>
+                {/* Botón Capturar Laboratorio */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingRequest(null);
+                    setIsLabModalOpen(true);
+                  }}
+                  className="bg-[#0B2F64] hover:bg-[#1F4E79] text-white px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-sm transition cursor-pointer"
+                >
+                  <FlaskConical className="w-4 h-4 text-teal-300" />
+                  <span>+ Capturar Laboratorio</span>
+                </button>
 
-            {/* Botón Nueva Interpretación de Imagen */}
-            <button
-              type="button"
-              onClick={() => handleOpenInterpretation()}
-              className="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-sm transition cursor-pointer"
-            >
-              <Activity className="w-4 h-4 text-sky-200" />
-              <span>+ Interpretación Imagen</span>
-            </button>
+                {/* Botón Nueva Interpretación de Imagen */}
+                <button
+                  type="button"
+                  onClick={() => handleOpenInterpretation()}
+                  className="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-sm transition cursor-pointer"
+                >
+                  <Activity className="w-4 h-4 text-sky-200" />
+                  <span>+ Interpretación Imagen</span>
+                </button>
 
-            {/* Subir Archivo DICOM */}
-            <label className="cursor-pointer bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3.5 py-2.5 rounded-xl border border-indigo-200 transition flex items-center gap-2 text-xs font-bold shadow-xs">
-              <Upload className="w-4 h-4 text-indigo-600" />
-              <span>{uploadingDicom ? 'Subiendo…' : 'Subir DICOM'}</span>
-              <input
-                type="file"
-                className="hidden"
-                accept=".dcm,.dicom,.zip,.DCM"
-                onChange={handleDicomUpload}
-                disabled={uploadingDicom}
-              />
-            </label>
+                {/* Subir Archivo DICOM */}
+                <label className="cursor-pointer bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-200 px-3.5 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-700 transition flex items-center gap-2 text-xs font-bold shadow-xs">
+                  <Upload className="w-4 h-4 text-indigo-600 dark:text-indigo-300" />
+                  <span>{uploadingDicom ? 'Subiendo…' : 'Subir DICOM'}</span>
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept=".dcm,.dicom,.zip,.DCM"
+                    onChange={handleDicomUpload}
+                    disabled={uploadingDicom}
+                  />
+                </label>
+              </>
+            )}
 
             {/* Placa DICOM de Prueba */}
             <button
               type="button"
               onClick={() => setViewingDicomUrl('/samples/radiografia_ejemplo.dcm')}
-              className="text-xs font-bold bg-teal-50 text-teal-800 px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 hover:bg-teal-100 transition border border-teal-200 cursor-pointer shadow-xs"
+              className="text-xs font-bold bg-teal-50 dark:bg-teal-950/50 text-teal-800 dark:text-teal-200 px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 hover:bg-teal-100 dark:hover:bg-teal-900/60 transition border border-teal-200 dark:border-teal-800 cursor-pointer shadow-xs"
               title="Abrir estudio radiológico DICOM de prueba (Tórax PA)"
             >
-              <ImageIcon className="w-4 h-4 text-teal-600" />
+              <ImageIcon className="w-4 h-4 text-teal-600 dark:text-teal-400" />
               <span>Placa DICOM de Prueba</span>
             </button>
 
@@ -264,7 +341,7 @@ export function ResultadosTab({ patient, theme }: Props) {
               <button
                 type="button"
                 onClick={() => setViewingDicomUrl(uploadedDicomUrl)}
-                className="text-xs font-bold bg-indigo-100 text-indigo-800 px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 hover:bg-indigo-200 transition border border-indigo-300 cursor-pointer"
+                className="text-xs font-bold bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 hover:bg-indigo-200 dark:hover:bg-indigo-800 transition border border-indigo-300 dark:border-indigo-700 cursor-pointer"
               >
                 <ImageIcon className="w-4 h-4" />
                 <span>Último DICOM</span>
@@ -276,10 +353,10 @@ export function ResultadosTab({ patient, theme }: Props) {
           <button
             type="button"
             onClick={() => setIsHistorialModalOpen(true)}
-            className="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2.5 rounded-xl border border-slate-300 transition flex items-center gap-1.5 cursor-pointer"
+            className="text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 transition flex items-center gap-1.5 cursor-pointer"
             title="Consultar atenciones y estudios previos del paciente"
           >
-            <Clock className="w-4 h-4 text-slate-500" />
+            <Clock className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             <span>Historial de Estudios Previos ({auxRequests.length})</span>
           </button>
         </div>
@@ -289,9 +366,9 @@ export function ResultadosTab({ patient, theme }: Props) {
           {resultadosCompletados.length === 0 ? (
             <div className="text-center p-8 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
               <FileText className="w-12 h-12 mx-auto text-slate-400 mb-3" />
-              <p className="text-slate-600 font-semibold">No hay resultados registrados en esta atención.</p>
+              <p className="text-slate-600 dark:text-slate-200 font-semibold">No hay resultados registrados en esta atención.</p>
               <p className="text-xs text-slate-400 mt-1">
-                Utiliza el botón "+ Capturar Laboratorio" o "Subir DICOM" para ingresar los resultados de este paciente.
+                Utiliza el botón &quot;+ Capturar Laboratorio&quot; o &quot;Subir DICOM&quot; para ingresar los resultados de este paciente.
               </p>
             </div>
           ) : (
@@ -306,8 +383,8 @@ export function ResultadosTab({ patient, theme }: Props) {
                       <div
                         className={`p-2.5 rounded-xl ${
                           req.type === 'laboratorio'
-                            ? 'bg-purple-100 text-purple-700'
-                            : 'bg-cyan-100 text-cyan-700'
+                            ? 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300'
+                            : 'bg-cyan-100 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300'
                         }`}
                       >
                         {req.type === 'laboratorio' ? (
@@ -317,27 +394,27 @@ export function ResultadosTab({ patient, theme }: Props) {
                         )}
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-bold text-sm text-mdc-blue">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="font-bold text-sm text-mdc-blue dark:text-sky-300">
                             {req.studies.join(', ')}
                           </h4>
                           {req.isExternal && (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 flex items-center gap-1">
                               <Building className="w-3 h-3" />
                               {req.externalInstitution || 'Externo'}
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           {req.type === 'laboratorio' ? 'Laboratorio Clínico' : 'Imagenología'} · Validó:{' '}
-                          <strong>{req.completedBy || 'Personal autorizado'}</strong>
+                          <strong className="text-slate-700 dark:text-slate-200">{req.completedBy || 'Personal autorizado'}</strong>
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs bg-teal-100 text-teal-800 px-2.5 py-0.5 rounded-full font-bold">
-                        {new Date(req.completedAt!).toLocaleDateString()}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 px-2.5 py-0.5 rounded-full font-bold">
+                        {formatSafeDate(req.completedAt || req.requestedAt)}
                       </span>
 
                       {/* Botón Imprimir Reporte de Laboratorio */}
@@ -345,26 +422,26 @@ export function ResultadosTab({ patient, theme }: Props) {
                         <button
                           type="button"
                           onClick={() => handlePrintLab(req)}
-                          className="px-2.5 py-1 text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-lg flex items-center gap-1 transition cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-bold bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-800 rounded-lg flex items-center gap-1 transition cursor-pointer"
                           title="Imprimir reporte formal de laboratorio"
                         >
-                          <Printer className="w-3.5 h-3.5 text-sky-600" />
+                          <Printer className="w-3.5 h-3.5 text-sky-600 dark:text-sky-300" />
                           <span>Imprimir</span>
                         </button>
                       )}
 
                       {/* Botón Editar Laboratorio */}
-                      {req.type === 'laboratorio' && (
+                      {req.type === 'laboratorio' && !readOnly && (
                         <button
                           type="button"
                           onClick={() => {
                             setEditingRequest(req);
                             setIsLabModalOpen(true);
                           }}
-                          className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg flex items-center gap-1 transition cursor-pointer"
+                          className="px-2.5 py-1 text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg flex items-center gap-1 transition cursor-pointer"
                           title="Editar parámetros o agregar renglones"
                         >
-                          <Edit2 className="w-3.5 h-3.5 text-slate-500" />
+                          <Edit2 className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                           <span>Editar</span>
                         </button>
                       )}
@@ -372,25 +449,29 @@ export function ResultadosTab({ patient, theme }: Props) {
                       {/* Botones de Imagenología */}
                       {req.type === 'imagenologia' && (
                         <>
-                          <button
-                            type="button"
-                            onClick={() => handlePrintImaging(req)}
-                            className="px-2.5 py-1 text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 rounded-lg flex items-center gap-1 transition cursor-pointer"
-                            title="Imprimir reporte oficial de interpretación radiológica"
-                          >
-                            <Printer className="w-3.5 h-3.5 text-sky-600" />
-                            <span>Imprimir Reporte</span>
-                          </button>
+                          {(req.interpretacion || !readOnly) && (
+                            <button
+                              type="button"
+                              onClick={() => handlePrintImaging(req)}
+                              className="px-2.5 py-1 text-xs font-bold bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 text-sky-800 dark:text-sky-200 border border-sky-200 dark:border-sky-800 rounded-lg flex items-center gap-1 transition cursor-pointer"
+                              title="Imprimir reporte oficial de interpretación radiológica"
+                            >
+                              <Printer className="w-3.5 h-3.5 text-sky-600 dark:text-sky-300" />
+                              <span>Imprimir Reporte</span>
+                            </button>
+                          )}
 
-                          <button
-                            type="button"
-                            onClick={() => handleOpenInterpretation(req)}
-                            className="px-2.5 py-1 text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-lg flex items-center gap-1 transition cursor-pointer"
-                            title="Agregar o editar interpretación médica por estudio"
-                          >
-                            <Activity className="w-3.5 h-3.5 text-indigo-600" />
-                            <span>{req.interpretacion ? 'Editar Interpretación' : '+ Interpretación'}</span>
-                          </button>
+                          {!readOnly && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenInterpretation(req)}
+                              className="px-2.5 py-1 text-xs font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800 rounded-lg flex items-center gap-1 transition cursor-pointer"
+                              title="Agregar o editar interpretación médica por estudio"
+                            >
+                              <Activity className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-300" />
+                              <span>{req.interpretacion ? 'Editar Interpretación' : '+ Interpretación'}</span>
+                            </button>
+                          )}
                         </>
                       )}
                     </div>
@@ -416,9 +497,9 @@ export function ResultadosTab({ patient, theme }: Props) {
                           {req.interpretacion.conclusion}
                         </p>
                       </div>
-                      <div className="text-[11px] text-slate-500 pt-1 flex items-center justify-between">
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 pt-1 flex items-center justify-between">
                         <span>Radiólogo: <strong>{req.interpretacion.radiologoNombre}</strong> {req.interpretacion.radiologoCedula ? `(Céd. ${req.interpretacion.radiologoCedula})` : ''}</span>
-                        <span>{new Date(req.interpretacion.fechaInterpretacion || req.completedAt || Date.now()).toLocaleDateString('es-MX', { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span>{formatSafeDate(req.interpretacion.fechaInterpretacion || req.completedAt || req.requestedAt, true)}</span>
                       </div>
                     </div>
                   ) : req.type === 'imagenologia' ? (
@@ -426,42 +507,49 @@ export function ResultadosTab({ patient, theme }: Props) {
                       <span className="text-sky-800 dark:text-sky-300 font-medium">
                         Estudio registrado sin interpretación radiológica oficial emitida todavía.
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenInterpretation(req)}
-                        className="px-3 py-1.5 rounded-lg bg-[#0B2F64] hover:bg-blue-900 text-white font-bold text-xs flex items-center gap-1 shadow-xs cursor-pointer"
-                      >
-                        <Activity className="w-3.5 h-3.5 text-cyan-300" />
-                        <span>Agregar Interpretación</span>
-                      </button>
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenInterpretation(req)}
+                          className="px-3 py-1.5 rounded-lg bg-[#0B2F64] hover:bg-blue-900 text-white font-bold text-xs flex items-center gap-1 shadow-xs cursor-pointer"
+                        >
+                          <Activity className="w-3.5 h-3.5 text-cyan-300" />
+                          <span>Agregar Interpretación</span>
+                        </button>
+                      )}
                     </div>
                   ) : null}
 
                   {/* Tabla Paramétrica si existe */}
                   {req.parametricData && req.parametricData.length > 0 ? (
-                    <div className="overflow-x-auto rounded-lg border border-slate-100 bg-slate-50/60">
+                    <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40">
                       <table className="w-full text-xs text-left">
                         <thead>
-                          <tr className="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200 text-[10.5px]">
+                          <tr className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold border-b border-slate-200 dark:border-slate-700 text-[10.5px]">
                             <th className="py-1.5 px-3">Análisis / Parámetro</th>
                             <th className="py-1.5 px-3 text-right">Resultado</th>
                             <th className="py-1.5 px-3">Unidades</th>
                             <th className="py-1.5 px-3">Referencia</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-700/80">
                           {req.parametricData.map((item, idx) => (
-                            <tr key={idx} className={item.esFueraDeRango ? 'bg-red-50/60' : ''}>
-                              <td className="py-1.5 px-3 font-medium text-slate-800">{item.parametro}</td>
+                            <tr
+                              key={idx}
+                              className={item.esFueraDeRango ? 'bg-red-50/60 dark:bg-red-950/35' : ''}
+                            >
+                              <td className="py-1.5 px-3 font-medium text-slate-800 dark:text-slate-100">{item.parametro}</td>
                               <td
                                 className={`py-1.5 px-3 text-right font-bold ${
-                                  item.esFueraDeRango ? 'text-red-700' : 'text-slate-900'
+                                  item.esFueraDeRango
+                                    ? 'text-red-700 dark:text-red-300'
+                                    : 'text-slate-900 dark:text-white'
                                 }`}
                               >
                                 {item.resultado || '—'}
                               </td>
-                              <td className="py-1.5 px-3 text-slate-500 text-[11px]">{item.unidades}</td>
-                              <td className="py-1.5 px-3 text-slate-500 text-[11px]">{item.referencia}</td>
+                              <td className="py-1.5 px-3 text-slate-500 dark:text-slate-400 text-[11px]">{item.unidades}</td>
+                              <td className="py-1.5 px-3 text-slate-500 dark:text-slate-400 text-[11px]">{item.referencia}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -474,21 +562,21 @@ export function ResultadosTab({ patient, theme }: Props) {
                   )}
 
                   {req.notes && (
-                    <p className="text-xs text-amber-900 bg-amber-50/70 p-2.5 rounded-lg border border-amber-200">
+                    <p className="text-xs text-amber-900 dark:text-amber-200 bg-amber-50/70 dark:bg-amber-950/35 p-2.5 rounded-lg border border-amber-200 dark:border-amber-800">
                       <strong>Interpretación clínica:</strong> {req.notes}
                     </p>
                   )}
 
                   {/* Archivos adjuntos */}
                   {req.resultAttachments && req.resultAttachments.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                    <div className="mt-2 flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                       {req.resultAttachments.map((att, i) => (
                         <div key={i} className="flex items-center gap-2">
                           <a
                             href={att.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-3 py-1.5 rounded-lg border dark:border-slate-600 flex items-center gap-1.5 transition text-mdc-blue font-semibold"
+                            className="text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 flex items-center gap-1.5 transition text-mdc-blue dark:text-sky-300 font-semibold"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
                             Ver {att.name}

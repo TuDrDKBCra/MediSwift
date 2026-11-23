@@ -855,6 +855,15 @@ export function openAsDocWin(
       styleEl.textContent = '@media print { @page { size: letter portrait; margin: ' + marginCss + ' !important; } }';
     }
 
+    function escHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function insertIntercalatedNotePrompt() {
       var text = prompt('Escriba la nota aclaratoria:');
       if (!text || !text.trim()) return;
@@ -866,7 +875,7 @@ export function openAsDocWin(
       var div = document.createElement('div');
       div.className = 'as-intercalated-note';
       div.setAttribute('data-note-id', nid);
-      div.innerHTML = '<div class="note-header"><span>Nota aclaratoria</span><div style="display:flex;align-items:center;gap:8px;"><span>' + nowIso.slice(0, 16).replace('T', ' ') + '</span><button type="button" class="btn-del-note no-print" onclick="deleteIntercalatedNote(\\'' + nid + '\\')" style="background:#fee2e2;color:#991b1b;border:1px solid #f87171;border-radius:3px;font-size:9px;padding:1px 6px;cursor:pointer;font-weight:700;">Eliminar</button></div></div><div class="note-content" contenteditable="true">' + cleanText + '</div>';
+      div.innerHTML = '<div class="note-header"><span>Nota aclaratoria</span><div style="display:flex;align-items:center;gap:8px;"><span>' + escHtml(nowIso.slice(0, 16).replace('T', ' ')) + '</span><button type="button" class="btn-del-note no-print" onclick="deleteIntercalatedNote(\\'' + escHtml(nid) + '\\')" style="background:#fee2e2;color:#991b1b;border:1px solid #f87171;border-radius:3px;font-size:9px;padding:1px 6px;cursor:pointer;font-weight:700;">Eliminar</button></div></div><div class="note-content" contenteditable="true">' + escHtml(cleanText) + '</div>';
       var firmaBox = document.querySelector('.as-firma-container') || document.querySelector('.as-signatures');
       if (firmaBox && firmaBox.parentNode) firmaBox.parentNode.insertBefore(div, firmaBox);
       else {
@@ -991,6 +1000,7 @@ export function printAcheMirror(
 ): boolean {
   const nota = notaFromPatient(patient);
   const med = asPhysicianSignature(profile);
+  const winOpts = { patientId: patient.id, docType: templateId };
 
   // 1. SOLICITUD DE LABORATORIO CLÍNICO
   if (templateId === 'sol_lab') {
@@ -1003,16 +1013,17 @@ export function printAcheMirror(
        <div class="as-sec">1. Prioridad e indicaciones de muestra</div>
        <div class="as-grid g2">
          ${asField('Prioridad de atención', prio)}
-         ${asField('Indicaciones para la toma', vals.indicacionesMuestra || 'Ayuno mínimo de 8 horas. Muestra matutina requerida.')}
+         ${asField('Indicaciones para la toma', vals.indicacionesMuestra || '—')}
        </div>
        <div class="as-sec">2. Estudios de laboratorio solicitados</div>
-       <div class="as-block-body" style="min-height:75px;font-size:11px;font-weight:700;color:#0f172a;">${escapeHtml(vals.estudios || patient.solicitudes?.lab || 'Estudios de Laboratorio de Rutina')}</div>
+       <div class="as-block-body" style="min-height:75px;font-size:11px;font-weight:700;color:#0f172a;">${escapeHtml(vals.estudios || patient.solicitudes?.lab || '—')}</div>
        <div class="as-sec">3. Diagnóstico presuntivo / justificación clínica</div>
-       <div class="as-block-body">${escapeHtml(vals.diagnostico || dx(patient) || 'Estudio integral')}</div>
+       <div class="as-block-body">${escapeHtml(vals.diagnostico || dx(patient) || '—')}</div>
        <div class="as-sec">4. Observaciones y notas clínicas</div>
-       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.notas || patient.solicitudes?.labNotas || 'Sin observaciones adicionales.')}</div>
+       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.notas || patient.solicitudes?.labNotas || '—')}</div>
        ${med}
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
@@ -1028,73 +1039,75 @@ export function printAcheMirror(
        <div class="as-sec">1. Prioridad y preparación requerida</div>
        <div class="as-grid g2">
          ${asField('Prioridad de atención', prio)}
-         ${asField('Preparación del paciente', vals.indicacionesPreparacion || 'Presentarse con preparación correspondiente según estudio.')}
+         ${asField('Preparación del paciente', vals.indicacionesPreparacion || '—')}
        </div>
        <div class="as-sec">2. Estudios de gabinete solicitados</div>
-       <div class="as-block-body" style="min-height:70px;font-size:11px;font-weight:700;color:#0f172a;">${escapeHtml(vals.estudios || patient.solicitudes?.imaging || 'Estudios de Gabinete')}</div>
+       <div class="as-block-body" style="min-height:70px;font-size:11px;font-weight:700;color:#0f172a;">${escapeHtml(vals.estudios || patient.solicitudes?.imaging || '—')}</div>
        <div class="as-sec">3. Región anatómica de interés y proyecciones</div>
-       <div class="as-block-body">${escapeHtml(vals.regionAnatomica || 'Según indicación clínica')}</div>
+       <div class="as-block-body">${escapeHtml(vals.regionAnatomica || '—')}</div>
        <div class="as-sec">4. Diagnóstico presuntivo / justificación clínica</div>
-       <div class="as-block-body">${escapeHtml(vals.diagnosticoPresuntivo || dx(patient) || 'Estudio integral')}</div>
+       <div class="as-block-body">${escapeHtml(vals.diagnosticoPresuntivo || dx(patient) || '—')}</div>
        <div class="as-sec">5. Observaciones clínicas</div>
-       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.notas || patient.solicitudes?.imagingNotas || 'Sin observaciones adicionales.')}</div>
+       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.notas || patient.solicitudes?.imagingNotas || '—')}</div>
        ${med}
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
 
   // 3. HOJA DE INDICACIONES MÉDICAS
   if (templateId === 'sol_indicaciones') {
-    const medList = vals.medicamentos || (typeof patient.receta === 'string' ? patient.receta : '') || 'Continuar esquema prescrito.';
+    const medList = vals.medicamentos || (typeof patient.receta === 'string' ? patient.receta : '') || '—';
     openAsDocWin(
       'Hoja de Indicaciones Médicas',
       `${asHeader('Hoja Oficial de Indicaciones Médicas')}
        ${asPatientId(patient)}
        ${asVitals(patient)}
        <div class="as-sec">1. Diagnóstico actual</div>
-       <div class="as-block-body">${escapeHtml(vals.diagnostico || dx(patient) || 'Atención médica integral')}</div>
+       <div class="as-block-body">${escapeHtml(vals.diagnostico || dx(patient) || '—')}</div>
        <div class="as-sec">2. Régimen nutricional y actividad</div>
        <div class="as-grid g2">
-         ${asField('Dieta / vía oral', vals.dieta || 'Normal / según tolerancia (evaluar restricciones)')}
-         ${asField('Actividad / reposo', vals.actividad || 'Reposo relativo en cama')}
+         ${asField('Dieta / vía oral', vals.dieta || '—')}
+         ${asField('Actividad / reposo', vals.actividad || '—')}
        </div>
        <div class="as-sec">3. Soluciones parenterales e infusión</div>
-       <div class="as-block-body">${escapeHtml(vals.solucionesIV || 'Vía venosa permeable según requerimientos.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.solucionesIV || '—')}</div>
        <div class="as-sec">4. Medicamentos y prescripción hospitalaria</div>
        <div class="as-block-body" style="min-height:60px;font-size:11px;font-weight:700;">${escapeHtml(medList)}</div>
        <div class="as-sec">5. Cuidados generales de enfermería y monitorización</div>
-       <div class="as-block-body">${escapeHtml(vals.cuidadosEnfermeria || 'Monitorización de signos vitales por turno, vigilar datos de alarma.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.cuidadosEnfermeria || '—')}</div>
        <div class="as-sec">6. Otras indicaciones y eventualidades</div>
-       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.otrasIndicaciones || 'Reportar cualquier eventualidad o cambio en el estado del paciente.')}</div>
+       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.otrasIndicaciones || '—')}</div>
        ${med}
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
 
   // 4. SOLICITUD DE INTERCONSULTA
   if (templateId === 'sol_interconsulta') {
-    const prio = (vals.prioridadConsulta || 'URGENTE').toUpperCase();
+    const prio = (vals.prioridadConsulta || 'ORDINARIA').toUpperCase();
     openAsDocWin(
       'Solicitud formal de interconsulta',
       `${asHeader('Solicitud Oficial de Interconsulta Médica')}
        ${asPatientId(patient)}
        <div class="as-sec">1. Datos generales de la solicitud</div>
        <div class="as-grid g2">
-         ${asField('Servicio solicitante', vals.servicioSolicitante || 'Urgencias / Medicina Interna')}
-         ${asField('Servicio consultado', vals.servicioConsultado || patient.solicitudes?.especialidad || 'Especialidad')}
+         ${asField('Servicio solicitante', vals.servicioSolicitante || '—')}
+         ${asField('Servicio consultado', vals.servicioConsultado || patient.solicitudes?.especialidad || '—')}
        </div>
        <div class="as-grid g2">
          ${asField('Fecha de solicitud', vals.fechaSolicitud || new Date().toISOString().slice(0, 10))}
          ${asField('Diagnóstico presuntivo / CIE-10', vals.diagnosticoPresuntivo || vals.motivoInterconsulta || dx(patient) || '—')}
        </div>
        <div class="as-sec">2. Motivo por el que el paciente requiere la interconsulta</div>
-       <div class="as-block-body">${escapeHtml(vals.resumenClinico || nota.padecimientoActual || 'Se solicita valoración para coadyuvancia en diagnóstico y tratamiento.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.resumenClinico || nota.padecimientoActual || '—')}</div>
        <div class="as-sec">3. Prioridad de la consulta</div>
-       <div class="as-prio">Tipo de consulta requerida: <span style="color:${prio.includes('URG') ? '#b91c1c' : '#0284c7'}; font-weight:800;">${prio === 'PROGRAMADA' ? 'Programada' : 'Urgente'}</span></div>
+       <div class="as-prio">Tipo de consulta requerida: <span style="color:${prio.includes('URG') ? '#b91c1c' : '#0284c7'}; font-weight:800;">${prio.includes('URG') ? 'Urgente' : 'Programada'}</span></div>
        <div class="as-sec">4. Pregunta o conducta específica solicitada</div>
-       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.preguntaConsulta || '¿Se sugiere ajuste farmacológico o conducta complementaria?')}</div>
+       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.preguntaConsulta || '—')}</div>
        <div class="as-sec">5. Médico solicitante</div>
        <div class="as-grid g2">
          ${asField('Médico', profile?.nombre || vals.servicioSolicitante || '—')}
@@ -1109,28 +1122,29 @@ export function printAcheMirror(
        </div>
        ${med}
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
 
-  // 5. CONSENTIMIENTO INFORMADO (NOM-004-SSA3-2012)
+  // 5. CONSENTIMIENTO INFORMADO
   if (templateId === 'sol_consentimiento') {
-    const procedimiento = vals.procedimiento || 'Atención médica integral, procedimientos diagnósticos y terapéuticos hospitalarios';
+    const procedimiento = vals.procedimiento || '—';
     const respNombre = vals.nombreResponsable || patient.nombre;
     openAsDocWin(
-      'Consentimiento Informado ',
+      'Consentimiento Informado',
       `${asHeader('Consentimiento Informado')}
        ${asPatientId(patient)}
        <div class="as-sec">1. Acto o procedimiento médico-quirúrgico autorizado</div>
        <div class="as-block-body" style="font-weight:700;font-size:11px;color:#0f172a;">${escapeHtml(procedimiento)}</div>
        <div class="as-sec">2. Descripción de objetivos y alcances del procedimiento</div>
-       <div class="as-block-body">${escapeHtml(vals.descripcion || 'Se realizarán procedimientos clínicos, toma de muestras de laboratorio, estudios de gabinete y administración de medicamentos requeridos para el restablecimiento de su salud.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.descripcion || '—')}</div>
        <div class="as-sec">3. Riesgos inherentes, molestias y posibles complicaciones</div>
-       <div class="as-block-body">${escapeHtml(vals.riesgos || 'Reacciones secundarias a fármacos, hematomas en sitios de punción venosa, alergias no conocidas previamente y contingencias clínicas inherentes al procedimiento.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.riesgos || '—')}</div>
        <div class="as-sec">4. Beneficios esperados y alternativas de tratamiento</div>
        <div class="as-grid g2">
-         ${asField('Beneficios esperados', vals.beneficios || 'Estabilización de cuadro clínico, diagnóstico de certeza y mejoría de la salud.')}
-         ${asField('Alternativas de manejo', vals.alternativas || 'Manejo ambulatorio o traslado a otra unidad si el paciente así lo decide.')}
+         ${asField('Beneficios esperados', vals.beneficios || '—')}
+         ${asField('Alternativas de manejo', vals.alternativas || '—')}
        </div>
        <div class="as-sec">5. Declaración de otorgamiento libre e informado</div>
        <div class="as-block-body" style="font-size:9.5px;line-height:1.45;background:#f8fafc;padding:8px 10px;">
@@ -1149,6 +1163,7 @@ export function printAcheMirror(
          </div>
        </div>
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
@@ -1162,15 +1177,15 @@ export function printAcheMirror(
        ${asVitals(patient)}
        <div class="as-sec">1. Datos del turno y diagnóstico</div>
        <div class="as-grid g2">
-         ${asField('Turno asignado', vals.turno || 'Matutino')}
-         ${asField('Diagnóstico clínico', vals.diagnostico || dx(patient) || 'En estancia')}
+         ${asField('Turno asignado', vals.turno || '—')}
+         ${asField('Diagnóstico clínico', vals.diagnostico || dx(patient) || '—')}
        </div>
        <div class="as-sec">2. Cuidados generales y monitorización</div>
-       <div class="as-block-body">${escapeHtml(vals.cuidadosGenerales || vals.indicacionesMedicas || 'Monitoreo de signos vitales por turno, administración de medicamentos según horario prescrito.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.cuidadosGenerales || vals.indicacionesMedicas || '—')}</div>
        <div class="as-sec">3. Control y balance de líquidos (ingresos / egresos)</div>
-       <div class="as-block-body">${escapeHtml(vals.controlLiquidos || 'Cuantificación de ingresos orales/parenterales y egresos de diuresis en cada turno.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.controlLiquidos || '—')}</div>
        <div class="as-sec">4. Notas de observación y evolución de enfermería</div>
-       <div class="as-block-body" style="min-height:50px;">${escapeHtml(vals.notasObservacion || 'Paciente tranquilo, afebril, hemodinámicamente estable, tolerando esquema terapéutico.')}</div>
+       <div class="as-block-body" style="min-height:50px;">${escapeHtml(vals.notasObservacion || '—')}</div>
        <div class="as-firma-container" style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px;">
          <div class="as-firma-box" style="width:100%;">
            <div class="as-firma-name">${escapeHtml(vals.enfermeraNombre || 'Enfermera(o) Responsable de Turno')}</div>
@@ -1183,6 +1198,7 @@ export function printAcheMirror(
          </div>
        </div>
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
@@ -1199,18 +1215,19 @@ export function printAcheMirror(
        <div class="as-block-body" style="white-space:pre-wrap;line-height:1.6;">${escapeHtml(vals.evolucion_continua)}</div>
        ` : `
        <div class="as-sec">1. Subjetivo: evolución y cuadro clínico actual</div>
-       <div class="as-block-body">${escapeHtml(vals.subjetivo || nota.padecimientoActual || 'Paciente refiere adecuada tolerancia y evolución clínica estable.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.subjetivo || nota.padecimientoActual || 'No referido')}</div>
        <div class="as-sec">2. Objetivo: exploración física y estudios complementarios</div>
-       <div class="as-block-body">${escapeHtml(vals.objetivo || nota.exploracionFisica || 'Sin datos de focalización, abdomen blando, cardiopulmonar sin compromiso.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.objetivo || nota.exploracionFisica || 'No referido')}</div>
        <div class="as-sec">3. Análisis: diagnóstico(s) y razonamiento médico</div>
-       <div class="as-block-body">${escapeHtml(vals.analisis || vals.diagnostico || dx(patient) || 'Evolución favorable.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.analisis || vals.diagnostico || dx(patient) || '—')}</div>
        <div class="as-sec">4. Plan: tratamiento e indicaciones médicas</div>
-       <div class="as-block-body">${escapeHtml(vals.plan || vals.tratamientoPlan || nota.tratamientoPlan || 'Continuar esquema prescrito.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.plan || vals.tratamientoPlan || nota.tratamientoPlan || '—')}</div>
        <div class="as-sec">5. Pronóstico</div>
-       <div class="as-block-body" style="min-height:24px;">${escapeHtml(vals.pronostico || nota.pronostico || 'Bueno para la vida y función.')}</div>
+       <div class="as-block-body" style="min-height:24px;">${escapeHtml(vals.pronostico || nota.pronostico || '—')}</div>
        `}
        ${med}
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
@@ -1228,27 +1245,28 @@ export function printAcheMirror(
        ${asPatientId(patient)}
        ${asVitals(patient)}
        <div class="as-sec">1. Motivo de consulta / ingreso</div>
-       <div class="as-block-body">${escapeHtml(motivo || nota.motivoConsulta || 'Atención médica')}</div>
+       <div class="as-block-body">${escapeHtml(motivo || nota.motivoConsulta || '—')}</div>
        <div class="as-sec">2. Padecimiento actual</div>
-       <div class="as-block-body">${escapeHtml(pa || nota.padecimientoActual || 'Cuadro clínico en estudio.')}</div>
+       <div class="as-block-body">${escapeHtml(pa || nota.padecimientoActual || '—')}</div>
        ${
          isHc
-           ? `<div class="as-sec">3. Antecedentes heredo-familiares</div><div class="as-block-body">${escapeHtml(vals.antecedentesHeredofamiliares || nota.antecedentesHeredofamiliares || 'Interrogados y negados.')}</div>
-              <div class="as-sec">4. Antecedentes personales no patológicos</div><div class="as-block-body">${escapeHtml(vals.antecedentesPersonalesNoPatologicos || nota.antecedentesPersonalesNoPatologicos || 'Habitación con servicios básicos, higiene y alimentación adecuadas.')}</div>
-              <div class="as-sec">5. Antecedentes personales patológicos y alergias</div><div class="as-block-body">${escapeHtml(vals.antecedentesPersonalesPatologicos || nota.antecedentesPersonalesPatologicos || 'Sin antecedentes patológicos relevantes.')}</div>
-              <div class="as-sec">6. Interrogatorio por aparatos y sistemas</div><div class="as-block-body">${escapeHtml(vals.interrogatorioAparatosSistemas || nota.interrogatorioAparatosSistemas || 'Sin sintomatología agregada.')}</div>`
+           ? `<div class="as-sec">3. Antecedentes heredo-familiares</div><div class="as-block-body">${escapeHtml(vals.antecedentesHeredofamiliares || nota.antecedentesHeredofamiliares || 'No referido')}</div>
+              <div class="as-sec">4. Antecedentes personales no patológicos</div><div class="as-block-body">${escapeHtml(vals.antecedentesPersonalesNoPatologicos || nota.antecedentesPersonalesNoPatologicos || 'No referido')}</div>
+              <div class="as-sec">5. Antecedentes personales patológicos y alergias</div><div class="as-block-body">${escapeHtml(vals.antecedentesPersonalesPatologicos || nota.antecedentesPersonalesPatologicos || 'No referido')}</div>
+              <div class="as-sec">6. Interrogatorio por aparatos y sistemas</div><div class="as-block-body">${escapeHtml(vals.interrogatorioAparatosSistemas || nota.interrogatorioAparatosSistemas || 'No referido')}</div>`
            : ''
        }
        <div class="as-sec">${isHc ? '7. Exploración física' : '3. Exploración física al ingreso'}</div>
-       <div class="as-block-body">${escapeHtml(vals.exploracionFisica || nota.exploracionFisica || 'Paciente consciente, orientado, hidratado.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.exploracionFisica || nota.exploracionFisica || '—')}</div>
        <div class="as-sec">${isHc ? '8. Diagnóstico(s)' : '4. Diagnóstico de ingreso'}</div>
-       <div class="as-block-body">${escapeHtml(dxVal || dx(patient) || 'Por determinar')}</div>
+       <div class="as-block-body">${escapeHtml(dxVal || dx(patient) || '—')}</div>
        <div class="as-sec">${isHc ? '9. Plan terapéutico' : '5. Plan de manejo inicial'}</div>
-       <div class="as-block-body">${escapeHtml(planVal || nota.tratamientoPlan || 'Esquema de tratamiento establecido.')}</div>
+       <div class="as-block-body">${escapeHtml(planVal || nota.tratamientoPlan || '—')}</div>
        <div class="as-sec">${isHc ? '10. Pronóstico' : '6. Pronóstico'}</div>
-       <div class="as-block-body" style="min-height:24px;">${escapeHtml(vals.pronostico || nota.pronostico || 'Reservado a evolución.')}</div>
+       <div class="as-block-body" style="min-height:24px;">${escapeHtml(vals.pronostico || nota.pronostico || '—')}</div>
        ${med}
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
@@ -1262,23 +1280,24 @@ export function printAcheMirror(
        ${asVitals(patient)}
        <div class="as-sec">1. Datos del egreso</div>
        <div class="as-grid g2">
-         ${asField('Motivo / condición al alta', vals.motivoEgreso || 'Mejoría clínica')}
-         ${asField('Días de estancia hospitalaria', vals.diasEstancia || '1 día(s)')}
+         ${asField('Motivo / condición al alta', vals.motivoEgreso || '—')}
+         ${asField('Días de estancia hospitalaria', vals.diasEstancia || '—')}
        </div>
        <div class="as-sec">2. Diagnóstico(s) final(es) de egreso</div>
-       <div class="as-block-body">${escapeHtml(vals.diagnosticoFinal || vals.diagnosticoEgreso || dx(patient) || 'Resolución de cuadro clínico')}</div>
+       <div class="as-block-body">${escapeHtml(vals.diagnosticoFinal || vals.diagnosticoEgreso || dx(patient) || '—')}</div>
        <div class="as-sec">3. Resumen clínico de la estancia hospitalaria</div>
-       <div class="as-block-body">${escapeHtml(vals.resumenEstancia || vals.resumenEvolucion || 'Evolución clínica satisfactoria sin complicaciones durante su estancia.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.resumenEstancia || vals.resumenEvolucion || '—')}</div>
        <div class="as-sec">4. Procedimientos realizados</div>
-       <div class="as-block-body">${escapeHtml(vals.procedimientos || 'Manejo médico integral y estabilización hemodinámica.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.procedimientos || '—')}</div>
        <div class="as-sec">5. Medicamentos prescritos al alta</div>
-       <div class="as-block-body" style="font-weight:700;">${escapeHtml(vals.medicamentosAlta || recetaText(patient, nota.tratamientoPlan) || 'Continuar esquema prescrito.')}</div>
+       <div class="as-block-body" style="font-weight:700;">${escapeHtml(vals.medicamentosAlta || recetaText(patient, nota.tratamientoPlan) || '—')}</div>
        <div class="as-sec">6. Indicaciones generales y cuidados en casa</div>
-       <div class="as-block-body">${escapeHtml(vals.recomendacionesGenerales || vals.indicacionesAlta || 'Reposo relativo en domicilio, mantener hidratación adecuada.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.recomendacionesGenerales || vals.indicacionesAlta || '—')}</div>
        <div class="as-sec">7. Datos de alarma y cita de seguimiento</div>
-       <div class="as-block-body">${escapeHtml(vals.datosAlarma || vals.citas || 'Acudir inmediatamente a urgencias ante fiebre persistente, disnea, dolor intenso o vómito incontrolable. Cita en consulta externa en 7 días.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.datosAlarma || vals.citas || '—')}</div>
        ${med}
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
@@ -1292,12 +1311,12 @@ export function printAcheMirror(
        ${asVitals(patient)}
        <div class="as-sec">1. Datos del procedimiento quirúrgico</div>
        <div class="as-grid g3">
-         ${asField('Tipo de nota', vals.tipoNota || vals.tipo || 'Prequirúrgica / Postquirúrgica')}
-         ${asField('Clasificación ASA', vals.clasificacionAsa || 'ASA II')}
-         ${asField('Tipo de anestesia', vals.tipoAnestesia || 'General balanceada')}
+         ${asField('Tipo de nota', vals.tipoNota || vals.tipo || '—')}
+         ${asField('Clasificación ASA', vals.clasificacionAsa || '—')}
+         ${asField('Tipo de anestesia', vals.tipoAnestesia || '—')}
        </div>
        <div class="as-sec">2. Procedimiento quirúrgico programado y realizado</div>
-       <div class="as-block-body" style="font-weight:700;font-size:11px;">${escapeHtml(vals.procedimientoProgramado || vals.cirugiaProgramada || 'Procedimiento quirúrgico')}</div>
+       <div class="as-block-body" style="font-weight:700;font-size:11px;">${escapeHtml(vals.procedimientoProgramado || vals.cirugiaProgramada || '—')}</div>
        <div class="as-sec">3. Diagnósticos pre y post-operatorios</div>
        <div class="as-grid g2">
          ${asField('Diagnóstico preoperatorio', vals.diagnosticoPreoperatorio || dx(patient) || '—')}
@@ -1309,25 +1328,26 @@ export function printAcheMirror(
          ${asField('Ayudante(s) / Anestesiólogo', vals.ayudantes || vals.anestesiologo || '—')}
        </div>
        <div class="as-sec">5. Hallazgos transoperatorios y técnica</div>
-       <div class="as-block-body">${escapeHtml(vals.hallazgosQuirurgicos || vals.hallazgosTransoperatorios || 'Sin incidentes ni accidentes quirúrgicos.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.hallazgosQuirurgicos || vals.hallazgosTransoperatorios || '—')}</div>
        <div class="as-sec">6. Balance transoperatorio</div>
        <div class="as-grid g3">
-         ${asField('Sangrado aproximado', vals.sangradoAproximado || vals.sangrado || '50 ml')}
-         ${asField('Gasas y compresas', vals.gasasCompresas || 'Completas')}
-         ${asField('Incidentes / accidentes', vals.incidentes || 'Ninguno')}
+         ${asField('Sangrado aproximado', vals.sangradoAproximado || vals.sangrado || '—')}
+         ${asField('Gasas y compresas', vals.gasasCompresas || '—')}
+         ${asField('Incidentes / accidentes', vals.incidentes || '—')}
        </div>
        <div class="as-sec">7. Plan de manejo postquirúrgico</div>
-       <div class="as-block-body">${escapeHtml(vals.planPostoperatorio || 'Vigilancia en área de recuperación, analgesia y antibioticoterapia según esquema.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.planPostoperatorio || '—')}</div>
        ${med}
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
 
   // 11. RECETA MÉDICA OFICIAL
   if (templateId === 'nota_receta') {
-    const rxText = vals.prescripcion || recetaText(patient, nota.tratamientoPlan) || 'Prescripción médica según evolución clínica.';
-    const indicaciones = vals.indicacionesGenerales || vals.indicaciones || 'Tomar medicamentos según horarios señalados con alimentos. Mantener reposo e hidratación.';
+    const rxText = vals.prescripcion || recetaText(patient, nota.tratamientoPlan) || '—';
+    const indicaciones = vals.indicacionesGenerales || vals.indicaciones || '—';
     openAsDocWin(
       'Receta Médica Oficial',
       `${asHeader('Receta Médica Oficial')}
@@ -1338,9 +1358,10 @@ export function printAcheMirror(
        <div class="as-sec">Indicaciones generales y medidas higiénico-dietéticas</div>
        <div class="as-block-body">${escapeHtml(indicaciones)}</div>
        <div class="as-sec">Datos de alarma y próxima cita</div>
-       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.datosAlarma || 'Acudir de inmediato al servicio de urgencias ante cualquier signo de alarma, intolerancia a la vía oral o fiebre persistente.')}</div>
+       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.datosAlarma || '—')}</div>
        ${med}
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
@@ -1355,18 +1376,19 @@ export function printAcheMirror(
        <div class="as-sec">Destinatario</div>
        <div class="as-block-body" style="min-height:26px;font-weight:700;">${escapeHtml(vals.destinatario || 'A QUIEN CORRESPONDA')}</div>
        <div class="as-sec">Resumen del cuadro clínico y evolución</div>
-       <div class="as-block-body" style="min-height:70px;">${escapeHtml(vals.cuerpoResumen || vals.resumenClinico || nota.padecimientoActual || 'Se emite el presente resumen a petición del interesado para los fines legales o administrativos que correspondan.')}</div>
+       <div class="as-block-body" style="min-height:70px;">${escapeHtml(vals.cuerpoResumen || vals.resumenClinico || nota.padecimientoActual || '—')}</div>
        <div class="as-sec">Diagnóstico(s) clínico(s)</div>
-       <div class="as-block-body">${escapeHtml(vals.diagnostico || dx(patient) || 'Diagnóstico en seguimiento.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.diagnostico || dx(patient) || '—')}</div>
        <div class="as-sec">Terapéutica empleada y días de reposo sugeridos</div>
        <div class="as-grid g2">
-         ${asField('Días de reposo sugeridos', vals.diasReposo || 'Reposo relativo según indicación')}
-         ${asField('Periodo de validez', vals.validez || '7 días a partir de su emisión')}
+         ${asField('Días de reposo sugeridos', vals.diasReposo || '—')}
+         ${asField('Periodo de validez', vals.validez || '—')}
        </div>
        <div class="as-sec">Observaciones adicionales</div>
-       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.observaciones || 'Se extiende la presente constancia para los fines conducentes.')}</div>
+       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.observaciones || '—')}</div>
        ${med}
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
@@ -1380,16 +1402,17 @@ export function printAcheMirror(
        ${asVitals(patient)}
        <div class="as-sec">Clasificación de gravedad de triage</div>
        <div class="as-grid g3">
-         ${asField('Nivel de urgencia', vals.nivelUrgencia || patient.prioridad || 'Urgencia Calificada')}
-         ${asField('Prioridad HIS', patient.prioridad || 'Nivel II / Amarillo')}
-         ${asField('Área de atención asignada', vals.destinoAsignado || patient.camaLabel || 'Área de Observación / Choque')}
+         ${asField('Nivel de urgencia', vals.nivelUrgencia || patient.prioridad || '—')}
+         ${asField('Prioridad HIS', patient.prioridad || '—')}
+         ${asField('Área de atención asignada', vals.destinoAsignado || patient.camaLabel || '—')}
        </div>
        <div class="as-sec">Motivo de consulta en recepción</div>
-       <div class="as-block-body">${escapeHtml(vals.motivoConsultaTriage || vals.motivoConsulta || nota.motivoConsulta || 'Atención inicial por urgencias')}</div>
+       <div class="as-block-body">${escapeHtml(vals.motivoConsultaTriage || vals.motivoConsulta || nota.motivoConsulta || '—')}</div>
        <div class="as-sec">Evaluación primaria (ABCDE)</div>
-       <div class="as-block-body">${escapeHtml(vals.evaluacionPrimaria || 'Vía aérea permeable, ventilación sin compromiso, pulsos presentes, neurológico íntegro.')}</div>
+       <div class="as-block-body">${escapeHtml(vals.evaluacionPrimaria || '—')}</div>
        ${med}
        ${asFooter()}`,
+      winOpts,
     );
     return true;
   }
@@ -1401,9 +1424,10 @@ export function printAcheMirror(
      ${asPatientId(patient)}
      ${asVitals(patient)}
      <div class="as-sec">Contenido del registro</div>
-     <div class="as-block-body" style="min-height:80px;">${escapeHtml(vals.body || vals.content || 'Registro clínico documentado en el expediente.')}</div>
+     <div class="as-block-body" style="min-height:80px;">${escapeHtml(vals.body || vals.content || '—')}</div>
      ${med}
      ${asFooter()}`,
+    winOpts,
   );
   return true;
 }
@@ -1587,7 +1611,13 @@ export function printOfficialByEventType(
 
   switch (type) {
     case 'historia_clinica':
-      printAcheSwiftHistoriaClinica(patient, nota, opts?.profile as UserProfile);
+      if (nota.tipoModalidad === 'pediatrico') {
+        printAcheSwiftHcPed(patient, nota, opts?.profile as UserProfile);
+      } else if (nota.tipoModalidad === 'rn') {
+        printAcheSwiftHcRn(patient, nota, opts?.profile as UserProfile);
+      } else {
+        printAcheSwiftHistoriaClinica(patient, nota, opts?.profile as UserProfile);
+      }
       return;
     case 'solicitud_laboratorio':
       printAcheMirror(
@@ -1598,7 +1628,7 @@ export function printOfficialByEventType(
           diagnostico: parsedVals?.diagnostico || dx(patient),
           notas: patient.solicitudes?.labNotas || '',
           prioridad: parsedVals?.prioridad || 'Rutina / Ordinaria',
-          indicacionesMuestra: parsedVals?.indicacionesMuestra || 'Ayuno mínimo de 8 horas. Muestra matutina requerida.',
+          indicacionesMuestra: parsedVals?.indicacionesMuestra || '',
         },
         physician,
       );
@@ -1611,8 +1641,8 @@ export function printOfficialByEventType(
           estudios: parsedVals?.estudios || body || patient.solicitudes?.imaging || '',
           diagnosticoPresuntivo: parsedVals?.diagnosticoPresuntivo || dx(patient),
           notas: patient.solicitudes?.imagingNotas || '',
-          regionAnatomica: parsedVals?.regionAnatomica || 'Según indicación clínica',
-          indicacionesPreparacion: parsedVals?.indicacionesPreparacion || 'Presentarse con preparación correspondiente según estudio.',
+          regionAnatomica: parsedVals?.regionAnatomica || '',
+          indicacionesPreparacion: parsedVals?.indicacionesPreparacion || '',
           prioridad: parsedVals?.prioridad || 'Rutina / Ordinaria',
         },
         physician,

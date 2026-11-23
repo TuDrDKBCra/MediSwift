@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   getHospitalStudiesCatalog,
+  loadHospitalStudiesCatalog,
   saveHospitalStudiesCatalog,
   STUDIES_CATALOG_CHANGED_EVENT,
   type HospitalStudiesCatalog,
@@ -8,6 +9,8 @@ import {
   type LabCategory,
   type LabPackageCatalogItem,
 } from '../../services/hospitalStudiesCatalogService';
+import { tenantService } from '../../services/tenantService';
+import { normalizeInstitutionId } from '../../services/tenantStorage';
 import {
   Check,
   Plus,
@@ -93,12 +96,17 @@ export function DiagnosticOrderConfigurator({
   readOnly = false,
 }: Props) {
   const isLab = mode === 'sol_lab';
+  const [activeTenantId, setActiveTenantId] = useState<string>(() =>
+    normalizeInstitutionId(tenantService.getActiveTenant().id),
+  );
   const [catalog, setCatalog] = useState<HospitalStudiesCatalog>(() =>
     getHospitalStudiesCatalog(),
   );
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('Todas');
   const lastEmittedEstudiosRef = useRef<string | null>(null);
+  const priceSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [confirmDeletePkgId, setConfirmDeletePkgId] = useState<string | null>(null);
 
   // Estado de selección múltiple: mapa { [nombreEstudio]: descripcionBreve }
   const [selectedStudies, setSelectedStudies] = useState<Record<string, string>>(() => {
@@ -129,10 +137,40 @@ export function DiagnosticOrderConfigurator({
   const [configSavedToast, setConfigSavedToast] = useState<string | null>(null);
 
   useEffect(() => {
-    const sync = () => setCatalog(getHospitalStudiesCatalog());
-    window.addEventListener(STUDIES_CATALOG_CHANGED_EVENT, sync);
-    return () => window.removeEventListener(STUDIES_CATALOG_CHANGED_EVENT, sync);
+    return tenantService.subscribe((t) => {
+      const nextTenant = normalizeInstitutionId(t.id);
+      setActiveTenantId(nextTenant);
+      setCatalog(getHospitalStudiesCatalog(nextTenant));
+    });
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setCatalog(getHospitalStudiesCatalog(activeTenantId));
+    void loadHospitalStudiesCatalog(activeTenantId).then((remote) => {
+      if (!cancelled) setCatalog(remote);
+    });
+    const sync = () => setCatalog(getHospitalStudiesCatalog(activeTenantId));
+    window.addEventListener(STUDIES_CATALOG_CHANGED_EVENT, sync);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(STUDIES_CATALOG_CHANGED_EVENT, sync);
+    };
+  }, [activeTenantId]);
+
+  useEffect(() => {
+    return () => {
+      if (priceSaveTimerRef.current) clearTimeout(priceSaveTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (readOnly) {
+      setIsConfiguringHospital(false);
+      setIsPackageBuilderOpen(false);
+      setConfirmDeletePkgId(null);
+    }
+  }, [readOnly]);
 
   // Re-sincronizar cuando cambia de formato (sol_lab <-> sol_imagen)
   useEffect(() => {
@@ -330,8 +368,10 @@ export function DiagnosticOrderConfigurator({
   };
 
   const handleToggleHospitalAvailability = async (id: string) => {
+    if (readOnly) return;
     const nextCatalog: HospitalStudiesCatalog = {
       ...catalog,
+      tenantId: activeTenantId,
       imagingStudies: isLab
         ? catalog.imagingStudies
         : catalog.imagingStudies.map((i) =>
@@ -347,30 +387,37 @@ export function DiagnosticOrderConfigurator({
     await saveHospitalStudiesCatalog(nextCatalog);
   };
 
-  const handleUpdateStudyPrice = async (id: string, newPrice: number) => {
+  const handleUpdateStudyPrice = (id: string, newPrice: number) => {
+    if (readOnly) return;
+    const safePrice = Math.max(0, Number.isFinite(newPrice) ? newPrice : 0);
     const nextCatalog: HospitalStudiesCatalog = {
       ...catalog,
+      tenantId: activeTenantId,
       imagingStudies: isLab
         ? catalog.imagingStudies
         : catalog.imagingStudies.map((i) =>
-            i.id === id ? { ...i, precio: newPrice } : i,
+            i.id === id ? { ...i, precio: safePrice } : i,
           ),
       labStudies: isLab
         ? catalog.labStudies.map((l) =>
-            l.id === id ? { ...l, precio: newPrice } : l,
+            l.id === id ? { ...l, precio: safePrice } : l,
           )
         : catalog.labStudies,
     };
     setCatalog(nextCatalog);
-    await saveHospitalStudiesCatalog(nextCatalog);
+    if (priceSaveTimerRef.current) clearTimeout(priceSaveTimerRef.current);
+    priceSaveTimerRef.current = setTimeout(() => {
+      void saveHospitalStudiesCatalog(nextCatalog);
+    }, 450);
   };
 
   const handleAddNewStudyToHospital = async () => {
+    if (readOnly) return;
     const trimmed = newStudyName.trim();
     if (!trimmed) return;
     const priceNum = Math.max(0, Number(newStudyPrice) || 0);
 
-    const nextCatalog: HospitalStudiesCatalog = { ...catalog };
+    const nextCatalog: HospitalStudiesCatalog = { ...catalog, tenantId: activeTenantId };
     if (isLab) {
       nextCatalog.labStudies = [
         ...catalog.labStudies,
@@ -407,6 +454,7 @@ export function DiagnosticOrderConfigurator({
 
   // --- Funciones del Constructor de Paquetes de Laboratorio ---
   const openNewPackageModal = () => {
+    if (readOnly) return;
     setEditingPackageId(null);
     setPkgName('');
     setPkgDesc('');
@@ -416,6 +464,7 @@ export function DiagnosticOrderConfigurator({
   };
 
   const openEditPackageModal = (pkg: LabPackageCatalogItem) => {
+    if (readOnly) return;
     setEditingPackageId(pkg.id);
     setPkgName(pkg.nombre);
     setPkgDesc(pkg.descripcion);
@@ -425,6 +474,7 @@ export function DiagnosticOrderConfigurator({
   };
 
   const handleSavePackage = async () => {
+    if (readOnly) return;
     const trimmedName = pkgName.trim();
     if (!trimmedName || pkgStudies.length === 0) return;
     const priceNum = Math.max(0, Number(pkgPrice) || 0);
@@ -457,6 +507,7 @@ export function DiagnosticOrderConfigurator({
 
     const nextCatalog: HospitalStudiesCatalog = {
       ...catalog,
+      tenantId: activeTenantId,
       labPackages: nextPackages,
     };
     setCatalog(nextCatalog);
@@ -468,11 +519,14 @@ export function DiagnosticOrderConfigurator({
   };
 
   const handleDeletePackage = async (pkgId: string) => {
+    if (readOnly) return;
     const nextCatalog: HospitalStudiesCatalog = {
       ...catalog,
+      tenantId: activeTenantId,
       labPackages: catalog.labPackages.filter((p) => p.id !== pkgId),
     };
     setCatalog(nextCatalog);
+    setConfirmDeletePkgId(null);
     await saveHospitalStudiesCatalog(nextCatalog);
     showToast('Paquete eliminado del catálogo.');
   };
@@ -532,34 +586,36 @@ export function DiagnosticOrderConfigurator({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          {isLab && (
+        {!readOnly && (
+          <div className="flex items-center gap-2 flex-wrap">
+            {isLab && (
+              <button
+                type="button"
+                onClick={openNewPackageModal}
+                className="px-3 py-1.5 rounded-xl bg-[#8AC30E] hover:bg-[#7ab00c] text-[#0B1F3A] text-xs font-black flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Armar Paquete con Precio</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={openNewPackageModal}
-              className="px-3 py-1.5 rounded-xl bg-[#8AC30E] hover:bg-[#7ab00c] text-[#0B1F3A] text-xs font-black flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+              onClick={() => setIsConfiguringHospital((prev) => !prev)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition cursor-pointer ${
+                isConfiguringHospital
+                  ? 'bg-amber-400 text-slate-950 border-amber-300 font-black'
+                  : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
+              }`}
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Armar Paquete con Precio</span>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>
+                {isConfiguringHospital
+                  ? 'Cerrar Configuración del Hospital'
+                  : 'Configurar Disponibles en Hospital'}
+              </span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setIsConfiguringHospital((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition cursor-pointer ${
-              isConfiguringHospital
-                ? 'bg-amber-400 text-slate-950 border-amber-300 font-black'
-                : 'bg-white/10 hover:bg-white/20 text-white border-white/20'
-            }`}
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>
-              {isConfiguringHospital
-                ? 'Cerrar Configuración del Hospital'
-                : 'Configurar Disponibles en Hospital'}
-            </span>
-          </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {configSavedToast && (
@@ -688,7 +744,7 @@ export function DiagnosticOrderConfigurator({
                 type="text"
                 value={pkgName}
                 onChange={(e) => setPkgName(e.target.value)}
-                placeholder=""
+                placeholder="Ej. Perfil Preoperatorio Básico"
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-semibold"
               />
             </div>
@@ -700,7 +756,7 @@ export function DiagnosticOrderConfigurator({
                 type="text"
                 value={pkgDesc}
                 onChange={(e) => setPkgDesc(e.target.value)}
-                placeholder=""
+                placeholder="Descripción clínica breve del paquete"
                 className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
               />
             </div>
@@ -820,9 +876,11 @@ export function DiagnosticOrderConfigurator({
                           <input
                             type="checkbox"
                             checked={isSelected}
-                            onChange={() => {}}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={() => handleTogglePackage(pkg)}
                             disabled={readOnly}
-                            className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                            aria-label={`Seleccionar paquete ${pkg.nombre}`}
+                            className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                           />
                           <span className="text-xs font-black text-slate-900 dark:text-white leading-tight">
                             {pkg.nombre}
@@ -840,31 +898,55 @@ export function DiagnosticOrderConfigurator({
                       <span className="text-[10px] font-semibold text-slate-500">
                         {pkg.estudios.length} estudios incluidos
                       </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditPackageModal(pkg);
-                          }}
-                          className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white text-[10px] flex items-center gap-0.5"
-                          title="Editar estudios o precio del paquete"
-                        >
-                          <Edit3 className="w-3 h-3" />
-                          <span>Precio/Editar</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleDeletePackage(pkg.id);
-                          }}
-                          className="p-1 rounded hover:bg-red-100 text-slate-400 hover:text-red-600"
-                          title="Eliminar paquete"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
+                      {!readOnly && (
+                        <div className="flex items-center gap-1">
+                          {confirmDeletePkgId === pkg.id ? (
+                            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                              <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">¿Eliminar?</span>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeletePackage(pkg.id)}
+                                className="px-1.5 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold cursor-pointer"
+                              >
+                                Sí
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeletePkgId(null)}
+                                className="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-bold cursor-pointer"
+                              >
+                                No
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openEditPackageModal(pkg);
+                                }}
+                                className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white text-[10px] flex items-center gap-0.5 cursor-pointer"
+                                title="Editar estudios o precio del paquete"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                                <span>Precio/Editar</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setConfirmDeletePkgId(pkg.id);
+                                }}
+                                className="p-1 rounded hover:bg-red-100 dark:hover:bg-rose-950/60 text-slate-400 hover:text-red-600 cursor-pointer"
+                                title="Eliminar paquete"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -945,7 +1027,7 @@ export function DiagnosticOrderConfigurator({
                     </div>
                   </label>
 
-                  {isConfiguringHospital ? (
+                  {isConfiguringHospital && !readOnly ? (
                     <div className="flex items-center gap-1.5 shrink-0">
                       <input
                         type="number"
@@ -953,9 +1035,9 @@ export function DiagnosticOrderConfigurator({
                         step="10"
                         value={study.precio}
                         onChange={(e) =>
-                          void handleUpdateStudyPrice(study.id, Number(e.target.value) || 0)
+                          handleUpdateStudyPrice(study.id, Number(e.target.value) || 0)
                         }
-                        className="w-16 px-1.5 py-0.5 text-[11px] font-mono rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-right"
+                        className="w-16 px-1.5 py-0.5 text-[11px] font-mono rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-right"
                         title="Precio del estudio ($ MXN)"
                       />
                       <button
@@ -981,7 +1063,8 @@ export function DiagnosticOrderConfigurator({
                 {/* CAMPO DE BREVE DESCRIPCIÓN / PROYECCIÓN AL SELECCIONAR EL ESTUDIO */}
                 {isSelected && (
                   <div className="pt-1.5 border-t border-blue-200/60 dark:border-sky-800/60 space-y-1.5 animate-in fade-in duration-150">
-                    {imgStudy?.proyeccionesSugeridas &&
+                    {!readOnly &&
+                      imgStudy?.proyeccionesSugeridas &&
                       imgStudy.proyeccionesSugeridas.length > 0 && (
                         <div className="flex flex-wrap gap-1">
                           {imgStudy.proyeccionesSugeridas.map((chip) => (

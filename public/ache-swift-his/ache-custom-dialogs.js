@@ -52,12 +52,13 @@
         inputEl.type = 'text';
         inputEl.className = 'ache-dlg-input';
         inputEl.value = opts.defaultValue != null ? String(opts.defaultValue) : '';
-        inputEl.placeholder = '';
+        inputEl.placeholder = opts.placeholder != null ? String(opts.placeholder) : '';
         body.appendChild(inputEl);
       }
 
       var foot = document.createElement('div');
       foot.className = 'ache-dlg-foot';
+      var btnCancel = null;
 
       function cleanup(val) {
         document.removeEventListener('keydown', onKey);
@@ -71,12 +72,16 @@
           cleanup(opts.type === 'prompt' ? null : false);
         } else if (ev.key === 'Enter' && opts.type !== 'alert') {
           ev.preventDefault();
-          cleanup(opts.type === 'prompt' ? (inputEl ? inputEl.value : '') : true);
+          if (btnCancel && document.activeElement === btnCancel) {
+            cleanup(opts.type === 'prompt' ? null : false);
+          } else {
+            cleanup(opts.type === 'prompt' ? (inputEl ? inputEl.value : '') : true);
+          }
         }
       }
 
       if (opts.type !== 'alert') {
-        var btnCancel = document.createElement('button');
+        btnCancel = document.createElement('button');
         btnCancel.type = 'button';
         btnCancel.className = 'ache-dlg-btn cancel';
         btnCancel.textContent = opts.cancelText || 'Cancelar';
@@ -123,12 +128,18 @@
     });
   };
 
-  global.achePrompt = function (message, defaultValue, title) {
+  global.achePrompt = function (message, defaultOrOpts, title) {
+    var isObj = defaultOrOpts && typeof defaultOrOpts === 'object';
+    var opts = isObj ? defaultOrOpts : {};
     return showCustomDialog({
       type: 'prompt',
-      title: title || 'Capturar dato',
+      title: (isObj ? opts.title : title) || 'Capturar dato',
       message: message,
-      defaultValue: defaultValue
+      defaultValue: isObj ? (opts.defaultValue != null ? opts.defaultValue : '') : defaultOrOpts,
+      placeholder: isObj && opts.placeholder != null ? opts.placeholder : '',
+      confirmText: isObj && opts.confirmText ? opts.confirmText : 'Aceptar',
+      cancelText: isObj && opts.cancelText ? opts.cancelText : 'Cancelar',
+      danger: isObj ? !!opts.danger : false
     });
   };
 

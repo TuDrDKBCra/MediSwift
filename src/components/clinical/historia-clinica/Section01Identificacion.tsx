@@ -294,8 +294,17 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
 
       <input type="hidden" name="nombre" id="nombre_completo" value={data.nombre || ''} />
 
-      {/* Bloque Condicional de Aseguradoras */}
-      {(showAsegExtra || printPreviewMode) && (
+      {/* Bloque Condicional de Aseguradoras (oculto en Particular incluso en vista previa si no tiene datos) */}
+      {(showAsegExtra ||
+        (printPreviewMode &&
+          Boolean(
+            data.n_siniestro ||
+              data.n_poliza ||
+              data.n_reporte ||
+              data.n_inciso ||
+              data.fecha_ocurrido ||
+              data.padecimiento_informe,
+          ))) && (
         <div id="aseg_extra" className="border-t-0">
           <div className="as-grid as-g3 border-t-0">
             <AcheField
@@ -630,10 +639,10 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           label="Género"
           name="genero"
           type="select"
-          value={data.genero || '—'}
+          value={data.genero && data.genero !== '—' ? data.genero : ''}
           onChange={(v) => onChangeField('genero', v)}
           options={[
-            { label: '—', value: '—' },
+            { label: '—', value: '' },
             { label: 'Femenino', value: 'Femenino' },
             { label: 'Masculino', value: 'Masculino' },
             { label: 'Otro', value: 'Otro' },
@@ -655,7 +664,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           name="direccion"
           value={data.direccion}
           onChange={(v) => onChangeField('direccion', v)}
-          style={{ gridColumn: 'span 2' }}
+          className="md:col-span-2"
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}
         />

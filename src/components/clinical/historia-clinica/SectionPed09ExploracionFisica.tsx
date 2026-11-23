@@ -8,6 +8,7 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
   onChangeField,
   readOnly,
   printPreviewMode,
+  sectionNumber = '9',
 }) => {
   const handlePesoChange = (v: string) => {
     onChangeField('peso', v);
@@ -26,13 +27,13 @@ export const SectionPed09ExploracionFisica: React.FC<BaseSectionProps> = ({
   };
 
   return (
-    <div className="as-section-group" id="sec-ped-ef">
-      <div className="as-sec">9. EXPLORACIÓN FÍSICA PEDIÁTRICA</div>
+    <div className="as-section-group" id="sec-exploracion">
+      <div className="as-sec">{sectionNumber}. EXPLORACIÓN FÍSICA PEDIÁTRICA</div>
       <div className="as-sub text-[11px] text-[#1e3a8a] font-semibold px-2 py-0.5 bg-sky-50/50 border-b border-slate-200">
         Signos vitales y somatometría
       </div>
 
-      <div className="as-grid border-t-0 grid-cols-2 sm:grid-cols-4">
+      <div className="as-grid as-g4 border-t-0 grid-cols-2 sm:grid-cols-4">
         <AcheField
           label="Peso (kg)"
           name="peso"

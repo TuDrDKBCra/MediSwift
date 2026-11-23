@@ -487,6 +487,7 @@
     const hist = getHistorialSafe();
     const hits = [];
     hist.forEach(h => {
+      if (!h || h.papelera) return;
       const blob = [
         h.nombre, h.dx, h.tipo, h.fecha, h.aseguradora, h.estado,
         h.data && h.data.expediente,
@@ -597,8 +598,14 @@
     if (!el) return;
     const n = getOutbox().length;
     const online = navigator.onLine;
+    const hasCloud = typeof global.isFirestoreConnected === 'function'
+      ? global.isFirestoreConnected()
+      : Boolean(global.fbDb);
     if (!online) {
-      el.textContent = 'Offline' + (n ? ' · ' + n + ' en cola' : '');
+      el.textContent = 'Sin conexión' + (n ? ' · ' + n + ' en cola' : '');
+      el.className = 'his-sync-badge off';
+    } else if (!hasCloud) {
+      el.textContent = 'Modo local' + (n ? ' · ' + n + ' pendiente(s)' : '');
       el.className = 'his-sync-badge off';
     } else if (n) {
       el.textContent = 'Sync · ' + n + ' pendiente(s)';
@@ -676,7 +683,7 @@
       episodios: getEpisodios().filter(e => e.patientKey === patientKey),
       historial: hist,
       fhirLite: fhir,
-      audit: lsGet(HIS.KEYS.audit, []).filter(a => a.detail && (a.detail.patientKey === patientKey || a.detail.id)).slice(0, 100)
+      audit: lsGet(HIS.KEYS.audit, []).filter(a => a.detail && a.detail.patientKey === patientKey).slice(0, 100)
     }, null, 2)], { type: 'application/json' });
     downloadBlob(blob, 'expediente_' + safeFile(nombre) + '.json');
     audit('export_patient', { patientKey, n: hist.length });
@@ -815,6 +822,15 @@
       return;
     }
     try {
+      if (typeof global.abrirDocumentoPaciente === 'function') {
+        global.abrirDocumentoPaciente(entry.id, false);
+        refreshHisChrome();
+        return;
+      }
+      if (global.AchePedRN && typeof global.AchePedRN.modeFromDocTipo === 'function' && typeof global.setDocMode === 'function') {
+        const mode = global.AchePedRN.modeFromDocTipo(entry.data._doc_tipo);
+        global.setDocMode(mode, true);
+      }
       if (typeof global.setFormData === 'function') global.setFormData(entry.data);
       global.currentDocHistorialId = entry.id;
       global.selectedPatientKey = entry.patientKey || '';
@@ -896,6 +912,21 @@
     if (stateEl) {
       stateEl.textContent = st;
       stateEl.className = 'dcb-state estado-' + stClass;
+      stateEl.dataset.docEstado = st;
+    }
+    const pillEl = document.getElementById('as_autosave_indicator');
+    if (pillEl) {
+      pillEl.classList.toggle('unsaved', !entry);
+      pillEl.classList.remove('saving');
+    }
+    const btnPrevia = document.getElementById('dcb_btn_previa');
+    if (btnPrevia) {
+      const hasPatient = Boolean(nombre || key);
+      btnPrevia.disabled = !hasPatient;
+      btnPrevia.hidden = !hasPatient;
+      btnPrevia.title = hasPatient
+        ? ('Ver atenciones previas de ' + (nombre || 'este paciente') + (nDocs ? (' (' + nDocs + ')') : ''))
+        : 'Cargue un paciente para ver atenciones previas';
     }
     if (alEl) {
       if (al.length) {
@@ -906,6 +937,7 @@
         alEl.textContent = '';
       }
     }
+    updateEstadoSelect();
   }
 
   function renderPendientes() {
@@ -995,10 +1027,29 @@
 
   function updateEstadoSelect() {
     const sel = document.getElementById('his_estado_select');
-    if (!sel) return;
+    const btnFirmar = document.getElementById('his_btn_firmar');
+    const btnReopen = document.getElementById('his_btn_reopen');
     const entry = global.currentDocHistorialId ? findEntry(global.currentDocHistorialId) : null;
-    sel.value = entry ? (entry.estado || 'borrador') : 'borrador';
-    sel.disabled = !entry || (entry.locked && getRole() !== 'admin');
+    if (entry) normalizeDocMeta(entry);
+    const isLocked = Boolean(entry && (entry.locked || entry.estado === 'firmado' || entry.estado === 'publicado'));
+    const isAdmin = getRole() === 'admin';
+    if (sel) {
+      sel.value = entry ? (entry.estado || 'borrador') : 'borrador';
+      sel.disabled = !entry || (isLocked && !isAdmin);
+    }
+    if (btnFirmar) {
+      btnFirmar.hidden = isLocked;
+      btnFirmar.disabled = !entry || !canEdit();
+      btnFirmar.title = !entry ? 'Guarde el documento antes de firmar' : 'Firmar y bloquear el documento actual';
+    }
+    if (btnReopen) {
+      btnReopen.hidden = !isLocked;
+      if (isLocked) {
+        const signedAtMs = entry.firmadoAt ? new Date(entry.firmadoAt).getTime() : 0;
+        const elapsedMin = signedAtMs ? (Date.now() - signedAtMs) / 60000 : 999;
+        btnReopen.textContent = (elapsedMin <= 30 || isAdmin) ? 'Reabrir' : 'Aclaratoria';
+      }
+    }
   }
 
   /* ========== Search modal ========== */
@@ -1291,10 +1342,16 @@
       setPatientBag(HIS.KEYS.alergias, key, arr);
       refreshHisChrome();
     });
-    document.getElementById('his_btn_reopen')?.addEventListener('click', reabrirDocumentoActual);
-    document.getElementById('his_btn_flush')?.addEventListener('click', () => {
-      flushOutbox().then(r => toastHis(r.left ? r.left + ' en cola' : 'Sincronización al día'));
-    });
+    const reopenEl = document.getElementById('his_btn_reopen');
+    if (reopenEl && !reopenEl.getAttribute('onclick')) {
+      reopenEl.addEventListener('click', reabrirDocumentoActual);
+    }
+    const flushEl = document.getElementById('his_btn_flush');
+    if (flushEl && !flushEl.getAttribute('onclick')) {
+      flushEl.addEventListener('click', () => {
+        flushOutbox().then(r => toastHis(r.left ? r.left + ' en cola' : 'Sincronización al día'));
+      });
+    }
   }
 
   function migrateHistorialMeta() {
@@ -1355,6 +1412,9 @@
     renderPatientBar: renderPatientBar,
     firmar: firmarDocumentoActual,
     reabrir: reabrirDocumentoActual,
+    agregarNotaAclaratoria: agregarNotaAclaratoria,
+    enqueue: enqueueOutbox,
+    setSyncBadge: updateSyncBadge,
     setRole,
     getRole,
     search: searchGlobal,

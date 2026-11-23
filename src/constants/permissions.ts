@@ -196,13 +196,13 @@ const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
     actions: ['managePharmacy'],
   },
   laboratorio: {
-    sections: ['urgencias', 'comunicacion'],
-    tabs: { laboratorio: 'read', resultados: 'read', solicitudes: 'read' },
+    sections: ['laboratorio', 'urgencias', 'comunicacion'],
+    tabs: { resultados: 'write', laboratorio: 'read', solicitudes: 'read' },
     actions: [],
   },
   imagenologia: {
-    sections: ['urgencias', 'comunicacion'],
-    tabs: { imagenologia: 'read', resultados: 'read', solicitudes: 'read' },
+    sections: ['imagenologia', 'urgencias', 'comunicacion'],
+    tabs: { resultados: 'write', imagenologia: 'read', solicitudes: 'read' },
     actions: [],
   },
   coordinadora_seguros: {
@@ -343,6 +343,7 @@ export function getDefaultSection(_role: UserRole): AppSection {
 export function getDefaultTab(role: UserRole): ClinicalTabId | null {
   const tabs = getAllowedTabs(role);
   if (tabs.includes('hub')) return 'hub';
+  if (tabs.includes('resultados')) return 'resultados';
   return tabs[0] ?? null;
 }
 

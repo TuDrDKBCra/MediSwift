@@ -75,6 +75,8 @@ export function LetterSheetCanvas({
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [intercalatedNotes, setIntercalatedNotes] = useState<IntercalatedNote[]>([]);
+  const [noteModalOpen, setNoteModalOpen] = useState(false);
+  const [noteDraftText, setNoteDraftText] = useState('');
 
   // Rehidratar desde IndexedDB y reaccionar al cambio de sede
   useEffect(() => {
@@ -138,17 +140,43 @@ export function LetterSheetCanvas({
         const fkNodes = sheetEl.querySelectorAll<HTMLElement>('[data-fk], .editable-clinical-data');
         fkNodes.forEach((node) => {
           const fk = node.getAttribute('data-fk') || node.getAttribute('data-field-key') || node.id;
-          if (fk) {
-            const textVal = (node.innerText || node.textContent || '').trim();
-            collectedValues[fk] = textVal;
-            collectedProvenance[fk] = {
-              src: 'final_edit',
-              at: nowIso,
-              byUid: actor?.uid,
-              byName: actor?.name,
-              reason: 'Edición post-llenado en lienzo clínico LetterSheetCanvas',
-            };
+          if (!fk) return;
+          // Proteger contra sobreescritura con innerText vacío en controles de formulario
+          if (
+            node instanceof HTMLInputElement ||
+            node instanceof HTMLTextAreaElement ||
+            node instanceof HTMLSelectElement
+          ) {
+            const val =
+              node instanceof HTMLInputElement && node.type === 'checkbox'
+                ? node.checked
+                : (node.value || '').trim();
+            collectedValues[fk] = val;
+          } else {
+            // Si el nodo contenedor envuelve un input/textarea/select, leer del control hijo en vez de label+innerText
+            const childControl = node.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+              'input, textarea, select',
+            );
+            if (childControl) {
+              const val =
+                childControl instanceof HTMLInputElement && childControl.type === 'checkbox'
+                  ? childControl.checked
+                  : (childControl.value || '').trim();
+              collectedValues[fk] = val;
+            } else {
+              const textVal = (node.innerText || node.textContent || '').trim();
+              if (textVal || !(fk in collectedValues)) {
+                collectedValues[fk] = textVal;
+              }
+            }
           }
+          collectedProvenance[fk] = {
+            src: 'final_edit',
+            at: nowIso,
+            byUid: actor?.uid,
+            byName: actor?.name,
+            reason: 'Edición post-llenado en lienzo clínico LetterSheetCanvas',
+          };
         });
 
         // Recolectar bloques y orden
@@ -221,33 +249,50 @@ export function LetterSheetCanvas({
         setIsSaving(false);
         setIsEditingInline(false);
         sheetEl.querySelectorAll<HTMLElement>('[data-fk], .editable-clinical-data, .as-block-body[data-block]').forEach((node) => {
-          node.contentEditable = 'false';
+          if (node.getAttribute('data-canvas-editable') === '1') {
+            node.contentEditable = 'false';
+            node.removeAttribute('data-canvas-editable');
+          }
         });
       }
     } else {
-      // Activar edición
+      // Activar edición solo sobre nodos de texto estático (nunca sobre inputs/wrappers de formulario React)
       setIsEditingInline(true);
       sheetEl.querySelectorAll<HTMLElement>('[data-fk], .editable-clinical-data, .as-block-body[data-block]').forEach((node) => {
-        node.contentEditable = 'true';
+        const isFormControl =
+          node instanceof HTMLInputElement ||
+          node instanceof HTMLTextAreaElement ||
+          node instanceof HTMLSelectElement;
+        const containsFormControl = Boolean(node.querySelector('input, textarea, select'));
+        if (!isFormControl && !containsFormControl) {
+          node.contentEditable = 'true';
+          node.setAttribute('data-canvas-editable', '1');
+        }
       });
     }
   }, [id, isEditingInline, intercalatedNotes, activeMargin, patientId, institutionId, docId, actor, onSaveFinalEdit]);
 
-  // Insertar Nota Aclaratoria
+  // Insertar Nota Aclaratoria (modal in-app sin prompt nativo)
   const addIntercalatedNote = useCallback(() => {
-    const text = prompt('Escriba la nota aclaratoria:');
-    if (!text || !text.trim()) return;
+    setNoteDraftText('');
+    setNoteModalOpen(true);
+  }, []);
 
+  const confirmAddIntercalatedNote = useCallback(() => {
+    const clean = noteDraftText.trim();
+    if (!clean) return;
     const newNote: IntercalatedNote = {
       id: `note_${Date.now()}`,
       afterFieldId: 'general',
-      text: text.trim(),
+      text: clean,
       authorUid: actor?.uid || '',
       authorName: actor?.name || 'Médico en Turno',
       createdAt: new Date().toISOString(),
     };
     setIntercalatedNotes((prev) => [...prev, newNote]);
-  }, [actor]);
+    setNoteModalOpen(false);
+    setNoteDraftText('');
+  }, [actor, noteDraftText]);
 
   return (
     <div className="w-full flex flex-col items-center">
@@ -377,6 +422,47 @@ export function LetterSheetCanvas({
           ))}
         </div>
       </div>
+      {/* Modal in-app para nota aclaratoria */}
+      {noteModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 print:hidden"
+          onClick={() => setNoteModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              Agregar nota aclaratoria
+            </h3>
+            <textarea
+              rows={3}
+              value={noteDraftText}
+              onChange={(e) => setNoteDraftText(e.target.value)}
+              placeholder="Redacte la aclaración clínica a anexar al documento..."
+              autoFocus
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setNoteModalOpen(false)}
+                className="px-3 py-1.5 rounded-md text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={confirmAddIntercalatedNote}
+                disabled={!noteDraftText.trim()}
+                className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#0B2F64] text-white hover:bg-[#1F4E79] disabled:opacity-50"
+              >
+                Agregar nota
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

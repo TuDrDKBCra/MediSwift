@@ -80,22 +80,25 @@ export function TelemetryGlanceBar({
       gcs = parseInt(gcsMatch[1], 10);
     }
 
-    // Alergias
+    // Alergias (exclusivamente de campos de alergias, nunca mezclando APP)
+    const directAlergias = typeof patient.alergias === 'string' ? patient.alergias.trim() : '';
     const nomAlergias =
       typeof patient.historiaClinicaNom004?.alergias === 'string'
-        ? patient.historiaClinicaNom004.alergias
+        ? patient.historiaClinicaNom004.alergias.trim()
         : '';
-    const patAlergias =
-      typeof patient.historiaClinicaNom004?.antecedentesPersonalesPatologicos === 'string'
-        ? patient.historiaClinicaNom004.antecedentesPersonalesPatologicos
-        : '';
-    const fullAllergyStr = `${nomAlergias} ${patAlergias}`.trim();
-    const hasKnownAllergies =
-      Boolean(fullAllergyStr) &&
-      !fullAllergyStr.toLowerCase().includes('negad') &&
-      !fullAllergyStr.toLowerCase().includes('ningun') &&
-      !fullAllergyStr.toLowerCase().includes('ninguna') &&
-      !fullAllergyStr.toLowerCase().includes('desconoce');
+    const acheData = (patient.acheSwift?.data || {}) as Record<string, unknown>;
+    const acheAlergiasLista = typeof acheData.alergias_lista === 'string' ? acheData.alergias_lista.trim() : '';
+    const acheAppAlergias = typeof acheData.app_alergias === 'string' ? acheData.app_alergias.trim() : '';
+
+    const uniqueAllergyParts = Array.from(
+      new Set([directAlergias, nomAlergias, acheAlergiasLista, acheAppAlergias].filter(Boolean)),
+    );
+    const fullAllergyStr = uniqueAllergyParts.join('; ').trim();
+    const lowerAllergy = fullAllergyStr.toLowerCase();
+    const isExplicitlyNegated =
+      !fullAllergyStr ||
+      /^(negad[ao]s?|ningun[ao]?|sin alergias?|no referid[ao]s?|desconoce|n\/a|-|—)[\s.,;]*$/i.test(lowerAllergy);
+    const hasKnownAllergies = Boolean(fullAllergyStr) && !isExplicitlyNegated;
 
     return {
       pas,
@@ -111,9 +114,9 @@ export function TelemetryGlanceBar({
       glucLevel,
       gcs,
       hasKnownAllergies,
-      allergyText: fullAllergyStr || 'Negadas / Sin registro',
+      allergyText: fullAllergyStr || 'Sin registro',
     };
-  }, [signos, patient.historiaClinicaNom004]);
+  }, [signos, patient.alergias, patient.historiaClinicaNom004, patient.acheSwift]);
 
   return (
     <div
@@ -265,7 +268,7 @@ export function TelemetryGlanceBar({
               Glasgow
             </span>
             <span className="text-xs sm:text-sm font-extrabold font-mono text-mdc-blue dark:text-mdc-teal">
-              {telemetry.gcs ? `${telemetry.gcs}/15` : '15/15'}
+              {telemetry.gcs ? `${telemetry.gcs}/15` : '--'}
             </span>
           </div>
 

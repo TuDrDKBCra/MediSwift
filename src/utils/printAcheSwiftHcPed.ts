@@ -335,19 +335,34 @@ export function printAcheSwiftHcPed(
   profile?: UserProfile | null
 ): void {
   const nota = notaIn || parseNotaFromPatient(patient.historiaClinicaNom004, typeof patient.notaMedica === 'string' ? patient.notaMedica : '');
-  const acheData: Record<string, unknown> = (patient.acheSwift?.data as Record<string, unknown>) || {};
+  const acheData: Record<string, unknown> = {
+    ...((patient.acheSwift?.data as Record<string, unknown>) || {}),
+    ...((nota.acheSwiftData || {}) as Record<string, unknown>),
+  };
   const sv = patient.signosVitales || {};
   const soma = nota.somatometria || {};
 
-  const apellidoPaterno = patient.apellidoPaterno || (acheData.apellido_paterno as string) || '';
-  const apellidoMaterno = patient.apellidoMaterno || (acheData.apellido_materno as string) || '';
-  const nombres = patient.primerNombre || patient.nombre || (acheData.nombres as string) || '';
-  const edad = ageLabel(patient) || (acheData.edad as string) || (patient.edad ? `${patient.edad} años` : '—');
-  const genero = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || (acheData.genero as string) || '—';
-  
-  const peso = soma.peso || (acheData.peso as string) || (sv as { peso?: string }).peso || '—';
-  const talla = soma.talla || (acheData.talla as string) || (sv as { talla?: string }).talla || '—';
-  const imc = soma.imc || (acheData.imc as string) || (sv as { imc?: string }).imc || '—';
+  const apellidoPaterno = (acheData.apellido_paterno as string) || patient.apellidoPaterno || '';
+  const apellidoMaterno = (acheData.apellido_materno as string) || patient.apellidoMaterno || '';
+  const nombres = (acheData.nombres as string) || patient.primerNombre || patient.nombre || '';
+  const edad = (acheData.edad as string) || ageLabel(patient) || (patient.edad ? `${patient.edad} años` : '—');
+  const genero = (acheData.genero as string) || (patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || '—');
+  const curp = (acheData.curp as string) || patient.curp || '—';
+  const alergias =
+    (acheData.alergias_lista as string) ||
+    (acheData.app_alergias as string) ||
+    nota.alergias ||
+    patient.alergias ||
+    'No referido';
+
+  const peso = (acheData.peso as string) || soma.peso || (sv as { peso?: string }).peso || '—';
+  const talla = (acheData.talla as string) || soma.talla || (sv as { talla?: string }).talla || '—';
+  const imc = (acheData.imc as string) || soma.imc || (sv as { imc?: string }).imc || '—';
+  const fc = (acheData.fc as string) || sv.fc || '—';
+  const fr = (acheData.fr as string) || sv.fr || '—';
+  const temp = (acheData.temp as string) || sv.temp || '—';
+  const sato2 = (acheData.sato2 as string) || sv.satO2 || '—';
+  const pa = (acheData.pa as string) || sv.ta || '—';
 
   const docFirmante = resolveClinicalDoctor({
     patient,
@@ -432,25 +447,31 @@ export function printAcheSwiftHcPed(
     </div>
     <div class="grid g6">
       ${renderField('Fecha de elaboración', (acheData.fecha_hc as string) || new Date().toISOString().split('T')[0])}
-      ${renderField('Hora', new Date().toTimeString().substring(0,5))}
-      ${renderField('F. nacimiento', patient.fechaNacimiento || (acheData.fnac as string))}
+      ${renderField('CURP / ID', curp)}
+      ${renderField('F. nacimiento', (acheData.fnac as string) || patient.fechaNacimiento)}
       ${renderField('Edad', edad)}
       ${renderField('Sexo', genero)}
-      ${renderField('Cuarto', patient.camaLabel || patient.habitacion || (acheData.servicio as string))}
+      ${renderField('Cuarto / Servicio', (acheData.servicio as string) || patient.camaLabel || patient.habitacion)}
+    </div>
+    <div class="grid">
+      ${renderField('Alergias conocidas', alergias, true)}
     </div>
 
     <div class="sec">1b. MADRE / PADRE / TUTOR RESPONSABLE</div>
     <div class="grid g3">
       ${renderField('Nombre', acheData.tutor_nombre)}
       ${renderField('Parentesco', acheData.tutor_parentesco)}
+      ${renderField('Edad del tutor', acheData.tutor_edad)}
+      ${renderField('Ocupación', acheData.tutor_ocupacion)}
+      ${renderField('Escolaridad', acheData.tutor_escolaridad)}
       ${renderField('Teléfono', acheData.tutor_tel)}
     </div>
 
     <div class="sec">2. MOTIVO DE CONSULTA</div>
-    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.motivo as string) || '')}</div></div></div>
+    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.motivo as string) || nota.motivoConsulta || '—')}</div></div></div>
 
     <div class="sec">3. PADECIMIENTO ACTUAL</div>
-    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.padecimiento as string) || nota.padecimientoActual || '')}</div></div></div>
+    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.padecimiento as string) || nota.padecimientoActual || '—')}</div></div></div>
 
     <div class="sec">4. ANTECEDENTES PERINATALES</div>
     <div class="sub">Gestación, parto y periodo neonatal</div>
@@ -481,18 +502,32 @@ export function printAcheSwiftHcPed(
 
     <div class="sec">7. ANTECEDENTES HEREDOFAMILIARES</div>
     <div class="grid g3">
-      ${renderField('Diabetes / HTA / Cardiopatías', acheData.ahf_dm)}
+      ${renderField('Diabetes mellitus', acheData.ahf_dm)}
+      ${renderField('Hipertensión arterial', acheData.ahf_hta)}
+      ${renderField('Cardiopatías', acheData.ahf_cardio)}
+      ${renderField('Tiroidopatías', acheData.ahf_tiroides)}
+      ${renderField('Cáncer', acheData.ahf_ca)}
+      ${renderField('Nefropatías', acheData.ahf_nefro)}
+      ${renderField('Enf. mentales / Neurológicos', acheData.ahf_mental)}
+      ${renderField('Tuberculosis', acheData.ahf_tb)}
       ${renderField('Asma / Alergias / Atopia', acheData.ahf_asma)}
-      ${renderField('Convulsiones / Neurológicos', acheData.ahf_mental)}
-      ${renderField('Otros', acheData.ahf_otros, true)}
+      ${renderField('Otros', (acheData.ahf_otros as string) || nota.antecedentesHeredofamiliares, true)}
     </div>
 
     <div class="sec">8. ANTECEDENTES PERSONALES PATOLÓGICOS</div>
     <div class="grid g2">
-      ${renderField('Enfermedades previas / hospitalizaciones', acheData.app_hosp)}
-      ${renderField('Cirugías / traumatismos', acheData.app_qx)}
-      ${renderField('Medicamentos actuales', acheData.app_meds)}
-      ${renderField('Transfusiones', acheData.app_tx)}
+      ${renderField('Cirugías previas', acheData.app_cirugias || acheData.app_qx)}
+      ${renderField('Hospitalizaciones previas', acheData.app_hosp)}
+      ${renderField('Diabetes mellitus', acheData.app_dm)}
+      ${renderField('Hipertensión arterial', acheData.app_hta)}
+      ${renderField('Tiroidopatías', acheData.app_tiroides)}
+      ${renderField('Cáncer', acheData.app_ca)}
+      ${renderField('Alergias (meds / alimentos / otras)', acheData.app_alergias || alergias)}
+      ${renderField('Traumatismos / fracturas', acheData.app_trauma)}
+      ${renderField('Transfusiones', acheData.app_transf || acheData.app_tx)}
+      ${renderField('Enf. infectocontagiosas', acheData.app_infec)}
+      ${renderField('Medicamentos actuales', acheData.app_meds, true)}
+      ${renderField('Otros', (acheData.app_otros as string) || nota.antecedentesPersonalesPatologicos, true)}
     </div>
 
     <div class="sec">9. EXPLORACIÓN FÍSICA PEDIÁTRICA</div>
@@ -502,11 +537,11 @@ export function printAcheSwiftHcPed(
       ${renderField('Talla / Longitud (cm)', talla)}
       ${renderField('Perímetro cefálico (cm)', acheData.ped_pc)}
       ${renderField('IMC / estado nutrición', imc)}
-      ${renderField('FC (lpm)', sv.fc)}
-      ${renderField('FR (rpm)', sv.fr)}
-      ${renderField('Temp (°C)', sv.temp)}
-      ${renderField('SatO₂ (%)', sv.satO2)}
-      ${renderField('PA (si aplica)', sv.ta)}
+      ${renderField('FC (lpm)', fc)}
+      ${renderField('FR (rpm)', fr)}
+      ${renderField('Temp (°C)', temp)}
+      ${renderField('SatO₂ (%)', sato2)}
+      ${renderField('PA (si aplica)', pa)}
       ${renderField('Percentil peso / talla / PC', acheData.ped_percentiles)}
     </div>
     <div class="grid">
@@ -514,21 +549,21 @@ export function printAcheSwiftHcPed(
     </div>
 
     <div class="sec">10. ESTUDIOS DE LABORATORIO Y GABINETE</div>
-    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.estudios as string) || '')}</div></div></div>
+    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.estudios as string) || nota.estudiosAuxiliares || '—')}</div></div></div>
 
-    <div class="sec">DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>
-    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.dx as string) || '')}</div></div></div>
+    <div class="sec">11. DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>
+    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.dx as string) || nota.diagnostico || '—')}</div></div></div>
 
-    <div class="sec">PRONÓSTICO</div>
+    <div class="sec">12. PRONÓSTICO</div>
     <div class="grid g2">
-      ${renderField('Pronóstico para la vida y función', acheData.pronostico)}
+      ${renderField('Pronóstico para la vida y función', (acheData.pronostico as string) || nota.pronostico)}
       ${renderField('Fundamento', acheData.pronostico_fund)}
     </div>
 
-    <div class="sec">PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
-    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.plan as string) || '')}</div></div></div>
+    <div class="sec">13. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
+    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.plan as string) || nota.tratamientoPlan || '—')}</div></div></div>
 
-    <div class="sec">MÉDICO TRATANTE Y ESTABLECIMIENTO</div>
+    <div class="sec">14. MÉDICO TRATANTE Y ESTABLECIMIENTO</div>
     <div class="firma-box">
       <div class="firma-col">
         <h4>DATOS DEL MÉDICO</h4>
@@ -540,6 +575,11 @@ export function printAcheSwiftHcPed(
           <label>Cédula profesional</label>
           <div class="val">${escapeHtml(medCedula)}</div>
         </div>
+        ${medUniversidad ? `
+        <div class="firma-field">
+          <label>Universidad de egreso</label>
+          <div class="val">${escapeHtml(medUniversidad)}</div>
+        </div>` : ''}
         <div class="firma-field">
           <label>Especialidad / Carácter</label>
           <div class="val">${escapeHtml(medEspecialidad)}</div>
@@ -552,17 +592,21 @@ export function printAcheSwiftHcPed(
       <div class="firma-col">
         <h4>DATOS DEL ESTABLECIMIENTO</h4>
         <div class="firma-field">
-          <label>Establecimiento</label>
-          <div class="val">${escapeHtml(b.name || HOSPITAL_NAME)}</div>
+          <label>Fecha y hora de elaboración</label>
+          <div class="val">${escapeHtml(medFecha)}</div>
         </div>
-        ${b.clues ? `
+        <div class="firma-field">
+          <label>Establecimiento</label>
+          <div class="val">${escapeHtml((acheData.med_estab as string) || b.name || HOSPITAL_NAME)}</div>
+        </div>
+        ${(acheData.med_clues || b.clues) ? `
         <div class="firma-field">
           <label>Clave CLUES</label>
-          <div class="val">${escapeHtml(b.clues)}</div>
+          <div class="val">${escapeHtml((acheData.med_clues as string) || b.clues || '')}</div>
         </div>` : ''}
         <div class="firma-field">
           <label>Domicilio</label>
-          <div class="val">${escapeHtml(b.address || HOSPITAL_ADDRESS)}</div>
+          <div class="val">${escapeHtml((acheData.med_dom as string) || b.address || HOSPITAL_ADDRESS)}</div>
         </div>
         <div class="firma-field" style="margin-top:12px;">
           <label>Sello institucional</label>

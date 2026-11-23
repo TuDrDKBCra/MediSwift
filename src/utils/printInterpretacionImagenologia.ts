@@ -31,18 +31,22 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
     externalLabName = request?.externalInstitution || 'Gabinete Externo',
   } = opts;
 
+  const hallazgosClean = (interpretation.hallazgos || '').trim();
+  const conclusionClean = (interpretation.conclusion || '').trim();
+  if (!hallazgosClean && !conclusionClean) {
+    return false;
+  }
+
   const branding = resolveActivePrintBranding();
   const accentColor = branding.accentColor || '#1F4E79';
   const folioRad = `RAD-${(request?.id || patient.id).slice(0, 6).toUpperCase()}`;
-  const dateStr = interpretation.fechaInterpretacion
-    ? new Date(interpretation.fechaInterpretacion).toLocaleString('es-MX', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      })
-    : new Date().toLocaleString('es-MX', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      });
+  const parsedDate = interpretation.fechaInterpretacion
+    ? new Date(interpretation.fechaInterpretacion)
+    : new Date();
+  const dateStr = (!Number.isNaN(parsedDate.getTime()) ? parsedDate : new Date()).toLocaleString('es-MX', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 
   const headerHtml = isExternal
     ? `<div class="as-header" style="border-bottom-color:#64748b;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
@@ -72,15 +76,13 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
     ? asBlock('Técnica empleada / proyecciones', interpretation.tecnica)
     : '';
 
-  const hallazgosHtml = asBlock(
-    'Hallazgos radiológicos',
-    interpretation.hallazgos || 'Estudio interpretado sin lesiones focales agudas identificables.',
-  );
+  const hallazgosHtml = hallazgosClean
+    ? asBlock('Hallazgos radiológicos', hallazgosClean)
+    : '';
 
-  const conclusionHtml = asBlock(
-    'Conclusión / impresión diagnóstica',
-    interpretation.conclusion || 'Sin hallazgos patológicos significativos en el presente estudio.',
-  );
+  const conclusionHtml = conclusionClean
+    ? asBlock('Conclusión / impresión diagnóstica', conclusionClean)
+    : '';
 
   const radiologoNombre = (interpretation.radiologoNombre || '').trim();
   const radiologoCedula = interpretation.radiologoCedula?.trim()
@@ -126,6 +128,7 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
   const opened = openAsDocWin(
     `Interpretación Radiológica — ${studyName} — ${patient.nombre || 'Paciente'}`,
     body,
+    { patientId: patient.id, docType: 'interpretacion_imagenologia' },
   );
-  return opened != null || true;
+  return Boolean(opened);
 }

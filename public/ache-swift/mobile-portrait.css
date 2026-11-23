@@ -175,15 +175,41 @@
     top: 0 !important;
     left: 0 !important;
     right: 0 !important;
-    height: 52px !important;
-    padding: max(env(safe-area-inset-top, 0px), 2px) 10px 0 !important;
+    height: auto !important;
+    min-height: calc(52px + env(safe-area-inset-top, 0px)) !important;
+    padding: max(env(safe-area-inset-top, 0px), 4px) 10px 4px !important;
+    box-sizing: border-box !important;
     background: #0B1F3A !important;
     color: #fff !important;
     z-index: 900 !important;
     align-items: center !important;
     justify-content: space-between !important;
+    gap: 6px !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28) !important;
+  }
+
+  /* Evitar que la marca ACHE-SWIFT se parta en 2 líneas y ocultar Guardar duplicado (queda el de la barra inferior) */
+  #mobile_app_header > div:nth-child(2) {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+  }
+
+  #mobile_app_header > div:nth-child(2) > span:first-child {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  #mobile_app_header button[aria-label="Guardar"] {
+    display: none !important;
+  }
+
+  /* Toasts visibles por encima de la barra inferior fija */
+  #toast,
+  .toast {
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 1300 !important;
   }
 
   /* 3. Estructura principal y hoja clínica en vertical */
@@ -330,16 +356,30 @@
     justify-content: center !important;
   }
 
-  /* 5. Ergonomía táctil para formularios (prevención de auto-zoom iOS) */
-  input[type="text"], input[type="date"], input[type="time"], input[type="number"], select, textarea,
-  .field input, .field select, .field textarea,
-  .as-field input, .as-field select, .as-field textarea,
-  #print-area input, #print-area select, #print-area textarea {
+  /* 5. Ergonomía táctil para formularios (prevención de auto-zoom iOS; excluye checkbox/radio) */
+  input[type="text"], input[type="date"], input[type="time"], input[type="datetime-local"], input[type="number"], input[type="tel"], input[type="email"], input[type="search"], select, textarea,
+  .field input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), .field select, .field textarea,
+  .as-field input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), .as-field select, .as-field textarea,
+  #print-area input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), #print-area select, #print-area textarea {
     font-size: 16px !important; /* Estándar iOS para evitar salto de zoom */
     min-height: 42px !important;
     padding: 6px 8px !important;
     box-sizing: border-box !important;
     touch-action: manipulation;
+  }
+
+  #print-area input[type="checkbox"],
+  #print-area input[type="radio"],
+  .field input[type="checkbox"],
+  .field input[type="radio"],
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-height: 0 !important;
+    height: 18px !important;
+    width: 18px !important;
+    padding: 0 !important;
+    flex-shrink: 0 !important;
+    vertical-align: middle;
   }
 
   textarea {

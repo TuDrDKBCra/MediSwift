@@ -23,8 +23,7 @@ export const NotaMedicaTab = ({ patient, onSave, theme, readOnly, profile, initi
       theme={theme}
       readOnly={readOnly}
       profile={profile}
-      // Note: HistoriaClinicaSuite no acepta initialDocTipo directamente en sus Props,
-      // la modalidad de UI ("hc", "evol", etc) se maneja internamente.
+      initialDocTipo={initialDocTipo}
     />
   );
 };

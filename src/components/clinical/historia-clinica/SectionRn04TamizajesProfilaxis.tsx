@@ -15,7 +15,7 @@ export const SectionRn04TamizajesProfilaxis: React.FC<BaseSectionProps> = ({
         Profilaxis neonatal de rutina y pruebas obligatorias de tamizaje
       </div>
 
-      <div className="as-grid border-t-0 grid-cols-1 sm:grid-cols-3">
+      <div className="as-grid as-g3 border-t-0 grid-cols-1 sm:grid-cols-3">
         <AcheField
           label="Vitamina K"
           name="rn_vitk"

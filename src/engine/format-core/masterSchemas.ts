@@ -29,17 +29,44 @@ const HC_SECTIONS: MasterSchemaSection[] = [
   { id: 'sec_firma', title: '16. Datos del Médico Tratante y Firma', order: 16, locked: true, nomCode: 'NOM004_5.15' },
 ];
 
+const IPAS_CHECKBOX_IDS = [
+  // Digestivo (9)
+  'dig_dolor', 'dig_naus', 'dig_vom', 'dig_diar', 'dig_estr', 'dig_agr', 'dig_dist', 'dig_mel', 'dig_hem',
+  // Respiratorio (6)
+  'resp_tos', 'resp_disn', 'resp_dolor', 'resp_exp', 'resp_hem', 'resp_sib',
+  // Cardiovascular (6)
+  'cv_palp', 'cv_dolor', 'cv_disn', 'cv_edema', 'cv_sinc', 'cv_clau',
+  // Genitourinario (7)
+  'gu_disu', 'gu_pola', 'gu_hem', 'gu_sec', 'gu_inc', 'gu_lumb', 'gu_disp',
+  // Sistema Nervioso (7)
+  'sn_cef', 'sn_mar', 'sn_ver', 'sn_conv', 'sn_par', 'sn_deb', 'sn_vis',
+  // Músculo-esquelético (6)
+  'me_mia', 'me_art', 'me_rig', 'me_lim', 'me_con', 'me_dol',
+  // Endocrino (5)
+  'en_poliu', 'en_polid', 'en_polif', 'en_peso', 'en_temp',
+  // Piel (5)
+  'piel_pru', 'piel_eru', 'piel_ulc', 'piel_col', 'piel_cab',
+  // Hematológico (4)
+  'hem_sang', 'hem_equ', 'hem_pet', 'hem_ade',
+] as const;
+
+const IPAS_SUBFIELDS: MasterSchemaField[] = IPAS_CHECKBOX_IDS.flatMap((id) => [
+  { id: `${id}_evol`, label: `${id} (evolución)`, type: 'text', sectionId: 'sec_aparatos_sistemas', gridColSpan: 4 },
+  { id: `${id}_det`, label: `${id} (detalle)`, type: 'text', sectionId: 'sec_aparatos_sistemas', gridColSpan: 8 },
+]);
+
 const HC_FIELDS: MasterSchemaField[] = [
-  // 1. Ficha de identificación (28 campos)
+  // 1. Ficha de identificación (campos base + siniestro/aseguradora)
+  { id: 'nombre', label: 'Nombre Completo', type: 'text', sectionId: 'sec_ficha', required: false, gridColSpan: 12 },
   { id: 'apellido_paterno', label: 'Apellido Paterno', type: 'text', sectionId: 'sec_ficha', required: true, nomObligatory: true, gridColSpan: 4 },
   { id: 'apellido_materno', label: 'Apellido Materno', type: 'text', sectionId: 'sec_ficha', required: false, nomObligatory: true, gridColSpan: 4 },
   { id: 'nombres', label: 'Nombre(s)', type: 'text', sectionId: 'sec_ficha', required: true, nomObligatory: true, gridColSpan: 4 },
-  { id: 'expediente', label: 'No. Expediente / Folio', type: 'text', sectionId: 'sec_ficha', required: true, nomObligatory: true, gridColSpan: 3 },
+  { id: 'expediente', label: 'Aseguradora / Tipo de Atención', type: 'text', sectionId: 'sec_ficha', required: true, nomObligatory: true, gridColSpan: 3 },
   { id: 'fecha_hc', label: 'Fecha de Elaboración', type: 'date', sectionId: 'sec_ficha', required: true, nomObligatory: true, gridColSpan: 3 },
   { id: 'fnac', label: 'Fecha de Nacimiento', type: 'date', sectionId: 'sec_ficha', required: true, nomObligatory: true, gridColSpan: 3 },
   { id: 'edad', label: 'Edad', type: 'number', sectionId: 'sec_ficha', required: true, nomObligatory: true, gridColSpan: 3 },
   { id: 'curp', label: 'CURP', type: 'text', sectionId: 'sec_ficha', required: false, nomObligatory: true, gridColSpan: 4 },
-  { id: 'genero', label: 'Género / Sexo', type: 'select', sectionId: 'sec_ficha', required: true, nomObligatory: true, options: ['M', 'F', 'Otro'], gridColSpan: 2 },
+  { id: 'genero', label: 'Género / Sexo', type: 'select', sectionId: 'sec_ficha', required: true, nomObligatory: true, options: ['Femenino', 'Masculino', 'Otro'], gridColSpan: 2 },
   { id: 'tel', label: 'Teléfono de Contacto', type: 'text', sectionId: 'sec_ficha', required: false, gridColSpan: 3 },
   { id: 'direccion', label: 'Domicilio Completo', type: 'text', sectionId: 'sec_ficha', required: false, nomObligatory: true, gridColSpan: 6 },
   { id: 'correo', label: 'Correo Electrónico', type: 'text', sectionId: 'sec_ficha', required: false, gridColSpan: 4 },
@@ -59,6 +86,23 @@ const HC_FIELDS: MasterSchemaField[] = [
   { id: 'familiar_responsable', label: 'Familiar Responsable', type: 'text', sectionId: 'sec_ficha', required: false, nomObligatory: true, gridColSpan: 6 },
   { id: 'familiar_telefono', label: 'Teléfono de Familiar Responsable', type: 'text', sectionId: 'sec_ficha', required: false, gridColSpan: 6 },
   { id: 'referido_unidad', label: 'Unidad de Referencia / Procedencia', type: 'text', sectionId: 'sec_ficha', required: false, gridColSpan: 12 },
+  // Campos de Siniestro y Aseguradoras (Section01Identificacion)
+  { id: 'n_siniestro', label: 'N° Siniestro', type: 'text', sectionId: 'sec_ficha', gridColSpan: 4 },
+  { id: 'n_poliza', label: 'N° Póliza', type: 'text', sectionId: 'sec_ficha', gridColSpan: 4 },
+  { id: 'n_reporte', label: 'N° Reporte', type: 'text', sectionId: 'sec_ficha', gridColSpan: 4 },
+  { id: 'n_inciso', label: 'N° Inciso', type: 'text', sectionId: 'sec_ficha', gridColSpan: 4 },
+  { id: 'fecha_ocurrido', label: 'Fecha ocurrido siniestro', type: 'date', sectionId: 'sec_ficha', gridColSpan: 4 },
+  { id: 'cinematica', label: 'Cinemática de trauma', type: 'select', sectionId: 'sec_ficha', gridColSpan: 6 },
+  { id: 'plan_tipo', label: 'Tipo plan de manejo', type: 'select', sectionId: 'sec_ficha', gridColSpan: 6 },
+  { id: 'padecimiento_informe', label: 'Padecimiento actual (informe)', type: 'textarea', sectionId: 'sec_ficha', isMultiline: true, minRows: 3, gridColSpan: 12 },
+  { id: 'causa_atencion_chubb', label: 'Causa de atención (Chubb)', type: 'select', sectionId: 'sec_ficha', gridColSpan: 4 },
+  { id: 'tipo_padecimiento', label: 'Tipo de padecimiento', type: 'select', sectionId: 'sec_ficha', gridColSpan: 4 },
+  { id: 'referido', label: 'Referido por otro médico', type: 'text', sectionId: 'sec_ficha', gridColSpan: 4 },
+  { id: 'cie10', label: 'Código CIE-10', type: 'text', sectionId: 'sec_ficha', gridColSpan: 4 },
+  { id: 'relacionado_otro', label: 'Relacionado con otro padecimiento', type: 'select', sectionId: 'sec_ficha', gridColSpan: 4 },
+  { id: 'relacionado_otro_cual', label: 'Cuál padecimiento (si relaciona)', type: 'text', sectionId: 'sec_ficha', gridColSpan: 4 },
+  { id: 'cpt', label: 'Código CPT-4', type: 'text', sectionId: 'sec_ficha', gridColSpan: 4 },
+  { id: 'complicaciones', label: 'Complicaciones', type: 'text', sectionId: 'sec_ficha', gridColSpan: 4 },
 
   // 2. Motivo de Consulta (1 campo)
   { id: 'motivo', label: 'Motivo de Consulta', type: 'textarea', sectionId: 'sec_motivo', required: true, nomObligatory: true, isMultiline: true, minRows: 2, gridColSpan: 12 },
@@ -199,6 +243,8 @@ const HC_FIELDS: MasterSchemaField[] = [
   { id: 'hem_pet', label: 'Hematológico - Petequias', type: 'text', sectionId: 'sec_aparatos_sistemas', gridColSpan: 4 },
   { id: 'hem_ade', label: 'Hematológico - Adenopatías', type: 'text', sectionId: 'sec_aparatos_sistemas', gridColSpan: 6 },
   { id: 'hem_det', label: 'Hematológico - Detalles / Astenia / Fatiga', type: 'text', sectionId: 'sec_aparatos_sistemas', gridColSpan: 6 },
+  // Subcampos de evolución y detalle por síntoma IPAS (110 campos)
+  ...IPAS_SUBFIELDS,
 
   // 9. Somatometría y Signos Vitales (10 campos)
   { id: 'peso', label: 'Peso (kg)', type: 'number', sectionId: 'sec_somatometria', nomObligatory: true, unit: 'kg', gridColSpan: 3 },
@@ -251,6 +297,7 @@ const HC_FIELDS: MasterSchemaField[] = [
   { id: 'med_caracter', label: 'Carácter / Especialidad Médica', type: 'text', sectionId: 'sec_firma', required: true, nomObligatory: true, gridColSpan: 6 },
   { id: 'med_fecha', label: 'Fecha y Hora de Firma', type: 'datetime', sectionId: 'sec_firma', required: true, nomObligatory: true, gridColSpan: 4 },
   { id: 'med_estab', label: 'Establecimiento de Atención Médica', type: 'text', sectionId: 'sec_firma', nomObligatory: true, gridColSpan: 4 },
+  { id: 'med_clues', label: 'Clave CLUES del Establecimiento', type: 'text', sectionId: 'sec_firma', gridColSpan: 4 },
   { id: 'med_dom', label: 'Domicilio del Establecimiento', type: 'text', sectionId: 'sec_firma', nomObligatory: true, gridColSpan: 4 },
   { id: 'med_firma', label: 'Firma Autógrafa / Electrónica', type: 'text', sectionId: 'sec_firma', required: true, nomObligatory: true, gridColSpan: 6 },
   { id: 'med_sello', label: 'Sello Institucional / QR de Verificación', type: 'text', sectionId: 'sec_firma', gridColSpan: 6 },
@@ -485,6 +532,48 @@ export const SOL_CONSENTIMIENTO_MASTER_SCHEMA: MasterSchema = {
 // 9. HISTORIA CLÍNICA PEDIÁTRICA
 // ============================================================================
 
+const HC_PED_SPECIFIC_FIELDS: MasterSchemaField[] = [
+  // 1b. Tutor o Responsable Legal (6 campos)
+  { id: 'tutor_nombre', label: 'Nombre del Padre, Madre o Tutor', type: 'text', sectionId: 'sec_tutor', required: true, nomObligatory: true, gridColSpan: 4 },
+  { id: 'tutor_parentesco', label: 'Parentesco', type: 'text', sectionId: 'sec_tutor', required: true, nomObligatory: true, gridColSpan: 4 },
+  { id: 'tutor_edad', label: 'Edad del Tutor', type: 'text', sectionId: 'sec_tutor', gridColSpan: 4 },
+  { id: 'tutor_ocupacion', label: 'Ocupación del Tutor', type: 'text', sectionId: 'sec_tutor', gridColSpan: 4 },
+  { id: 'tutor_escolaridad', label: 'Escolaridad del Tutor', type: 'text', sectionId: 'sec_tutor', gridColSpan: 4 },
+  { id: 'tutor_tel', label: 'Teléfono del Tutor', type: 'text', sectionId: 'sec_tutor', required: true, gridColSpan: 4 },
+  // 4. Antecedentes Perinatales (7 campos)
+  { id: 'ped_gesta', label: 'Gesta / Para / Abortos / Cesáreas', type: 'text', sectionId: 'sec_perinatal', gridColSpan: 4 },
+  { id: 'ped_cpn', label: 'Control Prenatal', type: 'select', sectionId: 'sec_perinatal', options: ['Adecuado', 'Inadecuado', 'Ninguno', 'Desconocido'], gridColSpan: 4 },
+  { id: 'ped_eg_sem', label: 'Edad Gestacional al Nacer (sem)', type: 'text', sectionId: 'sec_perinatal', gridColSpan: 4 },
+  { id: 'ped_parto', label: 'Tipo de Parto', type: 'select', sectionId: 'sec_perinatal', options: ['Vaginal', 'Cesárea', 'Instrumentado', 'Desconocido'], gridColSpan: 4 },
+  { id: 'ped_peso_nacer', label: 'Peso al Nacer (g)', type: 'text', sectionId: 'sec_perinatal', gridColSpan: 4 },
+  { id: 'ped_apgar', label: 'APGAR (1 y 5 min)', type: 'text', sectionId: 'sec_perinatal', gridColSpan: 4 },
+  { id: 'ped_perinatal_comp', label: 'Complicaciones Perinatales / UCIN', type: 'text', sectionId: 'sec_perinatal', gridColSpan: 12 },
+  // 5. Alimentación y Desarrollo (5 campos)
+  { id: 'ped_alimentacion', label: 'Alimentación Actual', type: 'text', sectionId: 'sec_desarrollo', gridColSpan: 6 },
+  { id: 'ped_ablactacion', label: 'Destete / Ablactación', type: 'text', sectionId: 'sec_desarrollo', gridColSpan: 6 },
+  { id: 'ped_desarrollo', label: 'Desarrollo Psicomotor (Hitos)', type: 'textarea', sectionId: 'sec_desarrollo', minRows: 2, gridColSpan: 12 },
+  { id: 'ped_escuela', label: 'Escolaridad / Guardería', type: 'text', sectionId: 'sec_desarrollo', gridColSpan: 6 },
+  { id: 'ped_sueno', label: 'Sueño / Conducta', type: 'text', sectionId: 'sec_desarrollo', gridColSpan: 6 },
+  // 6. Vacunación (1 campo)
+  { id: 'ped_vacunas', label: 'Esquema de Vacunación', type: 'textarea', sectionId: 'sec_desarrollo', minRows: 2, gridColSpan: 12 },
+  // 9. Somatometría / Percentiles Pediátricos (2 campos)
+  { id: 'ped_pc', label: 'Perímetro Cefálico (cm)', type: 'text', sectionId: 'sec_somatometria', unit: 'cm', gridColSpan: 3 },
+  { id: 'ped_percentiles', label: 'Percentil Peso / Talla / PC', type: 'text', sectionId: 'sec_somatometria', gridColSpan: 6 },
+  // Aliases heredados
+  { id: 'motivoConsulta', label: 'Motivo de Consulta', type: 'textarea', sectionId: 'sec_motivo', gridColSpan: 12 },
+  { id: 'padecimientoActual', label: 'Padecimiento Actual', type: 'textarea', sectionId: 'sec_padecimiento', gridColSpan: 12 },
+  { id: 'exploracionFisica', label: 'Exploración Física Pediátrica', type: 'textarea', sectionId: 'sec_exploracion', gridColSpan: 12 },
+  { id: 'diagnostico', label: 'Diagnóstico(s)', type: 'textarea', sectionId: 'sec_dx', gridColSpan: 12 },
+  { id: 'tratamientoPlan', label: 'Plan de Manejo y Medicamentos Pediátricos', type: 'textarea', sectionId: 'sec_dx', gridColSpan: 12 },
+];
+
+function mergeFieldsById(base: MasterSchemaField[], extra: MasterSchemaField[]): MasterSchemaField[] {
+  const map = new Map<string, MasterSchemaField>();
+  for (const f of base) map.set(f.id, f);
+  for (const f of extra) map.set(f.id, f);
+  return Array.from(map.values());
+}
+
 export const HC_PED_MASTER_SCHEMA: MasterSchema = {
   id: 'hc_ped',
   version: 1,
@@ -505,30 +594,7 @@ export const HC_PED_MASTER_SCHEMA: MasterSchema = {
     { id: 'sec_dx', title: '10. Diagnóstico y Plan', order: 11, locked: true },
     { id: 'sec_firma', title: '11. Pediatra Tratante', order: 12, locked: true },
   ],
-  fields: [
-    { id: 'nombres', label: 'Nombre del Menor', type: 'text', sectionId: 'sec_ficha', required: true, nomObligatory: true, gridColSpan: 6 },
-    { id: 'apellido_paterno', label: 'Apellido Paterno', type: 'text', sectionId: 'sec_ficha', required: true, nomObligatory: true, gridColSpan: 3 },
-    { id: 'apellido_materno', label: 'Apellido Materno', type: 'text', sectionId: 'sec_ficha', gridColSpan: 3 },
-    { id: 'tutor_nombre', label: 'Nombre del Padre, Madre o Tutor', type: 'text', sectionId: 'sec_tutor', required: true, nomObligatory: true, gridColSpan: 6 },
-    { id: 'tutor_parentesco', label: 'Parentesco', type: 'text', sectionId: 'sec_tutor', required: true, nomObligatory: true, gridColSpan: 3 },
-    { id: 'tutor_tel', label: 'Teléfono del Tutor', type: 'text', sectionId: 'sec_tutor', required: true, gridColSpan: 3 },
-    { id: 'motivoConsulta', label: 'Motivo de Consulta', type: 'textarea', sectionId: 'sec_motivo', required: true, nomObligatory: true, minRows: 2, gridColSpan: 12 },
-    { id: 'padecimientoActual', label: 'Padecimiento Actual', type: 'textarea', sectionId: 'sec_padecimiento', required: true, nomObligatory: true, minRows: 3, gridColSpan: 12 },
-    { id: 'ped_gesta', label: 'Gesta / Para de la Madre', type: 'text', sectionId: 'sec_perinatal', gridColSpan: 3 },
-    { id: 'ped_eg_sem', label: 'Edad Gestacional al Nacer (semanas)', type: 'number', sectionId: 'sec_perinatal', gridColSpan: 3 },
-    { id: 'ped_peso_nacer', label: 'Peso al Nacer (gramos)', type: 'number', sectionId: 'sec_perinatal', gridColSpan: 3 },
-    { id: 'ped_apgar', label: 'Calificación APGAR (1 y 5 min)', type: 'text', sectionId: 'sec_perinatal', gridColSpan: 3 },
-    { id: 'ped_vacunas', label: 'Esquema de Vacunación', type: 'textarea', sectionId: 'sec_desarrollo', minRows: 2, gridColSpan: 12 },
-    { id: 'peso', label: 'Peso Actual (kg)', type: 'number', sectionId: 'sec_somatometria', nomObligatory: true, unit: 'kg', gridColSpan: 3 },
-    { id: 'talla', label: 'Talla / Longitud (cm)', type: 'number', sectionId: 'sec_somatometria', nomObligatory: true, unit: 'cm', gridColSpan: 3 },
-    { id: 'fc', label: 'FC', type: 'number', sectionId: 'sec_somatometria', nomObligatory: true, unit: 'lpm', gridColSpan: 3 },
-    { id: 'temp', label: 'Temp', type: 'number', sectionId: 'sec_somatometria', nomObligatory: true, unit: '°C', gridColSpan: 3 },
-    { id: 'exploracionFisica', label: 'Exploración Física Pediátrica', type: 'textarea', sectionId: 'sec_exploracion', nomObligatory: true, minRows: 4, gridColSpan: 12 },
-    { id: 'diagnostico', label: 'Diagnóstico(s)', type: 'textarea', sectionId: 'sec_dx', required: true, nomObligatory: true, minRows: 2, gridColSpan: 12 },
-    { id: 'tratamientoPlan', label: 'Plan de Manejo y Medicamentos Pediátricos', type: 'textarea', sectionId: 'sec_dx', required: true, nomObligatory: true, minRows: 3, gridColSpan: 12 },
-    { id: 'med_nombre', label: 'Médico Pediatra', type: 'text', sectionId: 'sec_firma', required: true, nomObligatory: true, gridColSpan: 6 },
-    { id: 'med_cedula', label: 'Cédula Profesional', type: 'text', sectionId: 'sec_firma', required: true, nomObligatory: true, gridColSpan: 6 },
-  ],
+  fields: mergeFieldsById(HC_FIELDS, HC_PED_SPECIFIC_FIELDS),
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   locked: true,
@@ -537,6 +603,55 @@ export const HC_PED_MASTER_SCHEMA: MasterSchema = {
 // ============================================================================
 // 10. HISTORIA CLÍNICA RECIÉN NACIDO
 // ============================================================================
+
+const HC_RN_SPECIFIC_FIELDS: MasterSchemaField[] = [
+  // 1b. Datos de la Madre (7 campos)
+  { id: 'rn_madre_nombre', label: 'Nombre de la Madre', type: 'text', sectionId: 'sec_madre', required: true, nomObligatory: true, gridColSpan: 6 },
+  { id: 'rn_madre_edad', label: 'Edad Materna', type: 'text', sectionId: 'sec_madre', gridColSpan: 2 },
+  { id: 'rn_gesta', label: 'Gesta / Para / Abortos / Cesáreas', type: 'text', sectionId: 'sec_madre', gridColSpan: 4 },
+  { id: 'rn_madre_grupo', label: 'Grupo y Rh Materno', type: 'text', sectionId: 'sec_madre', gridColSpan: 4 },
+  { id: 'rn_cpn', label: 'Control Prenatal', type: 'select', sectionId: 'sec_madre', options: ['Adecuado', 'Inadecuado', 'Ninguno'], gridColSpan: 4 },
+  { id: 'rn_madre_pat', label: 'Patologías Maternas', type: 'text', sectionId: 'sec_madre', gridColSpan: 4 },
+  { id: 'rn_madre_meds', label: 'Medicamentos / Exposiciones en el Embarazo', type: 'text', sectionId: 'sec_madre', gridColSpan: 12 },
+  // 2. Datos del Parto y Nacimiento (10 campos)
+  { id: 'rn_fecha_nac', label: 'Fecha y Hora de Nacimiento', type: 'datetime', sectionId: 'sec_nacimiento', required: true, nomObligatory: true, gridColSpan: 4 },
+  { id: 'rn_lugar', label: 'Lugar del Nacimiento', type: 'text', sectionId: 'sec_nacimiento', gridColSpan: 4 },
+  { id: 'rn_parto', label: 'Tipo de Parto', type: 'select', sectionId: 'sec_nacimiento', options: ['Vaginal eutócico', 'Vaginal distócico', 'Cesárea', 'Fórceps / vacuum'], gridColSpan: 4 },
+  { id: 'rn_presentacion', label: 'Presentación', type: 'text', sectionId: 'sec_nacimiento', gridColSpan: 4 },
+  { id: 'rn_la', label: 'Líquido Amniótico', type: 'text', sectionId: 'sec_nacimiento', gridColSpan: 4 },
+  { id: 'rn_eg', label: 'Edad Gestacional (sem + días)', type: 'text', sectionId: 'sec_nacimiento', nomObligatory: true, gridColSpan: 4 },
+  { id: 'rn_peso', label: 'Peso al Nacer (g)', type: 'text', sectionId: 'sec_nacimiento', nomObligatory: true, unit: 'g', gridColSpan: 4 },
+  { id: 'rn_talla', label: 'Longitud al Nacer (cm)', type: 'text', sectionId: 'sec_nacimiento', nomObligatory: true, unit: 'cm', gridColSpan: 4 },
+  { id: 'rn_pc', label: 'Perímetro Cefálico al Nacer (cm)', type: 'text', sectionId: 'sec_nacimiento', unit: 'cm', gridColSpan: 4 },
+  { id: 'rn_clasif', label: 'Clasificación Peso/EG', type: 'select', sectionId: 'sec_nacimiento', options: ['Adecuado para EG (AEG)', 'Pequeño para EG (PEG)', 'Grande para EG (GEG)', 'Prematuro', 'Postérmino'], gridColSpan: 12 },
+  // 3. Valoración Inmediata del RN (7 campos)
+  { id: 'rn_apgar1', label: 'APGAR 1 min', type: 'text', sectionId: 'sec_valoracion', nomObligatory: true, gridColSpan: 4 },
+  { id: 'rn_apgar5', label: 'APGAR 5 min', type: 'text', sectionId: 'sec_valoracion', nomObligatory: true, gridColSpan: 4 },
+  { id: 'rn_apgar10', label: 'APGAR 10 min', type: 'text', sectionId: 'sec_valoracion', gridColSpan: 4 },
+  { id: 'rn_silverman', label: 'Silverman-Andersen', type: 'text', sectionId: 'sec_valoracion', nomObligatory: true, gridColSpan: 4 },
+  { id: 'rn_reanim', label: 'Reanimación', type: 'select', sectionId: 'sec_valoracion', options: ['No', 'Estímulos', 'VPP', 'Intubación', 'Masaje / fármacos'], gridColSpan: 4 },
+  { id: 'rn_metodo_eg', label: 'Método EG Clínica', type: 'select', sectionId: 'sec_valoracion', options: ['Capurro', 'Ballard', 'USG obstétrico', 'FUM'], gridColSpan: 4 },
+  { id: 'rn_reanim_obs', label: 'Observaciones de la Reanimación / Transición', type: 'textarea', sectionId: 'sec_valoracion', minRows: 1, gridColSpan: 12 },
+  // 4. Tamizajes y Profilaxis (7 campos)
+  { id: 'rn_vitk', label: 'Vitamina K', type: 'select', sectionId: 'sec_profilaxis', options: ['Aplicada', 'No', 'Pendiente'], nomObligatory: true, gridColSpan: 4 },
+  { id: 'rn_oftal', label: 'Profilaxis Oftálmica', type: 'select', sectionId: 'sec_profilaxis', options: ['Aplicada', 'No'], nomObligatory: true, gridColSpan: 4 },
+  { id: 'rn_vacunas_nac', label: 'BCG / Hep B', type: 'text', sectionId: 'sec_profilaxis', gridColSpan: 4 },
+  { id: 'rn_tamiz_met', label: 'Tamiz Metabólico', type: 'select', sectionId: 'sec_profilaxis', options: ['Tomado', 'Pendiente', 'Resultado normal', 'Anormal / seguimiento'], gridColSpan: 4 },
+  { id: 'rn_tamiz_aud', label: 'Tamiz Auditivo', type: 'select', sectionId: 'sec_profilaxis', options: ['Pasa', 'No pasa / retest', 'Pendiente'], gridColSpan: 4 },
+  { id: 'rn_tamiz_card', label: 'Tamiz Cardiaco (SpO2)', type: 'select', sectionId: 'sec_profilaxis', options: ['Normal', 'Sospechoso', 'Pendiente'], gridColSpan: 4 },
+  { id: 'rn_tamiz_obs', label: 'Resultados / Observaciones de Tamiz', type: 'textarea', sectionId: 'sec_profilaxis', minRows: 1, gridColSpan: 12 },
+  // 5. Alimentación y Cuidados del RN (3 campos)
+  { id: 'rn_lactancia', label: 'Lactancia / Alimentación', type: 'select', sectionId: 'sec_profilaxis', options: ['Seno materno exclusivo', 'Mixta', 'Fórmula', 'Ayuno / NP'], gridColSpan: 6 },
+  { id: 'rn_orina_mec', label: 'Primera Micción / Meconio', type: 'text', sectionId: 'sec_profilaxis', gridColSpan: 6 },
+  { id: 'rn_cuidados', label: 'Cuidados / Alojamiento Conjunto / Incubadora', type: 'textarea', sectionId: 'sec_profilaxis', minRows: 1, gridColSpan: 12 },
+  // 7. Exploración Física Neonatal (2 campos exclusivos)
+  { id: 'rn_pc_act', label: 'PC Actual (cm)', type: 'text', sectionId: 'sec_exploracion', unit: 'cm', gridColSpan: 3 },
+  { id: 'rn_ictericia', label: 'Coloración / Ictericia', type: 'text', sectionId: 'sec_exploracion', gridColSpan: 3 },
+  // Aliases heredados
+  { id: 'exploracionFisica', label: 'Exploración Física Neonatal Detallada', type: 'textarea', sectionId: 'sec_exploracion', gridColSpan: 12 },
+  { id: 'diagnostico', label: 'Diagnósticos Neonatales', type: 'textarea', sectionId: 'sec_dx', gridColSpan: 12 },
+  { id: 'tratamientoPlan', label: 'Plan de Manejo y Alimentación', type: 'textarea', sectionId: 'sec_dx', gridColSpan: 12 },
+];
 
 export const HC_RN_MASTER_SCHEMA: MasterSchema = {
   id: 'hc_rn',
@@ -553,27 +668,7 @@ export const HC_RN_MASTER_SCHEMA: MasterSchema = {
     { id: 'sec_dx', title: '6. Diagnósticos y Plan', order: 6, locked: true },
     { id: 'sec_firma', title: '7. Médico Neonatólogo / Pediatra', order: 7, locked: true },
   ],
-  fields: [
-    { id: 'rn_madre_nombre', label: 'Nombre de la Madre', type: 'text', sectionId: 'sec_madre', required: true, nomObligatory: true, gridColSpan: 6 },
-    { id: 'rn_madre_edad', label: 'Edad Materna', type: 'number', sectionId: 'sec_madre', gridColSpan: 2 },
-    { id: 'rn_madre_grupo', label: 'Grupo y Rh Materno', type: 'text', sectionId: 'sec_madre', gridColSpan: 4 },
-    { id: 'rn_fecha_nac', label: 'Fecha y Hora de Nacimiento', type: 'datetime', sectionId: 'sec_nacimiento', required: true, nomObligatory: true, gridColSpan: 4 },
-    { id: 'rn_parto', label: 'Vía de Nacimiento (Parto / Cesárea)', type: 'select', sectionId: 'sec_nacimiento', options: ['Parto eutócico', 'Cesárea', 'Parto distócico'], gridColSpan: 4 },
-    { id: 'rn_eg', label: 'Edad Gestacional (semanas)', type: 'number', sectionId: 'sec_nacimiento', nomObligatory: true, gridColSpan: 4 },
-    { id: 'rn_peso', label: 'Peso al Nacer (g)', type: 'number', sectionId: 'sec_nacimiento', nomObligatory: true, unit: 'g', gridColSpan: 3 },
-    { id: 'rn_talla', label: 'Longitud (cm)', type: 'number', sectionId: 'sec_nacimiento', nomObligatory: true, unit: 'cm', gridColSpan: 3 },
-    { id: 'rn_pc', label: 'Perímetro Cefálico (cm)', type: 'number', sectionId: 'sec_nacimiento', unit: 'cm', gridColSpan: 3 },
-    { id: 'rn_apgar1', label: 'APGAR 1 min', type: 'number', sectionId: 'sec_valoracion', nomObligatory: true, gridColSpan: 3 },
-    { id: 'rn_apgar5', label: 'APGAR 5 min', type: 'number', sectionId: 'sec_valoracion', nomObligatory: true, gridColSpan: 3 },
-    { id: 'rn_silverman', label: 'Silverman-Andersen', type: 'number', sectionId: 'sec_valoracion', nomObligatory: true, gridColSpan: 3 },
-    { id: 'rn_vitk', label: 'Vitamina K Aplicada', type: 'checkbox', sectionId: 'sec_profilaxis', nomObligatory: true, gridColSpan: 4 },
-    { id: 'rn_oftal', label: 'Profilaxis Oftálmica', type: 'checkbox', sectionId: 'sec_profilaxis', nomObligatory: true, gridColSpan: 4 },
-    { id: 'exploracionFisica', label: 'Exploración Física Neonatal Detallada', type: 'textarea', sectionId: 'sec_exploracion', nomObligatory: true, minRows: 4, gridColSpan: 12 },
-    { id: 'diagnostico', label: 'Diagnósticos Neonatales', type: 'textarea', sectionId: 'sec_dx', required: true, nomObligatory: true, minRows: 2, gridColSpan: 12 },
-    { id: 'tratamientoPlan', label: 'Plan de Manejo y Alimentación', type: 'textarea', sectionId: 'sec_dx', required: true, nomObligatory: true, minRows: 3, gridColSpan: 12 },
-    { id: 'med_nombre', label: 'Médico Neonatólogo / Pediatra', type: 'text', sectionId: 'sec_firma', required: true, nomObligatory: true, gridColSpan: 6 },
-    { id: 'med_cedula', label: 'Cédula Profesional', type: 'text', sectionId: 'sec_firma', required: true, nomObligatory: true, gridColSpan: 6 },
-  ],
+  fields: mergeFieldsById(HC_FIELDS, HC_RN_SPECIFIC_FIELDS),
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   locked: true,

@@ -26,12 +26,15 @@ import {
 import {
   parseCopiedLabText,
   extractLabDataFromFile,
+  checkIsOutOfRange,
 } from '../../utils/labExtractor';
 import { printLaboratorioResult } from '../../utils/printLaboratorioResult';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { db, storage } from '../../lib/firebase';
+import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { storage } from '../../lib/firebase';
 import { tenantService } from '../../services/tenantService';
 import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../../services/tenantStorage';
+import { appendAudit } from '../../utils/auditLog';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 interface Props {
@@ -73,8 +76,9 @@ export function LaboratorioCaptureModal({
     }));
   });
 
-  // Candado global para parámetros de referencia
+  // Candado global para parámetros de referencia y confirmación in-app
   const [isReferenceLocked, setIsReferenceLocked] = useState(true);
+  const [confirmUnlockRef, setConfirmUnlockRef] = useState(false);
 
   // Texto para detección automática
   const [autoText, setAutoText] = useState('');
@@ -237,10 +241,20 @@ export function LaboratorioCaptureModal({
     setItems((prev) => prev.filter((it) => it.id !== id));
   };
 
-  // Actualizar campo de un renglón
+  // Actualizar campo de un renglón (recalculando automáticamente fuera de rango al editar resultado o referencia)
   const handleUpdateItem = (id: string, field: keyof LabResultItem, val: unknown) => {
     setItems((prev) =>
-      prev.map((it) => (it.id === id ? { ...it, [field]: val } : it))
+      prev.map((it) => {
+        if (it.id !== id) return it;
+        const next: LabResultItem = { ...it, [field]: val };
+        if (field === 'resultado' || field === 'referencia') {
+          next.esFueraDeRango = checkIsOutOfRange(
+            String(next.resultado || ''),
+            String(next.referencia || ''),
+          );
+        }
+        return next;
+      }),
     );
   };
 
@@ -251,17 +265,13 @@ export function LaboratorioCaptureModal({
     );
   };
 
-  // Desbloquear candado de rangos de referencia con confirmación
+  // Desbloquear candado de rangos de referencia con confirmación in-app (sin window.confirm)
   const handleToggleReferenceLock = () => {
     if (isReferenceLocked) {
-      const confirmUnlock = window.confirm(
-        '¿Desea desbloquear la edición de los valores de referencia normales?\n\nModifique los rangos únicamente si las unidades o el analizador de su laboratorio utilizan intervalos distintos.'
-      );
-      if (confirmUnlock) {
-        setIsReferenceLocked(false);
-      }
+      setConfirmUnlockRef(true);
     } else {
       setIsReferenceLocked(true);
+      setConfirmUnlockRef(false);
     }
   };
 
@@ -276,17 +286,34 @@ export function LaboratorioCaptureModal({
     setErrorMsg(null);
 
     try {
+      const tenant = tenantService.getActiveTenant();
+      const instId = normalizeInstitutionId(tenant.id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
       const reqId = existingRequest?.id || crypto.randomUUID();
       let attachments = existingRequest?.resultAttachments || [];
 
       if (file) {
-        // RUTA CORREGIDA: `pacientes/` (en español) cumple estrictamente con storage.rules
+        const isAllowedType =
+          file.type === 'application/pdf' ||
+          file.type.startsWith('image/') ||
+          /\.(pdf|png|jpe?g|webp|gif)$/i.test(file.name);
+        if (!isAllowedType) {
+          throw new Error('Formato de archivo no admitido. Adjunta únicamente PDF o imagen (JPG, PNG, WebP).');
+        }
+        if (file.size >= 8 * 1024 * 1024) {
+          throw new Error('El archivo adjunto excede el límite de 8 MB permitido.');
+        }
+
         const safeName = file.name.replace(/[^\w.\-]+/g, '_');
-        const fileRef = ref(
-          storage,
-          `pacientes/${patient.id}/laboratorio/${Date.now()}_${safeName}`
+        const storagePath = tenantDatabaseBridge.getStoragePatientPath(
+          instId,
+          patient.id,
+          `laboratorio/${Date.now()}_${safeName}`,
         );
-        await uploadBytes(fileRef, file);
+        const contentType =
+          file.type || (/\.pdf$/i.test(file.name) ? 'application/pdf' : 'image/jpeg');
+        const fileRef = ref(storage, storagePath);
+        await uploadBytes(fileRef, file, { contentType });
         const fileUrl = await getDownloadURL(fileRef);
         attachments = [...attachments, { url: fileUrl, name: file.name }];
       }
@@ -345,14 +372,38 @@ export function LaboratorioCaptureModal({
         Object.entries(payload).filter(([_, v]) => v !== undefined)
       );
 
-      const tenant = tenantService.getActiveTenant();
-      const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
-      await setDoc(doc(db, colName, reqId), {
-        tenantId: tenant.id,
-        clinicId: tenant.id,
-        ...sanitizedPayload,
-        updatedAt: serverTimestamp(),
-      });
+      const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', instId);
+      await setDoc(
+        doc(targetDb, colName, reqId),
+        {
+          tenantId: instId,
+          clinicId: instId,
+          institutionId: instId,
+          ...sanitizedPayload,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true },
+      );
+
+      // Registrar huella en bitácora NOM-004 del paciente
+      try {
+        const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', instId);
+        const patientRef = doc(targetDb, patientsCol, patient.id);
+        const patientSnap = await getDoc(patientRef);
+        const currentPatient = patientSnap.exists() ? (patientSnap.data() as Patient) : patient;
+        const nextBitacora = appendAudit(currentPatient, {
+          action: existingRequest ? 'edicion' : 'nota',
+          actorNombre: actorName || 'Personal de Laboratorio',
+          detalle: `${existingRequest ? 'Actualización' : 'Captura'} de resultados de laboratorio: ${studyTitle}`,
+        });
+        await setDoc(
+          patientRef,
+          { bitacora: nextBitacora, updatedAt: serverTimestamp() },
+          { merge: true },
+        );
+      } catch (auditErr) {
+        console.warn('[LaboratorioCaptureModal] No se pudo registrar bitácora en paciente:', auditErr);
+      }
 
       if (andPrint) {
         printLaboratorioResult({
@@ -485,7 +536,7 @@ export function LaboratorioCaptureModal({
                   type="text"
                   value={studyTitle}
                   onChange={(e) => setStudyTitle(e.target.value)}
-                  placeholder=""
+                  placeholder="Ej. Biometría Hemática Completa"
                   className="w-full px-3 py-2 text-xs bg-white dark:bg-[#071527] border border-slate-300 dark:border-slate-600 rounded-lg font-bold text-slate-950 dark:text-white focus:ring-2 focus:ring-sky-500"
                 />
               </div>
@@ -498,7 +549,7 @@ export function LaboratorioCaptureModal({
                   type="text"
                   value={sampleType}
                   onChange={(e) => setSampleType(e.target.value)}
-                  placeholder=""
+                  placeholder="Ej. Sangre total con EDTA, suero u orina"
                   className="w-full px-3 py-2 text-xs bg-white dark:bg-[#071527] border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-sky-500"
                 />
               </div>
@@ -526,7 +577,7 @@ export function LaboratorioCaptureModal({
                     type="text"
                     value={externalLabName}
                     onChange={(e) => setExternalLabName(e.target.value)}
-                    placeholder=""
+                    placeholder="Nombre del laboratorio externo"
                     className="px-2.5 py-1 text-xs border border-amber-400 bg-amber-50 dark:bg-amber-950/60 rounded-md text-amber-950 dark:text-amber-200 font-bold focus:outline-none focus:ring-1 focus:ring-amber-500"
                   />
                 </div>
@@ -587,6 +638,33 @@ export function LaboratorioCaptureModal({
             </div>
           </div>
 
+          {confirmUnlockRef && (
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-amber-950 dark:text-amber-200 font-medium">
+                ¿Desbloquear la edición de los rangos de referencia normales? Modifícalos solo si el analizador o laboratorio utiliza intervalos distintos.
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setConfirmUnlockRef(false)}
+                  className="px-3 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 font-semibold cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsReferenceLocked(false);
+                    setConfirmUnlockRef(false);
+                  }}
+                  className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
+                >
+                  Desbloquear rangos
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Área Desplegable para Captura Automática Pegando Texto */}
           {showAutoParser && (
             <div className="p-4 bg-indigo-50/90 dark:bg-[#0f1d33] border-2 border-dashed border-indigo-300 dark:border-indigo-700 rounded-xl space-y-3">
@@ -624,7 +702,7 @@ export function LaboratorioCaptureModal({
                 rows={4}
                 value={autoText}
                 onChange={(e) => setAutoText(e.target.value)}
-                placeholder=""
+                placeholder="Pega aquí las filas de resultados de laboratorio (Parámetro, Resultado, Unidades, Referencia)..."
                 className="w-full p-2.5 text-xs bg-white dark:bg-[#071527] text-slate-900 dark:text-white border border-indigo-300 dark:border-indigo-600 rounded-lg font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
               <div className="flex justify-end gap-2">
@@ -717,7 +795,7 @@ export function LaboratorioCaptureModal({
                               onChange={(e) =>
                                 handleUpdateItem(item.id, 'parametro', e.target.value)
                               }
-                              placeholder=""
+                              placeholder="Nombre del parámetro"
                               className="w-full px-2 py-1 text-xs border border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-sky-500 rounded bg-transparent focus:bg-white dark:focus:bg-[#071527] font-bold text-slate-900 dark:text-white"
                             />
                           </td>
@@ -731,7 +809,7 @@ export function LaboratorioCaptureModal({
                                 handleUpdateItem(item.id, 'resultado', e.target.value)
                               }
                               disabled={isLockedRow}
-                              placeholder=""
+                              placeholder="Valor"
                               className={`w-full px-2 py-1 text-xs font-bold rounded ${
                                 isLockedRow
                                   ? 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700 cursor-not-allowed'
@@ -778,7 +856,7 @@ export function LaboratorioCaptureModal({
                               onChange={(e) =>
                                 handleUpdateItem(item.id, 'unidades', e.target.value)
                               }
-                              placeholder=""
+                              placeholder="mg/dL, %"
                               className="w-full px-2 py-1 text-xs border border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-sky-500 rounded bg-transparent focus:bg-white dark:focus:bg-[#071527] text-slate-700 dark:text-slate-300 font-medium"
                             />
                           </td>
@@ -792,7 +870,7 @@ export function LaboratorioCaptureModal({
                                 handleUpdateItem(item.id, 'referencia', e.target.value)
                               }
                               disabled={isReferenceLocked}
-                              placeholder=""
+                              placeholder="Ej. 70 - 99"
                               className={`w-full px-2 py-1 text-xs rounded transition-colors ${
                                 isReferenceLocked
                                   ? 'bg-transparent text-slate-600 dark:text-slate-400 border border-transparent font-medium'
@@ -859,21 +937,21 @@ export function LaboratorioCaptureModal({
                 rows={3}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder=""
+                placeholder="Observaciones técnicas o correlación clínica..."
                 className="w-full p-2.5 text-xs bg-slate-50 dark:bg-[#071527] border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-white focus:ring-2 focus:ring-sky-500 font-medium"
               />
             </div>
 
             <div className="bg-white dark:bg-[#0B1F3A] p-4 rounded-xl border border-slate-300 dark:border-slate-700 shadow-xs space-y-2">
               <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-                Adjuntar y Extraer de Archivo de Soporte (PDF, Imagen, Escaneo, TXT):
+                Adjuntar y Extraer de Archivo de Soporte (PDF o Imagen):
               </label>
               <div className="border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-xl p-3 text-center bg-slate-50 dark:bg-[#071527] hover:bg-slate-100 dark:hover:bg-[#0f284a] transition">
                 <input
                   type="file"
                   id="lab-file-upload"
                   className="hidden"
-                  accept=".pdf,image/*,.txt,.csv"
+                  accept=".pdf,image/*"
                   onChange={(e) => handleFileChange(e.target.files?.[0] || null)}
                 />
                 <label
@@ -900,7 +978,7 @@ export function LaboratorioCaptureModal({
             onClick={onClose}
             className="px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-[#0B1F3A] hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg transition"
           >
-            Cancelar
+            Cerrar
           </button>
 
           <div className="flex items-center gap-2">

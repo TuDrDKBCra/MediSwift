@@ -335,13 +335,32 @@ export function printAcheSwiftHcRn(
   profile?: UserProfile | null
 ): void {
   const nota = notaIn || parseNotaFromPatient(patient.historiaClinicaNom004, typeof patient.notaMedica === 'string' ? patient.notaMedica : '');
-  const acheData: Record<string, unknown> = (patient.acheSwift?.data as Record<string, unknown>) || {};
-  
-  const apellidoPaterno = patient.apellidoPaterno || (acheData.apellido_paterno as string) || '';
-  const apellidoMaterno = patient.apellidoMaterno || (acheData.apellido_materno as string) || '';
-  const nombres = patient.primerNombre || patient.nombre || (acheData.nombres as string) || '';
-  const edad = ageLabel(patient) || (acheData.edad as string) || (patient.edad ? `${patient.edad} años` : '—');
-  const genero = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || (acheData.genero as string) || '—';
+  const acheData: Record<string, unknown> = {
+    ...((patient.acheSwift?.data as Record<string, unknown>) || {}),
+    ...((nota.acheSwiftData || {}) as Record<string, unknown>),
+  };
+  const sv = patient.signosVitales || {};
+  const soma = nota.somatometria || {};
+
+  const apellidoPaterno = (acheData.apellido_paterno as string) || patient.apellidoPaterno || '';
+  const apellidoMaterno = (acheData.apellido_materno as string) || patient.apellidoMaterno || '';
+  const nombres = (acheData.nombres as string) || patient.primerNombre || patient.nombre || '';
+  const edad = (acheData.edad as string) || ageLabel(patient) || (patient.edad != null ? `${patient.edad} años` : '—');
+  const genero = (acheData.genero as string) || (patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || '—');
+  const curp = (acheData.curp as string) || patient.curp || '—';
+  const alergias =
+    (acheData.alergias_lista as string) ||
+    (acheData.app_alergias as string) ||
+    nota.alergias ||
+    patient.alergias ||
+    'No referido';
+
+  const pesoAct = (acheData.peso as string) || soma.peso || (sv as { peso?: string }).peso || '—';
+  const tallaAct = (acheData.talla as string) || soma.talla || (sv as { talla?: string }).talla || '—';
+  const fcAct = (acheData.fc as string) || sv.fc || '—';
+  const frAct = (acheData.fr as string) || sv.fr || '—';
+  const tempAct = (acheData.temp as string) || sv.temp || '—';
+  const sato2Act = (acheData.sato2 as string) || sv.satO2 || '—';
 
   const docFirmante = resolveClinicalDoctor({
     patient,
@@ -401,11 +420,14 @@ export function printAcheSwiftHcRn(
     </div>
     <div class="grid g6">
       ${renderField('Fecha de elaboración', (acheData.fecha_hc as string) || new Date().toISOString().split('T')[0])}
-      ${renderField('Hora', new Date().toTimeString().substring(0,5))}
-      ${renderField('F. nacimiento', patient.fechaNacimiento || (acheData.fnac as string))}
+      ${renderField('CURP / ID', curp)}
+      ${renderField('F. nacimiento', (acheData.fnac as string) || patient.fechaNacimiento)}
       ${renderField('Edad', edad)}
       ${renderField('Sexo', genero)}
-      ${renderField('Cuarto', patient.camaLabel || patient.habitacion || (acheData.servicio as string))}
+      ${renderField('Cuarto / Servicio', (acheData.servicio as string) || patient.camaLabel || patient.habitacion)}
+    </div>
+    <div class="grid">
+      ${renderField('Alergias conocidas', alergias, true)}
     </div>
 
     <div class="sec">1b. DATOS DE LA MADRE</div>
@@ -442,7 +464,7 @@ export function printAcheSwiftHcRn(
       ${renderField('Silverman-Andersen', acheData.rn_silverman)}
       ${renderField('Reanimación', acheData.rn_reanim)}
       ${renderField('Método EG clínica', acheData.rn_metodo_eg)}
-      ${renderField('Observaciones del reanimación / transición', acheData.rn_reanim_obs, true)}
+      ${renderField('Observaciones de la reanimación / transición', acheData.rn_reanim_obs, true)}
     </div>
 
     <div class="sec">4. TAMIZAJES Y PROFILAXIS</div>
@@ -456,25 +478,58 @@ export function printAcheSwiftHcRn(
       ${renderField('Resultados / observaciones de tamiz', acheData.rn_tamiz_obs, true)}
     </div>
 
-    <div class="sec">5. EXPLORACIÓN FÍSICA Y EVOLUCIÓN</div>
-    <div class="grid">
-      ${renderField('Exploración física', acheData.rn_ef, true)}
-      ${renderField('Evolución y alimentación (Seno materno / Fórmula)', acheData.rn_evolucion, true)}
+    <div class="sec">5. ALIMENTACIÓN Y CUIDADOS DEL RECIÉN NACIDO</div>
+    <div class="grid g2">
+      ${renderField('Lactancia / alimentación', acheData.rn_lactancia)}
+      ${renderField('Primera micción / meconio', acheData.rn_orina_mec)}
+      ${renderField('Cuidados / alojamiento conjunto / incubadora', acheData.rn_cuidados, true)}
     </div>
 
-    <div class="sec">DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>
-    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.dx as string) || nota.diagnostico || '')}</div></div></div>
+    <div class="sec">6. MOTIVO DE CONSULTA</div>
+    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.motivo as string) || nota.motivoConsulta || '—')}</div></div></div>
 
-    <div class="sec">PRONÓSTICO</div>
+    <div class="sec">7. PADECIMIENTO ACTUAL</div>
+    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.padecimiento as string) || nota.padecimientoActual || '—')}</div></div></div>
+
+    <div class="sec">8. EXPLORACIÓN FÍSICA DEL RECIÉN NACIDO</div>
+    <div class="sub">Signos vitales y somatometría actual</div>
+    <div class="grid g4">
+      ${renderField('Peso actual', pesoAct)}
+      ${renderField('Longitud actual (cm)', tallaAct)}
+      ${renderField('PC actual (cm)', acheData.rn_pc_act)}
+      ${renderField('Coloración / Ictericia', acheData.rn_ictericia)}
+      ${renderField('FC (lpm)', fcAct)}
+      ${renderField('FR (rpm)', frAct)}
+      ${renderField('Temp (°C)', tempAct)}
+      ${renderField('SatO₂ (%)', sato2Act)}
+    </div>
+    <div class="grid">
+      ${renderField('Aspecto general / tono muscular / actividad', acheData.habitus || acheData.rn_ef, true)}
+      ${renderField('Cabeza, fontanelas, suturas, ojos, oídos, boca', acheData.ef_cabeza, true)}
+      ${renderField('Tórax / ruidos respiratorios / ruidos cardiacos', acheData.ef_torax, true)}
+      ${renderField('Abdomen / cordón umbilical', acheData.ef_abd, true)}
+      ${renderField('Genitales y región anorrectal', acheData.ef_gen, true)}
+      ${renderField('Caderas (Ortolani / Barlow) y extremidades', acheData.ef_ext, true)}
+      ${renderField('Piel y anexos', acheData.ef_piel, true)}
+      ${renderField('Neurológico / reflejos primitivos', acheData.ef_neuro, true)}
+    </div>
+
+    <div class="sec">9. ESTUDIOS DE LABORATORIO Y GABINETE</div>
+    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.estudios as string) || nota.estudiosAuxiliares || '—')}</div></div></div>
+
+    <div class="sec">10. DIAGNÓSTICOS O PROBLEMAS CLÍNICOS</div>
+    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.dx as string) || nota.diagnostico || '—')}</div></div></div>
+
+    <div class="sec">11. PRONÓSTICO</div>
     <div class="grid g2">
       ${renderField('Pronóstico para la vida y función', (acheData.pronostico as string) || nota.pronostico)}
       ${renderField('Fundamento', acheData.pronostico_fund)}
     </div>
 
-    <div class="sec">PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
-    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.plan as string) || nota.tratamientoPlan || '')}</div></div></div>
+    <div class="sec">12. PLAN DE MANEJO E INDICACIÓN TERAPÉUTICA</div>
+    <div class="grid"><div class="field full"><div class="val">${escapeHtml((acheData.plan as string) || nota.tratamientoPlan || '—')}</div></div></div>
 
-    <div class="sec">MÉDICO TRATANTE Y ESTABLECIMIENTO</div>
+    <div class="sec">13. MÉDICO TRATANTE Y ESTABLECIMIENTO</div>
     <div class="firma-box">
       <div class="firma-col">
         <h4>DATOS DEL MÉDICO</h4>
@@ -486,6 +541,11 @@ export function printAcheSwiftHcRn(
           <label>Cédula profesional</label>
           <div class="val">${escapeHtml(medCedula)}</div>
         </div>
+        ${medUniversidad ? `
+        <div class="firma-field">
+          <label>Universidad de egreso</label>
+          <div class="val">${escapeHtml(medUniversidad)}</div>
+        </div>` : ''}
         <div class="firma-field">
           <label>Especialidad / Carácter</label>
           <div class="val">${escapeHtml(medEspecialidad)}</div>
@@ -498,17 +558,21 @@ export function printAcheSwiftHcRn(
       <div class="firma-col">
         <h4>DATOS DEL ESTABLECIMIENTO</h4>
         <div class="firma-field">
-          <label>Establecimiento</label>
-          <div class="val">${escapeHtml(b.name || HOSPITAL_NAME)}</div>
+          <label>Fecha y hora de elaboración</label>
+          <div class="val">${escapeHtml(medFecha)}</div>
         </div>
-        ${b.clues ? `
+        <div class="firma-field">
+          <label>Establecimiento</label>
+          <div class="val">${escapeHtml((acheData.med_estab as string) || b.name || HOSPITAL_NAME)}</div>
+        </div>
+        ${(acheData.med_clues || b.clues) ? `
         <div class="firma-field">
           <label>Clave CLUES</label>
-          <div class="val">${escapeHtml(b.clues)}</div>
+          <div class="val">${escapeHtml((acheData.med_clues as string) || b.clues || '')}</div>
         </div>` : ''}
         <div class="firma-field">
           <label>Domicilio</label>
-          <div class="val">${escapeHtml(b.address || HOSPITAL_ADDRESS)}</div>
+          <div class="val">${escapeHtml((acheData.med_dom as string) || b.address || HOSPITAL_ADDRESS)}</div>
         </div>
         <div class="firma-field" style="margin-top:12px;">
           <label>Sello institucional</label>

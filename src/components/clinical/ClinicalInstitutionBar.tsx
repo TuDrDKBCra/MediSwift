@@ -30,6 +30,7 @@ import {
   cleanImageSource,
   pasteImageOrUrlFromClipboard,
 } from '../../utils/imageInputHelper';
+import { normalizeSwiftTenantId } from '../../utils/bootBrandingSync';
 
 interface Props {
   activeInstitution: ClinicalInstitution;
@@ -61,6 +62,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
   const [phone, setPhone] = useState('');
   const [tagline, setTagline] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   // Format form fields
   const [logoHeight, setLogoHeight] = useState(formatSettings.logoHeight || 98);
@@ -115,9 +117,22 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
     if (activeInstitution.logoHeight) setLogoHeight(activeInstitution.logoHeight);
     if (activeInstitution.secTitleSize) setSecTitleSize(activeInstitution.secTitleSize);
     setFeedback(null);
+    setConfirmReset(false);
     setActiveTab(tab);
     setIsModalOpen(true);
   };
+
+  useEffect(() => {
+    if (!isModalOpen) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setConfirmReset(false);
+        setIsModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isModalOpen]);
 
   const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = e.target.value;
@@ -228,7 +243,10 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
   };
 
   const resetToFactoryDefaults = () => {
-    if (!confirm('¿Deseas restablecer las dimensiones de formato, logotipo y fuentes a los valores predeterminados?')) return;
+    if (!confirmReset) {
+      setConfirmReset(true);
+      return;
+    }
     const def = clinicalInstitutionService.saveFormatSettings(DEFAULT_CLINICAL_FORMAT_SETTINGS);
     setFormatSettings(def);
     setLogoHeight(def.logoHeight);
@@ -239,7 +257,13 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
     setBoxDensity(def.boxDensity);
     setBoxPaddingY(def.boxPaddingY);
     setBoxMinHeight(def.boxMinHeight);
+    setConfirmReset(false);
+    setFeedback('Dimensiones de formato y tipografía restablecidas a valores predeterminados.');
   };
+
+  const isFlagshipInstitution =
+    editingId !== null && normalizeSwiftTenantId(editingId) === 'mediswift-flagship';
+  const previewLogoSrc = logoUrl.trim() || (isFlagshipInstitution ? '/logo-mediswift.png' : '');
 
   return (
     <div className="no-print print:hidden mb-1.5 rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 px-2.5 py-1 flex flex-wrap items-center justify-between gap-1.5 text-xs shadow-2xs">
@@ -498,17 +522,26 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
                       Vista previa proporcional en tiempo real
                     </span>
-                    <img
-                      src={logoUrl || '/logo-mediswift.png'}
-                      alt="Logo institucional"
-                      style={{
-                        height: `${logoHeight}px`,
-                        maxHeight: `${logoHeight + 12}px`,
-                        maxWidth: '380px',
-                        objectFit: 'contain',
-                        transition: 'height 0.1s ease',
-                      }}
-                    />
+                    {previewLogoSrc ? (
+                      <img
+                        src={previewLogoSrc}
+                        alt="Logo institucional"
+                        style={{
+                          height: `${logoHeight}px`,
+                          maxHeight: `${logoHeight + 12}px`,
+                          maxWidth: '380px',
+                          objectFit: 'contain',
+                          transition: 'height 0.1s ease',
+                        }}
+                      />
+                    ) : (
+                      <div
+                        className="flex items-center justify-center text-slate-400 text-[11px] italic px-4 text-center"
+                        style={{ height: `${Math.min(logoHeight, 96)}px` }}
+                      >
+                        Sin logotipo personalizado cargado (pega una URL o sube un archivo)
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
@@ -874,18 +907,43 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
               )}
 
               {/* Botones de acción */}
-              <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-700">
-                <button
-                  type="button"
-                  onClick={resetToFactoryDefaults}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium text-xs transition-colors cursor-pointer"
-                >
-                  Restablecer Predeterminados
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-700">
+                {confirmReset ? (
+                  <div className="flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/40 dark:border-amber-700 px-2.5 py-1">
+                    <span className="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                      ¿Restablecer dimensiones y fuentes?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={resetToFactoryDefaults}
+                      className="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] cursor-pointer"
+                    >
+                      Confirmar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className="px-2 py-0.5 rounded border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-[11px] cursor-pointer"
+                    >
+                      No
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={resetToFactoryDefaults}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium text-xs transition-colors cursor-pointer"
+                  >
+                    Restablecer Predeterminados
+                  </button>
+                )}
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setIsModalOpen(false)}
+                    onClick={() => {
+                      setConfirmReset(false);
+                      setIsModalOpen(false);
+                    }}
                     className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs transition-colors cursor-pointer"
                   >
                     Cancelar

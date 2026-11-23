@@ -137,7 +137,7 @@ export const CIE10_URGENCIAS: Cie10Entry[] = [
   { code: 'S93.409A', desc: 'Esguince de tobillo, no especificado' },
   { code: 'T14.90XA', desc: 'Traumatismo, no especificado' },
   { code: 'T15.90XA', desc: 'Cuerpo extraño en ojo, no especificado' },
-  { code: 'T18.9XXA', desc: 'Cuerpo extraño en alimentary tract, no especificado' },
+  { code: 'T18.9XXA', desc: 'Cuerpo extraño en tubo digestivo, no especificado' },
   { code: 'T30.0', desc: 'Quemadura, no especificada' },
   { code: 'T78.40XA', desc: 'Alergia, no especificada' },
   { code: 'T81.4XXA', desc: 'Infección consecutiva a procedimiento, no especificada' },

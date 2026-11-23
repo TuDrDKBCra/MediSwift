@@ -1,12 +1,15 @@
 // Lista las placas que el puente de Orthanc escribió en Firestore
-// (colección "radiografias") y abre el visor como ventana emergente integrada.
+// (aisladas por institución activa vía tenantDatabaseBridge) y abre el visor integrado.
 
 import { useEffect, useState } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { getDownloadURL, ref } from 'firebase/storage';
 import { Image as ImageIcon, Monitor, PlusCircle } from 'lucide-react';
 import type { Theme } from '../../types';
-import { db, storage } from '../../lib/firebase';
+import { storage } from '../../lib/firebase';
+import { tenantService } from '../../services/tenantService';
+import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../../services/tenantStorage';
 import { RadiografiaViewer } from './RadiografiaViewer';
 
 type Placa = {
@@ -30,7 +33,13 @@ function nombreLegible(crudo: string) {
 }
 
 export function BandejaRadiografias({ theme }: Props) {
-  const [placas, setPlacas] = useState<Placa[]>([]);
+  const [activeTenantId, setActiveTenantId] = useState<string>(() =>
+    normalizeInstitutionId(tenantService.getActiveTenant().id)
+  );
+  const [scopedPlacas, setScopedPlacas] = useState<{ tenantId: string; items: Placa[] }>({
+    tenantId: '',
+    items: [],
+  });
   const [estudioAbierto, setEstudioAbierto] = useState<{
     url?: string;
     title: string;
@@ -42,33 +51,89 @@ export function BandejaRadiografias({ theme }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Escucha en vivo: cuando el script de la clínica sube una placa, aparece aquí.
-    return onSnapshot(
-      collection(db, 'radiografias'),
-      (snap) => {
-        const lista = snap.docs.map((doc) => {
-          const data = doc.data();
-          return {
-            id: doc.id,
-            storagePath: String(data.storagePath || ''),
-            patientId: String(data.patientId || ''),
-            patientName: String(data.patientName || ''),
-            studyDate: String(data.studyDate || ''),
-            studyDescription: String(data.studyDescription || ''),
-            studyInstanceUid: String(data.studyInstanceUid || ''),
-            orthancId: String(data.orthancId || ''),
-          };
+    return tenantService.subscribe((t) => {
+      const nextId = normalizeInstitutionId(t.id);
+      setActiveTenantId(nextId);
+      setEstudioAbierto(null);
+    });
+  }, []);
+
+  useEffect(() => {
+    const instId = normalizeInstitutionId(activeTenantId);
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+    const isolatedCol = tenantDatabaseBridge.getCollectionNamespace('radiografias', instId);
+    let cancelled = false;
+    let fallbackUnsub: (() => void) | null = null;
+
+    // Aislamiento inmediato al cambiar de clínica (cero fuga entre inquilinos)
+    setScopedPlacas({ tenantId: instId, items: [] });
+    setError(null);
+
+    const mapDocs = (docs: any[], requireTenantMatch: boolean): Placa[] => {
+      const lista: Placa[] = [];
+      for (const docSnap of docs) {
+        const data = docSnap.data() || {};
+        const docTenantRaw = data.institutionId || data.tenantId || data.clinicId;
+        if (docTenantRaw && normalizeInstitutionId(String(docTenantRaw)) !== instId) continue;
+        if (requireTenantMatch && !docTenantRaw) continue;
+        lista.push({
+          id: docSnap.id,
+          storagePath: String(data.storagePath || ''),
+          patientId: String(data.patientId || ''),
+          patientName: String(data.patientName || ''),
+          studyDate: String(data.studyDate || ''),
+          studyDescription: String(data.studyDescription || ''),
+          studyInstanceUid: String(data.studyInstanceUid || ''),
+          orthancId: String(data.orthancId || ''),
         });
-        lista.sort((a, b) => b.studyDate.localeCompare(a.studyDate));
-        setPlacas(lista);
+      }
+      lista.sort((a, b) => b.studyDate.localeCompare(a.studyDate));
+      return lista;
+    };
+
+    const primaryUnsub = onSnapshot(
+      collection(targetDb, isolatedCol),
+      (snap) => {
+        if (cancelled || instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
+        setScopedPlacas({ tenantId: instId, items: mapDocs(snap.docs, false) });
         setError(null);
       },
-      (err) => {
-        console.error(err);
-        setError('No se pudo leer la bandeja de radiografías. Revisa las reglas de Firestore y la sesión.');
-      },
+      () => {
+        if (cancelled) return;
+        // Fallback transicional filtrado estrictamente por tenantId (nunca lee radiografias global sin filtro)
+        const filteredQuery = query(
+          collection(targetDb, 'radiografias'),
+          where('tenantId', '==', instId)
+        );
+        fallbackUnsub = onSnapshot(
+          filteredQuery,
+          (snap) => {
+            if (cancelled || instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
+            setScopedPlacas({ tenantId: instId, items: mapDocs(snap.docs, true) });
+            setError(null);
+          },
+          (err) => {
+            if (cancelled) return;
+            console.error('[BandejaRadiografias] Error leyendo placas del tenant:', err);
+            setScopedPlacas({ tenantId: instId, items: [] });
+            setError('No se pudo leer la bandeja de radiografías de esta institución.');
+          }
+        );
+      }
     );
-  }, []);
+
+    return () => {
+      cancelled = true;
+      primaryUnsub();
+      try {
+        fallbackUnsub?.();
+      } catch {
+        // ignore
+      }
+    };
+  }, [activeTenantId]);
+
+  const placas = scopedPlacas.tenantId === activeTenantId ? scopedPlacas.items : [];
 
   async function abrir(placa: Placa, mode: 'integrated' | 'stone' = 'integrated') {
     setAbriendoId(placa.id);

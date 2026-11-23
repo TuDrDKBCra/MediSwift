@@ -69,7 +69,7 @@
     if (d._doc_tipo === 'solicitud_imagenologia' || item.tipo === 'Imagenología' || item.tipo === 'Imagen') return 'imagen';
     if (d._doc_tipo === 'receta_medica' || item.tipo === 'Receta' || item.tipo === 'Receta médica') return 'receta';
     if (d._doc_tipo === 'interconsulta_medica' || /interconsulta/i.test(item.tipo || '')) return 'interconsulta';
-    if (d._doc_tipo === 'historia_clinica_ped' || item.tipo === 'HC ped' || item.tipo === 'HC Ped.') return 'hc_ped';
+    if (d._doc_tipo === 'historia_clinica_pediatrica' || d._doc_tipo === 'historia_clinica_ped' || item.tipo === 'HC ped' || item.tipo === 'HC Ped.') return 'hc_ped';
     if (d._doc_tipo === 'historia_clinica_rn' || item.tipo === 'HC RN') return 'hc_rn';
     if (d._doc_tipo === 'resumen_medico' || item.tipo === 'Resumen') return 'resumen';
     if (d._doc_tipo === 'consentimiento_informado' || isConsentTipo(d._consent_kind || d._doc_tipo)) {
@@ -254,11 +254,11 @@
       n_poliza: d.n_poliza || '',
       modalidad: d.modalidad || (d.hospitalizado ? 'Hospitalizado' : 'Ambulatorio'),
       cama: d.cama || d.camaLabel || '',
-      ta: d.ta || d.sv_ta || '',
+      ta: d.ta || d.pa || d.sv_ta || '',
       fc: d.fc || d.sv_fc || '',
       fr: d.fr || d.sv_fr || '',
       temp: d.temp || d.sv_temp || '',
-      satO2: d.satO2 || d.sv_sat || '',
+      satO2: d.satO2 || d.sato2 || d.sv_sat || '',
       peso: d.peso || '',
       talla: d.talla || ''
     };
@@ -295,7 +295,7 @@
       (ficha.temp ? '<span><b>Temp:</b> ' + esc(ficha.temp) + ' °C</span>' : '') +
       (ficha.satO2 ? '<span><b>SatO₂:</b> ' + esc(ficha.satO2) + '%</span>' : '') +
       (ficha.peso ? '<span><b>Peso:</b> ' + esc(ficha.peso) + ' kg</span>' : '') +
-      (ficha.talla ? '<span><b>Talla:</b> ' + esc(ficha.talla) + ' m</span>' : '') +
+      (ficha.talla ? '<span><b>Talla:</b> ' + esc(ficha.talla) + (String(ficha.talla).toLowerCase().indexOf('cm') !== -1 ? '' : ' cm') + '</span>' : '') +
       '</div>'
     ) : '';
 
@@ -540,7 +540,8 @@
             prevCargos.push({ id: 'srv_' + Date.now(), descripcion: desc, precio: monto, fecha: new Date().toISOString() });
             hist[idx].data.cargos_servicios = prevCargos;
             if (typeof global.setHistorialActivo === 'function') global.setHistorialActivo(hist);
-            if (typeof global.guardarYSincronizarNube === 'function') global.guardarYSincronizarNube({ silent: true });
+            if (typeof global.syncPatientToCloud === 'function') global.syncPatientToCloud(hist[idx]);
+            if (typeof global.refreshPatientPanel === 'function') global.refreshPatientPanel();
             toast('Cargo registrado en la cuenta del paciente: ' + desc + ' ($' + monto.toFixed(2) + ')');
           }
         } catch (e) {
@@ -567,10 +568,10 @@
           }
         } else if (act === 'vobo') {
           setVobo(id, 'aprobado');
-          openHub(key);
+          openHub(key, { userInitiated: true });
         } else if (act === 'vobo-pend') {
           setVobo(id, 'pendiente');
-          openHub(key);
+          openHub(key, { userInitiated: true });
         }
       });
     });
@@ -640,6 +641,8 @@
       if (entry && entry.data && entry.data._doc_tipo === 'solicitud_laboratorio') {
         if (typeof global.setDocMode === 'function') global.setDocMode('lab', true);
         if (typeof global.setFormData === 'function') global.setFormData(entry.data);
+        global.currentDocHistorialId = entry.id;
+        global.selectedPatientKey = entry.patientKey || '';
         const pLab = document.getElementById('doc_lab');
         if (pLab) {
           const est = pLab.querySelector('[name="lab_estudios"]');
@@ -649,12 +652,16 @@
           const ind = pLab.querySelector('[name="lab_indicaciones"]');
           if (ind) ind.value = entry.data.lab_indicaciones || entry.data.indicaciones || '';
         }
+        if (typeof global.setFormReadonly === 'function') global.setFormReadonly(!!(entry.locked || entry.estado === 'firmado'));
         if (typeof global.setAppView === 'function') global.setAppView('documento');
+        if (global.AcheHIS && typeof global.AcheHIS.refresh === 'function') global.AcheHIS.refresh();
         return;
       }
       if (entry && entry.data && entry.data._doc_tipo === 'solicitud_imagenologia') {
         if (typeof global.setDocMode === 'function') global.setDocMode('imagen', true);
         if (typeof global.setFormData === 'function') global.setFormData(entry.data);
+        global.currentDocHistorialId = entry.id;
+        global.selectedPatientKey = entry.patientKey || '';
         const pImg = document.getElementById('doc_imagen');
         if (pImg) {
           const est = pImg.querySelector('[name="img_estudios"]');
@@ -666,7 +673,9 @@
           const ind = pImg.querySelector('[name="img_indicaciones"]');
           if (ind) ind.value = entry.data.img_indicaciones || entry.data.indicaciones || '';
         }
+        if (typeof global.setFormReadonly === 'function') global.setFormReadonly(!!(entry.locked || entry.estado === 'firmado'));
         if (typeof global.setAppView === 'function') global.setAppView('documento');
+        if (global.AcheHIS && typeof global.AcheHIS.refresh === 'function') global.AcheHIS.refresh();
         return;
       }
       if (typeof global.abrirDocumentoPaciente === 'function') {
@@ -746,12 +755,16 @@
     }
     if (tipo === 'lab' || tipo === 'imagen') {
       const group = resolveGroup(patientKey);
+      let latestDx = '';
       if (group && group.items && group.items.length) {
         const latest = group.items[0];
+        latestDx = (latest.data && (latest.data.dx || latest.data.ne_dx)) || latest.dx || '';
         if (typeof global.abrirDocumentoPaciente === 'function') {
           global.abrirDocumentoPaciente(latest.id, false);
         }
       }
+      global.currentDocHistorialId = null;
+      global.selectedPatientKey = (group && group.key) || patientKey;
       if (typeof global.setDocMode === 'function') {
         global.setDocMode(tipo, true);
       }
@@ -760,10 +773,14 @@
         if (pLab) {
           const est = pLab.querySelector('[name="lab_estudios"]');
           if (est) est.value = '';
+          const ind = pLab.querySelector('[name="lab_indicaciones"]');
+          if (ind) ind.value = '';
+          const pri = pLab.querySelector('[name="lab_prioridad"]');
+          if (pri) pri.value = 'Ordinaria / Rutina';
           const dx = pLab.querySelector('[name="lab_dx"]');
-          if (dx && !dx.value) {
+          if (dx) {
             const curData = typeof global.getFormData === 'function' ? global.getFormData() : {};
-            dx.value = curData.dx || '';
+            dx.value = latestDx || curData.dx || '';
           }
         }
       } else if (tipo === 'imagen') {
@@ -773,16 +790,22 @@
           if (est) est.value = '';
           const reg = pImg.querySelector('[name="img_region"]');
           if (reg) reg.value = '';
+          const ind = pImg.querySelector('[name="img_indicaciones"]');
+          if (ind) ind.value = '';
+          const pri = pImg.querySelector('[name="img_prioridad"]');
+          if (pri) pri.value = 'Ordinaria / Rutina';
           const dx = pImg.querySelector('[name="img_dx"]');
-          if (dx && !dx.value) {
+          if (dx) {
             const curData = typeof global.getFormData === 'function' ? global.getFormData() : {};
-            dx.value = curData.dx || '';
+            dx.value = latestDx || curData.dx || '';
           }
         }
       }
+      if (typeof global.setFormReadonly === 'function') global.setFormReadonly(false);
       if (typeof global.setAppView === 'function') {
         global.setAppView('documento');
       }
+      if (global.AcheHIS && typeof global.AcheHIS.refresh === 'function') global.AcheHIS.refresh();
       toast('Nueva solicitud de ' + (tipo === 'lab' ? 'laboratorio' : 'imagenología') + ' · Capture los datos requeridos');
       return;
     }
@@ -894,7 +917,7 @@
   }
 
   function showOnlyConsentPanel() {
-    const ids = ['doc_hc', 'doc_evol', 'doc_interconsulta', 'doc_hc_ped', 'doc_hc_rn', 'doc_consent'];
+    const ids = ['doc_hc', 'doc_evol', 'doc_interconsulta', 'doc_hc_ped', 'doc_hc_rn', 'doc_receta', 'doc_lab', 'doc_imagen', 'doc_consent'];
     ids.forEach(function (id) {
       const el = document.getElementById(id);
       if (!el) return;
@@ -903,6 +926,7 @@
     });
     try {
       if (typeof global.docMode !== 'undefined') global.docMode = 'consent';
+      if (typeof global.updateContextualUiForDocMode === 'function') global.updateContextualUiForDocMode('consent');
     } catch (e) {}
   }
 

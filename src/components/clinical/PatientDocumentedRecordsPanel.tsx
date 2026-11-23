@@ -28,12 +28,13 @@ import {
   documentLockState,
   formatGraceRemaining,
   canDeleteDocument,
-  canHardDeleteDocument,
 } from '../../utils/documentLock';
 import {
   printOfficialByEventType,
   printAcheSwiftHistoriaClinica,
 } from '../../utils/clinicalPrint';
+import { printAcheSwiftHcPed } from '../../utils/printAcheSwiftHcPed';
+import { printAcheSwiftHcRn } from '../../utils/printAcheSwiftHcRn';
 import { parseNotaFromPatient } from '../../types/nom004';
 import { appendAudit, actorFromProfile } from '../../utils/auditLog';
 
@@ -129,6 +130,8 @@ export function PatientDocumentedRecordsPanel({
 }: Props) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [filterType, setFilterType] = useState<'todos' | 'solicitudes' | 'notas'>('todos');
+  const [softDeleteTarget, setSoftDeleteTarget] = useState<ClinicalEvent | null>(null);
+  const [softDeleteReason, setSoftDeleteReason] = useState<string>('Corrección dentro de ventana de 30 minutos');
 
   const isAdmin =
     profile?.role === 'director' || profile?.role === 'administradora';
@@ -198,14 +201,17 @@ export function PatientDocumentedRecordsPanel({
     );
   };
 
-  const handleSoftDeleteEvent = (ev: ClinicalEvent) => {
+  const handleOpenSoftDeleteModal = (ev: ClinicalEvent) => {
     if (!onSavePatient) return;
     if (!canDeleteDocument(ev.createdAt, false)) return;
-    const motivo = window.prompt(
-      'Motivo para marcar este documento como eliminado (quedará huella en bitácora):',
-      'Corrección dentro de ventana de 30 minutos',
-    );
-    if (motivo === null) return;
+    setSoftDeleteReason('Corrección dentro de ventana de 30 minutos');
+    setSoftDeleteTarget(ev);
+  };
+
+  const handleConfirmSoftDelete = () => {
+    const ev = softDeleteTarget;
+    if (!ev || !onSavePatient) return;
+    const motivo = softDeleteReason.trim() || 'sin detalle';
     const actor = actorFromProfile(profile);
     const nowIso = new Date().toISOString();
     const updatedEvents = (patient.eventosClinicos ?? []).map((item) =>
@@ -220,7 +226,7 @@ export function PatientDocumentedRecordsPanel({
               {
                 at: nowIso,
                 actorNombre: actor.actorNombre,
-                detalle: `Marcado como eliminado: ${motivo.trim() || 'sin detalle'}`,
+                detalle: `Marcado como eliminado (borrado lógico): ${motivo}`,
               },
             ],
           }
@@ -229,30 +235,24 @@ export function PatientDocumentedRecordsPanel({
     const updatedBitacora = appendAudit(patient, {
       ...actor,
       action: 'anulacion',
-      detalle: `${ev.title} marcado como eliminado (${motivo.trim() || 'sin detalle'})`,
+      detalle: `${ev.title} marcado como eliminado (${motivo})`,
     });
     onSavePatient({
       id: patient.id,
       eventosClinicos: updatedEvents,
       bitacora: updatedBitacora,
     });
+    setSoftDeleteTarget(null);
   };
 
-  const handleHardDeleteEvent = (ev: ClinicalEvent) => {
-    if (!onSavePatient || !canHardDeleteDocument(isAdmin)) return;
-    if (!window.confirm(`¿Eliminar definitivamente «${ev.title}» del expediente?`)) return;
-    const actor = actorFromProfile(profile);
-    const updatedEvents = (patient.eventosClinicos ?? []).filter((item) => item.id !== ev.id);
-    const updatedBitacora = appendAudit(patient, {
-      ...actor,
-      action: 'anulacion',
-      detalle: `Eliminación definitiva (admin): ${ev.title}`,
-    });
-    onSavePatient({
-      id: patient.id,
-      eventosClinicos: updatedEvents,
-      bitacora: updatedBitacora,
-    });
+  const handlePrintHcByModalidad = () => {
+    if (hcNota.tipoModalidad === 'pediatrico') {
+      printAcheSwiftHcPed(patient, hcNota, profile);
+    } else if (hcNota.tipoModalidad === 'rn') {
+      printAcheSwiftHcRn(patient, hcNota, profile);
+    } else {
+      printAcheSwiftHistoriaClinica(patient, hcNota, profile);
+    }
   };
 
   return (
@@ -447,7 +447,7 @@ export function PatientDocumentedRecordsPanel({
                 </button>
                 <button
                   type="button"
-                  onClick={() => printAcheSwiftHistoriaClinica(patient, hcNota, profile)}
+                  onClick={handlePrintHcByModalidad}
                   className="px-2.5 py-1.5 rounded-lg bg-[#0B2F64] hover:bg-blue-900 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
@@ -473,7 +473,6 @@ export function PatientDocumentedRecordsPanel({
                 const locked = documentLockState(ev.createdAt) === 'locked';
                 const canSoftDel =
                   canWrite && !ev.deleted && canDeleteDocument(ev.createdAt, false);
-                const canHardDel = isAdmin && canHardDeleteDocument(true);
 
                 return (
                   <div
@@ -556,19 +555,9 @@ export function PatientDocumentedRecordsPanel({
                       {canSoftDel && onSavePatient && (
                         <button
                           type="button"
-                          onClick={() => handleSoftDeleteEvent(ev)}
+                          onClick={() => handleOpenSoftDeleteModal(ev)}
                           className="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
-                          title="Marcar como eliminado (ventana de 30 min)"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      {canHardDel && onSavePatient && !canSoftDel && (
-                        <button
-                          type="button"
-                          onClick={() => handleHardDeleteEvent(ev)}
-                          className="p-1.5 rounded-lg border border-rose-300 hover:bg-rose-100 text-rose-700 cursor-pointer"
-                          title="Eliminar definitivamente (Admin)"
+                          title="Anular documento (borrado lógico con huella en bitácora)"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -579,6 +568,54 @@ export function PatientDocumentedRecordsPanel({
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Modal in-app de borrado lógico (sin window.prompt / window.confirm nativos) */}
+      {softDeleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => setSoftDeleteTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+              Anular documento clínico (borrado lógico)
+            </h4>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              «{softDeleteTarget.title}» quedará marcado como inactivo conservando trazabilidad completa en la bitácora del expediente.
+            </p>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                Motivo de anulación
+              </label>
+              <input
+                type="text"
+                value={softDeleteReason}
+                onChange={(e) => setSoftDeleteReason(e.target.value)}
+                autoFocus
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setSoftDeleteTarget(null)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmSoftDelete}
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+              >
+                Confirmar anulación
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

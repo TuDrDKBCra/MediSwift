@@ -95,6 +95,8 @@
   html.ache-boot-pending-logo #ne_logo_img,
   html.ache-boot-pending-logo #ic_logo_img,
   html.ache-boot-pending-logo #rx_logo_img,
+  html.ache-boot-pending-logo #lab_logo_img,
+  html.ache-boot-pending-logo #img_logo_img,
   html.ache-boot-pending-logo #rm_logo {
     opacity: 0 !important;
   }
@@ -2006,6 +2008,14 @@
     height: 7px;
     border-radius: 50%;
     background: #22c55e;
+  }
+  .as-autosave-pill.unsaved {
+    background: #f1f5f9;
+    color: #475569;
+    border-color: #cbd5e1;
+  }
+  .as-autosave-pill.unsaved .dot {
+    background: #94a3b8;
   }
   .as-autosave-pill.saving {
     background: #fefce8;
@@ -4331,13 +4341,82 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   }
   .as-draft-badge {
+    width: 7px;
+    height: 7px;
+    padding: 0;
+    border-radius: 50%;
     background: #f59e0b;
-    color: #0f172a;
-    font-weight: 900;
-    font-size: 10px;
-    padding: 1px 5px;
-    border-radius: 999px;
-    margin-left: 2px;
+    display: inline-block;
+    margin-left: 5px;
+    flex-shrink: 0;
+    vertical-align: middle;
+  }
+  .as-ef-normal-btn {
+    font-size: 12px;
+    padding: 4px 10px;
+    background: #047857;
+    color: #ffffff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 700;
+    transition: background 0.15s ease;
+  }
+  .as-ef-normal-btn:hover {
+    background: #065f46;
+  }
+  #print-area .sec,
+  #print-area .sub,
+  #print-area [id^="as_sec_"],
+  #print-area [id^="as_ped_sec_"],
+  #print-area [id^="as_rn_sec_"] {
+    scroll-margin-top: 84px;
+  }
+  #doc_lab .grid,
+  #doc_imagen .grid {
+    border: 1px solid var(--blue);
+  }
+  #doc_lab .sec + .grid,
+  #doc_imagen .sec + .grid {
+    border-top: none;
+  }
+  #doc_lab .field.full,
+  #doc_imagen .field.full {
+    border-right: none;
+  }
+  body.theme-dark .wrap,
+  body.theme-dark #print-area,
+  body.theme-dark .doc-panel,
+  body.theme-dark #as_resumen_tab_view > div {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  body.theme-dark #print-area input,
+  body.theme-dark #print-area textarea,
+  body.theme-dark #print-area select,
+  body.theme-dark #print-area .field,
+  body.theme-dark #print-area .checks label,
+  body.theme-dark #print-area .prognostico-opts label,
+  body.theme-dark #print-area .row-sys {
+    color: #0f172a !important;
+  }
+  body.modo-resumen-dual.rm-no-patient .app-main .wrap {
+    display: none !important;
+  }
+  body.doc-lab [data-sb-hc-only],
+  body.doc-imagen [data-sb-hc-only],
+  body.doc-receta [data-sb-hc-only],
+  body.doc-consent [data-sb-hc-only],
+  body.doc-interconsulta [data-sb-hc-only] {
+    display: none !important;
+  }
+  @media screen and (min-width: 1200px) {
+    body.app-view-documento .app-main {
+      transition: padding-right 0.2s ease;
+    }
+    body.app-view-documento.tools-collapsed.tools-hover-open .app-main {
+      padding-right: 304px !important;
+    }
   }
 
   /* Lente Efímero In-Place: Captura táctil ágil con guantes en pantalla (≥44px) */
@@ -4577,10 +4656,12 @@
     opacity: .8;
     margin-bottom: 4px;
   }
-  .rec-hero h2 {
+  .rec-hero h2,
+  #rec_hero_title {
     margin: 0 0 6px;
     font-size: 1.45rem;
     font-weight: 800;
+    color: #ffffff !important;
   }
   .rec-hero-sub {
     margin: 0;
@@ -5384,7 +5465,7 @@
       </div>
       <div class="lr-branch-panel">
         <div class="lr-branch-inner">
-          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('identidad')">Clínica y membrete (Zero-Box)</button>
+          <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('identidad')">Clínica y membrete</button>
           <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('medico')">Médicos y prefill</button>
           <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('formatos')">Formatos y seguros</button>
           <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('camas')">Camas y censo</button>
@@ -5445,7 +5526,7 @@
   </div>
   <div class="lr-foot">
     <div class="lr-foot-status">
-      <span id="autosave_status" role="status" aria-live="polite">En vivo · multi-PC</span>
+      <span id="autosave_status" role="status" aria-live="polite">Modo local</span>
       · <span class="his-sync-badge ok" id="his_sync_badge" title="Sincronización multi-PC" style="display:inline;padding:0;border:none;background:transparent;">sync</span>
     </div>
     <div class="lr-foot-row">
@@ -5513,7 +5594,7 @@
   </div>
 
   <div class="filter-bar rec-filter-bar" role="search" aria-label="Filtros de cola">
-    <input type="search" id="q_filter_cola" placeholder="" oninput="onColaFilterChange()" style="flex:1;min-width:180px;">
+    <input type="search" id="q_filter_cola" placeholder="Buscar paciente, folio, aseguradora o médico..." oninput="onColaFilterChange()" style="flex:1;min-width:180px;">
     <select id="estado_filter_cola" onchange="onColaFilterChange()">
       <option value="all">Todos los estados</option>
       <option value="pendiente">Pendiente</option>
@@ -5525,7 +5606,6 @@
       <option value="">Todas las aseguradoras</option>
       <option value="consulta_privada">Consulta privada</option>
       <option value="particular">Particular</option>
-      <option value="Particular">Particular</option>
       <option value="qualitas">Quálitas</option>
       <option value="chubb">CHUBB</option>
     </select>
@@ -5543,7 +5623,7 @@
     <label><input type="checkbox" id="pub_informe"> Informe de aseguradora</label>
     <label style="border:none;"><input type="checkbox" id="pub_marcar_listo" checked> Listo para recepción</label>
     <div class="actions">
-      <button type="button" class="btn-ui muted" onclick="cerrarPublicar()">Cancelar</button>
+      <button type="button" class="btn-ui muted" onclick="cerrarPublicar()">Cerrar</button>
       <button type="button" class="btn-ui soft-green" onclick="confirmarPublicar()">Publicar</button>
     </div>
   </div>
@@ -5594,7 +5674,7 @@
     <p id="nuevo_doc_selection" style="font-size:12px;color:#334155;margin:10px 0 0;font-weight:700;min-height:1.2em;">Seleccione un tipo de documento…</p>
     <div class="actions" style="justify-content:stretch;flex-direction:column;margin-top:12px;gap:6px;">
       <button type="button" class="btn-ui primary" id="btn_confirmar_nuevo_doc" style="width:100%;font-weight:800;padding:10px 14px;opacity:0.55;" disabled onclick="confirmarCrearNuevoDocumento()" title="Confirmar y crear el documento del tipo seleccionado">Crear documento</button>
-      <button type="button" class="btn-ui muted" style="width:100%;" onclick="cerrarNuevoDocumento()">Cancelar</button>
+      <button type="button" class="btn-ui muted" style="width:100%;" onclick="cerrarNuevoDocumento()">Cerrar</button>
     </div>
   </div>
 </div>
@@ -5981,7 +6061,7 @@
           <div class="as-cfg-card-title">Capacidad Hospitalaria y Monitoreo de Camas</div>
           <p class="as-cfg-card-desc">Control de ocupación en tiempo real para camas de Urgencias, Choque, Observación Adultos/Pediátricos, Hospitalización y Terapia Intensiva.</p>
           <div class="as-cfg-btn-grid" style="margin-top:12px;">
-            <button type="button" class="as-cfg-btn primary" onclick="if(window.AcheHIS&&typeof AcheHIS.abrirCensoRapido==='function'){AcheHIS.abrirCensoRapido();}else{irADocumentoActivo();}">Ver censo en sala de espera</button>
+            <button type="button" class="as-cfg-btn primary" onclick="if(typeof irAMenuPrincipal==='function'){irAMenuPrincipal();}else{irADocumentoActivo();}">Ver censo en sala de espera</button>
           </div>
         </article>
       </div>
@@ -6157,7 +6237,6 @@
         <option value="">Todas las aseguradoras</option>
         <option value="consulta_privada">Consulta privada</option>
         <option value="particular">Particular</option>
-        <option value="Particular">Particular</option>
         <option value="qualitas">Quálitas</option>
         <option value="chubb">CHUBB</option>
       </select>
@@ -6259,13 +6338,12 @@
     <div class="dcb-meta" id="dcb_patient_meta"></div>
   </div>
   <div class="dcb-side">
-    <div class="as-autosave-pill" id="as_autosave_indicator" title="Estado de autoguardado asíncrono">
+    <div class="as-autosave-pill unsaved" id="as_autosave_indicator" title="Estado del documento y autoguardado">
       <span class="dot"></span>
-      <span id="as_autosave_text">Guardado</span>
+      <span class="dcb-state" id="dcb_doc_state" style="border:none;background:transparent;padding:0;">Sin guardar</span>
     </div>
-    <span class="dcb-state" id="dcb_doc_state">—</span>
     <span class="dcb-alergias" id="dcb_alergias" hidden></span>
-    <button type="button" class="btn-ui soft-blue" style="padding:4px 10px;font-size:11px;font-weight:700;" onclick="verHistorialPacienteActivo()" title="Ver atenciones previas de este paciente">Previa</button>
+    <button type="button" class="btn-ui soft-blue" id="dcb_btn_previa" style="padding:4px 10px;font-size:11px;font-weight:700;" onclick="verHistorialPacienteActivo()" title="Ver atenciones previas de este paciente" hidden>Atenciones previas</button>
     <button type="button" class="btn-ui muted dcb-tools-btn" id="btn_tools_bar_toggle" onclick="toggleToolsDrawerDesktop()" title="Abrir panel de herramientas clínicas" aria-expanded="false" aria-controls="doc_sidebar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg><span>Herramientas</span></button>
   </div>
 </div>
@@ -6279,7 +6357,7 @@
   <button type="button" class="as-subtab-btn" id="as_tab_notas" onclick="setPatientSubTab('notas')" role="tab" aria-selected="false" title="Alt+2: Notas y HC">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
     <span>2. Notas y HC</span>
-    <span class="as-draft-badge" id="as_draft_badge_notas" style="display:none;">(o)</span>
+    <span class="as-draft-badge" id="as_draft_badge_notas" style="display:none;" aria-label="Cambios sin guardar" title="Cambios sin guardar"></span>
   </button>
   <button type="button" class="as-subtab-btn" id="as_tab_ordenes" onclick="setPatientSubTab('ordenes')" role="tab" aria-selected="false" title="Alt+3: Órdenes y Recetas">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
@@ -6474,13 +6552,13 @@
       <label>Teléfono</label>
       <input name="tel" type="tel">
     </div>
-    <div class="field" style="grid-column: span 2;">
-      <label>Dirección</label>
-      <input name="direccion" type="text">
-    </div>
     <div class="field">
       <label>Correo</label>
       <input name="correo" type="email">
+    </div>
+    <div class="field" style="grid-column: span 2;">
+      <label>Dirección</label>
+      <input name="direccion" type="text">
     </div>
     <div class="field">
       <label>Grupo étnico</label>
@@ -6514,7 +6592,7 @@
       <label>Fuente de información</label>
       <input name="fuente" type="text" placeholder="">
     </div>
-    <div class="field">
+    <div class="field" style="grid-column: span 2;">
       <label>Servicio / Cuarto</label>
       <input name="servicio" type="text" placeholder="">
     </div>
@@ -6674,7 +6752,7 @@
           <div class="checks">
             <label><input type="checkbox" name="gu_disu"> Disuria</label>
             <label><input type="checkbox" name="gu_pola"> Polaquiuria</label>
-            <label><input type="checkbox" name="gu_hem"> Hematúria</label>
+            <label><input type="checkbox" name="gu_hem"> Hematuria</label>
             <label><input type="checkbox" name="gu_sec"> Secreción</label>
             <label><input type="checkbox" name="gu_inc"> Incontinencia</label>
             <label><input type="checkbox" name="gu_lumb"> Dolor lumbar</label>
@@ -6762,7 +6840,7 @@
   <!-- 9. EF -->
   <div class="sec" id="as_sec_ef" style="display:flex;justify-content:space-between;align-items:center;">
     <span>9. EXPLORACIÓN FÍSICA</span>
-    <button type="button" class="no-print" onclick="prellenarEFNormal()" style="font-size:12px;padding:4px 8px;background:#10b981;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:bold;">Autollenar EF Normal</button>
+    <button type="button" class="no-print as-ef-normal-btn" id="btn_ef_normal" onclick="prellenarEFNormal()">Autollenar EF Normal</button>
   </div>
   <div class="sub" id="as_sec_signos">SIGNOS VITALES Y SOMATOMETRÍA</div>
   <div class="grid g4">
@@ -6809,20 +6887,21 @@
         </label>
         <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;">
           <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px;">
-            <input type="search" id="cie_search" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}" placeholder="" style="width:100%;background:#fff;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;font-size:12px;box-sizing:border-box;" onfocus="if(typeof cargarCatalogoCIE10Espanol==='function')cargarCatalogoCIE10Espanol(false)" oninput="filtrarCIE()" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}">
+            <input type="search" id="cie_search" class="cie-search-input" placeholder="Buscar por código o término diagnóstico CIE-10…" style="width:100%;background:#fff;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;font-size:12px;box-sizing:border-box;" onfocus="if(typeof cargarCatalogoCIE10Espanol==='function')cargarCatalogoCIE10Espanol(false)" oninput="filtrarCIE()" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <button type="button" onclick="agregarCIESeleccionado()" style="padding:6px 12px;background:#1F4E79;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Agregar seleccionado</button>
               <button type="button" onclick="cargarCatalogoCIE10Espanol(true).then(()=>{depurarCIE10ListaEspanol();filtrarCIE(true);toast('Catálogo CIE-10 en español actualizado');});" style="padding:6px 10px;background:#0f766e;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;" title="Recargar catálogo completo CIE-10 en español">Actualizar catálogo ES</button>
-              <button type="button" id="btn_cie11_oms" onclick="abrirCIE11OMS()" style="padding:6px 10px;background:#1565c0;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;display:none;">Buscar CIE-11 (OMS, español)</button>
+              <button type="button" id="btn_cie11_oms" class="btn-cie11-oms" onclick="abrirCIE11OMS()" style="padding:6px 10px;background:#1565c0;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:11px;display:none;">Buscar CIE-11 (OMS, español)</button>
             </div>
             <div style="font-size:10px;color:#64748b;">
               <i>Catálogo en <b>español</b> ordenado por diagnósticos frecuentes y contexto clínico. CIE-11 disponible en pestaña OMS.</i>
             </div>
           </div>
-          <select id="cie_lista" size="8" ondblclick="agregarCIESeleccionado()" title="Doble clic para agregar diagnóstico" style="flex:2;min-width:280px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;max-height:220px;font-size:12px;" ondblclick="agregarCIESeleccionado()"></select>
+          <select id="cie_lista" class="cie-lista-select" size="8" ondblclick="agregarCIESeleccionado()" title="Doble clic para agregar diagnóstico" style="flex:2;min-width:280px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;max-height:220px;font-size:12px;"></select>
         </div>
-        <div id="cie_tags" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;"></div>
+        <div id="cie_tags" class="cie-tags-box" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;"></div>
       </div>
+      <input type="hidden" name="cie10" value="">
       <div class="field full"><label>Diagnóstico(s) seleccionados</label><textarea name="dx" id="dx_textarea" rows="1" placeholder=""></textarea></div>
     </div>
   </div>
@@ -7058,7 +7137,6 @@
       <select name="ic_servicio_interconsultado" id="sel_servicio_ic" onchange="if(typeof prellenarResumenInterconsulta==='function')prellenarResumenInterconsulta({fromSpecialtyChange:true})">
         <option value="Traumatología y Ortopedia">Traumatología y Ortopedia</option>
         <option value="Cirugía General">Cirugía General</option>
-        <option value="Radiología">Radiología</option>
         <option value="Urología">Urología</option>
         <option value="Ginecología y Obstetricia">Ginecología y Obstetricia</option>
         <option value="Oftalmología">Oftalmología</option>
@@ -7190,8 +7268,9 @@
     <div class="field"><label>Género</label>
       <select name="genero">
         <option value="">— Seleccionar —</option>
-        <option value="M">Masculino</option>
-        <option value="F">Femenino</option>
+        <option value="Masculino">Masculino</option>
+        <option value="Femenino">Femenino</option>
+        <option value="Otro">Otro</option>
       </select>
     </div>
     <div class="field"><label>Fecha de emisión</label><input name="rx_fecha" type="date"></div>
@@ -7290,8 +7369,9 @@
     <div class="field"><label>Género</label>
       <select name="genero">
         <option value="">— Seleccionar —</option>
-        <option value="M">Masculino</option>
-        <option value="F">Femenino</option>
+        <option value="Masculino">Masculino</option>
+        <option value="Femenino">Femenino</option>
+        <option value="Otro">Otro</option>
       </select>
     </div>
     <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder=""></div>
@@ -7371,8 +7451,9 @@
     <div class="field"><label>Género</label>
       <select name="genero">
         <option value="">— Seleccionar —</option>
-        <option value="M">Masculino</option>
-        <option value="F">Femenino</option>
+        <option value="Masculino">Masculino</option>
+        <option value="Femenino">Femenino</option>
+        <option value="Otro">Otro</option>
       </select>
     </div>
     <div class="field"><label>Expediente / Folio</label><input name="expediente" placeholder=""></div>
@@ -7468,8 +7549,8 @@
         <button type="button" class="btn-ui muted sb-ico-btn" id="btn_bloquear_doc" onclick="bloquearDocumentoVista()" style="display:none;"><i data-lucide="lock" class="ico"></i>Lectura</button>
         <button type="button" class="btn-ui muted sb-ico-btn" id="btn_undo_sb" onclick="undoEdit()" title="Ctrl+Z" disabled><i data-lucide="undo-2" class="ico"></i>Deshacer</button>
         <button type="button" class="btn-ui muted sb-ico-btn" id="btn_redo_sb" onclick="redoEdit()" title="Ctrl+Y" disabled><i data-lucide="redo-2" class="ico"></i>Rehacer</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" onclick="prellenarEFNormal()" title="Prellena la exploración física normal solo en campos vacíos"><i data-lucide="stethoscope" class="ico"></i>EF normal</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" onclick="calcularIMC();toast('IMC recalculado')" title="Recalcula el IMC con peso y talla"><i data-lucide="calculator" class="ico"></i>IMC</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" data-sb-hc-only="1" onclick="prellenarEFNormal()" title="Prellena la exploración física normal solo en campos vacíos"><i data-lucide="stethoscope" class="ico"></i>EF normal</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" data-sb-hc-only="1" onclick="calcularIMC();toast('IMC recalculado')" title="Recalcula el IMC con peso y talla"><i data-lucide="calculator" class="ico"></i>IMC</button>
         <button type="button" class="btn-ui muted sb-ico-btn" onclick="mejorarRedaccionDiscreta&&mejorarRedaccionDiscreta()" title="Ctrl+Shift+L"><i data-lucide="sparkles" class="ico"></i>Redacción</button>
         <button type="button" class="btn-ui muted sb-ico-btn" onclick="toggleZenMode()" title="Modo enfoque: oculta paneles para redactar"><i data-lucide="maximize-2" class="ico"></i>Enfoque</button>
         <button type="button" class="btn-ui muted sb-ico-btn" id="btn_modo_prefill" onclick="toggleModoPrefill()" title="Marcar campos del médico"><i data-lucide="user-cog" class="ico"></i>Prefill</button>
@@ -7523,15 +7604,15 @@
             <option value="impreso" disabled>Impreso</option>
           </select>
           <label class="sb-lbl" for="his_servicio_select">Servicio</label>
-          <select id="his_servicio_select" aria-label="Servicio clinico">
+          <select id="his_servicio_select" aria-label="Servicio clínico">
             <option value="consulta">Consulta externa</option>
             <option value="urgencias">Urgencias</option>
-            <option value="hospitalizacion">Hospitalizacion</option>
-            <option value="cirugia">Cirugia</option>
-            <option value="pediatria">Pediatria</option>
+            <option value="hospitalizacion">Hospitalización</option>
+            <option value="cirugia">Cirugía</option>
+            <option value="pediatria">Pediatría</option>
           </select>
           <div class="sb-actions" style="margin-top:4px;">
-            <button type="button" class="btn-ui primary" onclick="AcheHIS&&AcheHIS.firmar()">Firmar</button>
+            <button type="button" class="btn-ui primary" id="his_btn_firmar" onclick="AcheHIS&&AcheHIS.firmar()">Firmar</button>
             <button type="button" class="btn-ui muted" id="his_btn_reopen" onclick="AcheHIS&&AcheHIS.reabrir()">Reabrir</button>
           </div>
           <div id="his_checklist" style="margin-top:6px;"></div>
@@ -7634,7 +7715,7 @@
     try {
       var b = typeof window.getAcheBootBranding === 'function' ? window.getAcheBootBranding() : null;
       if (!b || !b.logoUrl) return;
-      var imgs = document.querySelectorAll('.print-running-header img, #doc_hc .logo-box img, #ne_logo_img, #ic_logo_img, #rx_logo_img, #rm_logo');
+      var imgs = document.querySelectorAll('.print-running-header img, #doc_hc .logo-box img, #ne_logo_img, #ic_logo_img, #rx_logo_img, #lab_logo_img, #img_logo_img, #rm_logo');
       imgs.forEach(function (img) {
         img.src = b.logoUrl;
         img.alt = 'Logo ' + (b.name || 'Institucional');
@@ -7746,6 +7827,13 @@ function flag(name) {
 
 /* ===== Navegación por vistas (pacientes | documento | recepción | config) ===== */
 let currentAppView = 'documento'; // 'menu' | 'documento' | 'recepcion' | 'config'
+try {
+  Object.defineProperty(window, 'currentAppView', {
+    configurable: true,
+    get: function () { return currentAppView; },
+    set: function (v) { currentAppView = v; }
+  });
+} catch (e) {}
 
 const TOOLS_PANEL_KEY = 'hc_tools_panel_collapsed_v1';
 
@@ -8142,6 +8230,13 @@ function setAppView(view, opts) {
   }
 
   currentAppView = next;
+  // Cerrar drawer de farmacia automáticamente al cambiar de vista (salvo vista farmacia)
+  if (next !== 'farmacia') {
+    try {
+      if (window.AcheFarmacia && typeof window.AcheFarmacia.closeDrawer === 'function') window.AcheFarmacia.closeDrawer();
+      if (window.AcheFarmacia && typeof window.AcheFarmacia.closePosologyModal === 'function') window.AcheFarmacia.closePosologyModal();
+    } catch (e) {}
+  }
   document.body.classList.remove('app-view-menu', 'app-view-documento', 'app-view-recepcion', 'app-view-farmacia', 'app-view-config');
   document.body.classList.add('app-view-' + next);
   try {
@@ -8155,6 +8250,10 @@ function setAppView(view, opts) {
   const hist = document.getElementById('historial_panel');
   const wrap = document.querySelector('.wrap');
   const cfg = document.getElementById('config_panel');
+  const resView = document.getElementById('as_resumen_tab_view');
+  if (next !== 'documento' && resView) {
+    resView.setAttribute('hidden', '');
+  }
 
   if (cfg) {
     if (next === 'config') {
@@ -8213,6 +8312,7 @@ function setAppView(view, opts) {
     try { setRecepcionVisible(false); } catch (e) {}
     try { refreshPatientPanel(); } catch (e) {}
     try { updateFormCompleteness(); } catch (e) {}
+    try { if (typeof updateContextualUiForDocMode === 'function') updateContextualUiForDocMode(typeof docMode !== 'undefined' ? docMode : 'hc'); } catch (e) {}
     try { if (window.AcheHIS) window.AcheHIS.refresh(); } catch (e) {}
   }
 
@@ -8296,9 +8396,120 @@ function updateNavChrome() {
 /* ===== Subinterfaz del Paciente: 5 Pestañas Unificadas (AcheSwift-First) ===== */
 let currentPatientSubTab = 'resumen';
 
+function updateContextualUiForDocMode(mode) {
+  const activeMode = mode || (typeof docMode !== 'undefined' ? docMode : 'hc');
+  const quickNav = document.getElementById('as_clinical_quick_nav');
+  if (quickNav) {
+    const isHcFamily = (activeMode === 'hc' || activeMode === 'hc_ped' || activeMode === 'hc_rn');
+    const inNotasView = (currentAppView === 'documento' && currentPatientSubTab === 'notas');
+    if (!isHcFamily || !inNotasView) {
+      quickNav.style.display = 'none';
+    } else {
+      quickNav.style.display = '';
+      const navConfigs = {
+        hc: [
+          ['as_sec_ficha', '1', 'Ficha', 'Alt+Shift+1: Ficha de Identificación'],
+          ['as_sec_motivo', '2', 'Motivo / Padecimiento', 'Alt+Shift+2: Motivo y Padecimiento'],
+          ['as_sec_antecedentes', '3', 'Antecedentes', 'Alt+Shift+3: Antecedentes'],
+          ['as_sec_signos', '4', 'Signos Vitales', 'Alt+Shift+4: Signos Vitales'],
+          ['as_sec_ef', '5', 'Exploración', 'Alt+Shift+5: Exploración Física'],
+          ['as_sec_dx', '6', 'Diagnóstico (CIE)', 'Alt+Shift+6: Diagnósticos CIE'],
+          ['as_sec_plan', '7', 'Plan / Receta', 'Alt+Shift+7: Plan / Receta']
+        ],
+        hc_ped: [
+          ['as_ped_sec_ficha', '1', 'Ficha / Tutor', 'Alt+Shift+1: Ficha y Tutor'],
+          ['as_ped_sec_motivo', '2', 'Motivo / Padecimiento', 'Alt+Shift+2: Motivo y Padecimiento'],
+          ['as_ped_sec_perinatales', '3', 'Perinatales', 'Alt+Shift+3: Antecedentes Perinatales'],
+          ['as_ped_sec_vacunas', '4', 'Vacunación', 'Alt+Shift+4: Esquema de Vacunación'],
+          ['as_ped_sec_signos', '5', 'Signos / Somatometría', 'Alt+Shift+5: Exploración Física Pediátrica'],
+          ['as_ped_sec_dx', '6', 'Diagnóstico (CIE)', 'Alt+Shift+6: Diagnósticos CIE'],
+          ['as_ped_sec_plan', '7', 'Plan', 'Alt+Shift+7: Plan de Manejo']
+        ],
+        hc_rn: [
+          ['as_rn_sec_ficha', '1', 'Ficha / Madre', 'Alt+Shift+1: Ficha y Datos Maternos'],
+          ['as_rn_sec_parto', '2', 'Parto y Nacimiento', 'Alt+Shift+2: Datos del Parto'],
+          ['as_rn_sec_apgar', '3', 'APGAR / Valoración', 'Alt+Shift+3: Valoración Inmediata RN'],
+          ['as_rn_sec_tamiz', '4', 'Tamizajes', 'Alt+Shift+4: Tamizajes y Profilaxis'],
+          ['as_rn_sec_signos', '5', 'Exploración RN', 'Alt+Shift+5: Exploración Física RN'],
+          ['as_rn_sec_dx', '6', 'Diagnóstico (CIE)', 'Alt+Shift+6: Diagnósticos CIE'],
+          ['as_rn_sec_plan', '7', 'Plan', 'Alt+Shift+7: Plan de Manejo']
+        ]
+      };
+      const items = navConfigs[activeMode] || navConfigs.hc;
+      if (quickNav.dataset.renderedMode !== activeMode) {
+        quickNav.dataset.renderedMode = activeMode;
+        quickNav.innerHTML = items.map(function (it) {
+          return '<button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica(\'' + it[0] + '\')" title="' + it[3] + '"><kbd>' + it[1] + '</kbd> ' + it[2] + '</button>';
+        }).join('') +
+        '<button type="button" class="as-snippets-btn" onclick="mostrarModalSnippets()" title="Ver macros y atajos de texto clínico">Macros (.efnormal…)</button>' +
+        '<button type="button" class="as-quick-nav-pill" onclick="if(window.abrirCentroFormato)window.abrirCentroFormato(\'logo\');" title="Personalizar logotipo, fuentes y recuadros" style="margin-left:auto;background:#0f172a;color:#ffffff;border:1px solid #334155;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>Formato y Ajustes</button>';
+      }
+    }
+  }
+}
+window.updateContextualUiForDocMode = updateContextualUiForDocMode;
+
+function imprimirDocumentoHistorialPorId(docId) {
+  try {
+    if (window.AcheExpediente && typeof window.AcheExpediente.printDoc === 'function') {
+      window.AcheExpediente.printDoc(docId);
+      return;
+    }
+    const hist = typeof getHistorial === 'function' ? getHistorial() : [];
+    const entry = hist.find(h => String(h.id) === String(docId));
+    if (entry && typeof imprimirDocumentoConEdicion === 'function') {
+      imprimirDocumentoConEdicion(entry);
+      return;
+    }
+    if (typeof abrirDocumentoPaciente === 'function') {
+      abrirDocumentoPaciente(docId, true);
+    }
+    if (typeof vistaPreviaHC === 'function') {
+      vistaPreviaHC({ soloLectura: true, createdAt: (entry && entry.id) || Date.now(), title: (entry && entry.tipo) || 'Documento Clínico' });
+    } else {
+      window.print();
+    }
+  } catch (e) {
+    console.error('[imprimirDocumentoHistorialPorId]', e);
+    if (typeof toast === 'function') toast('No se pudo abrir la impresión oficial');
+  }
+}
+window.imprimirDocumentoHistorialPorId = imprimirDocumentoHistorialPorId;
+
+function abrirInformeAseguradora(tipoAseg) {
+  try {
+    const key = String(tipoAseg || '').trim().toLowerCase();
+    const sel = document.getElementById('sel_aseg') || document.querySelector('#doc_hc [name="expediente"]');
+    if (sel && key) {
+      if (typeof setInsurerSelectValue === 'function') setInsurerSelectValue(sel, key);
+      else sel.value = key;
+      if (typeof toggleAsegFields === 'function') toggleAsegFields();
+    }
+    if (typeof generarInformeAseg === 'function') {
+      generarInformeAseg({ mode: 'preview', insurer: key });
+    } else if (typeof accionInformeAsegDesdeToolbar === 'function') {
+      accionInformeAsegDesdeToolbar();
+    } else {
+      toast('Módulo de informes de aseguradora no disponible');
+    }
+  } catch (e) {
+    console.error('[abrirInformeAseguradora]', e);
+    toast('No se pudo abrir el informe de aseguradora');
+  }
+}
+window.abrirInformeAseguradora = abrirInformeAseguradora;
+
 function setPatientSubTab(tabId) {
   const allowed = { resumen: 1, notas: 1, ordenes: 1, resultados: 1, seguros: 1 };
   currentPatientSubTab = allowed[tabId] ? tabId : 'notas';
+
+  // Cerrar drawer de farmacia automáticamente al salir de Órdenes y Recetas
+  if (currentPatientSubTab !== 'ordenes') {
+    try {
+      if (window.AcheFarmacia && typeof window.AcheFarmacia.closeDrawer === 'function') window.AcheFarmacia.closeDrawer();
+      if (window.AcheFarmacia && typeof window.AcheFarmacia.closePosologyModal === 'function') window.AcheFarmacia.closePosologyModal();
+    } catch (e) {}
+  }
 
   ['resumen', 'notas', 'ordenes', 'resultados', 'seguros'].forEach(t => {
     const btn = document.getElementById('as_tab_' + t);
@@ -8310,7 +8521,6 @@ function setPatientSubTab(tabId) {
   });
 
   const resView = document.getElementById('as_resumen_tab_view');
-  const quickNav = document.getElementById('as_clinical_quick_nav');
   const wrap = document.querySelector('.wrap');
 
   if (currentPatientSubTab === 'resumen') {
@@ -8318,21 +8528,18 @@ function setPatientSubTab(tabId) {
       resView.removeAttribute('hidden');
       renderPatientSubTabResumen(selectedPatientKey);
     }
-    if (quickNav) quickNav.style.display = 'none';
     if (wrap) wrap.style.display = 'none';
   } else if (currentPatientSubTab === 'notas') {
     if (resView) resView.setAttribute('hidden', '');
-    if (quickNav) quickNav.style.display = '';
     if (wrap) wrap.style.display = '';
     if (typeof docMode === 'undefined' || docMode === 'receta' || docMode === 'lab' || docMode === 'imagen') {
-      setDocMode('hc');
+      setDocMode('hc', true);
     }
     ensureAccessibleLabelsAndInputs();
   } else if (currentPatientSubTab === 'ordenes') {
     if (resView) resView.setAttribute('hidden', '');
-    if (quickNav) quickNav.style.display = '';
     if (wrap) wrap.style.display = '';
-    setDocMode('receta');
+    setDocMode('receta', true);
     if (window.AcheFarmacia && typeof window.AcheFarmacia.openDrawer === 'function') {
       window.AcheFarmacia.openDrawer('receta');
     }
@@ -8342,16 +8549,15 @@ function setPatientSubTab(tabId) {
       resView.removeAttribute('hidden');
       renderPatientSubTabResultados(selectedPatientKey);
     }
-    if (quickNav) quickNav.style.display = 'none';
     if (wrap) wrap.style.display = 'none';
   } else if (currentPatientSubTab === 'seguros') {
     if (resView) {
       resView.removeAttribute('hidden');
       renderPatientSubTabSeguros(selectedPatientKey);
     }
-    if (quickNav) quickNav.style.display = 'none';
     if (wrap) wrap.style.display = 'none';
   }
+  updateContextualUiForDocMode(typeof docMode !== 'undefined' ? docMode : 'hc');
 }
 
 function renderPatientSubTabResumen(patientKey) {
@@ -8359,8 +8565,7 @@ function renderPatientSubTabResumen(patientKey) {
   if (!container) return;
 
   const pacientes = typeof getPacientesAgrupados === 'function' ? getPacientesAgrupados() : [];
-  let p = pacientes.find(x => x.key === patientKey);
-  if (!p && pacientes.length > 0) p = pacientes[0];
+  const p = patientKey ? pacientes.find(x => x.key === patientKey) : null;
 
   if (!p) {
     container.innerHTML = `
@@ -8368,6 +8573,10 @@ function renderPatientSubTabResumen(patientKey) {
         <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8" style="margin-bottom:8px;"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>
         <div style="font-weight:700;font-size:14px;color:#1e293b;">Sin paciente seleccionado</div>
         <div style="font-size:12px;margin-top:4px;">Seleccione un paciente de la lista para visualizar su resumen y signos vitales.</div>
+        <div style="margin-top:14px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-ui primary" onclick="irAMenuPrincipal()" style="font-size:12px;padding:6px 14px;">Ver listado de pacientes</button>
+          <button type="button" class="btn-ui soft-blue" onclick="setPatientSubTab('notas')" style="font-size:12px;padding:6px 14px;">Ir a captura de HC</button>
+        </div>
       </div>`;
     return;
   }
@@ -8385,13 +8594,15 @@ function renderPatientSubTabResumen(patientKey) {
   const cama = d.cama || d.camaLabel || '';
   const alergias = d.alergias_lista || d.alergias || '';
 
-  // Signos Vitales y Métricas Calculadas
-  const pas = parseFloat(d.pa || d.sv_ta_sis || 0) || (d.ta ? parseFloat(String(d.ta).split('/')[0]) : 0) || 0;
-  const pad = parseFloat(d.sv_ta_dia || 0) || (d.ta && String(d.ta).includes('/') ? parseFloat(String(d.ta).split('/')[1]) : 0) || 0;
+  // Signos Vitales y Métricas Calculadas (parseo correcto de sistólica/diastólica desde d.pa o d.ta)
+  const paRawStr = String(d.pa || d.ta || d.sv_ta || '').trim();
+  const paMatch = paRawStr.match(/(\d{2,3})\s*[/\-]\s*(\d{2,3})/);
+  const pas = paMatch ? parseFloat(paMatch[1]) : (parseFloat(d.sv_ta_sis || 0) || 0);
+  const pad = paMatch ? parseFloat(paMatch[2]) : (parseFloat(d.sv_ta_dia || 0) || 0);
   const fc = parseFloat(d.fc || d.sv_fc || 0) || 0;
   const fr = parseFloat(d.fr || d.sv_fr || 0) || 0;
   const temp = parseFloat(d.temp || d.sv_temp || 0) || 0;
-  const sat = parseFloat(d.sato2 || d.sv_sat || 0) || 0;
+  const sat = parseFloat(d.sato2 || d.satO2 || d.sv_sat || d.sv_spo2 || 0) || 0;
   const peso = parseFloat(d.peso || 0) || 0;
   const talla = parseFloat(d.talla || 0) || 0;
 
@@ -8410,11 +8621,6 @@ function renderPatientSubTabResumen(patientKey) {
     choqueStr = (fc / pas).toFixed(2);
   }
 
-  // Comprobar borrador pendiente
-  const hasDraft = !!(latestDoc.isDraft || latestDoc.draftId || latestDoc.estado === 'borrador');
-  const draftBadgeEl = document.getElementById('as_draft_badge_notas');
-  if (draftBadgeEl) draftBadgeEl.style.display = hasDraft ? 'inline-block' : 'none';
-
   let html = `
     <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.04);margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;border-bottom:1px solid #f1f5f9;padding-bottom:14px;margin-bottom:14px;">
@@ -8432,7 +8638,7 @@ function renderPatientSubTabResumen(patientKey) {
             <span><b>Tel:</b> ${escapeHtml(tel)}</span>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span style="font-size:11px;font-weight:800;padding:3px 10px;border-radius:999px;background:${modalidad === 'Hospitalizado' ? '#fee2e2;color:#991b1b;border:1px solid #fca5a5;' : '#f1f5f9;color:#334155;border:1px solid #cbd5e1;'}">
             ${escapeHtml(modalidad)}${cama ? ' · Cama ' + escapeHtml(cama) : ''}
           </span>
@@ -8460,7 +8666,7 @@ function renderPatientSubTabResumen(patientKey) {
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(110px, 1fr));gap:8px;font-size:12px;">
           <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;">
             <div style="color:#64748b;font-size:10px;font-weight:700;">T/A</div>
-            <div style="font-weight:900;color:#0f172a;font-size:13px;">${pas && pad ? pas + '/' + pad : (d.ta || '—')}</div>
+            <div style="font-weight:900;color:#0f172a;font-size:13px;">${pas && pad ? pas + '/' + pad : (paRawStr || '—')}</div>
           </div>
           <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;">
             <div style="color:#64748b;font-size:10px;font-weight:700;">FC / Pulso</div>
@@ -8520,15 +8726,15 @@ function renderPatientSubTabResumen(patientKey) {
             <span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:4px;background:#dbeafe;color:#1e40af;">
               ${escapeHtml(tipo)}
             </span>
-            ${isDraft ? '<span style="font-size:10px;font-weight:900;padding:1px 6px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;">(o) Borrador pendiente</span>' : '<span style="font-size:10px;font-weight:700;color:#059669;">✓ Oficial</span>'}
+            ${isDraft ? '<span style="display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;"><span style="width:6px;height:6px;border-radius:50%;background:#d97706;display:inline-block;"></span>Borrador</span>' : '<span style="font-size:10px;font-weight:700;color:#047857;">Oficial</span>'}
             <span style="font-size:12px;font-weight:600;color:#1e293b;">${escapeHtml(dx)}</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
             <span style="font-size:11px;color:#64748b;">${escapeHtml(String(rawFecha || ''))}</span>
-            <button type="button" class="btn-ui soft-blue" onclick="abrirDocumentoPaciente('${doc.id}', false);setPatientSubTab('notas');" style="font-size:11px;padding:3px 9px;">
+            <button type="button" class="btn-ui soft-blue" onclick="abrirDocumentoPaciente('${escapeHtml(String(doc.id))}', false);setPatientSubTab('notas');" style="font-size:11px;padding:3px 9px;">
               Editar
             </button>
-            <button type="button" class="btn-ui muted" onclick="abrirDocumentoPaciente('${doc.id}', true);imprimirDocumento();" style="font-size:11px;padding:3px 9px;">
+            <button type="button" class="btn-ui muted" onclick="imprimirDocumentoHistorialPorId('${escapeHtml(String(doc.id))}');" style="font-size:11px;padding:3px 9px;">
               Imprimir
             </button>
           </div>
@@ -8543,31 +8749,161 @@ function renderPatientSubTabResumen(patientKey) {
 function renderPatientSubTabResultados(patientKey) {
   const container = document.getElementById('as_resumen_tab_content');
   if (!container) return;
-  container.innerHTML = `
-    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-        <div>
-          <h4 style="margin:0;font-size:16px;font-weight:800;color:#0f172a;">Resultados de Laboratorio (LIS) e Imagenología (PACS)</h4>
-          <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Estudios de gabinete, biometrías y reportes diagnósticos oficiales.</p>
-        </div>
-        <button type="button" class="btn-ui primary" onclick="setPatientSubTab('ordenes')" style="font-size:11px;font-weight:700;">
-          Nueva Solicitud
-        </button>
-      </div>
+  const pacientes = typeof getPacientesAgrupados === 'function' ? getPacientesAgrupados() : [];
+  const p = patientKey ? pacientes.find(x => x.key === patientKey) : null;
+  const docs = (p && Array.isArray(p.docs)) ? p.docs : [];
+
+  const studiesDocs = docs.filter(doc => {
+    const d = doc.data || {};
+    const dt = String(d._doc_tipo || '');
+    const t = String(doc.tipo || '').toLowerCase();
+    return dt === 'solicitud_laboratorio' || dt === 'solicitud_imagenologia' ||
+      t === 'laboratorio' || t === 'imagenología' || t === 'imagen' ||
+      Boolean(d.aux_resultado_texto || d.interpretacion || d.lab_estudios || d.img_estudios || (d.estudios && String(d.estudios).trim()));
+  });
+
+  const openNewStudy = (kind) => `setPatientSubTab('notas');setDocMode('${kind}', false);`;
+
+  let bodyHtml = '';
+  if (!p) {
+    bodyHtml = `
+      <div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:36px;text-align:center;color:#64748b;font-size:12px;">
+        <div style="font-weight:700;color:#334155;">Sin paciente seleccionado</div>
+        <div style="margin-top:4px;">Seleccione un paciente para consultar sus solicitudes y resultados de laboratorio e imagenología.</div>
+      </div>`;
+  } else if (!studiesDocs.length) {
+    bodyHtml = `
       <div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:36px;text-align:center;color:#64748b;font-size:12px;">
         <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" style="margin-bottom:8px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        <div style="font-weight:700;color:#334155;">Sin reportes pendientes o adjuntos recientes</div>
-        <div style="margin-top:4px;">Los estudios solicitados se sincronizan automáticamente con el laboratorio y gabinete.</div>
+        <div style="font-weight:700;color:#334155;">Sin estudios ni resultados registrados para ${escapeHtml(p.nombre || 'este paciente')}</div>
+        <div style="margin-top:4px;">Cree una solicitud de laboratorio o imagenología para registrar y recibir reportes diagnósticos.</div>
+      </div>`;
+  } else {
+    bodyHtml = `<div style="display:flex;flex-direction:column;gap:10px;">` + studiesDocs.map(doc => {
+      const d = doc.data || {};
+      const dt = String(d._doc_tipo || '');
+      const isLab = dt === 'solicitud_laboratorio' || String(doc.tipo || '').toLowerCase() === 'laboratorio';
+      const isImg = dt === 'solicitud_imagenologia' || String(doc.tipo || '').toLowerCase().includes('imagen');
+      const badgeLabel = isLab ? 'Laboratorio' : (isImg ? 'Imagenología' : 'Estudios en HC');
+      const badgeStyle = isLab
+        ? 'background:#dcfce7;color:#166534;border:1px solid #86efac;'
+        : (isImg ? 'background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;' : 'background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;');
+      const studiesText = String(d.lab_estudios || d.img_estudios || d.lab || d.imaging || d.estudios || '').trim() || 'Sin detalle especificado';
+      const resultText = String(d.aux_resultado_texto || d.interpretacion || '').trim();
+      const hasResult = Boolean(d.aux_estado === 'completado' || resultText);
+      const fechaStr = String(doc.fecha || d.fecha_hc || '').slice(0, 16).replace('T', ' ');
+      const docIdSafe = escapeHtml(String(doc.id));
+      const printAction = isLab && hasResult && typeof window.AchePrintLab === 'function'
+        ? `imprimirResultadoEstudioPorId('${docIdSafe}', 'lab')`
+        : (isImg && hasResult && typeof window.AchePrintImaging === 'function'
+          ? `imprimirResultadoEstudioPorId('${docIdSafe}', 'imagen')`
+          : `imprimirDocumentoHistorialPorId('${docIdSafe}')`);
+
+      return `
+        <div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;background:#f8fafc;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;${badgeStyle}">${badgeLabel}</span>
+              ${hasResult
+                ? '<span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#ecfdf5;color:#047857;border:1px solid #6ee7b7;">Resultado disponible</span>'
+                : '<span style="font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;">Solicitado / Pendiente</span>'}
+              <span style="font-size:11px;color:#64748b;">${escapeHtml(fechaStr)}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" class="btn-ui soft-blue" style="font-size:11px;padding:4px 10px;" onclick="if(window.AcheExpediente&&AcheExpediente.open){abrirDocumentoPaciente('${docIdSafe}',false);}else{abrirDocumentoPaciente('${docIdSafe}',false);}setPatientSubTab('notas');">Ver / Editar</button>
+              <button type="button" class="btn-ui muted" style="font-size:11px;padding:4px 10px;" onclick="${printAction}">Imprimir</button>
+            </div>
+          </div>
+          <div style="font-size:12px;color:#0f172a;white-space:pre-wrap;line-height:1.45;"><b>Estudios:</b> ${escapeHtml(studiesText)}</div>
+          ${d.img_region ? `<div style="font-size:11.5px;color:#334155;"><b>Región / Proyección:</b> ${escapeHtml(d.img_region)}</div>` : ''}
+          ${resultText ? `<div style="background:#ffffff;border:1px solid #cbd5e1;border-left:3px solid #059669;border-radius:6px;padding:8px 10px;font-size:12px;color:#0f172a;white-space:pre-wrap;"><b>Resultado / Interpretación:</b>\n${escapeHtml(resultText)}${d.aux_completado_por ? `\n<span style="font-size:10.5px;color:#64748b;">Validado por: ${escapeHtml(d.aux_completado_por)}</span>` : ''}</div>` : ''}
+        </div>`;
+    }).join('') + `</div>`;
+  }
+
+  container.innerHTML = `
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
+        <div>
+          <h4 style="margin:0;font-size:16px;font-weight:800;color:#0f172a;">Resultados de Laboratorio (LIS) e Imagenología (PACS)</h4>
+          <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Estudios de gabinete, biometrías y reportes diagnósticos oficiales del paciente activo.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-ui primary" onclick="${openNewStudy('lab')}" style="font-size:11px;font-weight:700;">
+            + Solicitud Laboratorio
+          </button>
+          <button type="button" class="btn-ui soft-blue" onclick="${openNewStudy('imagen')}" style="font-size:11px;font-weight:700;">
+            + Solicitud Imagenología
+          </button>
+        </div>
       </div>
+      ${bodyHtml}
     </div>`;
 }
+
+function imprimirResultadoEstudioPorId(docId, kind) {
+  const hist = typeof getHistorial === 'function' ? getHistorial() : [];
+  const entry = hist.find(h => String(h.id) === String(docId));
+  if (!entry) { toast('Estudio no encontrado'); return; }
+  const d = entry.data || {};
+  if (kind === 'lab' && typeof window.AchePrintLab === 'function') {
+    window.AchePrintLab({
+      patient: { id: entry.id, nombre: entry.nombre, edad: entry.edad, genero: entry.genero, expediente: entry.aseguradora },
+      request: {
+        studies: [d.lab_estudios || d.estudios || 'Laboratorio Clínico'],
+        resultsText: d.aux_resultado_texto || '',
+        notes: d.lab_indicaciones || '',
+        completedBy: d.aux_completado_por || '',
+        completedAt: d.aux_completado_en || entry.fecha,
+        requestedBy: d.med_nombre || ''
+      }
+    });
+    return;
+  }
+  if (kind === 'imagen' && typeof window.AchePrintImaging === 'function') {
+    window.AchePrintImaging({
+      patient: { id: entry.id, nombre: entry.nombre, edad: entry.edad, genero: entry.genero, expediente: entry.aseguradora },
+      request: { studies: [d.img_estudios || d.estudios || 'Imagenología'], requestedBy: d.med_nombre || '', completedAt: d.aux_completado_en || entry.fecha },
+      interpretation: {
+        estudio: d.img_estudios || d.estudios || 'Imagenología',
+        tecnica: d.img_region || '',
+        hallazgos: d.aux_resultado_texto || d.interpretacion || '',
+        conclusion: d.img_dx || d.dx || '',
+        medicoRadiologo: d.aux_completado_por || ''
+      }
+    });
+    return;
+  }
+  imprimirDocumentoHistorialPorId(docId);
+}
+window.imprimirResultadoEstudioPorId = imprimirResultadoEstudioPorId;
 
 function renderPatientSubTabSeguros(patientKey) {
   const container = document.getElementById('as_resumen_tab_content');
   if (!container) return;
+  const pacientes = typeof getPacientesAgrupados === 'function' ? getPacientesAgrupados() : [];
+  const p = patientKey ? pacientes.find(x => x.key === patientKey) : null;
+  const latestDoc = (p && p.docs && p.docs[0]) || {};
+  const d = latestDoc.data || {};
+  const asegActual = p ? (p.aseguradora || d.aseguradora || d.expediente || 'Particular') : 'Sin paciente seleccionado';
+  const poliza = d.n_poliza || '—';
+  const siniestro = d.n_siniestro || '—';
+  const cargos = Array.isArray(d.cargos_servicios) ? d.cargos_servicios : [];
+  const totalCargos = cargos.reduce((acc, c) => acc + (Number(c.precio) || 0), 0);
+
+  const cargosHtml = cargos.length
+    ? `<div style="margin-top:16px;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;background:#f8fafc;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:12px;font-weight:800;color:#0f172a;">Cargos y Servicios Registrados</span>
+          <span style="font-size:12px;font-weight:900;color:#047857;">Total: $${totalCargos.toFixed(2)} MXN</span>
+        </div>
+        ${cargos.map(c => `<div style="display:flex;justify-content:space-between;font-size:11.5px;padding:4px 0;border-top:1px solid #e2e8f0;color:#334155;"><span>${escapeHtml(c.descripcion || 'Servicio')}</span><b>$${(Number(c.precio) || 0).toFixed(2)}</b></div>`).join('')}
+      </div>`
+    : '';
+
   container.innerHTML = `
     <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:24px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
         <div>
           <h4 style="margin:0;font-size:16px;font-weight:800;color:#0f172a;">Aseguradora, Informes Médicos y Caja</h4>
           <p style="margin:4px 0 0;font-size:12px;color:#64748b;">Formatos oficiales de reclamación médica (Quálitas, Chubb) y estado de cuenta.</p>
@@ -8576,32 +8912,55 @@ function renderPatientSubTabSeguros(patientKey) {
           Gestionar Aseguradoras
         </button>
       </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:10px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;color:#334155;">
+        <span><b>Aseguradora:</b> ${escapeHtml(asegActual)}</span>
+        <span>·</span>
+        <span><b>Póliza:</b> ${escapeHtml(poliza)}</span>
+        <span>·</span>
+        <span><b>Siniestro:</b> ${escapeHtml(siniestro)}</span>
+      </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:14px;">
         <div style="border:1px solid #cbd5e1;border-radius:8px;padding:16px;background:#f8fafc;">
           <div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:4px;">Informe Oficial Quálitas</div>
           <div style="font-size:11.5px;color:#64748b;margin-bottom:12px;">Plantilla PDF nativa oficial con desglose de diagnósticos y honorarios.</div>
-          <button type="button" class="btn-ui primary" onclick="if(window.abrirInformeAseguradora)window.abrirInformeAseguradora('qualitas');else toast('Generando informe...');" style="font-size:11px;width:100%;font-weight:700;">
+          <button type="button" class="btn-ui primary" onclick="abrirInformeAseguradora('qualitas')" style="font-size:11px;width:100%;font-weight:700;">
             Llenar Informe Quálitas
           </button>
         </div>
         <div style="border:1px solid #cbd5e1;border-radius:8px;padding:16px;background:#f8fafc;">
           <div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:4px;">Informe Oficial Chubb</div>
           <div style="font-size:11.5px;color:#64748b;margin-bottom:12px;">Formato institucional Chubb con firmas y resumen de estancia.</div>
-          <button type="button" class="btn-ui primary" onclick="if(window.abrirInformeAseguradora)window.abrirInformeAseguradora('chubb');else toast('Generando informe...');" style="font-size:11px;width:100%;font-weight:700;">
+          <button type="button" class="btn-ui primary" onclick="abrirInformeAseguradora('chubb')" style="font-size:11px;width:100%;font-weight:700;">
             Llenar Informe Chubb
           </button>
         </div>
       </div>
+      ${cargosHtml}
     </div>`;
 }
 
 function ensureAccessibleLabelsAndInputs() {
   try {
+    const usedIds = new Set();
+    document.querySelectorAll('[id]').forEach(function (el) {
+      if (el.id) usedIds.add(el.id);
+    });
     document.querySelectorAll('.field, .as-field').forEach(function(f, idx) {
       const lbl = f.querySelector('label');
       const inp = f.querySelector('input:not([type="hidden"]), textarea, select');
       if (lbl && inp) {
-        if (!inp.id) inp.id = (inp.name ? 'fld_' + inp.name : 'fld_auto_' + idx);
+        if (!inp.id) {
+          const panel = f.closest('.doc-panel');
+          const panelPfx = panel && panel.id ? (panel.id + '_') : '';
+          const base = 'fld_' + panelPfx + (inp.name ? inp.name : ('auto_' + idx));
+          let cand = base;
+          let seq = 2;
+          while (usedIds.has(cand)) {
+            cand = base + '_' + seq++;
+          }
+          inp.id = cand;
+          usedIds.add(cand);
+        }
         if (!lbl.htmlFor) lbl.htmlFor = inp.id;
       }
     });
@@ -9108,6 +9467,13 @@ function setRecepcionVisible(open) {
 
 /** Panel de documento activo: HC o nota de evolución */
 let docMode = 'hc'; // 'hc' | 'evol'
+try {
+  Object.defineProperty(window, 'docMode', {
+    configurable: true,
+    get: function () { return docMode; },
+    set: function (v) { docMode = v; }
+  });
+} catch (e) {}
 const DOC_SHARED_FIELDS = [
   'apellido_paterno', 'apellido_materno', 'nombres', 'fnac', 'edad', 'genero',
   'peso', 'talla', 'pa', 'fc', 'fr', 'temp', 'sato2',
@@ -9115,29 +9481,56 @@ const DOC_SHARED_FIELDS = [
   'med_universidad', 'med_firmante_id', 'expediente', 'alergias_lista'
 ];
 
+function normalizeGeneroValue(val) {
+  const s = String(val || '').trim();
+  const low = s.toLowerCase();
+  if (!s) return '';
+  if (low === 'm' || low === 'masculino' || low === 'hombre' || low === 'male') return 'Masculino';
+  if (low === 'f' || low === 'femenino' || low === 'mujer' || low === 'female') return 'Femenino';
+  return s;
+}
+
 function getActiveDocPanel() {
   return document.querySelector('#print-area .doc-panel:not([hidden])') || document.getElementById('doc_hc') || document.getElementById('print-area');
 }
 
 function getFormData() {
   const data = {};
-  const writeEl = (el) => {
-    if (!el.name) return;
-    if (el.type === 'checkbox') data[el.name] = el.checked;
-    else if (el.type === 'radio') { if (el.checked) data[el.name] = el.value; }
-    else data[el.name] = el.value;
+  const writeEl = (el, onlyIfUnset) => {
+    const logicalName = el.getAttribute('data-field-name') || el.name;
+    if (!logicalName) return;
+    if (el.type === 'checkbox') {
+      if (onlyIfUnset && data[logicalName] !== undefined && !el.checked) return;
+      data[logicalName] = el.checked;
+    } else if (el.type === 'radio') {
+      if (el.checked) data[logicalName] = el.value;
+    } else {
+      const v = logicalName === 'genero' ? normalizeGeneroValue(el.value) : el.value;
+      if (onlyIfUnset && data[logicalName] && !String(v || '').trim()) return;
+      data[logicalName] = v;
+    }
   };
-  // 1) Campos exclusivos de paneles ocultos (p. ej. ne_*)
+  const active = getActiveDocPanel();
+  // 1) Si #doc_hc está oculto, leer primero sus campos no compartidos como base para que #doc_hc_ped/#doc_hc_rn vacíos no los borren
+  const hcPanel = document.getElementById('doc_hc');
+  if (hcPanel && hcPanel !== active && hcPanel.hasAttribute('hidden')) {
+    hcPanel.querySelectorAll('input, textarea, select').forEach(el => {
+      const logicalName = el.getAttribute('data-field-name') || el.name;
+      if (!logicalName || DOC_SHARED_FIELDS.indexOf(logicalName) >= 0) return;
+      writeEl(el, false);
+    });
+  }
+  // 2) Otros paneles ocultos: solo conservar campos no vacíos / no sobrescribir datos ya capturados
   document.querySelectorAll('#print-area .doc-panel[hidden]').forEach(panel => {
+    if (panel === hcPanel) return;
     panel.querySelectorAll('input, textarea, select').forEach(el => {
-      if (!el.name) return;
-      if (DOC_SHARED_FIELDS.indexOf(el.name) >= 0) return;
-      writeEl(el);
+      const logicalName = el.getAttribute('data-field-name') || el.name;
+      if (!logicalName || DOC_SHARED_FIELDS.indexOf(logicalName) >= 0) return;
+      writeEl(el, true);
     });
   });
-  // 2) Panel activo (incluye campos compartidos y del documento)
-  const active = getActiveDocPanel();
-  if (active) active.querySelectorAll('input, textarea, select').forEach(writeEl);
+  // 3) Panel activo (prioridad absoluta para campos compartidos y del documento activo)
+  if (active) active.querySelectorAll('input, textarea, select').forEach(el => writeEl(el, false));
   if (docMode === 'consent' || (active && active.id === 'doc_consent')) {
     data._doc_tipo = 'consentimiento_informado';
     data._consent_kind = data.ci_tipo || data._consent_kind || 'consent_proc';
@@ -9291,15 +9684,18 @@ function setFormData(data, opts) {
   Object.keys(data).forEach(k => {
     if (k === '_doc_tipo' || k === 'med_estab' || k === 'med_dom' || k === 'med_clues') return;
     const active = typeof getActiveDocPanel === 'function' ? getActiveDocPanel() : document.getElementById('print-area');
+    const selector = '[name="' + k + '"], [data-field-name="' + k + '"]';
     const els = active
-      ? active.querySelectorAll('[name="' + k + '"]')
-      : document.querySelectorAll('#print-area [name="' + k + '"]');
+      ? active.querySelectorAll(selector)
+      : document.querySelectorAll('#print-area [name="' + k + '"], #print-area [data-field-name="' + k + '"]');
     els.forEach(el => {
       if (el.type === 'checkbox') el.checked = !!data[k];
       else if (el.type === 'radio') el.checked = (el.value === data[k]);
       else {
         let val = data[k] != null ? data[k] : '';
-        if (k === 'relacionado_otro') {
+        if (k === 'genero') {
+          val = typeof normalizeGeneroValue === 'function' ? normalizeGeneroValue(val) : val;
+        } else if (k === 'relacionado_otro') {
           if (val === true || /^(si|sí|1|true)$/i.test(String(val).trim())) val = 'si';
           else if (/^(no)$/i.test(String(val).trim())) val = 'No';
           else val = '';
@@ -9346,6 +9742,12 @@ function setFormData(data, opts) {
     if (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && typeof window.AcheInstituciones.applyToDOM === 'function') {
       const activeInst = window.AcheInstituciones.getActive();
       if (activeInst) window.AcheInstituciones.applyToDOM(activeInst);
+    }
+  } catch (e) {}
+  try { if (typeof syncCIEFromTextarea === 'function') syncCIEFromTextarea(); } catch (e) {}
+  try {
+    if (window.SwiftsClinicalCore && typeof window.SwiftsClinicalCore.refreshClinicalPanels === 'function') {
+      window.SwiftsClinicalCore.refreshClinicalPanels();
     }
   } catch (e) {}
 }
@@ -10104,7 +10506,7 @@ function setDocMode(mode, silent) {
     const el = to.querySelector('[name="' + n + '"]');
     if (!el || shared[n] === undefined) return;
     if (el.type === 'checkbox') el.checked = !!shared[n];
-    else el.value = shared[n];
+    else el.value = (n === 'genero' && typeof normalizeGeneroValue === 'function') ? normalizeGeneroValue(shared[n]) : shared[n];
   });
 
   const titleMap = {
@@ -10140,15 +10542,20 @@ function setDocMode(mode, silent) {
     const srcLogo = hc.querySelector('.header img, .logo-box img');
     const neLogo = document.getElementById('ne_logo_img');
     const icLogo = document.getElementById('ic_logo_img');
+    const labLogo = document.getElementById('lab_logo_img');
+    const imgLogo = document.getElementById('img_logo_img');
     if (srcLogo && srcLogo.getAttribute('src')) {
-      if (neLogo) neLogo.src = srcLogo.getAttribute('src');
+      const srcVal = srcLogo.getAttribute('src');
+      if (neLogo) neLogo.src = srcVal;
       const rxLogo = document.getElementById('rx_logo_img');
-      if (rxLogo) rxLogo.src = srcLogo.getAttribute('src');
-      if (icLogo) icLogo.src = srcLogo.getAttribute('src');
+      if (rxLogo) rxLogo.src = srcVal;
+      if (icLogo) icLogo.src = srcVal;
+      if (labLogo) labLogo.src = srcVal;
+      if (imgLogo) imgLogo.src = srcVal;
       [ped, rn].forEach(p => {
         if (!p) return;
         const img = p.querySelector('.header img, .logo-box img');
-        if (img) img.src = srcLogo.getAttribute('src');
+        if (img) img.src = srcVal;
       });
     }
   } catch (e) {}
@@ -10202,6 +10609,16 @@ function setDocMode(mode, silent) {
     }
   } catch (e) {}
   try { ensureAccessibleLabelsAndInputs(); } catch (e) {}
+  try { if (typeof updateContextualUiForDocMode === 'function') updateContextualUiForDocMode(next); } catch (e) {}
+  if (next === 'hc' || next === 'hc_ped' || next === 'hc_rn') {
+    try { if (typeof filtrarCIE === 'function') filtrarCIE(false, true); } catch (e) {}
+    try { if (typeof syncCIEFromTextarea === 'function') syncCIEFromTextarea(); } catch (e) {}
+    try {
+      if (window.SwiftsClinicalCore && typeof window.SwiftsClinicalCore.refreshClinicalPanels === 'function') {
+        window.SwiftsClinicalCore.refreshClinicalPanels();
+      }
+    } catch (e) {}
+  }
 }
 
 /** Select o menú del rail izquierdo → cambia tipo de documento */
@@ -10748,19 +11165,29 @@ function reiniciar() {
   if (!confirm('¿Limpiar datos del paciente?\n\nLos campos prellenados se conservarán.')) return;
 
   const keep = new Set(getSavedPrefillNames());
+  const scope = document.querySelectorAll('#print-area input, #print-area textarea, #print-area select, .doc-panel input, .doc-panel textarea, .doc-panel select');
 
-  document.querySelectorAll('input[type="text"], input[type="tel"], input[type="email"], input[type="date"], input[type="datetime-local"], textarea').forEach(el => {
+  scope.forEach(el => {
+    if (el.id === 'ache_inst_selector') return;
     if (keep.has(el.name)) return;
-    el.value = '';
+    if (el.type === 'checkbox' || el.type === 'radio') {
+      el.checked = false;
+    } else if (el.tagName === 'SELECT') {
+      el.selectedIndex = 0;
+    } else if (el.type !== 'button' && el.type !== 'submit') {
+      el.value = '';
+    }
   });
-  document.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach(el => {
-    if (keep.has(el.name)) return;
-    el.checked = false;
-  });
-  document.querySelectorAll('select').forEach(el => {
-    if (keep.has(el.name)) return;
-    el.selectedIndex = 0;
-  });
+
+  // Limpiar tabla de receta y estado IPAS / resumen / escalas
+  try {
+    const rxTbody = document.getElementById('rx_items_tbody');
+    if (rxTbody) rxTbody.innerHTML = '';
+    const rxEmpty = document.getElementById('rx_items_empty');
+    if (rxEmpty) rxEmpty.style.display = '';
+  } catch (e) {}
+  try { if (window.AcheIpas && typeof window.AcheIpas.reset === 'function') window.AcheIpas.reset(); } catch (e) {}
+  try { if (typeof window.resetResumenPanelForPatient === 'function') window.resetResumenPanelForPatient(); } catch (e) {}
 
   const applied = aplicarDefaults();
 
@@ -10771,8 +11198,15 @@ function reiniciar() {
   }
 
   const today = localISODate();
-  const fh = document.querySelector('[name="fecha_hc"]');
-  if (fh && !keep.has('fecha_hc')) fh.value = today;
+  document.querySelectorAll('#print-area [name="fecha_hc"]').forEach(fh => {
+    if (!keep.has('fecha_hc')) fh.value = today;
+  });
+
+  try {
+    if (window.SwiftsClinicalCore && typeof window.SwiftsClinicalCore.refreshClinicalPanels === 'function') {
+      window.SwiftsClinicalCore.refreshClinicalPanels();
+    }
+  } catch (e) {}
 
   toast(applied ? 'Paciente limpiado. Prellenados conservados.' : 'Formato reiniciado.');
 }
@@ -10917,34 +11351,51 @@ function getCIEActiveList() {
   return cieVersion === '11' ? CIE11_LIST : CIE10_LIST;
 }
 
+function getActiveCieEls() {
+  const active = (typeof getActiveDocPanel === 'function' ? getActiveDocPanel() : null) || document.getElementById('doc_hc') || document;
+  const search = active.querySelector('.cie-search-input, #cie_search') || document.getElementById('cie_search');
+  const lista = active.querySelector('.cie-lista-select, #cie_lista') || document.getElementById('cie_lista');
+  const tags = active.querySelector('.cie-tags-box, #cie_tags') || document.getElementById('cie_tags');
+  const status = active.querySelector('.cie-status-label, #cie_status') || document.getElementById('cie_status');
+  const btn10 = active.querySelector('.btn-cie10-mode, #btn_cie10') || document.getElementById('btn_cie10');
+  const btn11 = active.querySelector('.btn-cie11-mode, #btn_cie11') || document.getElementById('btn_cie11');
+  const oms = active.querySelector('.btn-cie11-oms, #btn_cie11_oms') || document.getElementById('btn_cie11_oms');
+  const dxTa = active.querySelector('[name="dx"]') || document.getElementById('dx_textarea') || document.querySelector('[name="dx"]');
+  const cie10Input = active.querySelector('[name="cie10"]') || document.querySelector('#doc_hc [name="cie10"]');
+  return { panel: active, search, lista, tags, status, btn10, btn11, oms, dxTa, cie10Input };
+}
+
 function setCIEVersion(v) {
   cieVersion = (v === '11') ? '11' : '10';
-  const b10 = document.getElementById('btn_cie10');
-  const b11 = document.getElementById('btn_cie11');
-  const oms = document.getElementById('btn_cie11_oms');
-  if (b10 && b11) {
-    if (cieVersion === '10') {
-      b10.style.background = '#1F4E79'; b10.style.color = '#fff';
-      b11.style.background = '#eee'; b11.style.color = '#333';
-      if (oms) oms.style.display = 'none';
-    } else {
-      b11.style.background = '#1F4E79'; b11.style.color = '#fff';
-      b10.style.background = '#eee'; b10.style.color = '#333';
-      if (oms) oms.style.display = '';
-    }
-  }
-  const st = document.getElementById('cie_status');
+  const els = getActiveCieEls();
+  const b10List = document.querySelectorAll('#btn_cie10, .btn-cie10-mode');
+  const b11List = document.querySelectorAll('#btn_cie11, .btn-cie11-mode');
+  const omsList = document.querySelectorAll('#btn_cie11_oms, .btn-cie11-oms');
+  b10List.forEach(b10 => {
+    b10.style.background = cieVersion === '10' ? '#1F4E79' : '#eee';
+    b10.style.color = cieVersion === '10' ? '#fff' : '#333';
+  });
+  b11List.forEach(b11 => {
+    b11.style.background = cieVersion === '11' ? '#1F4E79' : '#eee';
+    b11.style.color = cieVersion === '11' ? '#fff' : '#333';
+  });
+  omsList.forEach(oms => {
+    oms.style.display = cieVersion === '11' ? '' : 'none';
+  });
   const list = getCIEActiveList();
-  if (st) st.textContent = 'CIE-' + cieVersion + ' · ' + list.length + ' códigos en catálogo';
-  const search = document.getElementById('cie_search');
-  if (search) search.placeholder = cieVersion === '11'
+  document.querySelectorAll('#cie_status, .cie-status-label').forEach(st => {
+    st.textContent = 'CIE-' + cieVersion + ' · ' + list.length + ' códigos en catálogo';
+  });
+  const ph = cieVersion === '11'
     ? 'Buscar por código o término diagnóstico CIE-11…'
     : 'Buscar por código o término diagnóstico CIE-10…';
-  filtrarCIE();
+  document.querySelectorAll('#cie_search, .cie-search-input').forEach(s => { s.placeholder = ph; });
+  if (els.search && els.lista) filtrarCIE(false, true);
 }
 
 function abrirCIE11OMS() {
-  const q = encodeURIComponent((document.getElementById('cie_search') || {}).value || '');
+  const els = getActiveCieEls();
+  const q = encodeURIComponent((els.search || {}).value || '');
   const url = q
     ? 'https://icd.who.int/browse/2024-01/mms/es#/search/' + q
     : 'https://icd.who.int/browse/2024-01/mms/es';
@@ -11245,8 +11696,9 @@ function filtrarCIE(isOnlineUpdate, immediate) {
     return;
   }
 
-  const input = document.getElementById('cie_search');
-  const sel = document.getElementById('cie_lista');
+  const els = getActiveCieEls();
+  const input = els.search;
+  const sel = els.lista;
   if (!input || !sel) return;
 
   const rawVal = input.value || '';
@@ -11331,65 +11783,102 @@ function filtrarCIE(isOnlineUpdate, immediate) {
 }
 
 function agregarCIESeleccionado() {
-  const sel = document.getElementById('cie_lista');
-  const opt = sel.options[sel.selectedIndex];
+  const els = getActiveCieEls();
+  const sel = els.lista;
+  const opt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
   if (!opt) {
-    const q = (document.getElementById('cie_search').value || '').trim();
+    const q = ((els.search && els.search.value) || '').trim();
     if (!q) { toast('Selecciona un diagnóstico de la lista'); return; }
     const list = getCIEActiveList();
     const found = list.find(x => x.c.toLowerCase() === q.toLowerCase() || x.n.toLowerCase() === q.toLowerCase());
     if (found) agregarCIE(found.c, found.n);
-    else agregarCIE(q, q);
+    else agregarCIE('', q);
     return;
   }
   agregarCIE(opt.value, opt.dataset.nombre || opt.textContent);
 }
 
 function agregarCIE(codigo, nombre) {
-  if (cieSeleccionados.some(x => x.c === codigo)) {
-    toast('Ya está agregado: ' + codigo);
-    return;
-  }
-  let n = nombre || '';
+  const cleanCode = String(codigo || '').trim();
+  let n = String(nombre || '').trim();
   // Si el texto del option trae "CÓDIGO — nombre", quedarse solo con el nombre
   if (n.includes('—')) n = n.split('—').slice(1).join('—').replace(/\s*(?:⭐|\(\d+×\)).*$/, '').trim();
   if (typeof esDxEnIngles === 'function' && esDxEnIngles(n)) n = traducirDxCIEAlEspanol(n);
-  registrarFrecuenciaCIE(codigo);
-  cieSeleccionados.push({ c: codigo, n: n });
+  if (!cleanCode && !n) return;
+  const dupKey = cleanCode || n.toLowerCase();
+  if (cieSeleccionados.some(x => (x.c || x.n.toLowerCase()) === dupKey)) {
+    toast('Ya está agregado: ' + (cleanCode || n));
+    return;
+  }
+  if (cleanCode) registrarFrecuenciaCIE(cleanCode);
+  cieSeleccionados.push({ c: cleanCode, n: n });
   renderCIETags();
-  document.getElementById('cie_search').value = '';
-  filtrarCIE();
-  toast('Agregado: ' + codigo + ' ' + nombre);
+  const els = getActiveCieEls();
+  if (els.search) els.search.value = '';
+  filtrarCIE(false, true);
+  toast('Agregado: ' + (cleanCode ? (cleanCode + ' ' + n) : n));
 }
 
-function quitarCIE(codigo) {
-  cieSeleccionados = cieSeleccionados.filter(x => x.c !== codigo);
+function quitarCIE(idxOrCode) {
+  if (typeof idxOrCode === 'number' && idxOrCode >= 0 && idxOrCode < cieSeleccionados.length) {
+    cieSeleccionados.splice(idxOrCode, 1);
+  } else {
+    cieSeleccionados = cieSeleccionados.filter(x => x.c !== idxOrCode && x.n !== idxOrCode);
+  }
   renderCIETags();
 }
 
 function renderCIETags() {
-  const box = document.getElementById('cie_tags');
-  if (!box) return;
-  box.innerHTML = cieSeleccionados.map(x =>
-    '<span class="cie-tag">' + x.c + ' ' + x.n +
-    ' <button type="button" title="Quitar" onclick="quitarCIE(\'' + x.c.replace(/'/g,"\\'") + '\')"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></span>'
-  ).join('');
-  const ta = document.getElementById('dx_textarea') || document.querySelector('[name="dx"]');
-  if (ta) {
-    ta.value = cieSeleccionados.map(x => x.c + ' ' + x.n).join('; ');
+  const els = getActiveCieEls();
+  const box = els.tags;
+  if (box) {
+    box.innerHTML = cieSeleccionados.map((x, idx) => {
+      const labelTxt = x.c ? (x.c + ' ' + x.n) : x.n;
+      return '<span class="cie-tag">' + escapeHtml(labelTxt) +
+        ' <button type="button" title="Quitar" onclick="quitarCIE(' + idx + ')"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></span>';
+    }).join('');
+  }
+  const dxStr = cieSeleccionados.map(x => x.c ? (x.c + ' ' + x.n).trim() : x.n).filter(Boolean).join('; ');
+  const cieStr = cieSeleccionados.map(x => x.c).filter(Boolean).join(', ');
+  if (els.dxTa) {
+    if (els.dxTa.value !== dxStr) {
+      els.dxTa.value = dxStr;
+      els.dxTa.dispatchEvent(new Event('input', { bubbles: true }));
+      els.dxTa.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+  if (els.cie10Input) {
+    els.cie10Input.value = cieStr;
+    els.cie10Input.dispatchEvent(new Event('input', { bubbles: true }));
   }
 }
 
 function syncCIEFromTextarea() {
-  const ta = document.getElementById('dx_textarea') || document.querySelector('[name="dx"]');
-  if (!ta || !ta.value.trim()) { cieSeleccionados = []; renderCIETags(); return; }
-  // parse "M54.2 Cervicalgia; S13.4 Esguince..."
+  const els = getActiveCieEls();
+  const ta = els.dxTa;
+  if (!ta || !ta.value.trim()) {
+    cieSeleccionados = [];
+    if (els.tags) els.tags.innerHTML = '';
+    if (els.cie10Input) els.cie10Input.value = '';
+    return;
+  }
+  // parse "M54.2 Cervicalgia; S13.4 Esguince..." o texto libre sin duplicar
   cieSeleccionados = ta.value.split(';').map(s => s.trim()).filter(Boolean).map(s => {
     const m = s.match(/^([A-Z]\d{2}(?:\.\d+)?)\s*(.*)$/i);
-    if (m) return {c: m[1].toUpperCase(), n: m[2] || m[1]};
-    return {c: s, n: s};
+    if (m) return { c: m[1].toUpperCase(), n: (m[2] || '').trim() };
+    return { c: '', n: s };
   });
-  renderCIETags();
+  if (els.tags) {
+    els.tags.innerHTML = cieSeleccionados.map((x, idx) => {
+      const labelTxt = x.c ? (x.c + ' ' + x.n).trim() : x.n;
+      return '<span class="cie-tag">' + escapeHtml(labelTxt) +
+        ' <button type="button" title="Quitar" onclick="quitarCIE(' + idx + ')"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button></span>';
+    }).join('');
+  }
+  if (els.cie10Input) {
+    const cieStr = cieSeleccionados.map(x => x.c).filter(Boolean).join(', ');
+    if (cieStr) els.cie10Input.value = cieStr;
+  }
 }
 
 
@@ -13492,7 +13981,16 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
   const sin = hc.siniestro || {};
   const demo = hc.demograficos || {};
   const ped = hc.pediatrico || {};
+  const rn = hc.recienNacido || {};
+  const tutor = hc.tutor || {};
   const preserved = (mDoc.acheSwift && mDoc.acheSwift.data && typeof mDoc.acheSwift.data === 'object') ? mDoc.acheSwift.data : {};
+  const modalidadDocTipo = (function () {
+    if (preserved._doc_tipo) return preserved._doc_tipo;
+    const mod = String(hc.tipoModalidad || mDoc.tipoModalidad || '').toLowerCase();
+    if (mod === 'pediatrica' || mod === 'hc_ped') return 'historia_clinica_pediatrica';
+    if (mod === 'rn' || mod === 'recien_nacido' || mod === 'hc_rn') return 'historia_clinica_rn';
+    return 'historia_clinica';
+  })();
   const givenNames = [mDoc.primerNombre, mDoc.segundoNombre].filter(function (s) {
     return s && String(s).trim();
   }).map(function (s) { return String(s).trim(); }).join(' ');
@@ -13556,6 +14054,14 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
     apnp_otros: hc.antecedentesPersonalesNoPatologicos || preserved.apnp_otros || '',
     app_otros: hc.antecedentesPersonalesPatologicos || preserved.app_otros || '',
     ago: hc.antecedentesGinecoObstetricos || preserved.ago || '',
+    _doc_tipo: modalidadDocTipo,
+    tipoModalidad: hc.tipoModalidad || mDoc.tipoModalidad || preserved.tipoModalidad || (modalidadDocTipo === 'historia_clinica_pediatrica' ? 'pediatrica' : (modalidadDocTipo === 'historia_clinica_rn' ? 'rn' : 'adulto')),
+    tutor_nombre: tutor.nombre || preserved.tutor_nombre || '',
+    tutor_parentesco: tutor.parentesco || preserved.tutor_parentesco || '',
+    tutor_edad: tutor.edad || preserved.tutor_edad || '',
+    tutor_ocupacion: tutor.ocupacion || preserved.tutor_ocupacion || '',
+    tutor_escolaridad: tutor.escolaridad || preserved.tutor_escolaridad || '',
+    tutor_tel: tutor.telefono || tutor.tel || preserved.tutor_tel || '',
     ped_gesta: ped.gesta || preserved.ped_gesta || '',
     ped_cpn: ped.cpn || preserved.ped_cpn || '',
     ped_eg_sem: ped.semanasGestacion || preserved.ped_eg_sem || '',
@@ -13563,8 +14069,54 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
     ped_peso_nacer: ped.pesoNacer || preserved.ped_peso_nacer || '',
     ped_apgar: ped.apgar || preserved.ped_apgar || '',
     ped_perinatal_comp: ped.complicacionesPerinatales || preserved.ped_perinatal_comp || '',
+    ped_alimentacion: ped.alimentacion || preserved.ped_alimentacion || '',
+    ped_ablactacion: ped.ablactacion || preserved.ped_ablactacion || '',
+    ped_desarrollo: ped.desarrollo || preserved.ped_desarrollo || '',
+    ped_escuela: ped.escuela || preserved.ped_escuela || '',
+    ped_sueno: ped.sueno || preserved.ped_sueno || '',
+    ped_vacunas: ped.vacunas || preserved.ped_vacunas || '',
+    ped_pc: ped.perimetroCefalico || preserved.ped_pc || '',
+    ped_percentiles: ped.percentiles || preserved.ped_percentiles || '',
+    rn_madre_nombre: rn.madreNombre || preserved.rn_madre_nombre || '',
+    rn_madre_edad: rn.madreEdad || preserved.rn_madre_edad || '',
+    rn_gesta: rn.gesta || preserved.rn_gesta || '',
+    rn_madre_grupo: rn.madreGrupo || preserved.rn_madre_grupo || '',
+    rn_cpn: rn.cpn || preserved.rn_cpn || '',
+    rn_madre_pat: rn.madrePat || preserved.rn_madre_pat || '',
+    rn_madre_meds: rn.madreMeds || preserved.rn_madre_meds || '',
+    rn_fecha_nac: rn.fechaNac || preserved.rn_fecha_nac || '',
+    rn_lugar: rn.lugar || preserved.rn_lugar || '',
+    rn_parto: rn.parto || preserved.rn_parto || '',
+    rn_presentacion: rn.presentacion || preserved.rn_presentacion || '',
+    rn_la: rn.liquidoAmniotico || preserved.rn_la || '',
+    rn_eg: rn.edadGestacional || preserved.rn_eg || '',
+    rn_peso: rn.pesoNacer || preserved.rn_peso || '',
+    rn_talla: rn.tallaNacer || preserved.rn_talla || '',
+    rn_pc: rn.perimetroCefalico || preserved.rn_pc || '',
+    rn_clasif: rn.clasificacion || preserved.rn_clasif || '',
+    rn_apgar1: rn.apgar1 || preserved.rn_apgar1 || '',
+    rn_apgar5: rn.apgar5 || preserved.rn_apgar5 || '',
+    rn_apgar10: rn.apgar10 || preserved.rn_apgar10 || '',
+    rn_silverman: rn.silverman || preserved.rn_silverman || '',
+    rn_reanim: rn.reanimacion || preserved.rn_reanim || '',
+    rn_metodo_eg: rn.metodoEg || preserved.rn_metodo_eg || '',
+    rn_reanim_obs: rn.reanimObs || preserved.rn_reanim_obs || '',
+    rn_vitk: rn.vitk || preserved.rn_vitk || '',
+    rn_oftal: rn.oftal || preserved.rn_oftal || '',
+    rn_vacunas_nac: rn.vacunasNac || preserved.rn_vacunas_nac || '',
+    rn_tamiz_met: rn.tamizMet || preserved.rn_tamiz_met || '',
+    rn_tamiz_aud: rn.tamizAud || preserved.rn_tamiz_aud || '',
+    rn_tamiz_card: rn.tamizCard || preserved.rn_tamiz_card || '',
+    rn_tamiz_obs: rn.tamizObs || preserved.rn_tamiz_obs || '',
+    rn_lactancia: rn.lactancia || preserved.rn_lactancia || '',
+    rn_orina_mec: rn.orinaMec || preserved.rn_orina_mec || '',
+    rn_cuidados: rn.cuidados || preserved.rn_cuidados || '',
+    rn_pc_act: rn.pcAct || preserved.rn_pc_act || '',
+    rn_ictericia: rn.ictericia || preserved.rn_ictericia || '',
     interrogatorio: hc.interrogatorioAparatosSistemas || preserved.interrogatorio || '',
-    ef_piel: hc.exploracionFisica || preserved.ef_piel || '',
+    habitus: preserved.habitus || ((!preserved.ef_piel && !preserved.ef_cabeza && !preserved.ef_torax && !preserved.ef_cv && !preserved.ef_abd && !preserved.ef_ext && !preserved.ef_neuro) ? (hc.exploracionFisica || '') : ''),
+    ef_piel: preserved.ef_piel || '',
+    _rx_items: Array.isArray(preserved._rx_items) ? preserved._rx_items : (Array.isArray(hc.rxItems) ? hc.rxItems : undefined),
     pa: sv.ta || preserved.pa || '',
     sv_ta: sv.ta || preserved.sv_ta || preserved.pa || '',
     fc: sv.fc || preserved.fc || '',
@@ -13619,7 +14171,9 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
     genero: d.genero,
     aseguradora: d.aseguradora,
     dx: d.dx,
-    tipo: preserved._doc_tipo === 'nota_evolucion' ? 'Nota evol.' : 'HC',
+    tipo: (window.AchePedRN && typeof AchePedRN.tipoHistorialForMode === 'function' && typeof AchePedRN.modeFromDocTipo === 'function')
+      ? AchePedRN.tipoHistorialForMode(AchePedRN.modeFromDocTipo(modalidadDocTipo))
+      : (modalidadDocTipo === 'nota_evolucion' ? 'Nota evol.' : 'HC'),
     patientKey: typeof patientKeyFromNombre === 'function' ? patientKeyFromNombre(mDoc.nombre || 'Paciente') : (mDoc.nombre || 'Paciente').toLowerCase(),
     data: d,
     rev: mDoc.rev || Date.now(),
@@ -13666,6 +14220,10 @@ async function pullPatientsFromDb(targetDb, mods, globalCol, mediCol, entriesToM
       mods.limit(400)
     );
     const snapGlobal = await mods.getDocs(qGlobal);
+    if (counts) {
+      if (!snapGlobal.metadata || !snapGlobal.metadata.fromCache) counts.ok = true;
+      else counts.fromCache = true;
+    }
     snapGlobal.forEach(d => {
       try {
         pushDoc(d);
@@ -13674,12 +14232,17 @@ async function pullPatientsFromDb(targetDb, mods, globalCol, mediCol, entriesToM
   } catch (e1) {
     try {
       const snapGlobalAll = await mods.getDocs(mods.collection(targetDb, globalCol));
+      if (counts) {
+        if (!snapGlobalAll.metadata || !snapGlobalAll.metadata.fromCache) counts.ok = true;
+        else counts.fromCache = true;
+      }
       snapGlobalAll.forEach(d => {
         try {
           pushDoc(d);
         } catch (eG2) { if (counts) counts.errors++; }
       });
     } catch (eGlobalFallback) {
+      if (counts) counts.networkErrors = (counts.networkErrors || 0) + 1;
       console.warn('syncCloudHistorial global fallback error (' + globalCol + '):', eGlobalFallback);
     }
   }
@@ -13687,6 +14250,10 @@ async function pullPatientsFromDb(targetDb, mods, globalCol, mediCol, entriesToM
   if (mediCol && mediCol !== globalCol) {
     try {
       const snapMedi = await mods.getDocs(mods.collection(targetDb, mediCol));
+      if (counts) {
+        if (!snapMedi.metadata || !snapMedi.metadata.fromCache) counts.ok = true;
+        else counts.fromCache = true;
+      }
       snapMedi.forEach(d => {
         try {
           const raw = d.data() || {};
@@ -13698,6 +14265,7 @@ async function pullPatientsFromDb(targetDb, mods, globalCol, mediCol, entriesToM
         } catch (eM) { if (counts) counts.errors++; }
       });
     } catch (eMedi) {
+      if (counts) counts.networkErrors = (counts.networkErrors || 0) + 1;
       console.warn('syncCloudHistorial MediSwift /patients fetch (' + mediCol + '):', eMedi);
     }
   }
@@ -13787,6 +14355,12 @@ async function syncCloudHistorial() {
   // 4. Batch merge al historial activo
   n = mergePatientEntriesBatch(entriesToMerge, { force: false, skipRemoteForm: false });
 
+  if (counts.ok) {
+    try { setCloudStatus('conectado'); } catch (e) {}
+  } else if (counts.networkErrors > 0 || counts.fromCache || !navigator.onLine) {
+    try { setCloudStatus('offline'); } catch (e) {}
+  }
+
   if (errors && !n && entriesToMerge.length === 0) {
     throw new Error('No se pudo fusionar ningún expediente (' + errors + ' error(es)).');
   }
@@ -13833,7 +14407,9 @@ async function sincronizarYRecuperarNubeHistorial() {
     }
     toast(n > 0
       ? (n + ' expediente(s) recuperados/actualizados.')
-      : 'Conectado, pero sin expedientes disponibles.');
+      : (typeof isFirestoreConnected === 'function' && isFirestoreConnected()
+          ? 'Conectado, pero sin expedientes disponibles.'
+          : 'Modo local · sin conexión confirmada con la nube.'));
   } catch (e) {
     console.error('Error al sincronizar nube:', e);
     let msg = e.message || String(e);
@@ -14962,8 +15538,9 @@ const EF_DEFAULTS = {
 
 function prellenarEFNormal() {
   let filledCount = 0;
+  const active = (typeof getActiveDocPanel === 'function' ? getActiveDocPanel() : null) || document.getElementById('doc_hc') || document;
   for (const [key, text] of Object.entries(EF_DEFAULTS)) {
-    const el = document.querySelector(`textarea[name="${key}"]`);
+    const el = active.querySelector(`textarea[name="${key}"]`) || document.querySelector(`#doc_hc textarea[name="${key}"]`);
     if (el && !el.value.trim()) {
       el.value = text;
       el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -14980,7 +15557,8 @@ function prellenarEFNormal() {
 window.prellenarEFNormal = prellenarEFNormal;
 
 function prellenarEF(key) {
-  const el = document.querySelector(`textarea[name="${key}"]`);
+  const active = (typeof getActiveDocPanel === 'function' ? getActiveDocPanel() : null) || document.getElementById('doc_hc') || document;
+  const el = active.querySelector(`textarea[name="${key}"]`) || document.querySelector(`#doc_hc textarea[name="${key}"]`);
   if (el) {
     if (!el.value.trim()) {
       el.value = EF_DEFAULTS[key] || "Sin alteraciones.";
@@ -15680,6 +16258,13 @@ function mergePatientEntryToLocalHistorial(entry, opts) {
 
 /** Id del documento en edición (mismo id local+nube al re-guardar) */
 let currentDocHistorialId = null;
+try {
+  Object.defineProperty(window, 'currentDocHistorialId', {
+    configurable: true,
+    get: function () { return currentDocHistorialId; },
+    set: function (v) { currentDocHistorialId = v; }
+  });
+} catch (e) {}
 
 function saveToHistorial() {
   try {
@@ -15907,6 +16492,13 @@ window.saveToHistorial = saveToHistorial;
 /* ===== Panel paciente / notas / resumen médico ===== */
 let viewReadonly = false;
 let selectedPatientKey = '';
+try {
+  Object.defineProperty(window, 'selectedPatientKey', {
+    configurable: true,
+    get: function () { return selectedPatientKey; },
+    set: function (v) { selectedPatientKey = v; }
+  });
+} catch (e) {}
 let selectedNoteId = null;
 
 function patientKeyFromNombre(nombre) {
@@ -17850,6 +18442,7 @@ function aplicarEstilosTema(paletteKey, fontKey) {
     document.body.style.background = '#f1f5f9';
     document.body.style.color = '#0f172a';
   }
+  document.body.classList.toggle('theme-dark', paletteKey === 'dark');
   syncActiveThemeButtons();
 }
 
@@ -17890,19 +18483,29 @@ function nuevaHC() {
 function reiniciarSinConfirm() {
   currentDocHistorialId = null;
   const keep = new Set(typeof getSavedPrefillNames === 'function' ? getSavedPrefillNames() : []);
+  const scope = document.querySelectorAll('#print-area input, #print-area textarea, #print-area select, .doc-panel input, .doc-panel textarea, .doc-panel select');
 
-  document.querySelectorAll('input[type="text"], input[type="tel"], input[type="email"], input[type="date"], input[type="datetime-local"], input[type="hidden"][name="nombre"], textarea').forEach(el => {
+  scope.forEach(el => {
+    if (el.id === 'ache_inst_selector') return;
     if (keep.has(el.name)) return;
-    el.value = '';
+    if (el.type === 'checkbox' || el.type === 'radio') {
+      el.checked = false;
+    } else if (el.tagName === 'SELECT') {
+      el.selectedIndex = 0;
+    } else if (el.type !== 'button' && el.type !== 'submit') {
+      el.value = '';
+    }
   });
-  document.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach(el => {
-    if (keep.has(el.name)) return;
-    el.checked = false;
-  });
-  document.querySelectorAll('select').forEach(el => {
-    if (keep.has(el.name) || el.id === 'ache_inst_selector') return;
-    el.selectedIndex = 0;
-  });
+
+  // Limpiar tabla de receta, IPAS y editor de resumen para evitar fugas entre pacientes
+  try {
+    const rxTbody = document.getElementById('rx_items_tbody');
+    if (rxTbody) rxTbody.innerHTML = '';
+    const rxEmpty = document.getElementById('rx_items_empty');
+    if (rxEmpty) rxEmpty.style.display = '';
+  } catch (e) {}
+  try { if (window.AcheIpas && typeof window.AcheIpas.reset === 'function') window.AcheIpas.reset(); } catch (e) {}
+  try { if (typeof window.resetResumenPanelForPatient === 'function') window.resetResumenPanelForPatient(); } catch (e) {}
 
   if (typeof aplicarDefaults === 'function') aplicarDefaults();
 
@@ -17920,10 +18523,16 @@ function reiniciarSinConfirm() {
   }
 
   const today = localISODate();
-  const fh = document.querySelector('[name="fecha_hc"]');
-  if (fh && !keep.has('fecha_hc')) fh.value = today;
+  document.querySelectorAll('#print-area [name="fecha_hc"]').forEach(fh => {
+    if (!keep.has('fecha_hc')) fh.value = today;
+  });
 
   if (typeof toggleAsegFields === 'function') toggleAsegFields();
+  try {
+    if (window.SwiftsClinicalCore && typeof window.SwiftsClinicalCore.refreshClinicalPanels === 'function') {
+      window.SwiftsClinicalCore.refreshClinicalPanels();
+    }
+  } catch (e) {}
 }
 
 /** ID de este navegador/PC (para no reaplicar eco de mis propios writes) */
@@ -18339,6 +18948,16 @@ function getColaCloudCollection() {
 let cloudStatus = 'sin_config';
 let fbApp = null;
 let fbDb = null;
+try {
+  Object.defineProperty(window, 'fbDb', {
+    configurable: true,
+    get: function () { return fbDb; },
+    set: function (v) { fbDb = v; }
+  });
+} catch (e) {}
+window.isFirestoreConnected = function () {
+  return Boolean(fbDb && cloudStatus === 'conectado');
+};
 let fbAuth = null;
 let fbMods = null; // { initializeApp, getApps, getFirestore, ... }
 let colaUnsub = null;
@@ -18489,6 +19108,17 @@ function setCloudStatus(status, detail) {
   el.textContent = label;
   el.setAttribute('aria-label', label + '. Abrir configuración de nube');
   el.classList.add(cls);
+  const footStatus = document.getElementById('autosave_status');
+  if (footStatus) {
+    if (status === 'conectado') footStatus.textContent = 'En vivo · multi-PC';
+    else if (status === 'conectando') footStatus.textContent = 'Conectando…';
+    else if (status === 'offline' || !navigator.onLine) footStatus.textContent = 'Sin conexión';
+    else footStatus.textContent = 'Modo local';
+  }
+  try {
+    if (window.AcheHIS && typeof window.AcheHIS.setSyncBadge === 'function') window.AcheHIS.setSyncBadge();
+    if (typeof updateRecepcionStats === 'function') updateRecepcionStats();
+  } catch (e) {}
   const hint = document.getElementById('cola_cloud_hint');
   if (hint) {
     if (status === 'conectado') {
@@ -19555,23 +20185,30 @@ async function ensureFirebase() {
 
       const authCfg = getFirebaseAuthStored();
       const mode = authCfg.mode || 'anon';
+      let authNetError = false;
       if (!fbAuth.currentUser) {
         if (mode === 'email' && authCfg.email && authCfg.password) {
           try {
             await mods.signInWithEmailAndPassword(fbAuth, authCfg.email, authCfg.password);
           } catch (err) {
             console.warn('[Auth] Email login fallback', err);
+            if (!navigator.onLine || /network|fetch|unavailable|offline/i.test(String((err && (err.code || err.message)) || ''))) {
+              authNetError = true;
+            }
           }
         } else {
           try {
             await mods.signInAnonymously(fbAuth);
           } catch (err) {
             console.warn('[Auth] Anonymous login fallback', err);
+            if (!navigator.onLine || /network|fetch|unavailable|offline/i.test(String((err && (err.code || err.message)) || ''))) {
+              authNetError = true;
+            }
           }
         }
       }
 
-      setCloudStatus('conectado');
+      setCloudStatus(authNetError || !navigator.onLine ? 'offline' : 'conectando');
       return { db: fbDb, auth: fbAuth, mods };
     } catch (e) {
       console.error('Firebase init error', e);
@@ -19709,6 +20346,7 @@ function stopColaListener() {
 
 let pacientesUnsub = null;
 let pacientesMediUnsub = null;
+let auxUnsub = null;
 let msBridgeUnsubs = [];
 function stopPacientesListener() {
   if (typeof pacientesUnsub === 'function') {
@@ -19719,6 +20357,10 @@ function stopPacientesListener() {
     try { pacientesMediUnsub(); } catch (e) {}
   }
   pacientesMediUnsub = null;
+  if (typeof auxUnsub === 'function') {
+    try { auxUnsub(); } catch (e) {}
+  }
+  auxUnsub = null;
   if (msBridgeUnsubs.length) {
     msBridgeUnsubs.forEach(u => { try { if (typeof u === 'function') u(); } catch (e) {} });
     msBridgeUnsubs = [];
@@ -19762,6 +20404,8 @@ function attachClinicPatientListeners(targetDb, mods, globalCol, mediCol, option
     first = false;
     if (n) {
       try { renderHistorialPanel(); } catch (e) {}
+    }
+    if (!snap.metadata || !snap.metadata.fromCache) {
       try { setCloudStatus('conectado'); } catch (e) {}
     }
   };
@@ -19857,7 +20501,7 @@ function startPacientesListenerIfNeeded() {
     // Listener en tiempo real para resultados de Laboratorio e Imagenología completados desde MediSwift
     try {
       if (clinicCtx.auxiliaryCol) {
-        mods.onSnapshot(
+        auxUnsub = mods.onSnapshot(
           mods.collection(db, clinicCtx.auxiliaryCol),
           (snap) => {
             let changedAux = false;
@@ -19885,8 +20529,8 @@ function startPacientesListenerIfNeeded() {
               if (typeof setHistorialActivo === 'function') setHistorialActivo(hist);
               try { renderHistorialPanel(); } catch (e) {}
               const hubModal = document.getElementById('paciente_expedientes_modal');
-              if (hubModal && hubModal.classList.contains('show') && hubModal.dataset.activeKey && window.AcheExpediente) {
-                try { window.AcheExpediente.openHub(hubModal.dataset.activeKey, { userInitiated: true }); } catch (e) {}
+              if (hubModal && hubModal.classList.contains('show') && hubModal.dataset.activeKey && window.AcheExpediente && typeof window.AcheExpediente.open === 'function') {
+                try { window.AcheExpediente.open(hubModal.dataset.activeKey, { userInitiated: true }); } catch (e) {}
               }
             }
           },
@@ -19954,12 +20598,15 @@ async function bootstrapCloudSync() {
     } catch (e) {
       console.warn('bootstrap pull', e);
     }
-    // Empujar locales a la nube para que otros PCs los vean
-    try {
-      const up = await pushLocalHistorialToCloud(500);
-      if (up > 0) console.log('[HC] push local→nube', up);
-    } catch (e) {}
-    setCloudStatus('conectado');
+    // Empujar locales a la nube para que otros PCs los vean solo si hay conexión confirmada
+    if (typeof isFirestoreConnected === 'function' && isFirestoreConnected()) {
+      try {
+        const up = await pushLocalHistorialToCloud(500);
+        if (up > 0) console.log('[HC] push local→nube', up);
+      } catch (e) {}
+    } else if (cloudStatus === 'conectando') {
+      setCloudStatus('offline');
+    }
   } catch (e) {
     console.warn('bootstrapCloudSync', e);
     try { setCloudStatus('error'); } catch (e2) {}
@@ -20027,6 +20674,65 @@ async function syncPatientToCloud(entry, opts) {
     }
     try {
       const d = entry.data || {};
+      const _edadMatch = String(entry.edad || d.edad || '').match(/\d+/);
+      const edadNum = _edadMatch ? Number(_edadMatch[0]) : 0;
+      const _rawSexo = String(entry.genero || d.genero || entry.sexo || '').trim().toLowerCase();
+      const sexoClean = (_rawSexo.startsWith('m') || _rawSexo === 'h' || _rawSexo.startsWith('hom'))
+        ? 'M'
+        : ((_rawSexo.startsWith('f') || _rawSexo.startsWith('muj')) ? 'F' : '');
+      const _parseOptNum = (v) => {
+        if (v === undefined || v === null || String(v).trim() === '') return undefined;
+        const n = parseFloat(String(v).replace(',', '.'));
+        return isNaN(n) ? undefined : n;
+      };
+      const _joinPrefixed = (prefix, extraKey) => {
+        const parts = [];
+        Object.keys(d).forEach((k) => {
+          if (k.indexOf(prefix) === 0 && k !== extraKey && d[k] !== undefined && d[k] !== null && d[k] !== '' && d[k] !== false) {
+            parts.push(k.replace(prefix, '').replace(/_/g, ' ') + ': ' + String(d[k]));
+          }
+        });
+        if (extraKey && d[extraKey]) parts.push(String(d[extraKey]));
+        return parts.join('; ');
+      };
+      const _ipasSummary = (() => {
+        const ipasKeys = ['dig_det', 'resp_det', 'cv_det', 'gu_det', 'sn_det', 'me_det', 'en_det', 'piel_det', 'hem_det'];
+        const parts = ipasKeys.map((k) => d[k] ? (k.replace('_det', '').toUpperCase() + ': ' + d[k]) : '').filter(Boolean);
+        if (d.interrogatorio && !parts.length) parts.push(d.interrogatorio);
+        return parts.join('\n');
+      })();
+      const _efSummary = [
+        d.habitus ? ('Habitus: ' + d.habitus) : '',
+        d.ef_piel ? ('Piel y anexos: ' + d.ef_piel) : '',
+        d.ef_cabeza ? ('Cabeza y cuello: ' + d.ef_cabeza) : '',
+        d.ef_torax ? ('Tórax: ' + d.ef_torax) : '',
+        d.ef_cv ? ('Cardiovascular: ' + d.ef_cv) : '',
+        d.ef_abd ? ('Abdomen: ' + d.ef_abd) : '',
+        d.ef_gen ? ('Genitales: ' + d.ef_gen) : '',
+        d.ef_ext ? ('Extremidades: ' + d.ef_ext) : '',
+        d.ef_neuro ? ('Neurológico: ' + d.ef_neuro) : '',
+        d.ef_columna ? ('Columna: ' + d.ef_columna) : ''
+      ].filter(Boolean).join('\n') || d.exploracion || d.ne_objetivo || '';
+      const _docTipoSync = d._doc_tipo || (window.AchePedRN && typeof AchePedRN.docTipoFromMode === 'function' ? AchePedRN.docTipoFromMode(docMode) : 'historia_clinica');
+      const _tipoModalidad = d.tipoModalidad || (_docTipoSync === 'historia_clinica_pediatrica' ? 'pediatrica' : (_docTipoSync === 'historia_clinica_rn' ? 'rn' : 'adulto'));
+      const _svObj = {};
+      if (d.pa || d.sv_ta) _svObj.ta = String(d.pa || d.sv_ta);
+      const _svMap = {
+        fc: _parseOptNum(d.fc || d.sv_fc),
+        fr: _parseOptNum(d.fr || d.sv_fr),
+        temp: _parseOptNum(d.temp || d.sv_temp),
+        satO2: _parseOptNum(d.sato2 || d.satO2 || d.sv_spo2 || d.sv_sato2),
+        glucosa: _parseOptNum(d.glucosa || d.sv_glucosa),
+        peso: _parseOptNum(d.peso || d.sv_peso),
+        talla: _parseOptNum(d.talla || d.sv_talla),
+        imc: _parseOptNum(d.imc || d.sv_imc)
+      };
+      Object.keys(_svMap).forEach((k) => { if (_svMap[k] !== undefined) _svObj[k] = _svMap[k]; });
+      const _acheDataPreserved = Object.assign({}, d, {
+        _doc_tipo: _docTipoSync,
+        tipoModalidad: _tipoModalidad
+      });
+
       const mediDoc = {
         id: docId,
         institutionId: instIdSync,
@@ -20036,8 +20742,8 @@ async function syncPatientToCloud(entry, opts) {
         segundoNombre: (d.nombres && String(d.nombres).trim().split(/\s+/).length > 1 ? String(d.nombres).trim().split(/\s+/).slice(1).join(' ') : undefined) || undefined,
         apellidoPaterno: d.apellido_paterno || undefined,
         apellidoMaterno: d.apellido_materno || '',
-        edad: Number(entry.edad || d.edad) || 0,
-        sexo: (entry.genero === 'Masculino' || d.genero === 'Masculino' || entry.sexo === 'M') ? 'M' : 'F',
+        edad: edadNum,
+        sexo: sexoClean,
         fechaNacimiento: d.fnac || d.fechaNacimiento || '',
         prioridad: d.triage_prioridad || 'Verde',
         estado: d.estado || 'En consulta',
@@ -20051,41 +20757,98 @@ async function syncPatientToCloud(entry, opts) {
         correo: d.correo || '',
         curp: d.curp || '',
         direccion: d.direccion || '',
-        diagnostico: entry.dx || d.diagnostico || d.ne_dx || '',
+        diagnostico: entry.dx || d.dx || d.diagnostico || d.ne_dx || '',
         medicoAtencion: d.med_nombre || d.medicoTratante || '',
         medicoTratante: d.med_nombre || d.medicoTratante || '',
+        papelera: !!entry.papelera,
         anulado: !!entry.papelera,
         anuladoAt: entry.papelera ? (entry.deletedAt || new Date().toISOString()) : null,
         fechaIngreso: entry.fecha ? `${entry.fecha}T00:00:00.000Z` : (entry.guardado_local || new Date().toISOString()),
-        signosVitales: {
-          ta: d.pa || d.sv_ta || '',
-          fc: Number(d.fc || d.sv_fc) || 0,
-          fr: Number(d.fr || d.sv_fr) || 0,
-          temp: Number(d.temp || d.sv_temp) || 0,
-          satO2: Number(d.sato2 || d.sv_spo2 || d.sv_sato2) || 0,
-          glucosa: Number(d.glucosa || d.sv_glucosa) || 0,
-          peso: Number(d.peso || d.sv_peso) || 0,
-          talla: Number(d.talla || d.sv_talla) || 0,
-          imc: Number(d.imc || d.sv_imc) || 0
-        },
+        signosVitales: _svObj,
         historiaClinicaNom004: {
+          tipoModalidad: _tipoModalidad,
+          _doc_tipo: _docTipoSync,
           motivoConsulta: d.motivo || '',
           padecimientoActual: d.padecimiento || d.ne_subjetivo || '',
-          antecedentesHeredofamiliares: d.ahf_otros || '',
-          antecedentesPersonalesNoPatologicos: d.apnp_otros || '',
-          antecedentesPersonalesPatologicos: d.app_otros || '',
-          antecedentesGinecoObstetricos: d.ago || '',
+          antecedentesHeredofamiliares: _joinPrefixed('ahf_', 'ahf_otros') || d.ahf_otros || '',
+          antecedentesPersonalesNoPatologicos: _joinPrefixed('apnp_', 'apnp_otros') || d.apnp_otros || '',
+          antecedentesPersonalesPatologicos: _joinPrefixed('app_', 'app_otros') || d.app_otros || '',
+          antecedentesGinecoObstetricos: _joinPrefixed('go_', 'go_otros') || d.ago || '',
           alergias: d.alergias_lista || '',
-          interrogatorioAparatosSistemas: d.interrogatorio || '',
-          exploracionFisica: [d.ef_gen, d.ef_piel, d.ef_ext, d.ef_neuro, d.ef_columna].filter(Boolean).join('\n') || d.exploracion || d.ne_objetivo || '',
+          interrogatorioAparatosSistemas: _ipasSummary,
+          exploracionFisica: _efSummary,
           estudiosParaclinicos: d.estudios || '',
           estudiosAuxiliares: d.estudios || '',
-          diagnostico: entry.dx || d.diagnostico || d.ne_dx || '',
+          diagnostico: entry.dx || d.dx || d.diagnostico || d.ne_dx || '',
           codigoCie10: d.cie10 || '',
           pronostico: d.pronostico || d.ne_pronostico || '',
-          tratamientoPlan: d.plan_tratamiento || d.plan || d.ne_plan || '',
+          tratamientoPlan: d.plan || d.plan_tratamiento || d.ne_plan || '',
+          rxItems: Array.isArray(d._rx_items) ? d._rx_items : undefined,
           elaboradoPor: d.med_nombre || d.medicoTratante || '',
           cedulaProfesional: d.med_cedula || d.cedulaTratante || '',
+          tutor: {
+            nombre: d.tutor_nombre || '',
+            parentesco: d.tutor_parentesco || '',
+            edad: d.tutor_edad || '',
+            ocupacion: d.tutor_ocupacion || '',
+            escolaridad: d.tutor_escolaridad || '',
+            telefono: d.tutor_tel || ''
+          },
+          pediatrico: {
+            gesta: d.ped_gesta || '',
+            cpn: d.ped_cpn || '',
+            semanasGestacion: d.ped_eg_sem || '',
+            tipoParto: d.ped_parto || '',
+            pesoNacer: d.ped_peso_nacer || '',
+            apgar: d.ped_apgar || '',
+            complicacionesPerinatales: d.ped_perinatal_comp || '',
+            alimentacion: d.ped_alimentacion || '',
+            ablactacion: d.ped_ablactacion || '',
+            desarrollo: d.ped_desarrollo || '',
+            escuela: d.ped_escuela || '',
+            sueno: d.ped_sueno || '',
+            vacunas: d.ped_vacunas || '',
+            perimetroCefalico: d.ped_pc || '',
+            percentiles: d.ped_percentiles || ''
+          },
+          recienNacido: {
+            madreNombre: d.rn_madre_nombre || '',
+            madreEdad: d.rn_madre_edad || '',
+            gesta: d.rn_gesta || '',
+            madreGrupo: d.rn_madre_grupo || '',
+            cpn: d.rn_cpn || '',
+            madrePat: d.rn_madre_pat || '',
+            madreMeds: d.rn_madre_meds || '',
+            fechaNac: d.rn_fecha_nac || '',
+            lugar: d.rn_lugar || '',
+            parto: d.rn_parto || '',
+            presentacion: d.rn_presentacion || '',
+            liquidoAmniotico: d.rn_la || '',
+            edadGestacional: d.rn_eg || '',
+            pesoNacer: d.rn_peso || '',
+            tallaNacer: d.rn_talla || '',
+            perimetroCefalico: d.rn_pc || '',
+            clasificacion: d.rn_clasif || '',
+            apgar1: d.rn_apgar1 || '',
+            apgar5: d.rn_apgar5 || '',
+            apgar10: d.rn_apgar10 || '',
+            silverman: d.rn_silverman || '',
+            reanimacion: d.rn_reanim || '',
+            metodoEg: d.rn_metodo_eg || '',
+            reanimObs: d.rn_reanim_obs || '',
+            vitk: d.rn_vitk || '',
+            oftal: d.rn_oftal || '',
+            vacunasNac: d.rn_vacunas_nac || '',
+            tamizMet: d.rn_tamiz_met || '',
+            tamizAud: d.rn_tamiz_aud || '',
+            tamizCard: d.rn_tamiz_card || '',
+            tamizObs: d.rn_tamiz_obs || '',
+            lactancia: d.rn_lactancia || '',
+            orinaMec: d.rn_orina_mec || '',
+            cuidados: d.rn_cuidados || '',
+            pcAct: d.rn_pc_act || '',
+            ictericia: d.rn_ictericia || ''
+          },
           demograficos: {
             ocupacion: d.ocupacion || '',
             direccion: d.direccion || '',
@@ -20116,7 +20879,7 @@ async function syncPatientToCloud(entry, opts) {
         },
         receta: d.receta || undefined,
         acheSwift: {
-          data: d,
+          data: _acheDataPreserved,
           rev: rev,
           savedAt: new Date().toISOString(),
           source: 'ache-swift'
@@ -20127,6 +20890,11 @@ async function syncPatientToCloud(entry, opts) {
         updatedAt: mods.serverTimestamp(),
         lastModifiedAt: new Date().toISOString()
       };
+      if (mediDoc.historiaClinicaNom004.rxItems === undefined) delete mediDoc.historiaClinicaNom004.rxItems;
+      try {
+        const payloadKey = 'ms:v2:' + instIdSync + ':ache_swift_patient_payload';
+        localStorage.setItem(payloadKey, JSON.stringify(Object.assign({}, _acheDataPreserved, { id: docId, folio: docId, tenantId: instIdSync, rev: rev, papelera: !!entry.papelera })));
+      } catch (eLs) {}
       const cleanMediDoc = {};
       Object.keys(mediDoc).forEach((k) => {
         if (mediDoc[k] !== undefined) cleanMediDoc[k] = mediDoc[k];
@@ -20199,7 +20967,9 @@ function startColaListenerIfNeeded() {
         const { _fromCloud, ...rest } = x;
         return rest;
       }));
-      setCloudStatus('conectado');
+      if (!snap.metadata || !snap.metadata.fromCache) {
+        setCloudStatus('conectado');
+      }
       if (document.getElementById('recepcion_panel')?.classList.contains('visible')) {
         renderColaRecepcion();
       }
@@ -20409,11 +21179,13 @@ function vistaPreviaHC(opts) {
   const isLockHistorical = soloLectura && !!opts.createdAt;
   const createdAtVal = opts.createdAt || (soloLectura ? (opts.timestamp || Date.now()) : Date.now());
 
+  const activeClinicCtx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
   const toolbarHtml = (typeof buildPrintToolbarHtml === 'function')
     ? buildPrintToolbarHtml(docTitle, {
         patientId: (typeof selectedPatientKey !== 'undefined' ? selectedPatientKey : '') || (currentDocHistorialId ? String(currentDocHistorialId) : ''),
         patientNombre: typeof nombreCompletoDesdeForm === 'function' ? nombreCompletoDesdeForm() : '',
         docType: docMode || 'historia_clinica',
+        clinicId: (activeClinicCtx && (activeClinicCtx.institutionId || activeClinicCtx.clinicId)) || 'mediswift-flagship',
         createdAt: createdAtVal,
         isHistoricalLocked: isLockHistorical,
         enableInlineEdit: !soloLectura,
@@ -20425,11 +21197,36 @@ function vistaPreviaHC(opts) {
         <span style="margin-left:auto;font-size:13px;opacity:.9;">${docTitle}</span>
       </div>`;
 
-  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${docTitle}</title>
+  const baseHref = window.location.href.split('#')[0];
+  const srcImgs = src.querySelectorAll('img[src]');
+  const cloneImgs = clone.querySelectorAll('img[src]');
+  cloneImgs.forEach((img, idx) => {
+    const origImg = srcImgs[idx];
+    const rawSrc = img.getAttribute('src') || '';
+    let inlined = false;
+    if (origImg && origImg.complete && origImg.naturalWidth > 0 && !rawSrc.startsWith('data:')) {
+      try {
+        const cv = document.createElement('canvas');
+        cv.width = origImg.naturalWidth;
+        cv.height = origImg.naturalHeight;
+        const cctx = cv.getContext('2d');
+        if (cctx) {
+          cctx.drawImage(origImg, 0, 0);
+          img.setAttribute('src', cv.toDataURL('image/png'));
+          inlined = true;
+        }
+      } catch (e) {}
+    }
+    if (!inlined && rawSrc && !/^(data:|blob:|https?:)/i.test(rawSrc)) {
+      try { img.setAttribute('src', new URL(rawSrc, baseHref).href); } catch (e) {}
+    }
+  });
+
+  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><base href="${baseHref}"><title>${docTitle}</title>
     <style>${styles}
       body { background:#f1f5f9; margin:0; font-family:'Segoe UI', system-ui, Arial, sans-serif; }
       .toolbar, .prefill-banner, .historial-panel, .recepcion-panel, .publish-modal-backdrop, .cloud-modal-backdrop, .toast, .skip-link,
-      .ache-rx-bar-quick, .arb-search-box, .arb-dropdown, #cie_search, #cie_lista, #btn_cie10, #btn_cie11, #btn_cie11_oms, #btn_ef_normal, button:not(.keep-print) { display:none !important; }
+      .ache-rx-bar-quick, .arb-search-box, .arb-dropdown, #cie_search, #cie_lista, #btn_cie10, #btn_cie11, #btn_cie11_oms, #btn_ef_normal { display:none !important; }
       .wrap { box-shadow:0 4px 14px rgba(0,0,0,0.07); margin:16px auto; max-width:210mm; padding:8mm 12mm; background:#fff; border-radius:4px; }
       .doc-panel[hidden] { display:none !important; }
       .print-running-header, .print-running-footer { display:none !important; }
@@ -20437,7 +21234,9 @@ function vistaPreviaHC(opts) {
       .header img, .logo-box img { display:block !important; height:20mm !important; max-height:22mm !important; width:auto !important; max-width:75mm !important; margin:0 auto 1.5mm !important; object-fit:contain !important; }
       .header h2, .ne-title { color:#1F4E79 !important; font-size:11pt !important; font-weight:800 !important; letter-spacing:0.8px !important; text-transform:uppercase !important; margin:0.8mm 0 !important; }
       .prefilled, .prefill-selected { outline:none !important; background:transparent !important; box-shadow:none !important; }
-      input, textarea, select { color:#111 !important; -webkit-text-fill-color:#111 !important; font-family:inherit; }
+      #print-area input, #print-area textarea, #print-area select { color:#111 !important; -webkit-text-fill-color:#111 !important; font-family:inherit; }
+      .print-toolbar-container select { color:#f8fafc !important; -webkit-text-fill-color:#f8fafc !important; background:#1e293b !important; }
+      .print-toolbar-container select option { background:#0f172a; color:#f8fafc; }
       input:disabled, textarea:disabled, select:disabled { opacity:1 !important; color:#111 !important; -webkit-text-fill-color:#111 !important; background:transparent !important; }
       .sec { background:#1F4E79 !important; color:#fff !important; font-size:8.5pt !important; font-weight:700 !important; padding:1.1mm 2mm !important; margin-top:2mm !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; break-after:avoid; page-break-after:avoid; }
       .sub { background:#2E75B6 !important; color:#fff !important; font-size:7.8pt !important; padding:0.9mm 1.6mm !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -20515,14 +21314,16 @@ function vistaPreviaHC(opts) {
     ${'<' + '/script>'}
     ${opts.autoPrint ? `
     ${'<' + 'script>'}
-      window.addEventListener('load', function() {
-        setTimeout(function() {
+      (function() {
+        var _printed = false;
+        function _doPrintOnce() {
+          if (_printed) return;
+          _printed = true;
           try { window.print(); } catch(e) {}
-        }, 350);
-      });
-      setTimeout(function() {
-        try { window.print(); } catch(e) {}
-      }, 650);
+        }
+        window.addEventListener('load', function() { setTimeout(_doPrintOnce, 350); });
+        setTimeout(_doPrintOnce, 800);
+      })();
     ${'<' + '/script>'}
     ` : ''}
     </body></html>`);
@@ -20530,27 +21331,64 @@ function vistaPreviaHC(opts) {
 }
 
 window.recibirEdicionImpresion = function (data) {
-  if (!data || !data.payload) return;
-  const changes = data.payload;
-  Object.keys(changes).forEach(function (key) {
-    const val = changes[key];
-    const el = document.querySelector('#print-area [name="' + key + '"], #print-area #' + key);
-    if (el) {
-      if ('value' in el) el.value = val;
-      else el.textContent = val;
+  if (!data) return;
+  const changes = data.payload || data.values || {};
+  const activePanel = document.querySelector('#print-area .doc-panel:not([hidden])') || document.getElementById('print-area');
+  if (activePanel && changes && typeof changes === 'object') {
+    Object.keys(changes).forEach(function (key) {
+      const val = changes[key];
+      const safeKey = String(key).replace(/["\\]/g, '');
+      const el = activePanel.querySelector('[name="' + safeKey + '"], [data-field-name="' + safeKey + '"], #' + safeKey)
+        || document.querySelector('#print-area [name="' + safeKey + '"], #print-area #' + safeKey);
+      if (el) {
+        if ('value' in el) {
+          el.value = val;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        } else {
+          el.textContent = val;
+        }
+      }
+    });
+  }
+  // Persistir notas aclaratorias intercaladas si vienen en el overlay
+  try {
+    const notes = data.overlay && Array.isArray(data.overlay.intercalatedNotes) ? data.overlay.intercalatedNotes : [];
+    if (notes.length && currentDocHistorialId && typeof getHistorial === 'function' && typeof setHistorialActivo === 'function') {
+      const hist = getHistorial().slice();
+      const idx = hist.findIndex(h => String(h.id) === String(currentDocHistorialId));
+      if (idx >= 0) {
+        const entry = hist[idx];
+        const prevAdd = Array.isArray(entry.addenda) ? entry.addenda.slice() : [];
+        const existingIds = new Set(prevAdd.map(a => a.id));
+        notes.forEach(n => {
+          if (!n || !n.text || existingIds.has(n.id)) return;
+          prevAdd.push({ id: n.id, texto: n.text, autor: n.authorName || 'Médico en Turno', fecha: n.createdAt || new Date().toISOString() });
+        });
+        entry.addenda = prevAdd;
+        entry.data = Object.assign({}, entry.data || {}, {
+          notas_aclaratorias: prevAdd.map(a => '[' + new Date(a.fecha).toLocaleString('es-MX') + ' · ' + a.autor + '] ' + a.texto).join('\n\n')
+        });
+        setHistorialActivo(hist);
+      }
     }
-  });
+  } catch (eAdd) {}
   if (typeof saveToHistorial === 'function') {
     saveToHistorial();
   }
-  toast('Edición de impresión guardada permanentemente en el expediente.');
+  toast(data.addendumOnly ? 'Nota aclaratoria guardada en el expediente.' : 'Edición de impresión guardada permanentemente en el expediente.');
 };
 
 try {
   if ('BroadcastChannel' in window) {
     const printBridge = new BroadcastChannel('ache_swift_mediswift_bridge');
     printBridge.onmessage = function (ev) {
-      if (ev.data && ev.data.type === 'MEDISWIFT_UPDATE_SOLICITUD') {
+      if (!ev.data) return;
+      const activeCid = typeof window.getAcheClinicContext === 'function'
+        ? (window.getAcheClinicContext().institutionId || window.getAcheClinicContext().clinicId)
+        : '';
+      const msgCid = ev.data.clinicId || ev.data.institutionId || ev.data.tenantId || '';
+      if (msgCid && activeCid && msgCid !== activeCid) return;
+      if (ev.data.type === 'MEDISWIFT_UPDATE_SOLICITUD' || ev.data.type === 'MEDISWIFT_FINAL_EDIT_DOCUMENT') {
         window.recibirEdicionImpresion(ev.data);
       }
     };
@@ -20827,7 +21665,7 @@ function updateRecepcionStats(colaRaw) {
   if (elT) elT.textContent = String(list.length);
   if (elC) {
     const st = (typeof cloudStatus !== 'undefined' ? cloudStatus : '') || '';
-    const map = { conectado: 'OK', conectando: '…', offline: 'off', error: 'err', sin_config: '—' };
+    const map = { conectado: 'OK', conectando: '…', offline: 'Local', error: 'Err', sin_config: '—' };
     elC.textContent = map[st] || (st ? st : '—');
   }
   const isRec = document.body.classList.contains('app-view-recepcion') || (typeof esPcRecepcion === 'function' && esPcRecepcion());
@@ -21467,10 +22305,7 @@ async function ensureMediSwiftBridge() {
       const msDb = mods.getFirestore(msApp);
       const msAuth = mods.getAuth(msApp);
       if (msAuth && !msAuth.currentUser) {
-        if (typeof mods.signInWithEmailAndPassword === 'function') {
-          await mods.signInWithEmailAndPassword(msAuth, 'demo@mediswift.com', 'Demo-446339f2!').catch(() => {});
-        }
-        if (!msAuth.currentUser && typeof mods.signInAnonymously === 'function') {
+        if (typeof mods.signInAnonymously === 'function') {
           await mods.signInAnonymously(msAuth).catch(() => {});
         }
       }
@@ -21535,6 +22370,12 @@ window.ensureAcheSwiftFirebaseConfig = ensureAcheSwiftFirebaseConfig;
 /* ===== PUENTE BIDIRECCIONAL INTEGRAL DE DATOS: ACHE-SWIFT <-> MEDI-SWIFT ===== */
 const MEDISWIFT_BRIDGE_CHANNEL = 'ache_swift_mediswift_bridge';
 let mediSwiftBridgeChannel = null;
+
+function getMediSwiftPayloadStorageKey() {
+  const ctx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
+  const tid = (ctx && (ctx.institutionId || ctx.clinicId)) || 'mediswift-flagship';
+  return 'ms:v2:' + tid + ':ache_swift_patient_payload';
+}
 
 function initMediSwiftBridge() {
   if ('BroadcastChannel' in window) {
@@ -21614,10 +22455,15 @@ function initMediSwiftBridge() {
   });
 
   window.addEventListener('storage', (e) => {
-    if (e.key === 'ache_swift_patient_payload' && e.newValue) {
+    const scopedKey = getMediSwiftPayloadStorageKey();
+    if ((e.key === scopedKey || e.key === 'ache_swift_patient_payload') && e.newValue) {
       if (typeof isEmbedHc === 'function' && isEmbedHc()) return;
       try {
         const payload = JSON.parse(e.newValue);
+        const activeTid = typeof window.getAcheClinicContext === 'function'
+          ? (window.getAcheClinicContext().institutionId || window.getAcheClinicContext().clinicId)
+          : '';
+        if (payload && payload.tenantId && activeTid && payload.tenantId !== activeTid) return;
         cargarPayloadMediSwift(payload, { silent: true, source: 'storage' });
       } catch (err) {}
     }
@@ -21629,10 +22475,17 @@ function initMediSwiftBridge() {
 function cargarPayloadMediSwiftInicial() {
   try {
     let payload = null;
-    const fromSession = sessionStorage.getItem('ache_swift_patient_payload');
-    const fromLocal = localStorage.getItem('ache_swift_patient_payload');
+    const scopedKey = getMediSwiftPayloadStorageKey();
+    const fromSession = sessionStorage.getItem(scopedKey) || sessionStorage.getItem('ache_swift_patient_payload');
+    const fromLocal = localStorage.getItem(scopedKey) || localStorage.getItem('ache_swift_patient_payload');
     if (fromSession) payload = JSON.parse(fromSession);
     else if (fromLocal) payload = JSON.parse(fromLocal);
+    const activeTid = typeof window.getAcheClinicContext === 'function'
+      ? (window.getAcheClinicContext().institutionId || window.getAcheClinicContext().clinicId)
+      : '';
+    if (payload && payload.tenantId && activeTid && payload.tenantId !== activeTid) {
+      payload = null;
+    }
 
     if (!payload) {
       const params = new URLSearchParams(window.location.search);
@@ -21731,7 +22584,13 @@ function cargarPayloadMediSwift(payload, opts) {
   if (sv.talla || payload.talla) data.talla = sv.talla || payload.talla;
   if (sv.imc || payload.imc) data.imc = sv.imc || payload.imc;
 
-  // Historia Clínica NOM-004
+  // Historia Clínica NOM-004 + hidratación 1:1 (Adulto / Pediátrica / RN)
+  const acheNested = (payload.acheSwift && payload.acheSwift.data && typeof payload.acheSwift.data === 'object') ? payload.acheSwift.data : {};
+  Object.keys(acheNested).forEach((k) => {
+    if (k === 'med_estab' || k === 'med_dom' || k === 'med_clues') return;
+    if (acheNested[k] !== undefined && acheNested[k] !== null && acheNested[k] !== '') data[k] = acheNested[k];
+  });
+
   const hc = payload.historiaClinicaNom004 || payload.hc || payload;
   const demo = hc.demograficos || {};
   if (demo.ocupacion && !data.ocupacion) data.ocupacion = demo.ocupacion;
@@ -21739,20 +22598,52 @@ function cargarPayloadMediSwift(payload, opts) {
   if (demo.telefono && !data.tel) data.tel = demo.telefono;
   if (demo.correo && !data.correo) data.correo = demo.correo;
   if (demo.curp && !data.curp) data.curp = demo.curp;
+
+  const rawMod = String(hc.tipoModalidad || payload.tipoModalidad || data.tipoModalidad || '').toLowerCase();
+  if (rawMod === 'pediatrica' || rawMod === 'hc_ped') {
+    data._doc_tipo = 'historia_clinica_pediatrica';
+    data.tipoModalidad = 'pediatrica';
+  } else if (rawMod === 'rn' || rawMod === 'recien_nacido' || rawMod === 'hc_rn') {
+    data._doc_tipo = 'historia_clinica_rn';
+    data.tipoModalidad = 'rn';
+  } else if (hc._doc_tipo && !data._doc_tipo) {
+    data._doc_tipo = hc._doc_tipo;
+  }
+
   if (hc.motivoConsulta || hc.motivo) data.motivo = hc.motivoConsulta || hc.motivo;
   if (hc.padecimientoActual || hc.padecimiento) data.padecimiento = hc.padecimientoActual || hc.padecimiento;
-  if (hc.antecedentesHeredofamiliares) data.ahf_otros = hc.antecedentesHeredofamiliares;
-  if (hc.antecedentesPersonalesNoPatologicos) data.apnp_otros = hc.antecedentesPersonalesNoPatologicos;
-  if (hc.antecedentesPersonalesPatologicos) data.app_otros = hc.antecedentesPersonalesPatologicos;
-  if (hc.antecedentesGinecoObstetricos) data.ago = hc.antecedentesGinecoObstetricos;
+  if (hc.antecedentesHeredofamiliares && !data.ahf_otros) data.ahf_otros = hc.antecedentesHeredofamiliares;
+  if (hc.antecedentesPersonalesNoPatologicos && !data.apnp_otros) data.apnp_otros = hc.antecedentesPersonalesNoPatologicos;
+  if (hc.antecedentesPersonalesPatologicos && !data.app_otros) data.app_otros = hc.antecedentesPersonalesPatologicos;
+  if (hc.antecedentesGinecoObstetricos && !data.ago) data.ago = hc.antecedentesGinecoObstetricos;
   if (hc.alergias) data.alergias_lista = hc.alergias;
   if (hc.interrogatorioAparatosSistemas) data.interrogatorio = hc.interrogatorioAparatosSistemas;
-  if (hc.exploracionFisica) data.ef_piel = hc.exploracionFisica;
+  // NO volcar exploracionFisica en ef_piel: usar habitus solo si no hay campos ef_* estructurados
+  if (hc.exploracionFisica && !data.habitus && !data.ef_piel && !data.ef_cabeza && !data.ef_torax && !data.ef_cv && !data.ef_abd && !data.ef_ext && !data.ef_neuro) {
+    data.habitus = hc.exploracionFisica;
+  }
   if (hc.estudiosAuxiliares || hc.estudiosParaclinicos) data.estudios = hc.estudiosAuxiliares || hc.estudiosParaclinicos;
-  if (hc.diagnostico || payload.diagnostico) data.diagnostico = hc.diagnostico || payload.diagnostico;
+  const resolvedDx = hc.diagnostico || payload.diagnostico || hc.dx || '';
+  if (resolvedDx) {
+    data.dx = resolvedDx;
+    data.diagnostico = resolvedDx;
+  }
   if (hc.codigoCie10 || hc.cie10) data.cie10 = hc.codigoCie10 || hc.cie10;
   if (hc.pronostico) data.pronostico = hc.pronostico;
-  if (hc.tratamientoPlan || hc.plan_tratamiento) data.plan_tratamiento = hc.tratamientoPlan || hc.plan_tratamiento;
+  const resolvedPlan = hc.tratamientoPlan || hc.plan_tratamiento || hc.plan || '';
+  if (resolvedPlan) {
+    data.plan = resolvedPlan;
+    data.plan_tratamiento = resolvedPlan;
+  }
+  if (Array.isArray(hc.rxItems) && !data._rx_items) data._rx_items = hc.rxItems;
+
+  const tutor = hc.tutor || {};
+  if (tutor.nombre) data.tutor_nombre = tutor.nombre;
+  if (tutor.parentesco) data.tutor_parentesco = tutor.parentesco;
+  if (tutor.edad) data.tutor_edad = tutor.edad;
+  if (tutor.ocupacion) data.tutor_ocupacion = tutor.ocupacion;
+  if (tutor.escolaridad) data.tutor_escolaridad = tutor.escolaridad;
+  if (tutor.telefono || tutor.tel) data.tutor_tel = tutor.telefono || tutor.tel;
 
   const ped = hc.pediatrico || {};
   if (ped.gesta) data.ped_gesta = ped.gesta;
@@ -21762,6 +22653,52 @@ function cargarPayloadMediSwift(payload, opts) {
   if (ped.pesoNacer) data.ped_peso_nacer = ped.pesoNacer;
   if (ped.apgar) data.ped_apgar = ped.apgar;
   if (ped.complicacionesPerinatales) data.ped_perinatal_comp = ped.complicacionesPerinatales;
+  if (ped.alimentacion) data.ped_alimentacion = ped.alimentacion;
+  if (ped.ablactacion) data.ped_ablactacion = ped.ablactacion;
+  if (ped.desarrollo) data.ped_desarrollo = ped.desarrollo;
+  if (ped.escuela) data.ped_escuela = ped.escuela;
+  if (ped.sueno) data.ped_sueno = ped.sueno;
+  if (ped.vacunas) data.ped_vacunas = ped.vacunas;
+  if (ped.perimetroCefalico) data.ped_pc = ped.perimetroCefalico;
+  if (ped.percentiles) data.ped_percentiles = ped.percentiles;
+
+  const rn = hc.recienNacido || {};
+  if (rn.madreNombre) data.rn_madre_nombre = rn.madreNombre;
+  if (rn.madreEdad) data.rn_madre_edad = rn.madreEdad;
+  if (rn.gesta) data.rn_gesta = rn.gesta;
+  if (rn.madreGrupo) data.rn_madre_grupo = rn.madreGrupo;
+  if (rn.cpn) data.rn_cpn = rn.cpn;
+  if (rn.madrePat) data.rn_madre_pat = rn.madrePat;
+  if (rn.madreMeds) data.rn_madre_meds = rn.madreMeds;
+  if (rn.fechaNac) data.rn_fecha_nac = rn.fechaNac;
+  if (rn.lugar) data.rn_lugar = rn.lugar;
+  if (rn.parto) data.rn_parto = rn.parto;
+  if (rn.presentacion) data.rn_presentacion = rn.presentacion;
+  if (rn.liquidoAmniotico) data.rn_la = rn.liquidoAmniotico;
+  if (rn.edadGestacional) data.rn_eg = rn.edadGestacional;
+  if (rn.pesoNacer) data.rn_peso = rn.pesoNacer;
+  if (rn.tallaNacer) data.rn_talla = rn.tallaNacer;
+  if (rn.perimetroCefalico) data.rn_pc = rn.perimetroCefalico;
+  if (rn.clasificacion) data.rn_clasif = rn.clasificacion;
+  if (rn.apgar1) data.rn_apgar1 = rn.apgar1;
+  if (rn.apgar5) data.rn_apgar5 = rn.apgar5;
+  if (rn.apgar10) data.rn_apgar10 = rn.apgar10;
+  if (rn.silverman) data.rn_silverman = rn.silverman;
+  if (rn.reanimacion) data.rn_reanim = rn.reanimacion;
+  if (rn.metodoEg) data.rn_metodo_eg = rn.metodoEg;
+  if (rn.reanimObs) data.rn_reanim_obs = rn.reanimObs;
+  if (rn.vitk) data.rn_vitk = rn.vitk;
+  if (rn.oftal) data.rn_oftal = rn.oftal;
+  if (rn.vacunasNac) data.rn_vacunas_nac = rn.vacunasNac;
+  if (rn.tamizMet) data.rn_tamiz_met = rn.tamizMet;
+  if (rn.tamizAud) data.rn_tamiz_aud = rn.tamizAud;
+  if (rn.tamizCard) data.rn_tamiz_card = rn.tamizCard;
+  if (rn.tamizObs) data.rn_tamiz_obs = rn.tamizObs;
+  if (rn.lactancia) data.rn_lactancia = rn.lactancia;
+  if (rn.orinaMec) data.rn_orina_mec = rn.orinaMec;
+  if (rn.cuidados) data.rn_cuidados = rn.cuidados;
+  if (rn.pcAct) data.rn_pc_act = rn.pcAct;
+  if (rn.ictericia) data.rn_ictericia = rn.ictericia;
 
   const sin = hc.siniestro || (typeof payload.siniestro === 'object' ? payload.siniestro : null) || payload.siniestroData || {};
   if (sin.nPoliza) data.n_poliza = sin.nPoliza;
@@ -21802,6 +22739,9 @@ function cargarPayloadMediSwift(payload, opts) {
   if (typeof setFormData === 'function') {
     setFormData(data);
   }
+  if (typeof syncCIEFromTextarea === 'function') {
+    try { syncCIEFromTextarea(); } catch (e) {}
+  }
 
   if (!opts.silent && !document.documentElement.classList.contains('embed-hc')) {
     toast(`Sincronizado con MediSwift ${folio ? `· Folio ${folio}` : ''}`);
@@ -21813,10 +22753,13 @@ function emitirSincronizacionMediSwift(opts) {
   try {
     syncNombreCompleto();
     const formData = typeof getFormData === 'function' ? getFormData() : {};
+    const ctx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
+    const tenantId = (ctx && (ctx.institutionId || ctx.clinicId)) || 'mediswift-flagship';
+    const scopedKey = getMediSwiftPayloadStorageKey();
     let folio = formData.folio || formData.id || (typeof currentDocHistorialId !== 'undefined' && currentDocHistorialId) || '';
     if (!folio) {
       try {
-        const stored = sessionStorage.getItem('ache_swift_patient_payload') || localStorage.getItem('ache_swift_patient_payload');
+        const stored = sessionStorage.getItem(scopedKey) || localStorage.getItem(scopedKey) || sessionStorage.getItem('ache_swift_patient_payload') || localStorage.getItem('ache_swift_patient_payload');
         if (stored) folio = JSON.parse(stored).id || JSON.parse(stored).folio || '';
       } catch (e) {}
     }
@@ -21827,12 +22770,18 @@ function emitirSincronizacionMediSwift(opts) {
       formData.folio = folio;
       formData.id = folio;
     }
+    const rev = Date.now();
+    formData.tenantId = tenantId;
+    formData.rev = rev;
 
     const syncMsg = {
       type: 'ACHE_SWIFT_DATA_SAVED',
+      tenantId: tenantId,
+      clinicId: tenantId,
+      rev: rev,
       patientId: folio,
       payload: formData,
-      timestamp: Date.now()
+      timestamp: rev
     };
 
     if (mediSwiftBridgeChannel) {
@@ -21844,8 +22793,8 @@ function emitirSincronizacionMediSwift(opts) {
     if (window.parent && window.parent !== window) {
       window.parent.postMessage(syncMsg, '*');
     }
-    localStorage.setItem('ache_swift_patient_payload', JSON.stringify(formData));
-    sessionStorage.setItem('ache_swift_patient_payload', JSON.stringify(formData));
+    localStorage.setItem(scopedKey, JSON.stringify(formData));
+    sessionStorage.setItem(scopedKey, JSON.stringify(formData));
   } catch (e) {
     console.warn('[MediSwift Bridge] Error emitting sync:', e);
   }
@@ -22647,25 +23596,33 @@ function updateFormCompleteness() {
       : 'linear-gradient(90deg,#34d399,#22c55e)';
 }
 
+function getRecentPatientsStorageKey() {
+  return typeof window.getAcheClinicContext === 'function'
+    ? window.getAcheClinicContext().lsKey(RECENT_PATIENTS_KEY)
+    : RECENT_PATIENTS_KEY;
+}
+
 function pushRecentPatient(name, key) {
   try {
     const n = (name || '').trim();
     if (!n || n.length < 2) return;
+    const lsKey = getRecentPatientsStorageKey();
     let arr = [];
-    try { arr = JSON.parse(localStorage.getItem(RECENT_PATIENTS_KEY) || '[]'); } catch (e) {}
+    try { arr = JSON.parse(localStorage.getItem(lsKey) || '[]'); } catch (e) {}
     if (!Array.isArray(arr)) arr = [];
     arr = arr.filter(x => x && x.name !== n && x.key !== key);
     arr.unshift({ name: n, key: key || '', t: Date.now() });
     arr = arr.slice(0, 8);
-    localStorage.setItem(RECENT_PATIENTS_KEY, JSON.stringify(arr));
+    localStorage.setItem(lsKey, JSON.stringify(arr));
   } catch (e) {}
 }
 
 function renderRecentPatients() {
   const host = document.getElementById('recent_patients_chips');
   if (!host) return;
+  const lsKey = getRecentPatientsStorageKey();
   let arr = [];
-  try { arr = JSON.parse(localStorage.getItem(RECENT_PATIENTS_KEY) || '[]'); } catch (e) {}
+  try { arr = JSON.parse(localStorage.getItem(lsKey) || '[]'); } catch (e) {}
   if (!Array.isArray(arr) || !arr.length) {
     // fallback: últimos del historial
     try {
@@ -22728,8 +23685,10 @@ function refreshConfigStats() {
   } catch (e) {}
   let nube = 'Local';
   try {
-    if (typeof getFirebaseConfigStored === 'function' && getFirebaseConfigStored()) {
-      nube = navigator.onLine ? 'Online' : 'Offline';
+    if (typeof isFirestoreConnected === 'function' && isFirestoreConnected()) {
+      nube = 'Online';
+    } else if (typeof getFirebaseConfigStored === 'function' && getFirebaseConfigStored()) {
+      nube = navigator.onLine ? 'Modo local' : 'Sin conexión';
     } else nube = 'Sin config';
   } catch (e) {}
   const se = document.getElementById('cfg_stat_exp');
@@ -22989,24 +23948,21 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
     }, 900);
   };
 
-  /* 2. Atajos de Teclado Alt+Shift+1..7 (y Alt+5..7 directo) para secciones clínicas sin colisionar con Alt+1..4 */
+  /* 2. Atajos de Teclado Alt+Shift+1..7 para secciones clínicas (sin colisionar con Alt+1..5 de vistas) */
   window.addEventListener('keydown', function (e) {
-    if (!e.altKey || e.ctrlKey || e.metaKey) return;
-    var codeMap = {
-      'Digit1': 'as_sec_ficha',
-      'Digit2': 'as_sec_motivo',
-      'Digit3': 'as_sec_antecedentes',
-      'Digit4': 'as_sec_signos',
-      'Digit5': 'as_sec_ef',
-      'Digit6': 'as_sec_dx',
-      'Digit7': 'as_sec_plan'
+    if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
+    var mode = typeof docMode !== 'undefined' ? docMode : 'hc';
+    var mapsByMode = {
+      hc: { Digit1: 'as_sec_ficha', Digit2: 'as_sec_motivo', Digit3: 'as_sec_antecedentes', Digit4: 'as_sec_signos', Digit5: 'as_sec_ef', Digit6: 'as_sec_dx', Digit7: 'as_sec_plan' },
+      hc_ped: { Digit1: 'as_ped_sec_ficha', Digit2: 'as_ped_sec_motivo', Digit3: 'as_ped_sec_perinatales', Digit4: 'as_ped_sec_vacunas', Digit5: 'as_ped_sec_signos', Digit6: 'as_ped_sec_dx', Digit7: 'as_ped_sec_plan' },
+      hc_rn: { Digit1: 'as_rn_sec_ficha', Digit2: 'as_rn_sec_parto', Digit3: 'as_rn_sec_apgar', Digit4: 'as_rn_sec_tamiz', Digit5: 'as_rn_sec_signos', Digit6: 'as_rn_sec_dx', Digit7: 'as_rn_sec_plan' }
     };
+    var codeMap = mapsByMode[mode];
+    if (!codeMap) return;
     var targetSec = codeMap[e.code];
     if (!targetSec) return;
-    if (e.shiftKey || e.code === 'Digit5' || e.code === 'Digit6' || e.code === 'Digit7') {
-      e.preventDefault();
-      window.saltarASeccionClinica(targetSec);
-    }
+    e.preventDefault();
+    window.saltarASeccionClinica(targetSec);
   });
 
   /* 3. Snippets / Macros Médicas Rápidas */
@@ -23049,9 +24005,11 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
   });
 
   var _lastFocusedClinicalInput = null;
+  window._lastFocusedClinicalInput = null;
   document.addEventListener('focusin', function (e) {
     if (e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type === 'text')) && e.target.closest('#print-area')) {
       _lastFocusedClinicalInput = e.target;
+      window._lastFocusedClinicalInput = e.target;
     }
   });
 
@@ -23117,14 +24075,17 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
     document.body.appendChild(backdrop);
   };
 
-  /* 4. Autoguardado Asíncrono no intrusivo con Debounce */
+  /* 4. Autoguardado Asíncrono no intrusivo con Debounce (indicador unificado en #doc_context_bar) */
   var saveTimer = null;
   function triggerAsyncAutosave() {
     var indicator = document.getElementById('as_autosave_indicator');
-    var textEl = document.getElementById('as_autosave_text');
+    var stateEl = document.getElementById('dcb_doc_state');
+    var dirtyDot = document.getElementById('as_draft_badge_notas');
+    if (dirtyDot) dirtyDot.style.display = 'inline-block';
     if (indicator) {
+      indicator.classList.remove('unsaved');
       indicator.classList.add('saving');
-      if (textEl) textEl.textContent = 'Guardando…';
+      if (stateEl) stateEl.textContent = 'Guardando…';
     }
 
     clearTimeout(saveTimer);
@@ -23139,9 +24100,14 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
       } catch (err) {
         console.warn('[Ache-Swift Autosave]', err);
       }
+      if (dirtyDot) dirtyDot.style.display = 'none';
       if (indicator) {
         indicator.classList.remove('saving');
-        if (textEl) textEl.textContent = 'Guardado ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        indicator.classList.remove('unsaved');
+        if (stateEl) {
+          var baseEstado = (stateEl.dataset.docEstado && stateEl.dataset.docEstado !== 'Sin guardar') ? stateEl.dataset.docEstado : 'Guardado';
+          stateEl.textContent = baseEstado + ' · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
       }
     }, 1800);
   }
@@ -23234,15 +24200,23 @@ function guardarYEmitirSolicitudLab() {
 
   var curData = typeof getFormData === 'function' ? getFormData() : {};
   var patientNom = [curData.apellido_paterno, curData.apellido_materno, curData.nombres].filter(Boolean).join(' ') || curData.nombre || 'Paciente';
+  var pKey = (typeof selectedPatientKey === 'string' && selectedPatientKey) || (typeof patientKeyFromNombre === 'function' ? patientKeyFromNombre(patientNom) : patientNom.toLowerCase());
+  var recId = Date.now();
+  var realPatientId = String(curData.folio || curData.id || currentDocHistorialId || pKey || recId);
 
   var record = {
-    id: Date.now(),
+    id: recId,
     tipo: 'Laboratorio',
     nombre: patientNom,
+    edad: curData.edad || '',
+    genero: curData.genero || '',
+    aseguradora: curData.expediente || curData.aseguradora || '',
+    patientKey: pKey,
     dx: dx || curData.dx || 'Atención médica',
     fecha: new Date().toISOString(),
     data: Object.assign({}, curData, {
       _doc_tipo: 'solicitud_laboratorio',
+      folio: realPatientId,
       lab_estudios: estudios,
       lab: estudios,
       estudios: estudios,
@@ -23256,32 +24230,50 @@ function guardarYEmitirSolicitudLab() {
   };
 
   try {
-    var hist = typeof getHistorial === 'function' ? getHistorial() : [];
+    var hist = typeof getHistorial === 'function' ? getHistorial().slice() : [];
     hist.unshift(record);
     if (typeof setHistorialActivo === 'function') {
       setHistorialActivo(hist);
     } else {
-      localStorage.setItem('hc_historial', JSON.stringify(hist));
+      var histKey = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().lsKey('hc_historial') : 'hc_historial';
+      localStorage.setItem(histKey, JSON.stringify(hist));
     }
-    if (typeof guardarYSincronizarNube === 'function') {
-      guardarYSincronizarNube({ silent: true });
+    currentDocHistorialId = record.id;
+    selectedPatientKey = pKey;
+    if (typeof syncPatientToCloud === 'function') {
+      syncPatientToCloud(record, { silent: true }).catch(function () {});
     }
-    if (window.fbDb && typeof window.getAcheClinicContext === 'function') {
-      var auxCol = window.getAcheClinicContext().auxiliaryCol || 'auxiliary_requests';
-      var auxId = 'aux_' + String(record.id);
-      window.fbDb.collection(auxCol).doc(auxId).set({
-        id: auxId,
-        patientId: String(curData.expediente || record.id),
-        patientNombre: patientNom,
-        type: 'laboratorio',
-        studies: estudios.split(/\n|;/).map(function(s) { return s.trim(); }).filter(Boolean),
-        notes: [dx ? 'Dx: ' + dx : '', indicaciones].filter(Boolean).join(' · '),
-        priority: prioridad,
-        requestedBy: curData.med_nombre || 'Médico Tratante',
-        status: 'pendiente',
-        requestedAt: record.fecha
-      }, { merge: true }).catch(function(){});
+    var auxPayload = {
+      id: 'aux_' + String(record.id),
+      patientId: realPatientId,
+      patientKey: pKey,
+      patientNombre: patientNom,
+      type: 'laboratorio',
+      studies: estudios.split(/\n|;/).map(function(s) { return s.trim(); }).filter(Boolean),
+      notes: [dx ? 'Dx: ' + dx : '', indicaciones].filter(Boolean).join(' · '),
+      priority: prioridad,
+      requestedBy: curData.med_nombre || 'Médico Tratante',
+      status: 'pendiente',
+      requestedAt: record.fecha
+    };
+    var clinicCtxAux = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
+    var auxCol = (clinicCtxAux && clinicCtxAux.auxiliaryCol) || 'auxiliary_requests';
+    if (typeof ensureFirebase === 'function' && getFirebaseConfigStored()) {
+      ensureFirebase().then(function(fb) {
+        if (fb && fb.db && fb.mods && typeof fb.mods.setDoc === 'function') {
+          return fb.mods.setDoc(fb.mods.doc(fb.db, auxCol, auxPayload.id), auxPayload, { merge: true });
+        }
+      }).catch(function () {});
     }
+    if (typeof window.ensureMediSwiftBridge === 'function') {
+      window.ensureMediSwiftBridge().then(function(ms) {
+        if (ms && ms.db && ms.mods && typeof ms.mods.setDoc === 'function') {
+          return ms.mods.setDoc(ms.mods.doc(ms.db, auxCol, auxPayload.id), auxPayload, { merge: true });
+        }
+      }).catch(function () {});
+    }
+    if (typeof refreshPatientPanel === 'function') refreshPatientPanel();
+    if (window.AcheHIS && typeof window.AcheHIS.refresh === 'function') window.AcheHIS.refresh();
   } catch (e) {
     console.error(e);
   }
@@ -23292,6 +24284,7 @@ function guardarYEmitirSolicitudLab() {
   if (typeof AchePrintSolicitudLab === 'function') {
     AchePrintSolicitudLab({
       patient: {
+        id: realPatientId,
         nombre: patientNom,
         edad: curData.edad,
         genero: curData.genero,
@@ -23319,15 +24312,23 @@ function guardarYEmitirSolicitudImagen() {
 
   var curData = typeof getFormData === 'function' ? getFormData() : {};
   var patientNom = [curData.apellido_paterno, curData.apellido_materno, curData.nombres].filter(Boolean).join(' ') || curData.nombre || 'Paciente';
+  var pKey = (typeof selectedPatientKey === 'string' && selectedPatientKey) || (typeof patientKeyFromNombre === 'function' ? patientKeyFromNombre(patientNom) : patientNom.toLowerCase());
+  var recId = Date.now();
+  var realPatientId = String(curData.folio || curData.id || currentDocHistorialId || pKey || recId);
 
   var record = {
-    id: Date.now(),
+    id: recId,
     tipo: 'Imagenología',
     nombre: patientNom,
+    edad: curData.edad || '',
+    genero: curData.genero || '',
+    aseguradora: curData.expediente || curData.aseguradora || '',
+    patientKey: pKey,
     dx: dx || curData.dx || 'Atención médica',
     fecha: new Date().toISOString(),
     data: Object.assign({}, curData, {
       _doc_tipo: 'solicitud_imagenologia',
+      folio: realPatientId,
       img_estudios: estudios,
       imaging: estudios,
       estudios: estudios,
@@ -23343,32 +24344,50 @@ function guardarYEmitirSolicitudImagen() {
   };
 
   try {
-    var hist = typeof getHistorial === 'function' ? getHistorial() : [];
+    var hist = typeof getHistorial === 'function' ? getHistorial().slice() : [];
     hist.unshift(record);
     if (typeof setHistorialActivo === 'function') {
       setHistorialActivo(hist);
     } else {
-      localStorage.setItem('hc_historial', JSON.stringify(hist));
+      var histKey = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().lsKey('hc_historial') : 'hc_historial';
+      localStorage.setItem(histKey, JSON.stringify(hist));
     }
-    if (typeof guardarYSincronizarNube === 'function') {
-      guardarYSincronizarNube({ silent: true });
+    currentDocHistorialId = record.id;
+    selectedPatientKey = pKey;
+    if (typeof syncPatientToCloud === 'function') {
+      syncPatientToCloud(record, { silent: true }).catch(function () {});
     }
-    if (window.fbDb && typeof window.getAcheClinicContext === 'function') {
-      var auxColImg = window.getAcheClinicContext().auxiliaryCol || 'auxiliary_requests';
-      var auxIdImg = 'aux_' + String(record.id);
-      window.fbDb.collection(auxColImg).doc(auxIdImg).set({
-        id: auxIdImg,
-        patientId: String(curData.expediente || record.id),
-        patientNombre: patientNom,
-        type: 'imagenologia',
-        studies: estudios.split(/\n|;/).map(function(s) { return s.trim(); }).filter(Boolean),
-        notes: [region ? 'Región: ' + region : '', dx ? 'Dx: ' + dx : '', indicaciones].filter(Boolean).join(' · '),
-        priority: prioridad,
-        requestedBy: curData.med_nombre || 'Médico Tratante',
-        status: 'pendiente',
-        requestedAt: record.fecha
-      }, { merge: true }).catch(function(){});
+    var auxPayloadImg = {
+      id: 'aux_' + String(record.id),
+      patientId: realPatientId,
+      patientKey: pKey,
+      patientNombre: patientNom,
+      type: 'imagenologia',
+      studies: estudios.split(/\n|;/).map(function(s) { return s.trim(); }).filter(Boolean),
+      notes: [region ? 'Región: ' + region : '', dx ? 'Dx: ' + dx : '', indicaciones].filter(Boolean).join(' · '),
+      priority: prioridad,
+      requestedBy: curData.med_nombre || 'Médico Tratante',
+      status: 'pendiente',
+      requestedAt: record.fecha
+    };
+    var clinicCtxImg = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
+    var auxColImg = (clinicCtxImg && clinicCtxImg.auxiliaryCol) || 'auxiliary_requests';
+    if (typeof ensureFirebase === 'function' && getFirebaseConfigStored()) {
+      ensureFirebase().then(function(fb) {
+        if (fb && fb.db && fb.mods && typeof fb.mods.setDoc === 'function') {
+          return fb.mods.setDoc(fb.mods.doc(fb.db, auxColImg, auxPayloadImg.id), auxPayloadImg, { merge: true });
+        }
+      }).catch(function () {});
     }
+    if (typeof window.ensureMediSwiftBridge === 'function') {
+      window.ensureMediSwiftBridge().then(function(ms) {
+        if (ms && ms.db && ms.mods && typeof ms.mods.setDoc === 'function') {
+          return ms.mods.setDoc(ms.mods.doc(ms.db, auxColImg, auxPayloadImg.id), auxPayloadImg, { merge: true });
+        }
+      }).catch(function () {});
+    }
+    if (typeof refreshPatientPanel === 'function') refreshPatientPanel();
+    if (window.AcheHIS && typeof window.AcheHIS.refresh === 'function') window.AcheHIS.refresh();
   } catch (e) {
     console.error(e);
   }
@@ -23379,6 +24398,7 @@ function guardarYEmitirSolicitudImagen() {
   if (typeof AchePrintSolicitudImagen === 'function') {
     AchePrintSolicitudImagen({
       patient: {
+        id: realPatientId,
         nombre: patientNom,
         edad: curData.edad,
         genero: curData.genero,
@@ -23412,7 +24432,7 @@ function guardarYEmitirSolicitudImagen() {
     </svg>
     <span>Imprimir</span>
   </button>
-  <button type="button" class="mobile-bottom-btn" onclick="const s = document.getElementById('cie_search'); if (s) { s.scrollIntoView({behavior:'smooth'}); s.focus(); }" title="CIE-10">
+  <button type="button" class="mobile-bottom-btn" onclick="const s = document.querySelector('#print-area .doc-panel:not([hidden]) .cie-search-input') || document.getElementById('cie_search'); if (s) { s.scrollIntoView({behavior:'smooth'}); s.focus(); }" title="CIE-10">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="11" cy="11" r="8"></circle>
       <line x1="21" y1="21" x2="16.65" y2="16.65"></line>

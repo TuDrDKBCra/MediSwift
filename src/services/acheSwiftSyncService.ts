@@ -65,6 +65,7 @@ export class AcheSwiftSyncService {
   private static listeners: ((msg: AcheSwiftSyncMessage) => void)[] = [];
   /** Folio cuya hoja está abierta en MediSwift; el persistido lo hace NotaMedicaTab. */
   private static embedPatientId: string | null = null;
+  private static messageListenerAttached = false;
   private static storageListenerAttached = false;
   /** Puente v2: Deduplicación en memoria de revisiones (evita efecto ping-pong entre colecciones) */
   private static lastSeenRevByPatient = new Map<string, number>();
@@ -160,24 +161,33 @@ export class AcheSwiftSyncService {
       }
     }
 
-    window.addEventListener('message', (event) => {
-      try {
-        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-        if (data && data.type && (data.type.startsWith('ACHE_SWIFT_') || data.type === 'SYNC_PATIENT_ENTRY')) {
-          handleIncomingMessage(data);
-        }
-      } catch {}
-    });
+    if (!this.messageListenerAttached) {
+      this.messageListenerAttached = true;
+      window.addEventListener('message', (event) => {
+        try {
+          const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+          if (data && data.type && (data.type.startsWith('ACHE_SWIFT_') || data.type === 'SYNC_PATIENT_ENTRY')) {
+            handleIncomingMessage(data);
+          }
+        } catch {}
+      });
+    }
 
     if (!this.storageListenerAttached) {
       this.storageListenerAttached = true;
       window.addEventListener('storage', (event) => {
         if (!event.key || !event.newValue) return;
-        if (event.key.includes('ache_swift_patient_payload')) {
+        const tenantKeyMatch = event.key.match(/^ms:v2:([^:]+):ache_swift_patient_payload$/);
+        if (tenantKeyMatch || event.key === 'ache_swift_patient_payload') {
           try {
             const parsed = JSON.parse(event.newValue);
+            if (parsed && parsed.syncedFrom === 'medi-swift') return;
             if (parsed && (parsed.id || parsed.folio)) {
-              const rawClinic = parsed.institutionId || parsed.clinicId || parsed.tenantId || '';
+              const rawClinic =
+                parsed.institutionId ||
+                parsed.clinicId ||
+                parsed.tenantId ||
+                (tenantKeyMatch ? tenantKeyMatch[1] : '');
               handleIncomingMessage({
                 type: 'ACHE_SWIFT_DATA_SAVED',
                 patientId: String(parsed.folio || parsed.id),
@@ -252,7 +262,15 @@ export class AcheSwiftSyncService {
 
     try {
       const storage = createTenantStorage(ns.tenantId);
-      const payloadObj = { ...asData, rev: revision, clinicId: ns.tenantId, tenantId: ns.tenantId, institutionId: ns.tenantId };
+      const payloadObj = {
+        ...asData,
+        papelera: Boolean(patient.anulado),
+        rev: revision,
+        clinicId: ns.tenantId,
+        tenantId: ns.tenantId,
+        institutionId: ns.tenantId,
+        syncedFrom: 'medi-swift',
+      };
       storage.setJSON('ache_swift_patient_payload', payloadObj);
       storage.setItem('ache_swift_last_sync', Date.now().toString());
     } catch {}
@@ -270,15 +288,20 @@ export class AcheSwiftSyncService {
       const asData = mediSwiftToAcheSwiftFormData(patient);
       const docRef = doc(db, ns.pacientesGlobalCol, patient.id);
       const revision = rev ?? Date.now();
+      const isAnulado = Boolean(patient.anulado);
       const cloudPayload = stripUndefined({
         id: patient.id,
         folio: patient.id,
         clinicId: ns.tenantId,
+        institutionId: ns.tenantId,
         nombre: patient.nombre,
         edad: patient.edad,
         genero: patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : '',
         aseguradora: patient.aseguradora || 'Particular',
         dx: patient.diagnostico || patient.historiaClinicaNom004?.diagnostico || '',
+        papelera: isAnulado,
+        deletedAt: isAnulado ? (patient.anuladoAt || new Date().toISOString()) : null,
+        deletedReason: isAnulado ? (patient.anuladoMotivo || 'Anulación lógica desde MediSwift') : null,
         data: asData,
         actualizado_server: serverTimestamp(),
         guardado_local: new Date().toISOString(),
@@ -294,6 +317,8 @@ export class AcheSwiftSyncService {
           doc(bridge.db, ns.patientsCol, patient.id),
           stripUndefined({
             ...patient,
+            anulado: isAnulado,
+            ...(isAnulado ? {} : { anuladoAt: null, anuladoMotivo: null }),
             rev: revision,
             lastModifiedAt: new Date().toISOString(),
           }),
@@ -314,8 +339,11 @@ export class AcheSwiftSyncService {
     if (!db || !patient?.id) return;
     const ns = getAcheClinicNamespace(rawTenantId);
     const revision = rev ?? Date.now();
+    const isAnulado = Boolean(patient.anulado);
     const sanitizedPatient = stripUndefined({
       ...patient,
+      anulado: isAnulado,
+      ...(isAnulado ? {} : { anuladoAt: null, anuladoMotivo: null }),
       rev: revision,
       updatedAt: serverTimestamp(),
       lastModifiedAt: new Date().toISOString(),
@@ -401,7 +429,9 @@ export class AcheSwiftSyncService {
         papelera: isPapelera,
         rev: revision,
         institutionId: ns.tenantId,
+        clinicId: ns.tenantId,
         tenantId: ns.tenantId,
+        syncedFrom: 'medi-swift',
       });
     } catch {}
   }
@@ -461,6 +491,7 @@ export class AcheSwiftSyncService {
     // Paridad Bidireccional de Papelera: Si en Ache-Swift se manda a papelera, marcar anulado en MediSwift
     const isIncomingPapelera = raw.papelera === true || raw.deleted === true;
     if (isIncomingPapelera) {
+      if (incomingRev) this.markPatientRevSeen(docId, incomingRev, ns.tenantId);
       if (current && !current.anulado) {
         const deletedPatient: Patient = {
           ...current,
@@ -478,9 +509,10 @@ export class AcheSwiftSyncService {
     }
 
     // Si el paciente estaba anulado en MediSwift pero viene restaurado en la nube con mayor rev, restaurar
+    let isRestoring = false;
     if (current?.anulado) {
       if (!isIncomingPapelera && incomingRev && incomingRev > Number(current.rev || 0)) {
-        // Permitir continuación para restaurar el expediente activo
+        isRestoring = true;
       } else {
         return null;
       }
@@ -493,6 +525,11 @@ export class AcheSwiftSyncService {
     try {
       const converted = acheSwiftToMediSwiftPatient(asFormData, current);
       converted.id = docId;
+      if (isRestoring) {
+        converted.anulado = false;
+        delete converted.anuladoAt;
+        delete converted.anuladoMotivo;
+      }
       if (converted.acheSwift) {
         converted.acheSwift.source = current ? (current.acheSwift?.source || 'ache-swift') : 'import';
       }
@@ -571,9 +608,30 @@ export class AcheSwiftSyncService {
       console.warn('Could not read existing patient doc before save:', e);
     }
 
+    const payloadRecord = payload as Record<string, unknown>;
+    const isPayloadPapelera = payloadRecord.papelera === true || payloadRecord.deleted === true;
+    const revision = rev ?? payload.rev ?? Date.now();
+    this.markPatientRevSeen(patientId, revision, ns.tenantId);
+
+    if (isPayloadPapelera && existingPatient) {
+      const deletedPatient: Patient = {
+        ...existingPatient,
+        anulado: true,
+        anuladoAt: String(payloadRecord.deletedAt || new Date().toISOString()),
+        anuladoMotivo: String(payloadRecord.deletedReason || 'Eliminado desde Ache-Swift (papelera)'),
+        rev: revision,
+      };
+      await this.syncPatientDirectlyToFirestore(db, deletedPatient, revision, ns.tenantId);
+      return deletedPatient;
+    }
+
     const converted = acheSwiftToMediSwiftPatient(payload, existingPatient);
     converted.id = patientId;
-    const revision = rev ?? payload.rev ?? Date.now();
+    if (existingPatient?.anulado && payloadRecord.papelera === false) {
+      converted.anulado = false;
+      delete converted.anuladoAt;
+      delete converted.anuladoMotivo;
+    }
 
     await this.syncPatientDirectlyToFirestore(db, converted, revision, ns.tenantId);
     return converted;
@@ -589,12 +647,15 @@ export class AcheSwiftSyncService {
 
     const unsub = this.subscribe(async (msg) => {
       if (msg.type === 'ACHE_SWIFT_DATA_SAVED' && msg.payload) {
+        if (msg.syncedFrom === 'medi-swift') return;
         if (msg.tenantId && normalizeSwiftTenantId(msg.tenantId) !== ns.tenantId) {
           return;
         }
         const raw = msg.payload as Record<string, unknown>;
         const targetId = String(msg.patientId || raw.folio || raw.id || '').trim();
         if (!targetId) return;
+        const incomingRev = msg.rev ?? (typeof raw.rev === 'number' ? raw.rev : undefined);
+        if (incomingRev && this.hasSeenPatientRev(targetId, incomingRev, ns.tenantId)) return;
         if (this.embedPatientId && this.embedPatientId === targetId) return;
 
         try {
@@ -728,6 +789,10 @@ export class AcheSwiftSyncService {
           const raw = d.data() as Record<string, unknown>;
           if (typeof raw.clinicId === 'string' && raw.clinicId.trim()) {
             if (normalizeSwiftTenantId(raw.clinicId) !== ns.tenantId) continue;
+          }
+          if (raw.papelera === true || raw.deleted === true) {
+            skipped += 1;
+            continue;
           }
           const nested = (raw.data as AcheSwiftFormData) || {};
           const asFormData: AcheSwiftFormData = {

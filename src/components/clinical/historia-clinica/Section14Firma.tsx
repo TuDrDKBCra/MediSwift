@@ -17,6 +17,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
   onChangeField,
   readOnly,
   printPreviewMode,
+  sectionNumber = '14',
 }) => {
   const [inst, setInst] = useState<ClinicalInstitution>(() =>
     clinicalInstitutionService.getActiveInstitution(),
@@ -32,14 +33,14 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
     return () => window.removeEventListener(INSTITUTION_CHANGED_EVENT, onUpdate);
   }, []);
 
-  const estabName = inst.name || data.med_estab || HOSPITAL_NAME;
-  const estabAddress = inst.address !== undefined ? inst.address : (data.med_dom || HOSPITAL_ADDRESS);
+  const estabName = data.med_estab !== undefined ? data.med_estab : (inst.name || HOSPITAL_NAME);
+  const estabAddress = data.med_dom !== undefined ? data.med_dom : (inst.address ?? HOSPITAL_ADDRESS);
   const estabPhone = inst.phone ?? HOSPITAL_PHONE;
-  const estabClues = inst.clues || (data.med_clues as string) || '';
+  const estabClues = data.med_clues !== undefined ? (data.med_clues as string) : (inst.clues || '');
 
   return (
     <div className="as-section-group" id="sec-firma">
-      <div className="as-sec">14. MÉDICO TRATANTE</div>
+      <div className="as-sec">{sectionNumber}. MÉDICO TRATANTE</div>
 
       {!printPreviewMode && (
         <div className="text-[10px] text-slate-500 py-1 px-2 italic print:hidden">
@@ -202,7 +203,7 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
               type="text"
               name="med_clues"
               placeholder=""
-              value={data.med_clues || estabClues}
+              value={estabClues}
               disabled={readOnly}
               onChange={(e) => onChangeField('med_clues', e.target.value)}
             />

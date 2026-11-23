@@ -15,7 +15,7 @@ export const SectionRn05AlimentacionCuidados: React.FC<BaseSectionProps> = ({
         Lactancia materna, evacuaciones y ambiente de cuidado
       </div>
 
-      <div className="as-grid border-t-0 grid-cols-1 sm:grid-cols-2">
+      <div className="as-grid as-g2 border-t-0 grid-cols-1 sm:grid-cols-2">
         <AcheField
           label="Lactancia / alimentación"
           name="rn_lactancia"

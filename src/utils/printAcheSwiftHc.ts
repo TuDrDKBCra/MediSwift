@@ -475,7 +475,7 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
       overflow: visible !important;
       box-sizing: border-box !important;
     }
-    .toolbar, .prefill-banner, header, nav, aside, .print\:hidden { display:none !important; }
+    .toolbar, .prefill-banner, header, nav, aside, .print\\:hidden { display:none !important; }
     ${b.isPreprinted ? '.as-header img, .header .logo-box { display:none !important; }' : !b.showLogo ? '.as-header img, .header .logo-box { display:none !important; }' : ''}
     .as-doc, .hc-sheet, #print-area, .wrap {
       box-shadow: 0 4px 14px rgba(0,0,0,0.08) !important;
@@ -572,7 +572,7 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
 </html>`;
 
   const opened = openHtmlInPrintWindow(html, { title, width: 940, height: 1100 });
-  return opened != null || true;
+  return Boolean(opened);
 }
 
 function renderField(label: string, value?: unknown, full = false): string {
@@ -593,7 +593,7 @@ function renderRowSys(
     return `<span style="display:inline-flex;align-items:center;gap:3px;${activeStyle} margin-right:8px;">${mark} ${escapeHtml(item.label)}</span>`;
   }).join('');
 
-  const detail = detailText && detailText.trim() ? detailText.trim() : 'NEGADO';
+  const detail = detailText && detailText.trim() ? detailText.trim() : 'No referido';
 
   return `
   <div class="row-sys">
@@ -639,7 +639,7 @@ export function printAcheSwiftHistoriaClinica(
   const fnac = firstNonEmpty(patient.fechaNacimiento, acheData.fnac) || '—';
   const telefono = firstNonEmpty(patient.telefono, acheData.tel) || '—';
   const direccion = firstNonEmpty(patient.direccion, acheData.direccion) || '—';
-  const alergias = firstNonEmpty(nota.alergias, acheData.alergias_lista, acheData.alergias) || 'Negadas';
+  const alergias = firstNonEmpty(nota.alergias, acheData.alergias_lista, acheData.app_alergias, acheData.alergias, patient.alergias) || 'No referido';
   const motivoPrint = firstClinicalText(patient, nota.motivoConsulta, acheData.motivo, patient.mecanismo);
   const padecimientoPrint = firstNonEmpty(nota.padecimientoActual, acheData.padecimiento, acheData.padecimientoActual);
 
@@ -665,34 +665,7 @@ export function printAcheSwiftHistoriaClinica(
   const medUniversidad = docFirmante.universidad;
   const medFecha = docFirmante.fecha;
 
-  // Si el médico capturó la exploración en el editor de formatos (un solo cuadro), se imprime
-  // ese texto como un único bloque «Exploración física» y NO los textos normales por defecto
-  // de los campos sueltos (no registrar como explorado lo que nadie exploró).
   const exploracionCapturada = String(acheData.ef_bloque_unico ?? '').trim();
-  const exploracionHtml = exploracionCapturada
-    ? [
-        renderField('Exploración física', exploracionCapturada, true),
-        ...([
-          ['Habitus exterior', 'habitus'], ['Piel y anexos', 'ef_piel'], ['Cabeza y cuello', 'ef_cabeza'],
-          ['Tórax / Pulmones', 'ef_torax'], ['Cardiovascular', 'ef_cv'], ['Abdomen', 'ef_abd'],
-          ['Genitales', 'ef_gen'], ['Extremidades', 'ef_ext'], ['Neurológico', 'ef_neuro'],
-          ['Columna / Músculo-esquelético', 'ef_columna'],
-        ] as const)
-          .filter(([, k]) => String(acheData[k] ?? '').trim())
-          .map(([label, k]) => renderField(label, acheData[k], true)),
-      ].join('\n')
-    : `
-      ${renderField('Habitus exterior (edad aparente, marcha, actitud, orientación x3, Glasgow)', (acheData.habitus as string) || 'Paciente consciente, orientado en tiempo, espacio y persona, marcha conservada, adecuado estado hidroelectrolítico.', true)}
-      ${renderField('Piel y anexos', (acheData.ef_piel as string) || 'Normotérmica, adecuada coloración e hidratación.', true)}
-      ${renderField('Cabeza y cuello', (acheData.ef_cabeza as string) || 'Normocéfalo, pupilas isocóricas normorreflecticas, cuello sin adenomegalias.', true)}
-      ${renderField('Tórax / Pulmones', (acheData.ef_torax as string) || 'Campos pulmonares bien ventilados, sin estertores ni sibilancias.', true)}
-      ${renderField('Cardiovascular', (acheData.ef_cv as string) || 'Ruidos cardiacos rítmicos de buen tono e intensidad, sin soplos.', true)}
-      ${renderField('Abdomen', (acheData.ef_abd as string) || 'Blando, depresible, no doloroso a la palpación, ruidos hidroaéreos presentes.', true)}
-      ${renderField('Genitales', (acheData.ef_gen as string) || 'Diferidos / acorde a edad y sexo.', true)}
-      ${renderField('Extremidades', (acheData.ef_ext as string) || 'Simétricas, pulsos periféricos presentes, llenado capilar inmediato.', true)}
-      ${renderField('Neurológico', (acheData.ef_neuro as string) || 'Funciones mentales conservadas, pares craneales íntegros, sin datos de focalización.', true)}
-      ${renderField('Columna / Músculo-esquelético', (acheData.ef_columna as string) || nota.exploracionFisica || 'Sin deformidades ni dolor a la movilización.', true)}
-`;
 
   const isMasculino = genero.toLowerCase().startsWith('m');
   const b = resolveActivePrintBranding();
@@ -773,14 +746,15 @@ export function printAcheSwiftHistoriaClinica(
       ${renderField('Teléfono', telefono)}
       ${renderField('Dirección', direccion, true)}
       ${renderField('Correo', (acheData.correo as string) || '—')}
+      ${renderField('Grupo étnico', (acheData.etnico as string) || '—')}
       ${renderField('Lugar de origen', (acheData.origen as string) || '—')}
       ${renderField('Ocupación', patient.ocupacion || (acheData.ocupacion as string) || '—')}
       ${renderField('Estado civil', patient.estadoCivil || (acheData.ecivil as string) || '—')}
       ${renderField('Religión', (acheData.religion as string) || '—')}
       ${renderField('Escolaridad', (acheData.escolaridad as string) || '—')}
       ${renderField('Hemotipo', patient.grupoSanguineo || (acheData.hemotipo as string) || '—')}
-      ${renderField('Fuente de información', (acheData.fuente as string) || 'Directa')}
-      ${renderField('Servicio / Cuarto', patient.camaLabel || patient.habitacion || (acheData.servicio as string) || 'Urgencias / Hospitalización')}
+      ${renderField('Fuente de información', (acheData.fuente as string) || '—')}
+      ${renderField('Servicio / Cuarto', patient.camaLabel || patient.habitacion || (acheData.servicio as string) || '—')}
     </div>
 
     <!-- 2. MOTIVO DE CONSULTA -->
@@ -798,50 +772,50 @@ export function printAcheSwiftHistoriaClinica(
     <!-- 4. ANTECEDENTES HEREDOFAMILIARES -->
     <div class="sec">4. ANTECEDENTES HEREDOFAMILIARES</div>
     <div class="grid g3">
-      ${renderField('Diabetes mellitus', (acheData.ahf_dm as string) || (nota.antecedentesHeredofamiliares ? 'Ver detalle' : 'NEGADOS'))}
-      ${renderField('Hipertensión arterial', (acheData.ahf_hta as string) || 'NEGADOS')}
-      ${renderField('Cardiopatías', (acheData.ahf_cardio as string) || 'NEGADOS')}
-      ${renderField('Tiroidopatías', (acheData.ahf_tiroides as string) || 'NEGADOS')}
-      ${renderField('Cáncer', (acheData.ahf_ca as string) || 'NEGADOS')}
-      ${renderField('Nefropatías', (acheData.ahf_nefro as string) || 'NEGADOS')}
-      ${renderField('Enf. mentales / psiquiátricas', (acheData.ahf_mental as string) || 'NEGADOS')}
-      ${renderField('Tuberculosis', (acheData.ahf_tb as string) || 'NEGADOS')}
-      ${renderField('Asma / Alergias', (acheData.ahf_asma as string) || 'NEGADOS')}
-      ${renderField('Otros (especificar)', (acheData.ahf_otros as string) || nota.antecedentesHeredofamiliares || 'Interrogados y negados', true)}
+      ${renderField('Diabetes mellitus', (acheData.ahf_dm as string) || 'No referido')}
+      ${renderField('Hipertensión arterial', (acheData.ahf_hta as string) || 'No referido')}
+      ${renderField('Cardiopatías', (acheData.ahf_cardio as string) || 'No referido')}
+      ${renderField('Tiroidopatías', (acheData.ahf_tiroides as string) || 'No referido')}
+      ${renderField('Cáncer', (acheData.ahf_ca as string) || 'No referido')}
+      ${renderField('Nefropatías', (acheData.ahf_nefro as string) || 'No referido')}
+      ${renderField('Enf. mentales / psiquiátricas', (acheData.ahf_mental as string) || 'No referido')}
+      ${renderField('Tuberculosis', (acheData.ahf_tb as string) || 'No referido')}
+      ${renderField('Asma / Alergias', (acheData.ahf_asma as string) || 'No referido')}
+      ${renderField('Otros (especificar)', (acheData.ahf_otros as string) || nota.antecedentesHeredofamiliares || 'No referido', true)}
     </div>
 
     <!-- 5. ANTECEDENTES PERSONALES NO PATOLÓGICOS -->
     <div class="sec">5. ANTECEDENTES PERSONALES NO PATOLÓGICOS</div>
     <div class="grid g2">
-      ${renderField('Hábitos higiénicos', (acheData.apnp_higiene as string) || 'Adecuados')}
-      ${renderField('Alimentación adecuada', (acheData.apnp_alim as string) || 'En cantidad y calidad')}
-      ${renderField('Baño diario', (acheData.apnp_bano as string) || 'Sí')}
-      ${renderField('Lavado dental diario', (acheData.apnp_dientes as string) || 'Sí')}
-      ${renderField('Cambio de ropa diario', (acheData.apnp_ropa as string) || 'Sí')}
-      ${renderField('Vivienda (tipo / servicios)', (acheData.apnp_vivienda as string) || 'Habitación urbana con todos los servicios')}
-      ${renderField('N° habitantes / hacinamiento', (acheData.apnp_hab as string) || 'Sin hacinamiento')}
-      ${renderField('Zona (urbana / rural / marginada)', (acheData.apnp_zona as string) || 'Urbana')}
-      ${renderField('Tabaquismo (cig/día · años · ex)', (acheData.apnp_tabaco as string) || 'Negado')}
-      ${renderField('Alcoholismo (tipo · frec. · cant.)', (acheData.apnp_alcohol as string) || 'Ocasional / Social')}
-      ${renderField('Drogas / sustancias psicoactivas', (acheData.apnp_drogas as string) || 'Negadas')}
-      ${renderField('Otros hábitos / observaciones', (acheData.apnp_otros as string) || nota.antecedentesPersonalesNoPatologicos || 'Negados')}
+      ${renderField('Hábitos higiénicos', (acheData.apnp_higiene as string) || 'No referido')}
+      ${renderField('Alimentación adecuada', (acheData.apnp_alim as string) || 'No referido')}
+      ${renderField('Baño diario', (acheData.apnp_bano as string) || 'No referido')}
+      ${renderField('Lavado dental diario', (acheData.apnp_dientes as string) || 'No referido')}
+      ${renderField('Cambio de ropa diario', (acheData.apnp_ropa as string) || 'No referido')}
+      ${renderField('Vivienda (tipo / servicios)', (acheData.apnp_vivienda as string) || 'No referido')}
+      ${renderField('N° habitantes / hacinamiento', (acheData.apnp_hab as string) || 'No referido')}
+      ${renderField('Zona (urbana / rural / marginada)', (acheData.apnp_zona as string) || 'No referido')}
+      ${renderField('Tabaquismo (cig/día · años · ex)', (acheData.apnp_tabaco as string) || 'No referido')}
+      ${renderField('Alcoholismo (tipo · frec. · cant.)', (acheData.apnp_alcohol as string) || 'No referido')}
+      ${renderField('Drogas / sustancias psicoactivas', (acheData.apnp_drogas as string) || 'No referido')}
+      ${renderField('Otros hábitos / observaciones', (acheData.apnp_otros as string) || nota.antecedentesPersonalesNoPatologicos || 'No referido')}
     </div>
 
     <!-- 6. ANTECEDENTES PERSONALES PATOLÓGICOS -->
     <div class="sec">6. ANTECEDENTES PERSONALES PATOLÓGICOS</div>
     <div class="grid g2">
-      ${renderField('Cirugías previas', (acheData.app_cirugias as string) || 'NEGADAS')}
-      ${renderField('Hospitalizaciones', (acheData.app_hosp as string) || 'NEGADAS')}
-      ${renderField('Diabetes mellitus', (acheData.app_dm as string) || 'NEGADA')}
-      ${renderField('Hipertensión arterial', (acheData.app_hta as string) || 'NEGADA')}
-      ${renderField('Tiroidopatías', (acheData.app_tiroides as string) || 'NEGADA')}
-      ${renderField('Cáncer', (acheData.app_ca as string) || 'NEGADO')}
-      ${renderField('Alergias (meds / alimentos / otras)', alergias)}
-      ${renderField('Traumatismos / fracturas', (acheData.app_trauma as string) || 'NEGADOS')}
-      ${renderField('Transfusiones', (acheData.app_transf as string) || 'NEGADAS')}
-      ${renderField('Enf. infectocontagiosas', (acheData.app_infec as string) || 'NEGADAS')}
-      ${renderField('Medicamentos actuales', (acheData.app_meds as string) || 'Ninguno crónico', true)}
-      ${renderField('Otros (especificar)', (acheData.app_otros as string) || nota.antecedentesPersonalesPatologicos || 'Sin antecedentes patológicos relevantes', true)}
+      ${renderField('Cirugías previas', (acheData.app_cirugias as string) || 'No referido')}
+      ${renderField('Hospitalizaciones', (acheData.app_hosp as string) || 'No referido')}
+      ${renderField('Diabetes mellitus', (acheData.app_dm as string) || 'No referido')}
+      ${renderField('Hipertensión arterial', (acheData.app_hta as string) || 'No referido')}
+      ${renderField('Tiroidopatías', (acheData.app_tiroides as string) || 'No referido')}
+      ${renderField('Cáncer', (acheData.app_ca as string) || 'No referido')}
+      ${renderField('Alergias (meds / alimentos / otras)', firstNonEmpty(acheData.app_alergias, alergias) || 'No referido')}
+      ${renderField('Traumatismos / fracturas', (acheData.app_trauma as string) || 'No referido')}
+      ${renderField('Transfusiones', (acheData.app_transf as string) || 'No referido')}
+      ${renderField('Enf. infectocontagiosas', (acheData.app_infec as string) || 'No referido')}
+      ${renderField('Medicamentos actuales', (acheData.app_meds as string) || 'No referido', true)}
+      ${renderField('Otros (especificar)', (acheData.app_otros as string) || nota.antecedentesPersonalesPatologicos || 'No referido', true)}
     </div>
 
     <!-- 7. GINECO-OBSTÉTRICOS -->
@@ -1000,6 +974,11 @@ export function printAcheSwiftHistoriaClinica(
           <label>Cédula profesional</label>
           <div class="val">${escapeHtml(medCedula || '—')}</div>
         </div>
+        ${medUniversidad ? `
+        <div class="firma-field">
+          <label>Universidad de egreso</label>
+          <div class="val">${escapeHtml(medUniversidad)}</div>
+        </div>` : ''}
         <div class="firma-field">
           <label>Especialidad / Carácter</label>
           <div class="val">${escapeHtml(medEspecialidad || '—')}</div>
@@ -1030,7 +1009,7 @@ export function printAcheSwiftHistoriaClinica(
         </div>
         <div class="firma-field" style="margin-top:12px;">
           <label>Sello institucional</label>
-          <div class="val" style="border:1px dashed #cbd5e1;height:36px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:9.5px;">(Espacio para sello)</div>
+          <div class="val" style="border:1px dashed #cbd5e1;height:36px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:9.5px;"></div>
         </div>
       </div>
     </div>

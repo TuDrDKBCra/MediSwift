@@ -157,14 +157,33 @@ interface Props {
   theme: Theme;
   readOnly?: boolean;
   profile?: UserProfile | null;
+  initialDocTipo?: string;
   triggerNotification?: (
     notification: { type?: 'success' | 'error' | 'warning' | 'info'; title?: string; message?: string } | string,
     type?: 'success' | 'error' | 'warning' | 'info',
   ) => void;
 }
 
+function resolveDocIdFromInitialTipo(raw?: string): string | null {
+  if (!raw) return null;
+  const k = raw.trim().toLowerCase();
+  if (!k) return null;
+  if (k === 'hc' || k === 'nota_hc' || k === 'historia_clinica') return 'hc';
+  if (k === 'hc_ped' || k === 'nota_hc_ped' || k === 'pediatrico') return 'nota_hc_ped';
+  if (k === 'hc_rn' || k === 'nota_hc_rn' || k === 'rn') return 'nota_hc_rn';
+  if (k === 'evol' || k === 'evolucion' || k === 'nota_evolucion') return 'nota_evolucion';
+  if (k === 'egreso' || k === 'alta' || k === 'nota_egreso') return 'nota_egreso';
+  if (k === 'receta' || k === 'nota_receta') return 'nota_receta';
+  if (k === 'lab' || k === 'laboratorio' || k === 'sol_lab') return 'sol_lab';
+  if (k === 'imagen' || k === 'imagenologia' || k === 'sol_imagen') return 'sol_imagen';
+  if (k === 'interconsulta' || k === 'sol_interconsulta') return 'sol_interconsulta';
+  if (k === 'consentimiento' || k === 'sol_consentimiento') return 'sol_consentimiento';
+  if (ALL_CLINICAL_TEMPLATES.some((t) => t.id === raw)) return raw;
+  return null;
+}
+
 export function HistoriaClinicaSuite(props: Props) {
-  const { patient, onSave, theme, readOnly, profile } = props;
+  const { patient, onSave, theme, readOnly, profile, initialDocTipo } = props;
   const { motivos } = useClinicalPredictions(profile?.uid);
   const [nota, setNota] = useState<NotaMedicaNom004>(() =>
     parseNotaHydratedFromPatient(
@@ -172,12 +191,14 @@ export function HistoriaClinicaSuite(props: Props) {
       typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
     ),
   );
-    const [activeDocumentId, setActiveDocumentId] = useState<'hc' | string>(() => {
+  const [activeDocumentId, setActiveDocumentId] = useState<'hc' | string>(() => {
+    const fromProp = resolveDocIdFromInitialTipo(initialDocTipo);
+    if (fromProp) return fromProp;
     try {
       const stored = localStorage.getItem(`mediswift_active_format_${patient.id}`);
       if (stored) {
         localStorage.removeItem(`mediswift_active_format_${patient.id}`);
-        return stored;
+        return stored === 'nota_hc' ? 'hc' : stored;
       }
     } catch {}
     return 'hc';
@@ -328,17 +349,18 @@ export function HistoriaClinicaSuite(props: Props) {
     }
 
     // 2. Conmutar el documento activo en el lienzo y sincronizar modalidad si es HC especializada
-    if (formatId === 'nota_hc_ped') {
+    const normalizedId = formatId === 'nota_hc' ? 'hc' : formatId;
+    if (normalizedId === 'nota_hc_ped') {
       setModalidad('pediatrico');
       setNota((prev) => ({ ...prev, tipoModalidad: 'pediatrico' }));
-    } else if (formatId === 'nota_hc_rn') {
+    } else if (normalizedId === 'nota_hc_rn') {
       setModalidad('rn');
       setNota((prev) => ({ ...prev, tipoModalidad: 'rn' }));
-    } else if (formatId === 'hc' || formatId === 'nota_hc') {
+    } else if (normalizedId === 'hc') {
       setModalidad('adulto');
       setNota((prev) => ({ ...prev, tipoModalidad: 'adulto' }));
     }
-    setActiveDocumentId(formatId);
+    setActiveDocumentId(normalizedId);
   };
 
   useEffect(() => {
@@ -504,40 +526,9 @@ export function HistoriaClinicaSuite(props: Props) {
     );
   }, [patient.id, patient.nombre, profile]);
 
-  // Respaldo dual localStorage + IndexedDB (useAutoSaveDraft) con resincronización al recuperar red
-  useAutoSaveDraft<NotaMedicaNom004>({
-    institutionId: activeInstitution.id || 'mediswift-flagship',
-    patientId: patient.id,
-    docId: 'historia_clinica',
-    key: `idb_hc_${patient.id}`,
-    data: nota,
-    enabled: !readOnly && !lock.isLocked,
-    debounceMs: 1400,
-    onSyncOnline: async (draftData) => {
-      if (readOnly || lock.isLocked) return;
-      const compiled = compileNotaMedicaText(draftData);
-      if (!compiled.trim()) return;
-      const savedAt = Date.now();
-      const asData = mergeAcheSwiftForSave(patient, draftData);
-      const tenantDb = tenantDatabaseBridge.getFirestoreForTenant();
-      const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients');
-      await setDoc(
-        doc(tenantDb, patientsCol, patient.id),
-        stripUndefined({
-          historiaClinicaNom004: draftData,
-          notaMedica: compiled,
-          hcAutosavedAt: savedAt,
-          acheSwift: {
-            data: asData,
-            rev: savedAt,
-            savedAt: new Date(savedAt).toISOString(),
-            source: patient.acheSwift?.source || 'medi-swift',
-          },
-        }),
-        { merge: true },
-      );
-    },
-  });
+  // Nota: El autoguardado unificado (localStorage + Firestore patients + clinicalNotes) corre
+  // en un único efecto debounced (1200ms) más abajo para evitar carreras entre dos autosaves.
+  void useAutoSaveDraft;
 
   // Hub «+ NUEVA NOTA»: in-memory event + sessionStorage fallback (idempotent).
   useEffect(() => {
@@ -608,15 +599,34 @@ export function HistoriaClinicaSuite(props: Props) {
     return 'adulto';
   }, [patient.edad]);
 
-  const [modalidad, setModalidad] = useState<'adulto' | 'pediatrico' | 'rn'>(
-    nota.tipoModalidad || autoModalidad,
-  );
+  const [modalidad, setModalidad] = useState<'adulto' | 'pediatrico' | 'rn'>(() => {
+    const fromProp = resolveDocIdFromInitialTipo(initialDocTipo);
+    if (fromProp === 'nota_hc_ped') return 'pediatrico';
+    if (fromProp === 'nota_hc_rn') return 'rn';
+    return nota.tipoModalidad || autoModalidad;
+  });
 
-  // Auditoría de calidad clínica en tiempo real mediante ClinicalEngine
-  const audit = useMemo(
-    () => ClinicalEngine.audit.auditExpediente(patient, nota, modalidad, profile),
-    [patient, nota, modalidad, profile],
-  );
+  // Sincronizar si initialDocTipo cambia desde el padre (NotaMedicaTab)
+  useEffect(() => {
+    const resolved = resolveDocIdFromInitialTipo(initialDocTipo);
+    if (!resolved) return;
+    setActiveDocumentId(resolved);
+    if (resolved === 'nota_hc_ped') {
+      setModalidad('pediatrico');
+      setNota((prev) => ({ ...prev, tipoModalidad: 'pediatrico' }));
+    } else if (resolved === 'nota_hc_rn') {
+      setModalidad('rn');
+      setNota((prev) => ({ ...prev, tipoModalidad: 'rn' }));
+    } else if (resolved === 'hc') {
+      setModalidad('adulto');
+      setNota((prev) => ({ ...prev, tipoModalidad: 'adulto' }));
+    }
+  }, [initialDocTipo]);
+
+  // Referencia de auditoría (el detalle visual vive en Nom004AuditBadge)
+  void ClinicalEngine;
+  void showAuditDetails;
+  void setShowAuditDetails;
 
   // Esquema resuelto de format-core (MasterSchema de 184 campos + extensiones validadas R1-R7 de la clínica activa)
   const [resolvedSchema, setResolvedSchema] = useState<FormatResolvedSchema | null>(null);
@@ -1004,16 +1014,83 @@ export function HistoriaClinicaSuite(props: Props) {
   };
   void clearSection;
 
-  // Autorellenar NEG estándar (estructurado AcheSwift + narrativas)
+  // Autorellenar NEG estándar (niega únicamente antecedentes y sistemas vacíos sin inventar motivo/EF/dx/plan)
   const handleAutorellenarNeg = () => {
     if (fieldsLocked) return;
-    setNota((prev) => autorellenarNegados(autorellenarNegadosAcheSwift(prev, patient)));
+    void autorellenarNegados;
+    setNota((prev) => autorellenarNegadosAcheSwift(prev, patient));
     setShowNegFeedback(true);
     setTimeout(() => setShowNegFeedback(false), 2500);
   };
 
+  /** Resuelve el campo editable de destino cuando hay un formato distinto a HC abierto */
+  const resolveActiveFormatTargetField = (
+    preferredKeys: string[],
+  ): { fieldId: string; currentVal: string } | null => {
+    if (!activeTemplateDef) return null;
+    const currentDoc = customFormatValues[activeDocumentId] || activeTemplateDef.defaultFields;
+    const activeEl = document.activeElement;
+    if (
+      activeEl instanceof HTMLTextAreaElement ||
+      activeEl instanceof HTMLInputElement
+    ) {
+      const candidateName = activeEl.getAttribute('name') || activeEl.getAttribute('data-field-id') || '';
+      if (candidateName && activeTemplateDef.fields.some((f) => f.id === candidateName)) {
+        return { fieldId: candidateName, currentVal: currentDoc[candidateName] || '' };
+      }
+    }
+    for (const k of preferredKeys) {
+      if (activeTemplateDef.fields.some((f) => f.id === k)) {
+        return { fieldId: k, currentVal: currentDoc[k] || '' };
+      }
+    }
+    const firstTextarea =
+      activeTemplateDef.fields.find((f) => f.isMultiline) || activeTemplateDef.fields[0];
+    if (firstTextarea) {
+      return { fieldId: firstTextarea.id, currentVal: currentDoc[firstTextarea.id] || '' };
+    }
+    return null;
+  };
+
   const handleApplyFormatting = (type: MarkdownFormat | 'upper' | 'h2' | 'h3') => {
     if (fieldsLocked) return;
+
+    // Si estamos en un formato distinto a HC (Nota evolución, Egreso, etc.), aplicar al campo del formato activo
+    if (activeTemplateDef) {
+      const target = resolveActiveFormatTargetField(['evolucion', 'subjetivo', 'objetivo', 'plan', 'resumenClinico', 'estudios']);
+      if (!target) return;
+      const activeEl = document.activeElement;
+      const textarea = activeEl instanceof HTMLTextAreaElement ? activeEl : null;
+      const currentVal = target.currentVal;
+      let start = 0;
+      let end = currentVal.length;
+      if (textarea && typeof textarea.selectionStart === 'number' && typeof textarea.selectionEnd === 'number') {
+        start = textarea.selectionStart;
+        end = textarea.selectionEnd;
+      }
+
+      if (type === 'upper') {
+        if (!currentVal.trim()) return;
+        const selected = currentVal.slice(start, end);
+        const transformed = (selected || currentVal).toUpperCase();
+        const nextVal = selected ? currentVal.slice(0, start) + transformed + currentVal.slice(end) : transformed;
+        handleFormatValueChange(target.fieldId, nextVal);
+        return;
+      }
+      if (type === 'h3') {
+        const before = currentVal.slice(0, start);
+        const selected = currentVal.slice(start, end);
+        const after = currentVal.slice(end);
+        const lines = (selected || currentVal).split('\n');
+        const h3Lines = lines.map((l) => (l.startsWith('### ') ? l.slice(4) : `### ${l}`)).join('\n');
+        handleFormatValueChange(target.fieldId, selected ? before + h3Lines + after : h3Lines);
+        return;
+      }
+      const res = applyMarkdownFormat(currentVal, start, end, type === 'h2' ? 'heading' : type);
+      handleFormatValueChange(target.fieldId, res.text);
+      return;
+    }
+
     const targetKey = lastFocusedField;
     const textarea = activeTextareaRef.current;
     const currentVal = typeof nota[targetKey] === 'string' ? (nota[targetKey] as string) : '';
@@ -1087,8 +1164,23 @@ export function HistoriaClinicaSuite(props: Props) {
 
   const insertAtFocused = (block: string, fallback: keyof NotaMedicaNom004 = 'exploracionFisica') => {
     if (fieldsLocked) return;
+
+    // Si hay un formato no-HC activo, insertar directamente en el campo correspondiente del formato
+    if (activeTemplateDef) {
+      const preferred =
+        fallback === 'tratamientoPlan'
+          ? ['plan', 'prescripcion', 'planAlta', 'indicaciones', 'tratamiento']
+          : ['exploracion', 'objetivo', 'evolucion', 'resumenClinico', 'subjetivo'];
+      const target = resolveActiveFormatTargetField(preferred);
+      if (!target) return;
+      handleFormatValueChange(target.fieldId, appendClinicalBlock(target.currentVal, block));
+      return;
+    }
+
     const targetKey =
-      typeof nota[lastFocusedField] === 'string' ? lastFocusedField : fallback;
+      typeof nota[lastFocusedField] === 'string' && lastFocusedField !== 'motivoConsulta'
+        ? lastFocusedField
+        : fallback;
     const textarea = activeTextareaRef.current;
     const currentVal = typeof nota[targetKey] === 'string' ? (nota[targetKey] as string) : '';
 
@@ -1155,10 +1247,34 @@ export function HistoriaClinicaSuite(props: Props) {
   };
 
   const handleCie10Select = (codigo: string, diagnosticoLine: string) => {
+    if (activeTemplateDef) {
+      const target = resolveActiveFormatTargetField([
+        'diagnostico',
+        'diagnosticoPresuntivo',
+        'diagnosticoIngreso',
+        'diagnosticoEgreso',
+        'sospechaDiagnostica',
+        'analisis',
+      ]);
+      if (target) {
+        const existingFmt = target.currentVal.trim();
+        const nextFmtDiag = existingFmt ? `${existingFmt}\n${diagnosticoLine}` : diagnosticoLine;
+        handleFormatValueChange(target.fieldId, nextFmtDiag);
+      }
+    }
     setNota((prev) => {
-      const existing = prev.diagnostico?.trim() ?? '';
+      const existing = (prev.acheSwiftData?.dx || prev.diagnostico || '').trim();
       const nextDiag = existing ? `${existing}\n${diagnosticoLine}` : diagnosticoLine;
-      return { ...prev, codigoCie10: codigo, diagnostico: nextDiag };
+      return {
+        ...prev,
+        codigoCie10: codigo,
+        diagnostico: nextDiag,
+        acheSwiftData: {
+          ...(prev.acheSwiftData || {}),
+          dx: nextDiag,
+          cie10: prev.acheSwiftData?.cie10 || codigo,
+        },
+      };
     });
   };
 
@@ -1243,9 +1359,7 @@ export function HistoriaClinicaSuite(props: Props) {
     const container = mainScrollRef.current;
     if (!container) return;
 
-    const el =
-      document.getElementById(id) ||
-      (id === 'sec-pediatria' ? document.getElementById('sec-identificacion') : null);
+    const el = document.getElementById(id);
     if (!el) return;
 
     const containerRect = container.getBoundingClientRect();
@@ -1262,30 +1376,65 @@ export function HistoriaClinicaSuite(props: Props) {
     }
   };
 
-  // Two-way Scroll Spy inside mainScrollRef container
+  // Two-way Scroll Spy inside mainScrollRef container (adaptado a modalidad activa)
   useEffect(() => {
-    const sectionIds = [
-      'sec-identificacion',
-      'sec-motivo',
-      'sec-padecimiento',
-      'sec-ahf',
-      'sec-apnp',
-      'sec-app',
-      'sec-ago',
-      'sec-pediatria',
-      'sec-ipas',
-      'sec-exploracion',
-      'sec-gabinete',
-      'sec-cie10',
-      'sec-plan',
-      'sec-firma',
-    ];
+    const sectionIds =
+      modalidad === 'rn'
+        ? [
+            'sec-identificacion',
+            'sec-rn-madre',
+            'sec-rn-parto',
+            'sec-rn-valoracion',
+            'sec-rn-tamizajes',
+            'sec-rn-cuidados',
+            'sec-motivo',
+            'sec-padecimiento',
+            'sec-exploracion',
+            'sec-gabinete',
+            'sec-cie10',
+            'sec-pronostico',
+            'sec-plan',
+            'sec-firma',
+          ]
+        : modalidad === 'pediatrico'
+          ? [
+              'sec-identificacion',
+              'sec-tutor',
+              'sec-motivo',
+              'sec-padecimiento',
+              'sec-ped-perinatales',
+              'sec-ped-alimentacion',
+              'sec-ped-vacunas',
+              'sec-ahf',
+              'sec-app',
+              'sec-exploracion',
+              'sec-gabinete',
+              'sec-cie10',
+              'sec-pronostico',
+              'sec-plan',
+              'sec-firma',
+            ]
+          : [
+              'sec-identificacion',
+              'sec-motivo',
+              'sec-padecimiento',
+              'sec-ahf',
+              'sec-apnp',
+              'sec-app',
+              'sec-ago',
+              'sec-ipas',
+              'sec-exploracion',
+              'sec-gabinete',
+              'sec-cie10',
+              'sec-pronostico',
+              'sec-plan',
+              'sec-firma',
+            ];
 
     const container = mainScrollRef.current;
     if (!container) return;
 
     const handleScroll = () => {
-      // Keep outer window anchored if any browser quirk attempted to scroll it
       if (typeof window !== 'undefined' && window.scrollY !== 0) {
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
       }
@@ -1306,7 +1455,7 @@ export function HistoriaClinicaSuite(props: Props) {
 
     container.addEventListener('scroll', handleScroll, { passive: true });
     return () => container.removeEventListener('scroll', handleScroll);
-  }, [activeDocumentId]);
+  }, [activeDocumentId, modalidad]);
 
   // Cálculo en vivo de Somatometría, IMC y Presión Arterial Media (PAM)
   const pesoNum = parseFloat(nota.somatometria?.peso || '');
@@ -1608,8 +1757,22 @@ export function HistoriaClinicaSuite(props: Props) {
 
   const faltaNotaClinica = () => {
     if (activeDocumentId && activeDocumentId !== 'hc') return false;
-    const lista = Boolean(nota.motivoConsulta?.trim()) && Boolean(nota.exploracionFisica?.trim());
-    if (lista) return false;
+    const asd = (nota.acheSwiftData || {}) as Record<string, any>;
+    const hasMotivo = Boolean(nota.motivoConsulta?.trim() || String(asd.motivo || '').trim());
+    const hasEf = Boolean(
+      nota.exploracionFisica?.trim() ||
+        String(asd.habitus || '').trim() ||
+        String(asd.ef_cabeza || '').trim() ||
+        String(asd.ef_torax || '').trim() ||
+        String(asd.ef_cv || '').trim() ||
+        String(asd.ef_abd || '').trim() ||
+        String(asd.ef_ext || '').trim() ||
+        String(asd.ef_neuro || '').trim() ||
+        String(asd.pa || '').trim() ||
+        String(asd.fc || '').trim() ||
+        String(asd.temp || '').trim(),
+    );
+    if (hasMotivo && hasEf) return false;
     triggerNotification({
       type: 'warning',
       title: 'La hoja está vacía',
@@ -1689,8 +1852,9 @@ export function HistoriaClinicaSuite(props: Props) {
         const cleanList = parseCleanStudiesArray(currentVals.estudios);
         const reqId = crypto.randomUUID();
         const tenant = tenantService.getActiveTenant();
+        const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
         const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
-        setDoc(doc(db, colName, reqId), {
+        setDoc(doc(tenantDb, colName, reqId), {
           tenantId: tenant.id,
           clinicId: tenant.id,
           patientId: patient.id,
@@ -1799,163 +1963,320 @@ export function HistoriaClinicaSuite(props: Props) {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, []);
 
-  const isFemenino = patient.sexo === 'F';
+  const isFemenino = useMemo(() => {
+    const g = String(nota.acheSwiftData?.genero || patient.sexo || (patient as any).genero || '').trim().toUpperCase();
+    return g === 'F' || g === 'FEMENINO' || g === 'MUJER';
+  }, [nota.acheSwiftData?.genero, patient]);
   const isPedOrRn = modalidad === 'pediatrico' || modalidad === 'rn';
 
-  // 14 Secciones Continuas de la Historia Clínica con estado dinámico de llenado
+  // Secciones de la Historia Clínica adaptadas a la modalidad activa (cero enlaces muertos)
   const sectionNavList: SectionNavItem[] = useMemo(() => {
-    // Referencia al array de secciones para auditoría estricta
     const _nomSectionsCount = NOM004_SECTIONS.length;
     void _nomSectionsCount;
+    const asd = (nota.acheSwiftData || {}) as Record<string, any>;
+    const hasAny = (keys: string[]) => keys.some((k) => String(asd[k] ?? '').trim().length > 0);
 
-    return [
+    const hasMotivo = Boolean(nota.motivoConsulta?.trim() || String(asd.motivo ?? '').trim());
+    const hasPad = Boolean(nota.padecimientoActual?.trim() || String(asd.padecimiento ?? '').trim());
+    const hasAhf = Boolean(
+      nota.antecedentesHeredofamiliares?.trim() ||
+        hasAny(['ahf_dm', 'ahf_hta', 'ahf_cardio', 'ahf_tiroides', 'ahf_ca', 'ahf_nefro', 'ahf_mental', 'ahf_tb', 'ahf_asma', 'ahf_otros']),
+    );
+    const hasApnp = Boolean(
+      nota.antecedentesPersonalesNoPatologicos?.trim() ||
+        hasAny(['apnp_higiene', 'apnp_alim', 'apnp_bano', 'apnp_vivienda', 'apnp_tabaco', 'apnp_alcohol', 'apnp_drogas', 'apnp_otros']),
+    );
+    const hasApp = Boolean(
+      nota.antecedentesPersonalesPatologicos?.trim() ||
+        hasAny(['app_cirugias', 'app_hosp', 'app_dm', 'app_hta', 'app_alergias', 'app_trauma', 'app_transf', 'app_meds', 'app_otros']),
+    );
+    const hasAgo = Boolean(
+      nota.antecedentesGinecoObstetricos?.trim() ||
+        hasAny(['go_menarca', 'go_ciclos', 'go_fum', 'go_g', 'go_p', 'go_c', 'go_a', 'go_otros']),
+    );
+    const hasIpas = Boolean(
+      nota.interrogatorioAparatosSistemas?.trim() ||
+        hasAny(['dig_det', 'resp_det', 'cv_det', 'gu_det', 'sn_det', 'me_det', 'en_det', 'piel_det', 'hem_det']),
+    );
+    const hasEf = Boolean(
+      nota.exploracionFisica?.trim() ||
+        hasAny(['habitus', 'ef_cabeza', 'ef_torax', 'ef_cv', 'ef_abd', 'ef_ext', 'ef_neuro', 'ef_piel', 'pa', 'fc', 'fr', 'temp']),
+    );
+    const hasEstudios = Boolean(nota.estudiosAuxiliares?.trim() || String(asd.estudios ?? '').trim());
+    const hasDx = Boolean(nota.diagnostico?.trim() || nota.codigoCie10?.trim() || String(asd.dx ?? '').trim());
+    const hasPron = Boolean(nota.pronostico?.trim() || String(asd.pronostico ?? '').trim());
+    const hasPlan = Boolean(nota.tratamientoPlan?.trim() || String(asd.plan ?? '').trim());
+    const hasFirma = Boolean((asd.med_nombre || profile?.nombre) && (asd.med_cedula || profile?.cedulaProfesional));
+
+    const items: Omit<SectionNavItem, 'num'>[] = [
       {
         id: 'sec-identificacion',
-        num: 1,
         label: 'Identificación y Ficha Clínica',
         shortLabel: 'Identificación',
         isComplete: true,
         isPartial: false,
         isVisible: true,
       },
-      {
-        id: 'sec-motivo',
-        nomKey: 'motivoConsulta',
-        num: 2,
-        label: 'Motivo y Padecimiento Actual',
-        shortLabel: 'Motivo',
-        isComplete: Boolean(nota.motivoConsulta?.trim()),
-        isPartial: false,
-        isVisible: true,
-      },
-      {
-        id: 'sec-padecimiento',
-        nomKey: 'padecimientoActual',
-        num: 3,
-        label: 'Padecimiento Actual',
-        shortLabel: 'Padecimiento',
-        isComplete: Boolean(nota.padecimientoActual?.trim()),
-        isPartial: false,
-        isVisible: true,
-      },
-      {
-        id: 'sec-ahf',
-        nomKey: 'antecedentesHeredofamiliares',
-        num: 4,
-        label: 'Heredofamiliares (AHF)',
-        shortLabel: 'AHF',
-        isComplete: Boolean(nota.antecedentesHeredofamiliares?.trim()),
-        isPartial: false,
-        isVisible: true,
-      },
-      {
-        id: 'sec-apnp',
-        nomKey: 'antecedentesPersonalesNoPatologicos',
-        num: 5,
-        label: 'No Patológicos (APNP)',
-        shortLabel: 'APNP',
-        isComplete: Boolean(nota.antecedentesPersonalesNoPatologicos?.trim()),
-        isPartial: false,
-        isVisible: true,
-      },
-      {
-        id: 'sec-app',
-        nomKey: 'antecedentesPersonalesPatologicos',
-        num: 6,
-        label: 'Patológicos (APP) & Alergias',
-        shortLabel: 'APP & Alergias',
-        isComplete: Boolean(nota.antecedentesPersonalesPatologicos?.trim() && (nota.alergias || '').trim()),
-        isPartial: Boolean(nota.antecedentesPersonalesPatologicos?.trim() || (nota.alergias || '').trim()),
-        isVisible: true,
-      },
-      {
-        id: 'sec-ago',
-        nomKey: 'antecedentesGinecoObstetricos',
-        num: 7,
-        label: 'Gineco-Obstétricos (AGO)',
-        shortLabel: 'Gineco-Obstétricos',
-        isComplete: isFemenino && !isPedOrRn ? Boolean(nota.antecedentesGinecoObstetricos?.trim()) : true,
-        isPartial: isFemenino && !isPedOrRn && Boolean(nota.antecedentesGinecoObstetricos?.trim()),
-        isVisible: isFemenino && !isPedOrRn,
-      },
-      {
-        id: 'sec-pediatria',
-        num: 8,
-        label: modalidad === 'rn' ? 'Recién Nacido & Perinatal' : 'Pediátrico & Perinatal',
-        shortLabel: modalidad === 'rn' ? 'Recién Nacido (RN)' : 'Pediátrico',
-        isComplete: isPedOrRn
-          ? Boolean(
-              nota.pediatrico?.tutorNombre?.trim() ||
-              nota.pediatrico?.semanasGestacion?.trim() ||
-              nota.pediatrico?.apgar?.trim(),
-            )
-          : true,
-        isPartial: isPedOrRn && Boolean(
-          nota.pediatrico &&
-            Object.values(nota.pediatrico).some((v) => String(v ?? '').trim().length > 0),
-        ),
-        isVisible: isPedOrRn,
-      },
-      {
-        id: 'sec-ipas',
-        nomKey: 'interrogatorioAparatosSistemas',
-        num: 9,
-        label: 'Aparatos y Sistemas (IPAS)',
-        shortLabel: 'Aparatos y Sistemas',
-        isComplete: Boolean(nota.interrogatorioAparatosSistemas?.trim()),
-        isPartial: false,
-        isVisible: true,
-      },
+    ];
+
+    if (modalidad === 'rn') {
+      items.push(
+        {
+          id: 'sec-rn-madre',
+          label: 'Datos de la Madre',
+          shortLabel: 'Madre',
+          isComplete: hasAny(['rn_madre_nombre', 'rn_madre_edad', 'rn_gesta', 'rn_madre_grupo', 'rn_cpn']),
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-rn-parto',
+          label: 'Parto y Nacimiento',
+          shortLabel: 'Parto / Nacimiento',
+          isComplete: hasAny(['rn_fecha_nac', 'rn_parto', 'rn_eg', 'rn_peso', 'rn_talla']),
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-rn-valoracion',
+          label: 'Valoración Inmediata (APGAR / Silverman)',
+          shortLabel: 'Valoración RN',
+          isComplete: hasAny(['rn_apgar1', 'rn_apgar5', 'rn_silverman', 'rn_reanim']),
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-rn-tamizajes',
+          label: 'Tamizajes y Profilaxis',
+          shortLabel: 'Tamizajes',
+          isComplete: hasAny(['rn_vitk', 'rn_oftal', 'rn_tamiz_met', 'rn_tamiz_aud', 'rn_tamiz_card']),
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-rn-cuidados',
+          label: 'Alimentación y Cuidados RN',
+          shortLabel: 'Alimentación RN',
+          isComplete: hasAny(['rn_lactancia', 'rn_orina_mec', 'rn_cuidados']),
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-motivo',
+          nomKey: 'motivoConsulta',
+          label: 'Motivo de Consulta',
+          shortLabel: 'Motivo',
+          isComplete: hasMotivo,
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-padecimiento',
+          nomKey: 'padecimientoActual',
+          label: 'Padecimiento Actual',
+          shortLabel: 'Padecimiento',
+          isComplete: hasPad,
+          isPartial: false,
+          isVisible: true,
+        },
+      );
+    } else if (modalidad === 'pediatrico') {
+      items.push(
+        {
+          id: 'sec-tutor',
+          label: 'Madre / Padre / Tutor',
+          shortLabel: 'Tutor',
+          isComplete: hasAny(['tutor_nombre', 'tutor_parentesco', 'tutor_tel']),
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-motivo',
+          nomKey: 'motivoConsulta',
+          label: 'Motivo de Consulta',
+          shortLabel: 'Motivo',
+          isComplete: hasMotivo,
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-padecimiento',
+          nomKey: 'padecimientoActual',
+          label: 'Padecimiento Actual',
+          shortLabel: 'Padecimiento',
+          isComplete: hasPad,
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-ped-perinatales',
+          label: 'Antecedentes Perinatales',
+          shortLabel: 'Perinatales',
+          isComplete: hasAny(['ped_gesta', 'ped_cpn', 'ped_eg_sem', 'ped_parto', 'ped_peso_nacer', 'ped_apgar']),
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-ped-alimentacion',
+          label: 'Alimentación y Desarrollo',
+          shortLabel: 'Alimentación / Des.',
+          isComplete: hasAny(['ped_alimentacion', 'ped_ablactacion', 'ped_desarrollo', 'ped_escuela', 'ped_sueno']),
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-ped-vacunas',
+          label: 'Esquema de Vacunación',
+          shortLabel: 'Vacunación',
+          isComplete: hasAny(['ped_vacunas']),
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-ahf',
+          nomKey: 'antecedentesHeredofamiliares',
+          label: 'Heredofamiliares (AHF)',
+          shortLabel: 'AHF',
+          isComplete: hasAhf,
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-app',
+          nomKey: 'antecedentesPersonalesPatologicos',
+          label: 'Patológicos (APP)',
+          shortLabel: 'APP',
+          isComplete: hasApp,
+          isPartial: false,
+          isVisible: true,
+        },
+      );
+    } else {
+      items.push(
+        {
+          id: 'sec-motivo',
+          nomKey: 'motivoConsulta',
+          label: 'Motivo de Consulta',
+          shortLabel: 'Motivo',
+          isComplete: hasMotivo,
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-padecimiento',
+          nomKey: 'padecimientoActual',
+          label: 'Padecimiento Actual',
+          shortLabel: 'Padecimiento',
+          isComplete: hasPad,
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-ahf',
+          nomKey: 'antecedentesHeredofamiliares',
+          label: 'Heredofamiliares (AHF)',
+          shortLabel: 'AHF',
+          isComplete: hasAhf,
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-apnp',
+          nomKey: 'antecedentesPersonalesNoPatologicos',
+          label: 'No Patológicos (APNP)',
+          shortLabel: 'APNP',
+          isComplete: hasApnp,
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-app',
+          nomKey: 'antecedentesPersonalesPatologicos',
+          label: 'Patológicos (APP) & Alergias',
+          shortLabel: 'APP & Alergias',
+          isComplete: hasApp,
+          isPartial: false,
+          isVisible: true,
+        },
+        {
+          id: 'sec-ago',
+          nomKey: 'antecedentesGinecoObstetricos',
+          label: 'Gineco-Obstétricos (AGO)',
+          shortLabel: 'Gineco-Obstétricos',
+          isComplete: isFemenino ? hasAgo : true,
+          isPartial: false,
+          isVisible: isFemenino && !isPedOrRn,
+        },
+        {
+          id: 'sec-ipas',
+          nomKey: 'interrogatorioAparatosSistemas',
+          label: 'Aparatos y Sistemas (IPAS)',
+          shortLabel: 'Aparatos y Sistemas',
+          isComplete: hasIpas,
+          isPartial: false,
+          isVisible: true,
+        },
+      );
+    }
+
+    // Secciones compartidas finales
+    items.push(
       {
         id: 'sec-exploracion',
         nomKey: 'exploracionFisica',
-        num: 10,
-        label: 'Exploración Física & Somatometría',
-        shortLabel: 'Exploración / Somatometría',
-        isComplete: Boolean(nota.exploracionFisica?.trim() && (nota.somatometria?.peso || nota.somatometria?.talla)),
-        isPartial: Boolean(nota.exploracionFisica?.trim() || nota.somatometria?.peso || nota.somatometria?.talla),
+        label: 'Exploración Física y Vitales',
+        shortLabel: 'Exploración Física',
+        isComplete: hasEf,
+        isPartial: false,
         isVisible: true,
       },
       {
         id: 'sec-gabinete',
         nomKey: 'estudiosAuxiliares',
-        num: 11,
         label: 'Estudios de Laboratorio y Gabinete',
         shortLabel: 'Gabinete / Lab',
-        isComplete: Boolean(nota.estudiosAuxiliares?.trim()),
+        isComplete: hasEstudios,
         isPartial: false,
         isVisible: true,
       },
       {
         id: 'sec-cie10',
         nomKey: 'diagnostico',
-        num: 12,
-        label: 'Diagnósticos, CIE-10 & Auxiliares',
-        shortLabel: 'Diagnóstico & CIE-10',
-        isComplete: Boolean(nota.diagnostico?.trim() || nota.codigoCie10?.trim()),
+        label: 'Diagnósticos y CIE-10',
+        shortLabel: 'Diagnóstico',
+        isComplete: hasDx,
+        isPartial: false,
+        isVisible: true,
+      },
+      {
+        id: 'sec-pronostico',
+        nomKey: 'pronostico',
+        label: 'Pronóstico',
+        shortLabel: 'Pronóstico',
+        isComplete: hasPron,
         isPartial: false,
         isVisible: true,
       },
       {
         id: 'sec-plan',
         nomKey: 'tratamientoPlan',
-        num: 13,
-        label: 'Pronóstico & Plan Terapéutico',
+        label: 'Plan Terapéutico',
         shortLabel: 'Plan de Tratamiento',
-        isComplete: Boolean(nota.tratamientoPlan?.trim() && nota.pronostico?.trim()),
-        isPartial: Boolean(nota.tratamientoPlan?.trim() || nota.pronostico?.trim()),
+        isComplete: hasPlan,
+        isPartial: false,
         isVisible: true,
       },
       {
         id: 'sec-firma',
-        num: 14,
         label: 'Cierre y Firma Médica',
         shortLabel: 'Firma Médica',
-        isComplete: Boolean(profile?.nombre && profile?.cedulaProfesional),
-        isPartial: Boolean(profile?.nombre || profile?.cedulaProfesional),
+        isComplete: hasFirma,
+        isPartial: Boolean((asd.med_nombre || profile?.nombre) || (asd.med_cedula || profile?.cedulaProfesional)),
         isVisible: true,
       },
-    ];
+    );
+
+    return items.map((item, idx) => ({ ...item, num: idx + 1 }));
   }, [nota, isFemenino, isPedOrRn, modalidad, profile?.nombre, profile?.cedulaProfesional]);
 
   const activeNavItems = sectionNavList.filter((s) => s.isVisible);
@@ -2044,16 +2365,12 @@ export function HistoriaClinicaSuite(props: Props) {
               <button
                 type="button"
                 onClick={() => {
-                  setModalidad('adulto');
-                  setNota((prev) => ({ ...prev, tipoModalidad: 'adulto' }));
-                  if (activeDocumentId === 'nota_hc_ped' || activeDocumentId === 'nota_hc_rn') {
-                    setActiveDocumentId('hc');
-                  }
+                  handleSelectFormatInCanvas('hc');
                 }}
                 disabled={fieldsLocked}
-                aria-pressed={modalidad === 'adulto'}
+                aria-pressed={modalidad === 'adulto' && activeDocumentId === 'hc'}
                 className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 min-h-[36px] ${
-                  modalidad === 'adulto'
+                  modalidad === 'adulto' && !activeTemplateDef
                     ? 'bg-[#0B2F64] text-white shadow-xs'
                     : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
@@ -2064,9 +2381,7 @@ export function HistoriaClinicaSuite(props: Props) {
               <button
                 type="button"
                 onClick={() => {
-                  setModalidad('pediatrico');
-                  setNota((prev) => ({ ...prev, tipoModalidad: 'pediatrico' }));
-                  setActiveDocumentId('nota_hc_ped');
+                  handleSelectFormatInCanvas('nota_hc_ped');
                 }}
                 disabled={fieldsLocked}
                 aria-pressed={modalidad === 'pediatrico'}
@@ -2082,9 +2397,7 @@ export function HistoriaClinicaSuite(props: Props) {
               <button
                 type="button"
                 onClick={() => {
-                  setModalidad('rn');
-                  setNota((prev) => ({ ...prev, tipoModalidad: 'rn' }));
-                  setActiveDocumentId('nota_hc_rn');
+                  handleSelectFormatInCanvas('nota_hc_rn');
                 }}
                 disabled={fieldsLocked}
                 aria-pressed={modalidad === 'rn'}
@@ -2120,7 +2433,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 ))}
               </optgroup>
               <optgroup label="Notas">
-                {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'notas' && !['hc', 'nota_evolucion', 'nota_egreso'].includes(t.id)).map((t) => (
+                {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'notas' && !['hc', 'nota_hc', 'nota_evolucion', 'nota_egreso'].includes(t.id)).map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.title}{localStorage.getItem(`mediswift_draft_formato_${patient.id}_${t.id}`) ? ' (o)' : ''}
                   </option>
@@ -2247,16 +2560,6 @@ export function HistoriaClinicaSuite(props: Props) {
                       type="button"
                       onClick={() => {
                         setConsultMenuOpen(false);
-                        setShowAuditDetails((v) => !v);
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      {showAuditDetails ? 'Ocultar revisión de campos' : `Campos completados (${audit.score}%)`}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConsultMenuOpen(false);
                         setShowFirmaAvanzada(true);
                       }}
                       className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -2331,6 +2634,7 @@ export function HistoriaClinicaSuite(props: Props) {
               onEdit={lock.startEdit}
               onCancel={handleCancel}
               onSave={handlePrimarySave}
+              saving={isManualSaving}
               saveLabel={
                 isManualSaving
                   ? 'Guardando…'
@@ -2355,29 +2659,6 @@ export function HistoriaClinicaSuite(props: Props) {
             </button>
           </div>
         </div>
-
-        {/* Auditoría desplegable */}
-        {showAuditDetails && (
-          <div className="p-3 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm space-y-2 animate-in fade-in">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
-              <span className="flex items-center gap-1.5">
-                <Info className="w-4 h-4 text-[#0B2F64] dark:text-blue-400" />
-                <span>Auditoría de Calidad del Expediente Clínico</span>
-              </span>
-              <span className="font-mono text-[#0B2F64] dark:text-blue-400">{audit.score}% completado</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 pt-1 border-t border-slate-100 dark:border-slate-700 text-xs">
-              {audit.items.map((item) => (
-                <div key={item.id} className="flex items-center justify-between p-1.5 rounded bg-slate-50 dark:bg-slate-900/60">
-                  <span className="truncate pr-2 text-slate-600 dark:text-slate-300">{item.label}</span>
-                  <span className={item.cumplido ? 'text-emerald-600 font-black' : 'text-rose-600 font-bold'}>
-                    {item.cumplido ? <Check className="w-3.5 h-3.5 inline" /> : <X className="w-3.5 h-3.5 inline" />}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* Feedback de Autorellenar NEG */}
         {showNegFeedback && (
@@ -2698,7 +2979,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   />
                 ) : (
                   <AcheSwiftHistoriaClinicaSheet
-                    key={`${patient.id}-${modalidad}`}
+                    key={patient.id}
                     patient={patient}
                     nota={nota}
                     modalidad={modalidad}
@@ -2774,6 +3055,7 @@ export function HistoriaClinicaSuite(props: Props) {
         profile={profile}
         nota={nota}
         initialFormatId={formatEditorId}
+        onSavePatient={onSavePatient}
       />
 
       {showCalculatorsModal && (
@@ -2923,11 +3205,70 @@ export function HistoriaClinicaSuite(props: Props) {
         profile={profile}
         nota={nota}
         onSignComplete={(seal) => {
-          setNota((prev) => ({
-            ...prev,
+          const signedAtMs = Date.now();
+          const signedNota: NotaMedicaNom004 = {
+            ...nota,
+            tipoModalidad: modalidad,
             firmaDigital: seal.hashSha256,
             firmaDigitalAt: seal.timestamp,
-          }));
+          };
+          setNota(signedNota);
+          lock.lock();
+          void (async () => {
+            try {
+              const actor = actorFromProfile(profile);
+              const compiled = compileNotaMedicaText(signedNota);
+              const asData = mergeAcheSwiftForSave(patient, signedNota);
+              await onSavePatient({
+                id: patient.id,
+                historiaClinicaNom004: signedNota,
+                notaMedica: compiled,
+                notaMedicaUpdatedAt: seal.timestamp,
+                historiaClinicaCompleta: compiled.trim().length > 0,
+                notaCerrada: true,
+                hcSignedAt: signedAtMs,
+                acheSwift: stripUndefined({
+                  data: asData,
+                  rev: signedAtMs,
+                  savedAt: seal.timestamp,
+                  signedAt: seal.timestamp,
+                  source: patient.acheSwift?.source || 'medi-swift',
+                }) as any,
+                bitacora: appendAudit(patient, {
+                  ...actor,
+                  action: 'nota',
+                  detalle: `Firmó y cerró expediente con sello digital SHA-256 (${seal.hashSha256.slice(0, 12)}…)`,
+                }),
+              } as Partial<Patient> & { id: string });
+
+              if (draftNote) {
+                await closeClinicalNote({
+                  patientId: patient.id,
+                  noteId: draftNote.id,
+                  body: compiled || draftNote.body,
+                  autorNombre: actor.actorNombre,
+                  autorCedula: actor.actorCedula,
+                  autorUid: actor.actorUid,
+                });
+              } else if (compiled.trim()) {
+                await createClosedNote({
+                  patientId: patient.id,
+                  kind: noteKind,
+                  title: 'Historia clínica',
+                  body: compiled,
+                  autorNombre: actor.actorNombre,
+                  autorCedula: actor.actorCedula,
+                  autorUid: actor.actorUid,
+                });
+              }
+
+              dirtyRef.current = false;
+              setAutosaveStatus('saved');
+              setLastSavedAt(new Date());
+            } catch (err) {
+              console.error('[HistoriaClinicaSuite] Error al persistir firma avanzada:', err);
+            }
+          })();
           triggerNotification('Expediente firmado y bloqueado con sello digital SHA-256 e.firma', 'success');
         }}
       />
@@ -2962,7 +3303,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 className="his-btn-secondary text-xs min-h-[44px] px-3"
                 onClick={closeConfirmNew}
               >
-                Cancelar
+                Continuar en nota actual
               </button>
               <button
                 type="button"

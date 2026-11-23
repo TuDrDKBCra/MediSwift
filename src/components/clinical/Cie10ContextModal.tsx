@@ -80,6 +80,19 @@ export function Cie10ContextModal({
     }
   }, [isOpen]);
 
+  // Cierre global con tecla Escape aunque el foco esté fuera del input
+  useEffect(() => {
+    if (!isOpen) return;
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, [isOpen, onClose]);
+
   const results = useMemo(() => {
     if (catalogVersion === 'cie11') {
       if (!query.trim()) return CIE11_URGENCIAS.slice(0, 15);
@@ -162,7 +175,7 @@ export function Cie10ContextModal({
               </h2>
               <p className="text-[11px] text-blue-100/80">
                 {catalogVersion === 'cie11'
-                  ? '37 diagnósticos de alta frecuencia CIE-11 (OMS)'
+                  ? `${CIE11_URGENCIAS.length} diagnósticos de alta frecuencia CIE-11 (OMS)`
                   : '11,000+ diagnósticos indexados · Navegación por teclado (↑ ↓ Enter)'}
               </p>
             </div>
@@ -210,7 +223,11 @@ export function Cie10ContextModal({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder=""
+              placeholder={
+                catalogVersion === 'cie11'
+                  ? 'Buscar código o diagnóstico CIE-11...'
+                  : 'Buscar código CIE-10 o diagnóstico (ej. J06.9, neumonía)...'
+              }
               className="w-full pl-10 pr-10 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1F4E79] min-h-[44px]"
               autoComplete="off"
             />
@@ -240,7 +257,13 @@ export function Cie10ContextModal({
           {results.length > 0 ? (
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
-                Resultados ({results.length} de {count > 0 ? count : '10,982'} diagnósticos)
+                Resultados ({results.length} de{' '}
+                {catalogVersion === 'cie11'
+                  ? CIE11_URGENCIAS.length
+                  : count > 0
+                    ? count
+                    : '10,982'}{' '}
+                diagnósticos)
               </p>
               <ul ref={listRef} className="space-y-1" role="listbox">
                 {results.map((item, idx) => {

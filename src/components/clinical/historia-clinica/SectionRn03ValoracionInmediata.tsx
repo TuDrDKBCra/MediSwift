@@ -75,7 +75,7 @@ export const SectionRn03ValoracionInmediata: React.FC<BaseSectionProps> = ({
         <span>APGAR y valoración respiratoria (Silverman-Andersen)</span>
       </div>
 
-      <div className="as-grid border-t-0 grid-cols-1 sm:grid-cols-3">
+      <div className="as-grid as-g3 border-t-0 grid-cols-1 sm:grid-cols-3">
         <div>
           <AcheField
             label="APGAR 1 min"
@@ -136,13 +136,14 @@ export const SectionRn03ValoracionInmediata: React.FC<BaseSectionProps> = ({
           name="rn_reanim"
           type="select"
           options={[
+            { label: '—', value: '' },
             { label: 'No', value: 'No' },
             { label: 'Estímulos', value: 'Estímulos' },
             { label: 'VPP', value: 'VPP' },
             { label: 'Intubación', value: 'Intubación' },
             { label: 'Masaje / fármacos', value: 'Masaje / fármacos' },
           ]}
-          value={data.rn_reanim}
+          value={data.rn_reanim || ''}
           onChange={(v) => onChangeField('rn_reanim', v)}
           readOnly={readOnly}
           printPreviewMode={printPreviewMode}

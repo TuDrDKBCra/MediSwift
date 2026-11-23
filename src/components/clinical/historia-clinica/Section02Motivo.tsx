@@ -7,10 +7,11 @@ export const Section02Motivo: React.FC<BaseSectionProps> = ({
   onChangeField,
   readOnly,
   printPreviewMode,
+  sectionNumber = '2',
 }) => {
   return (
     <div className="as-section-group" id="sec-motivo">
-      <div className="as-sec">2. MOTIVO DE CONSULTA</div>
+      <div className="as-sec">{sectionNumber}. MOTIVO DE CONSULTA</div>
       <div className="as-grid border-t-0">
         <AcheField
           full

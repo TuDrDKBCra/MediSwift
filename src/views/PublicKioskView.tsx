@@ -333,9 +333,7 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
       <header className="bg-slate-900/90 backdrop-blur border-b border-slate-800 px-6 py-4 sticky top-0 z-30 shadow-lg">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="bg-blue-600/20 p-1.5 rounded-xl border border-blue-500/30 flex items-center justify-center">
-              <BrandLogo className="h-8 w-auto" alt={BRAND_NAME} onDark />
-            </div>
+            <BrandLogo className="h-9 w-auto shrink-0" alt={BRAND_NAME} onDark />
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-xl font-bold tracking-tight text-white">{BRAND_SHORT}</h1>
@@ -417,8 +415,9 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder=""
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-11 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                placeholder="Buscar por nombre, servicio o consultorio..."
+                aria-label="Buscar por nombre, servicio o consultorio"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-11 pr-4 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
               />
             </div>
             <div className="flex items-center gap-2 w-full sm:w-auto">

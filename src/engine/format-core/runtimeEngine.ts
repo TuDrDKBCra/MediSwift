@@ -36,20 +36,24 @@ export const CLINICAL_MACROS: Record<string, string> = {
   '.ext': 'Extremidades íntegras, simétricas, arcos de movilidad conservados, pulsos periféricos presentes',
 };
 
-/** Claves gineco-obstétricas de AcheSwift */
+/** Claves gineco-obstétricas de AcheSwift (Section07GinecoObstetricos) */
 export const ACHESWIFT_GYNECO_KEYS = [
   'go_menarca',
+  'go_ciclos',
   'go_fum',
-  'go_fpp',
+  'go_ivsa',
   'go_g',
   'go_p',
-  'go_a',
   'go_c',
-  'go_ivsa',
-  'go_mpf',
-  'go_doc',
-  'go_citologia',
-  'go_mamografia',
+  'go_a',
+  'go_ect',
+  'go_parejas',
+  'go_mac',
+  'go_meno',
+  'go_pap',
+  'go_pap_res',
+  'go_emb',
+  'go_fpp',
   'go_otros',
 ] as const;
 
@@ -214,13 +218,14 @@ export function applyChange(
   if (fieldKey === 'fnac' || fieldKey === 'fechaNacimiento') {
     const calculatedAge = calculateAge(value);
     if (calculatedAge !== undefined) {
+      const prevEdad = nextValues.edad;
       nextValues.edad = calculatedAge;
       nextProvenance.edad = {
         src: 'binding',
         at: new Date().toISOString(),
         byUid: options?.actor?.uid,
         byName: options?.actor?.name,
-        previousVal: nextValues.edad,
+        previousVal: prevEdad,
       };
     }
   }
@@ -231,13 +236,14 @@ export function applyChange(
     const tallaVal = fieldKey === 'talla' ? normalizedValue : nextValues.talla;
     const calculatedImc = calculateImc(pesoVal, tallaVal);
     if (calculatedImc !== undefined) {
+      const prevImc = nextValues.imc;
       nextValues.imc = calculatedImc;
       nextProvenance.imc = {
         src: 'binding',
         at: new Date().toISOString(),
         byUid: options?.actor?.uid,
         byName: options?.actor?.name,
-        previousVal: nextValues.imc,
+        previousVal: prevImc,
       };
     }
   }
@@ -364,7 +370,8 @@ export function applyChange(
 
 /**
  * Autollenado negativo no destructivo en el objeto de valores.
- * Rellena exclusivamente antecedentes, exploración y sistemas que estén vacíos.
+ * Rellena exclusivamente antecedentes y sistemas (IPAS) que estén vacíos,
+ * sin fabricar motivo de consulta, exploración física, diagnósticos ni plan.
  */
 function applyNegativeAutofillInPlace(
   values: Record<string, unknown>,
@@ -385,24 +392,40 @@ function applyNegativeAutofillInPlace(
     }
   };
 
-  // Antecedentes
+  // 4. Antecedentes Heredofamiliares (AHF)
+  for (const k of [
+    'ahf_dm', 'ahf_hta', 'ahf_cardio', 'ahf_tiroides', 'ahf_ca',
+    'ahf_nefro', 'ahf_mental', 'ahf_tb', 'ahf_asma',
+  ]) {
+    fillIfEmpty(k, 'Negado');
+  }
   fillIfEmpty('ahf_otros', 'Interrogados y negados');
+
+  // 5. Antecedentes Personales No Patológicos (APNP — solo toxicomanías/otros negativos)
+  fillIfEmpty('apnp_tabaco', 'Negado');
+  fillIfEmpty('apnp_alcohol', 'Negado');
+  fillIfEmpty('apnp_drogas', 'Negado');
   fillIfEmpty('apnp_otros', 'Interrogados y negados');
+
+  // 6. Antecedentes Personales Patológicos (APP)
+  for (const k of [
+    'app_cirugias', 'app_hosp', 'app_dm', 'app_hta', 'app_tiroides',
+    'app_ca', 'app_alergias', 'app_trauma', 'app_transf', 'app_infec', 'app_meds',
+  ]) {
+    fillIfEmpty(k, 'Negado');
+  }
   fillIfEmpty('app_otros', 'Interrogados y negados');
 
-  // Interrogatorio por aparatos y sistemas
-  fillIfEmpty('ipas_otros', 'Sin sintomatología referida por aparatos y sistemas');
-  fillIfEmpty('dig_otros', 'Sin alteraciones digestivas referidas');
-  fillIfEmpty('resp_otros', 'Sin sintomatología respiratoria referida');
-  fillIfEmpty('cv_otros', 'Sin sintomatología cardiovascular referida');
-
-  // Exploración física
-  fillIfEmpty('habitus', 'Edad aparente concuerda con la cronológica, íntegro, bien conformado, sin fascies patológica');
-  fillIfEmpty('ef_cabeza', 'Normocéfalo, sin hundimientos ni exostosis');
-  fillIfEmpty('ef_cuello', 'Cilíndrico, simétrico, sin adenomegalias ni ingurgitación yugular');
-  fillIfEmpty('ef_torax', 'Normolíneo, con adecuados movimientos de amplexión y amplexación');
-  fillIfEmpty('ef_abdomen', 'Blando, depresible, no doloroso a la palpación, sin visceromegalias');
-  fillIfEmpty('ef_extremidades', 'Íntegras, simétricas, arcos de movilidad conservados');
+  // 8. Interrogatorio por Aparatos y Sistemas (IPAS — claves reales *_det)
+  fillIfEmpty('dig_det', 'Interrogado y negado');
+  fillIfEmpty('resp_det', 'Interrogado y negado');
+  fillIfEmpty('cv_det', 'Interrogado y negado');
+  fillIfEmpty('gu_det', 'Interrogado y negado');
+  fillIfEmpty('sn_det', 'Interrogado y negado');
+  fillIfEmpty('me_det', 'Interrogado y negado');
+  fillIfEmpty('en_det', 'Interrogado y negado');
+  fillIfEmpty('piel_det', 'Interrogado y negado');
+  fillIfEmpty('hem_det', 'Interrogado y negado');
 }
 
 /** Ejecuta autollenado negativo sobre un documento completo de forma inmutable */

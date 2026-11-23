@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Patient, Theme } from '../../types';
 import { MedicalCalculators } from '../../utils/medicalCalculators';
 import { Calculator, X, Copy, Check, Stethoscope } from '../../constants/icons';
+import { displayFolio } from '../../utils/patientFolio';
 
 interface Props {
   patient: Patient;
@@ -12,39 +13,59 @@ interface Props {
 
 type CalculatorTab = 'ckd' | 'water' | 'surface' | 'alvarado' | 'curb65';
 
+function parsePositiveNum(raw: unknown): number {
+  if (typeof raw === 'number' && !Number.isNaN(raw) && raw > 0) return raw;
+  if (typeof raw === 'string') {
+    const m = raw.replace(',', '.').match(/(\d+(?:\.\d+)?)/);
+    if (m) {
+      const n = parseFloat(m[1]);
+      if (!Number.isNaN(n) && n > 0) return n;
+    }
+  }
+  return 0;
+}
+
 export function ClinicalCalculatorsModal({ patient, theme, onClose, onInsertIntoNote }: Props) {
   const [activeCalc, setActiveCalc] = useState<CalculatorTab>('ckd');
   const [copied, setCopied] = useState(false);
 
-  const initialAge = typeof patient.edad === 'number' ? patient.edad : 45;
-  const initialSex: 'M' | 'F' = patient.sexo === 'M' || patient.sexo === 'F' ? patient.sexo : 'M';
+  const acheData = (patient.acheSwift?.data || {}) as Record<string, unknown>;
+  const soma = patient.historiaClinicaNom004?.somatometria || {};
+  const sv = (patient.signosVitales || {}) as Record<string, unknown>;
+
+  const initialAge = parsePositiveNum(patient.edad ?? acheData.edad);
+  const rawSex = String(patient.sexo || acheData.genero || '').trim().toUpperCase();
+  const initialSex: 'M' | 'F' = rawSex === 'F' || rawSex.startsWith('FEM') ? 'F' : 'M';
+  const initialPeso = parsePositiveNum(soma.peso ?? acheData.peso ?? sv.peso);
+  const rawTalla = parsePositiveNum(soma.talla ?? acheData.talla ?? sv.talla);
+  const initialTalla = rawTalla > 0 && rawTalla < 3 ? Math.round(rawTalla * 100) : rawTalla;
 
   // CKD
-  const [creatinina, setCreatinina] = useState<number>(1.1);
+  const [creatinina, setCreatinina] = useState<number>(1.0);
   const [edad, setEdad] = useState<number>(initialAge);
   const [sexo, setSexo] = useState<'M' | 'F'>(initialSex);
-  const [peso, setPeso] = useState<number>(70);
-  const [talla, setTalla] = useState<number>(170);
+  const [peso, setPeso] = useState<number>(initialPeso);
+  const [talla, setTalla] = useState<number>(initialTalla);
 
   // Agua Libre
-  const [sodio, setSodio] = useState<number>(152);
+  const [sodio, setSodio] = useState<number>(140);
 
-  // Alvarado
+  // Alvarado (inicia en 0 sin criterios pre-marcados)
   const [alvParams, setAlvParams] = useState({
-    migracionDolor: true,
-    anorexia: true,
+    migracionDolor: false,
+    anorexia: false,
     nauseasVomito: false,
-    dolorFosailiaca: true,
-    reboteBlumberg: true,
+    dolorFosailiaca: false,
+    reboteBlumberg: false,
     fiebre: false,
-    leucocitosis: true,
+    leucocitosis: false,
     desviacionIzquierda: false,
   });
 
-  // CURB-65
+  // CURB-65 (inicia en 0 salvo edad real >= 65)
   const [curbParams, setCurbParams] = useState({
     confusion: false,
-    ureaElevada: true,
+    ureaElevada: false,
     frecuenciaRespiratoriaAlta: false,
     presionBaja: false,
     edadMayor65: initialAge >= 65,
@@ -116,7 +137,7 @@ export function ClinicalCalculatorsModal({ patient, theme, onClose, onInsertInto
             </div>
             <div>
               <h3 className="text-base font-bold">Calculadoras Clínicas de Urgencias</h3>
-              <p className="text-xs text-slate-300">Paciente: {patient.nombre} ({patient.id})</p>
+              <p className="text-xs text-slate-300">Paciente: {patient.nombre} (Folio: {displayFolio(patient)})</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="p-1 rounded text-slate-400 hover:text-white">

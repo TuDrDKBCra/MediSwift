@@ -17,7 +17,7 @@ import {
   runTransaction,
   serverTimestamp,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { tenantDatabaseBridge } from './tenantDatabaseBridge';
 import { stripUndefined } from '../utils/firestore';
 import { normalizeInstitutionId } from './tenantStorage';
 import { logClinicalEvent } from './clinicalAuditService';
@@ -32,8 +32,11 @@ import { parseNotaFromPatient } from '../types/nom004';
 import {
   hydrateNotaFromAcheSwift,
   mergePatientSignos,
-  overlayNonEmpty,
 } from '../utils/hydrateAcheSwiftSheet';
+
+function getTenantDb() {
+  return tenantDatabaseBridge.getFirestoreForTenant();
+}
 
 /** Ventana de gracia de 30 minutos exactos según NOM-004-SSA3-2012 */
 export const NOM004_GRACE_PERIOD_MS = 30 * 60 * 1000;
@@ -83,13 +86,14 @@ export async function saveClinicalDocument(
     throw new Error('[ClinicalDocumentsService] Faltan identificadores requeridos (institutionId, patientId, docId)');
   }
 
-  const patientDocRef = doc(db, 'institutions', instId, 'patients', pid);
-  const clinicalDocRef = doc(db, 'institutions', instId, 'patients', pid, 'clinicalDocuments', docId);
+  const tenantDb = getTenantDb();
+  const patientDocRef = doc(tenantDb, 'institutions', instId, 'patients', pid);
+  const clinicalDocRef = doc(tenantDb, 'institutions', instId, 'patients', pid, 'clinicalDocuments', docId);
 
   let updatedRecord: ClinicalDocumentRecord = { ...documentRecord };
   let finalRevisionNumber = 1;
 
-  await runTransaction(db, async (tx) => {
+  await runTransaction(tenantDb, async (tx) => {
     const existingDocSnap = await tx.get(clinicalDocRef);
     const existingPatientSnap = await tx.get(patientDocRef);
 
@@ -150,7 +154,7 @@ export async function saveClinicalDocument(
 
     // 4. Escribir bitácora append-only de revisión en `/revisions/{revisionNumber}`
     const revisionDocRef = doc(
-      db,
+      tenantDb,
       'institutions',
       instId,
       'patients',
@@ -303,11 +307,12 @@ export async function addIntercalatedNote(
   const pid = String(patientId || '').trim();
   const did = String(docId || '').trim();
 
-  const docRef = doc(db, 'institutions', instId, 'patients', pid, 'clinicalDocuments', did);
+  const tenantDb = getTenantDb();
+  const docRef = doc(tenantDb, 'institutions', instId, 'patients', pid, 'clinicalDocuments', did);
 
   let updatedRecord: ClinicalDocumentRecord | null = null;
 
-  await runTransaction(db, async (tx) => {
+  await runTransaction(tenantDb, async (tx) => {
     const snap = await tx.get(docRef);
     if (!snap.exists()) {
       throw new Error(`[ClinicalDocumentsService] Documento ${did} no encontrado`);
@@ -354,7 +359,7 @@ export async function addIntercalatedNote(
 
     // Guardar revisión append-only
     const revRef = doc(
-      db,
+      tenantDb,
       'institutions',
       instId,
       'patients',
@@ -416,10 +421,11 @@ export async function addBlockEditOverlay(
   const pid = String(patientId || '').trim();
   const did = String(docId || '').trim();
 
-  const docRef = doc(db, 'institutions', instId, 'patients', pid, 'clinicalDocuments', did);
+  const tenantDb = getTenantDb();
+  const docRef = doc(tenantDb, 'institutions', instId, 'patients', pid, 'clinicalDocuments', did);
   let updatedRecord: ClinicalDocumentRecord | null = null;
 
-  await runTransaction(db, async (tx) => {
+  await runTransaction(tenantDb, async (tx) => {
     const snap = await tx.get(docRef);
     if (!snap.exists()) {
       throw new Error(`[ClinicalDocumentsService] Documento ${did} no encontrado`);
@@ -465,7 +471,7 @@ export async function addBlockEditOverlay(
     );
 
     const revRef = doc(
-      db,
+      tenantDb,
       'institutions',
       instId,
       'patients',
@@ -522,7 +528,7 @@ export async function getClinicalDocument(
   docId: string,
 ): Promise<ClinicalDocumentRecord | null> {
   const instId = normalizeInstitutionId(institutionId);
-  const docRef = doc(db, 'institutions', instId, 'patients', patientId, 'clinicalDocuments', docId);
+  const docRef = doc(getTenantDb(), 'institutions', instId, 'patients', patientId, 'clinicalDocuments', docId);
   const snap = await getDoc(docRef);
   if (!snap.exists()) return null;
   return snap.data() as ClinicalDocumentRecord;
@@ -536,7 +542,7 @@ export async function listClinicalDocuments(
   patientId: string,
 ): Promise<ClinicalDocumentRecord[]> {
   const instId = normalizeInstitutionId(institutionId);
-  const colRef = collection(db, 'institutions', instId, 'patients', patientId, 'clinicalDocuments');
+  const colRef = collection(getTenantDb(), 'institutions', instId, 'patients', patientId, 'clinicalDocuments');
   const snap = await getDocs(colRef);
   return snap.docs.map((d) => d.data() as ClinicalDocumentRecord);
 }
@@ -551,7 +557,7 @@ export async function listDocumentRevisions(
 ): Promise<ClinicalDocumentRevision[]> {
   const instId = normalizeInstitutionId(institutionId);
   const colRef = collection(
-    db,
+    getTenantDb(),
     'institutions',
     instId,
     'patients',
