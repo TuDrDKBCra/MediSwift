@@ -6,8 +6,16 @@ import type { Patient } from '../types';
 import type { SessionIdentity } from '../types/comms';
 import type { UserProfile } from '../types/auth';
 import { firestoreErrorMessage, stripUndefined } from '../utils/firestore';
-import { AcheSwiftSyncService, getAcheClinicNamespace } from '../services/acheSwiftSyncService';
-import { acheSwiftToMediSwiftPatient, mediSwiftToAcheSwiftFormData, type AcheSwiftFormData } from '../utils/acheSwiftAdapter';
+import {
+  AcheSwiftSyncService,
+  clearPatientTombstone,
+  getAcheClinicNamespace,
+  getPatientEffectiveRev,
+  getPatientTombstones,
+  isPatientDeletedOrPurged,
+  recordPatientTombstone,
+} from '../services/acheSwiftSyncService';
+import { mediSwiftToAcheSwiftFormData } from '../utils/acheSwiftAdapter';
 import { appendAudit, actorFromProfile } from '../utils/auditLog';
 import type { AuditAction } from '../types';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
@@ -71,7 +79,14 @@ function syncPatientToLocalStorageHistorial(patient: Patient, tenantId: string, 
 
     const list = storage.getJSON<Record<string, unknown>[]>('historial') || [];
     const filtered = list.filter((item) => String(item.id) !== String(id));
-    filtered.unshift(entry);
+    if (!patient.purgado) {
+      filtered.unshift({
+        ...entry,
+        deleted: Boolean(patient.anulado || patient.deleted),
+        anulado: Boolean(patient.anulado),
+        purgado: false,
+      });
+    }
     const capped = filtered.slice(0, 400);
     storage.setJSON('historial', capped);
   } catch (e) {
@@ -122,40 +137,57 @@ export function usePatients(user: User | null) {
 
     const commitScopedItems = (items: Patient[]) => {
       if (cancelled) return;
+      const visible = items.filter((p) => !p.purgado);
       setScopedState({
         uid: currentUid,
         tenantId: currentTenantId,
-        items: sortPatients(items),
+        items: sortPatients(visible),
       });
+    };
+
+    const normalizeIncomingDoc = (docId: string, rawData: Record<string, unknown>): Patient => {
+      const purged = Boolean(rawData.purgado === true);
+      const deleted = purged || isPatientDeletedOrPurged(rawData);
+      const rev = getPatientEffectiveRev(rawData);
+      return {
+        id: docId,
+        ...rawData,
+        rev: rev || Number(rawData.rev || 0),
+        purgado: purged,
+        anulado: deleted,
+        papelera: deleted,
+        deleted: deleted,
+      } as Patient;
     };
 
     setLoading(true);
     patientMapRef.current.clear();
     setScopedState({ uid: currentUid, tenantId: currentTenantId, items: [] });
 
-    // 0. Cargar inicialmente datos locales ESTRICTAMENTE aislados a la institución activa
+    // 0. Cargar cache aislado de patients_cache respetando tombstones locales (sin leer historial legado)
     const instId = normalizeInstitutionId(currentTenantId);
     const storage = createTenantStorage(instId);
     try {
+      const tombstones = getPatientTombstones(instId);
       const cachedPatients = storage.getJSON<Patient[]>('patients_cache');
       if (Array.isArray(cachedPatients) && cachedPatients.length > 0) {
-        cachedPatients.forEach((p) => {
-          if (p?.id) patientMapRef.current.set(p.id, p);
-        });
-      }
-      const cachedHistorial = storage.getJSON<Record<string, unknown>[]>('historial');
-      if (Array.isArray(cachedHistorial)) {
-        cachedHistorial.forEach((item) => {
-          if (item && (item.id || item.folio)) {
-            const id = String(item.id || item.folio);
-            if (!patientMapRef.current.has(id)) {
-              const asData = { ...item, ...((item.data as Record<string, unknown>) || {}) } as AcheSwiftFormData;
-              asData.id = id;
-              if (item.paciente && !asData.nombre) asData.nombre = String(item.paciente);
-              const converted = acheSwiftToMediSwiftPatient(asData);
-              converted.id = id;
-              patientMapRef.current.set(id, converted);
+        cachedPatients.forEach((rawP) => {
+          if (!rawP?.id) return;
+          const p = normalizeIncomingDoc(rawP.id, rawP as unknown as Record<string, unknown>);
+          const tomb = tombstones[p.id];
+          if (tomb) {
+            if (tomb.purgado) return;
+            const pRev = getPatientEffectiveRev(p);
+            if (!p.anulado && pRev <= tomb.rev) {
+              p.anulado = true;
+              p.papelera = true;
+              p.deleted = true;
+              p.anuladoAt = tomb.deletedAt || p.anuladoAt;
+              p.rev = tomb.rev;
             }
+          }
+          if (!p.purgado) {
+            patientMapRef.current.set(p.id, p);
           }
         });
       }
@@ -167,18 +199,90 @@ export function usePatients(user: User | null) {
       collection(db, targetCollection),
       (snapshot) => {
         if (cancelled) return;
+        const isFromCache = Boolean(snapshot.metadata?.fromCache);
+        const tombstones = getPatientTombstones(currentTenantId);
+        const serverIds = new Set<string>();
+
         snapshot.forEach((d) => {
-          patientMapRef.current.set(d.id, { id: d.id, ...d.data() } as Patient);
+          serverIds.add(d.id);
+          const nextP = normalizeIncomingDoc(d.id, d.data() as Record<string, unknown>);
+          const nextRev = getPatientEffectiveRev(nextP);
+          const tomb = tombstones[d.id];
+
+          if (nextP.anulado || nextP.purgado) {
+            const existingT = tombstones[d.id];
+            if (!existingT || nextRev >= existingT.rev || (nextP.purgado && !existingT.purgado)) {
+              recordPatientTombstone(
+                d.id,
+                {
+                  rev: nextRev || Date.now(),
+                  purgado: Boolean(nextP.purgado),
+                  deletedAt: nextP.anuladoAt || nextP.deletedAt,
+                  purgedAt: nextP.purgedAt || null,
+                  pendingSync: false,
+                },
+                currentTenantId,
+              );
+            }
+            if (nextP.purgado) {
+              patientMapRef.current.delete(d.id);
+              return;
+            }
+            patientMapRef.current.set(d.id, nextP);
+            return;
+          }
+
+          // Protección anti-resurrección si la copia remota es anterior o igual al tombstone local
+          if (tomb && nextRev <= tomb.rev) {
+            if (tomb.purgado) {
+              patientMapRef.current.delete(d.id);
+            } else {
+              const cur = patientMapRef.current.get(d.id) || nextP;
+              patientMapRef.current.set(d.id, {
+                ...cur,
+                anulado: true,
+                papelera: true,
+                deleted: true,
+                anuladoAt: tomb.deletedAt || cur.anuladoAt,
+                rev: tomb.rev,
+              });
+            }
+            return;
+          }
+
+          if (tomb && nextRev > tomb.rev) {
+            clearPatientTombstone(d.id, nextRev, currentTenantId);
+          }
+          patientMapRef.current.set(d.id, nextP);
         });
-        const currentItems = Array.from(patientMapRef.current.values());
+
+        // Podar docs removidos definitivamente del servidor cuando el snapshot es autoritativo
+        if (!isFromCache) {
+          snapshot.docChanges().forEach((ch) => {
+            if (ch.type === 'removed' && !serverIds.has(ch.doc.id)) {
+              recordPatientTombstone(
+                ch.doc.id,
+                { rev: Date.now(), purgado: true, purgedAt: new Date().toISOString(), pendingSync: false },
+                currentTenantId,
+              );
+              patientMapRef.current.delete(ch.doc.id);
+            }
+          });
+          for (const existingId of Array.from(patientMapRef.current.keys())) {
+            if (!serverIds.has(existingId)) {
+              patientMapRef.current.delete(existingId);
+            }
+          }
+        }
+
+        const currentItems = Array.from(patientMapRef.current.values()).filter((p) => !p.purgado);
         storage.setJSON('patients_cache', currentItems);
         commitScopedItems(currentItems);
         setSyncError(null);
         setLoading(false);
         if (didReconcileRef.current !== currentTenantId) {
           didReconcileRef.current = currentTenantId;
-          const snapshotPatients = Array.from(patientMapRef.current.values());
-          AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db, snapshotPatients, currentTenantId).catch((err) => {
+          AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db, currentItems, currentTenantId).catch((err) => {
             console.warn('Auto-reconcile AcheSwift:', err);
           });
         }
@@ -196,41 +300,49 @@ export function usePatients(user: User | null) {
       },
     );
 
-    // 2. Espejo bidireccional con AcheSwift aislado por institución (/institutions/{institutionId}/ache_queue)
     const applyCloudPatient = (patient: Patient) => {
       if (cancelled) return;
-      patientMapRef.current.set(patient.id, patient);
-      commitScopedItems(Array.from(patientMapRef.current.values()));
+      if (patient.purgado) {
+        patientMapRef.current.delete(patient.id);
+      } else {
+        patientMapRef.current.set(patient.id, patient);
+      }
+      const nextItems = Array.from(patientMapRef.current.values()).filter((p) => !p.purgado);
+      storage.setJSON('patients_cache', nextItems);
+      commitScopedItems(nextItems);
     };
 
-    const unsubHcGlobal = onSnapshot(
-      collection(db, ns.pacientesGlobalCol),
-      (snapshot) => {
-        if (cancelled) return;
-        snapshot.docChanges().forEach((change) => {
-          if (change.type === 'removed') return;
-          const patientId = change.doc.id;
-          const raw = change.doc.data() as Record<string, unknown>;
-          const existing = patientMapRef.current.get(patientId);
-          void AcheSwiftSyncService.ingestAcheSwiftCloudPayload(
-            db,
-            patientId,
-            raw,
-            existing || null,
-            currentTenantId,
-          )
-            .then((converted) => {
-              if (converted) applyCloudPatient(converted);
-            })
-            .catch((err) => {
-              console.warn(`Persistir HC AcheSwift en /${targetCollection}:`, err);
-            });
-        });
-      },
-      (err) => {
-        console.warn(`Firestore ${ns.pacientesGlobalCol} listener:`, err);
-      },
-    );
+    let unsubHcGlobal: (() => void) | null = null;
+    if (ns.pacientesGlobalCol !== targetCollection) {
+      unsubHcGlobal = onSnapshot(
+        collection(db, ns.pacientesGlobalCol),
+        (snapshot) => {
+          if (cancelled) return;
+          snapshot.docChanges().forEach((change) => {
+            if (change.type === 'removed') return;
+            const patientId = change.doc.id;
+            const raw = change.doc.data() as Record<string, unknown>;
+            const existing = patientMapRef.current.get(patientId);
+            void AcheSwiftSyncService.ingestAcheSwiftCloudPayload(
+              db,
+              patientId,
+              raw,
+              existing || null,
+              currentTenantId,
+            )
+              .then((converted) => {
+                if (converted) applyCloudPatient(converted);
+              })
+              .catch((err) => {
+                console.warn(`Persistir HC AcheSwift en /${targetCollection}:`, err);
+              });
+          });
+        },
+        (err) => {
+          console.warn(`Firestore ${ns.pacientesGlobalCol} listener:`, err);
+        },
+      );
+    }
 
     const unsubAcheCloud = AcheSwiftSyncService.startAcheSwiftCloudListener(
       db,
@@ -242,18 +354,14 @@ export function usePatients(user: User | null) {
     // 3. Listener de BroadcastChannel filtrado estrictamente a la institución activa
     const unsubGlobalSync = AcheSwiftSyncService.startGlobalSyncListener(
       db,
-      (updatedPatient) => {
-        if (cancelled) return;
-        patientMapRef.current.set(updatedPatient.id, updatedPatient);
-        commitScopedItems(Array.from(patientMapRef.current.values()));
-      },
+      applyCloudPatient,
       currentTenantId,
     );
 
     return () => {
       cancelled = true;
       unsubPatients();
-      unsubHcGlobal();
+      unsubHcGlobal?.();
       unsubAcheCloud();
       unsubGlobalSync();
     };
@@ -386,41 +494,51 @@ export function usePatients(user: User | null) {
       const existing = patientMapRef.current.get(id);
       if (!existing) throw new Error('Expediente no encontrado.');
       const at = new Date().toISOString();
+      const rev = Math.max(Date.now(), getPatientEffectiveRev(existing) + 1);
       const actorNombre = meta?.actorNombre || 'Personal';
       const bitacora = appendAudit(existing, {
         action: 'anulacion',
         actorNombre,
         actorUid: meta?.actorUid || user.uid,
-        detalle: meta?.motivo || 'Expediente anulado (no se destruyó el registro)',
+        detalle: meta?.motivo || 'Expediente enviado a papelera',
       });
       const patch: Partial<Patient> = {
         anulado: true,
+        papelera: true,
+        deleted: true,
+        purgado: false,
         anuladoAt: at,
+        deletedAt: at,
         anuladoPor: actorNombre,
         anuladoMotivo: meta?.motivo || 'Anulado por el usuario',
+        rev,
         bitacora,
       };
       const tenant = tenantService.getActiveTenant();
       const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
 
       try {
-        await setDoc(doc(db, targetCollection, id), stripUndefined({ ...patch, rev: Date.now() }), { merge: true });
+        await setDoc(doc(db, targetCollection, id), stripUndefined({ ...patch, updatedAt: serverTimestamp() }), { merge: true });
         if (existing.camaId || existing.hospitalizado) {
           void releaseBedForDischargedPatient(id, existing.camaId, actorNombre);
         }
-        // Sincronización bidireccional con Ache-Swift (papelera)
-        void AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
-          actorNombre,
-          motivo: meta?.motivo,
-        });
 
         const merged = { ...existing, ...patch } as Patient;
         patientMapRef.current.set(id, merged);
+        const nextItems = sortPatients(Array.from(patientMapRef.current.values()).filter((p) => !p.purgado));
+        createTenantStorage(tenant.id).setJSON('patients_cache', nextItems);
+        syncPatientToLocalStorageHistorial(merged, tenant.id, rev);
         setScopedState((prev) =>
           prev.uid === user.uid && prev.tenantId === tenant.id
-            ? { ...prev, items: prev.items.map((p) => (p.id === id ? merged : p)) }
+            ? { ...prev, items: nextItems }
             : prev,
         );
+
+        await AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
+          actorNombre,
+          motivo: meta?.motivo,
+          rev,
+        });
 
         void logClinicalEvent(
           'delete_attempt_blocked',
@@ -446,6 +564,7 @@ export function usePatients(user: User | null) {
       if (!user) throw new Error('Sin sesión activa. Vuelva a iniciar sesión.');
       const existing = patientMapRef.current.get(id);
       if (!existing) throw new Error('Expediente no encontrado.');
+      const rev = Math.max(Date.now(), getPatientEffectiveRev(existing) + 1);
       const actorNombre = meta?.actorNombre || 'Personal';
       const bitacora = appendAudit(existing, {
         action: 'restauracion',
@@ -455,9 +574,15 @@ export function usePatients(user: User | null) {
       });
       const patch: Partial<Patient> = {
         anulado: false,
+        papelera: false,
+        deleted: false,
+        purgado: false,
         anuladoAt: undefined,
+        deletedAt: undefined,
+        purgedAt: undefined,
         anuladoPor: undefined,
         anuladoMotivo: undefined,
+        rev,
         bitacora,
       };
 
@@ -468,29 +593,41 @@ export function usePatients(user: User | null) {
         doc(db, targetCollection, id),
         {
           anulado: false,
+          papelera: false,
+          deleted: false,
+          purgado: false,
           anuladoAt: deleteField(),
+          deletedAt: deleteField(),
+          purgedAt: deleteField(),
           anuladoPor: deleteField(),
           anuladoMotivo: deleteField(),
           bitacora,
-          rev: Date.now(),
+          rev,
+          updatedAt: serverTimestamp(),
         },
         { merge: true },
       );
-      // Sincronización bidireccional con Ache-Swift (restauración)
-      void AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, false, tenant.id, {
-        actorNombre,
-      });
 
-      const merged = { ...existing, ...patch, anulado: false } as Patient;
+      const merged = { ...existing, ...patch, anulado: false, papelera: false, deleted: false, purgado: false } as Patient;
       delete merged.anuladoAt;
+      delete merged.deletedAt;
+      delete merged.purgedAt;
       delete merged.anuladoPor;
       delete merged.anuladoMotivo;
       patientMapRef.current.set(id, merged);
+      const nextItems = sortPatients(Array.from(patientMapRef.current.values()).filter((p) => !p.purgado));
+      createTenantStorage(tenant.id).setJSON('patients_cache', nextItems);
+      syncPatientToLocalStorageHistorial(merged, tenant.id, rev);
       setScopedState((prev) =>
         prev.uid === user.uid && prev.tenantId === tenant.id
-          ? { ...prev, items: prev.items.map((p) => (p.id === id ? merged : p)) }
+          ? { ...prev, items: nextItems }
           : prev,
       );
+
+      await AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, false, tenant.id, {
+        actorNombre,
+        rev,
+      });
 
       void logClinicalEvent(
         'update',
@@ -514,6 +651,8 @@ export function usePatients(user: User | null) {
 
       const tenant = tenantService.getActiveTenant();
       const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+      const baseRev = Date.now();
+      const revById = new Map<string, number>();
 
       // Firestore limita los batches a 500 operaciones
       const BATCH_SIZE = 250;
@@ -521,55 +660,163 @@ export function usePatients(user: User | null) {
         const chunk = ids.slice(i, i + BATCH_SIZE);
         const batch = writeBatch(db);
         const at = new Date().toISOString();
-        for (const id of chunk) {
+        chunk.forEach((id, idx) => {
           const existing = patientMapRef.current.get(id);
+          const rev = Math.max(baseRev + i + idx, getPatientEffectiveRev(existing) + 1);
+          revById.set(id, rev);
           const bitacora = appendAudit(existing, {
             action: 'anulacion',
             actorNombre: user.email || 'Personal',
             actorUid: user.uid,
-            detalle: 'Anulación masiva (el registro se conserva)',
+            detalle: 'Anulación masiva (enviado a papelera)',
           });
           batch.set(
             doc(db, targetCollection, id),
             stripUndefined({
               anulado: true,
+              papelera: true,
+              deleted: true,
+              purgado: false,
               anuladoAt: at,
+              deletedAt: at,
               anuladoPor: user.email || 'Personal',
               anuladoMotivo: 'Anulación masiva',
               bitacora,
-              rev: Date.now(),
+              rev,
+              updatedAt: serverTimestamp(),
             }),
             { merge: true },
           );
-        }
-        await batch.commit();
-        // Sincronización bidireccional con Ache-Swift (papelera masiva)
-        chunk.forEach((id) => {
-          void AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
-            actorNombre: user.email || 'Personal',
-            motivo: 'Anulación masiva',
-          });
         });
+        await batch.commit();
+        await Promise.all(
+          chunk.map((id) =>
+            AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
+              actorNombre: user.email || 'Personal',
+              motivo: 'Anulación masiva',
+              rev: revById.get(id),
+            }),
+          ),
+        );
       }
 
       const atDone = new Date().toISOString();
       ids.forEach((id) => {
         const existing = patientMapRef.current.get(id);
         if (!existing) return;
+        const rev = revById.get(id) || baseRev;
         const merged = {
           ...existing,
           anulado: true,
+          papelera: true,
+          deleted: true,
+          purgado: false,
           anuladoAt: atDone,
+          deletedAt: atDone,
           anuladoPor: user.email || 'Personal',
           anuladoMotivo: 'Anulación masiva',
+          rev,
         } as Patient;
         patientMapRef.current.set(id, merged);
+        syncPatientToLocalStorageHistorial(merged, tenant.id, rev);
       });
+      const nextItems = sortPatients(Array.from(patientMapRef.current.values()).filter((p) => !p.purgado));
+      createTenantStorage(tenant.id).setJSON('patients_cache', nextItems);
       setScopedState({
         uid: user.uid,
         tenantId: tenant.id,
-        items: sortPatients(Array.from(patientMapRef.current.values())),
+        items: nextItems,
       });
+    },
+    [user],
+  );
+
+  const purgePatient = useCallback(
+    async (
+      id: string,
+      meta?: { actorNombre?: string; actorUid?: string; motivo?: string },
+    ) => {
+      if (!user) throw new Error('Sin sesión activa. Vuelva a iniciar sesión.');
+      const existing = patientMapRef.current.get(id);
+      const at = new Date().toISOString();
+      const rev = Math.max(Date.now(), getPatientEffectiveRev(existing) + 1);
+      const actorNombre = meta?.actorNombre || user.email || 'Personal';
+      const bitacora = appendAudit(existing, {
+        action: 'purga',
+        actorNombre,
+        actorUid: meta?.actorUid || user.uid,
+        detalle: meta?.motivo || 'Eliminación definitiva desde Papelera',
+      });
+      const tenant = tenantService.getActiveTenant();
+      const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+
+      recordPatientTombstone(
+        id,
+        { rev, purgado: true, deletedAt: existing?.anuladoAt || at, purgedAt: at, pendingSync: true },
+        tenant.id,
+      );
+
+      if (existing?.camaId || existing?.hospitalizado) {
+        void releaseBedForDischargedPatient(id, existing.camaId, actorNombre);
+      }
+
+      await setDoc(
+        doc(db, targetCollection, id),
+        stripUndefined({
+          anulado: true,
+          papelera: true,
+          deleted: true,
+          purgado: true,
+          purgedAt: at,
+          anuladoAt: existing?.anuladoAt || at,
+          deletedAt: existing?.deletedAt || existing?.anuladoAt || at,
+          anuladoPor: actorNombre,
+          anuladoMotivo: meta?.motivo || 'Eliminado definitivamente desde Papelera',
+          bitacora,
+          rev,
+          updatedAt: serverTimestamp(),
+        }),
+        { merge: true },
+      );
+
+      patientMapRef.current.delete(id);
+      const nextItems = sortPatients(Array.from(patientMapRef.current.values()).filter((p) => !p.purgado));
+      createTenantStorage(tenant.id).setJSON('patients_cache', nextItems);
+      syncPatientToLocalStorageHistorial(
+        {
+          ...(existing || { id, nombre: '', fechaIngreso: at, prioridad: 'Verde', estado: 'Ambulatorio', aseguradora: 'Particular', edad: 0 }),
+          id,
+          purgado: true,
+        } as Patient,
+        tenant.id,
+        rev,
+      );
+      setScopedState((prev) =>
+        prev.uid === user.uid && prev.tenantId === tenant.id
+          ? { ...prev, items: nextItems }
+          : prev,
+      );
+
+      await AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
+        actorNombre,
+        motivo: meta?.motivo || 'Eliminado definitivamente desde Papelera',
+        rev,
+        purgado: true,
+        purgedAt: at,
+      });
+
+      void logClinicalEvent(
+        'delete_attempt_blocked',
+        'expediente',
+        id,
+        {
+          accion: 'purga_definitiva',
+          paciente: existing?.nombre,
+          motivo: meta?.motivo || 'Eliminado definitivamente desde Papelera',
+          actor: actorNombre,
+        },
+        undefined,
+      );
     },
     [user],
   );
@@ -593,5 +840,6 @@ export function usePatients(user: User | null) {
     deletePatient,
     deletePatientsBulk,
     restorePatient,
+    purgePatient,
   };
 }

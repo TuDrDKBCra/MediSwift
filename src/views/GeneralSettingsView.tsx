@@ -4,7 +4,6 @@ import {
   useAppConfig,
   DEFAULT_CONFIG,
   applyAppConfigToDom,
-  UI_PREFERENCES_KEY,
   getTenantPreferencesKey,
   getTenantFirestoreDocId,
   getDefaultConfigForTenant,
@@ -16,7 +15,14 @@ import {
 } from '../hooks/useAppConfig';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
-import { normalizeInstitutionId } from '../services/tenantStorage';
+import { createTenantStorage, normalizeInstitutionId } from '../services/tenantStorage';
+import {
+  buildDefaultHostingConfig,
+  buildDomainRoutePayload,
+  buildProvisionCommand,
+  isValidHostname,
+  normalizeDomainInput,
+} from '../utils/hospitalHosting';
 import { useTheme } from '../contexts/ThemeContext';
 import { APP_SECTIONS, type AppSection } from '../constants/navigation';
 import { CONFIGURABLE_SECTIONS, ROLE_LABELS, defaultConfigurableSections } from '../constants/permissions';
@@ -147,21 +153,24 @@ const getNom004FirestoreDocId = (tenantId?: string) => {
 
 const loadNom004Defaults = (tenantId?: string): MedicoPrefill => {
   const activeTenant = tenantService.getActiveTenant();
-  const id = tenantId || activeTenant.id;
+  const id = normalizeInstitutionId(tenantId || activeTenant.id);
+  const storage = createTenantStorage(id);
   try {
-    const raw =
-      localStorage.getItem(getNom004Key(id)) ||
-      localStorage.getItem('hc_nom004_defaults');
-    if (raw) {
-      const parsed = JSON.parse(raw);
+    const parsed =
+      storage.getJSON<Record<string, any>>('nom004_defaults') ||
+      (() => {
+        const raw = localStorage.getItem(getNom004Key(id));
+        return raw ? JSON.parse(raw) : null;
+      })();
+    if (parsed && typeof parsed === 'object') {
       return {
         med_nombre: parsed.med_nombre || '',
         med_cedula: parsed.med_cedula || '',
         med_universidad: parsed.med_universidad || '',
         med_caracter: parsed.med_caracter || '',
         med_sello: parsed.med_sello || '',
-        med_estab: parsed.med_estab || activeTenant.name || HOSPITAL_NAME,
-        med_dom: parsed.med_dom || activeTenant.address || HOSPITAL_ADDRESS,
+        med_estab: parsed.med_estab || activeTenant.name || '',
+        med_dom: parsed.med_dom || activeTenant.address || '',
         habitus: parsed.habitus || SUGGESTED_NOM004_PREFILL.habitus,
         plan: parsed.plan || SUGGESTED_NOM004_PREFILL.plan,
         pronostico: parsed.pronostico || SUGGESTED_NOM004_PREFILL.pronostico,
@@ -172,17 +181,18 @@ const loadNom004Defaults = (tenantId?: string): MedicoPrefill => {
   } catch {}
   return {
     ...SUGGESTED_NOM004_PREFILL,
-    med_estab: activeTenant.name || HOSPITAL_NAME,
-    med_dom: activeTenant.address || HOSPITAL_ADDRESS,
+    med_estab: activeTenant.name || '',
+    med_dom: activeTenant.address || '',
   };
 };
 
 const loadMedicosCatalog = (tenantId?: string): MedicoCatalogItem[] => {
-  const id = tenantId || tenantService.getActiveTenant().id;
+  const id = normalizeInstitutionId(tenantId || tenantService.getActiveTenant().id);
+  const storage = createTenantStorage(id);
   try {
-    const raw =
-      localStorage.getItem(getMedicosCatalogKey(id)) ||
-      localStorage.getItem('hc_medicos_catalog_v1');
+    const scoped = storage.getJSON<MedicoCatalogItem[]>('medicos_catalog');
+    if (Array.isArray(scoped)) return scoped;
+    const raw = localStorage.getItem(getMedicosCatalogKey(id));
     if (raw) {
       const list = JSON.parse(raw);
       if (Array.isArray(list)) return list;
@@ -287,6 +297,11 @@ export function GeneralSettingsView({
 
   const isSavingRef = useRef(false);
   const hasLoadedRef = useRef(false);
+  const activeTenantIdRef = useRef<string>(activeTenantId);
+  const [customDomainMs, setCustomDomainMs] = useState<string>(() => {
+    const active = tenantService.getActiveTenant();
+    return active.hosting?.customDomainMediSwift || '';
+  });
 
   useEffect(() => {
     if (!loading && !saving && !isSavingRef.current && !hasLoadedRef.current) {
@@ -298,12 +313,17 @@ export function GeneralSettingsView({
   useEffect(() => {
     const syncTenant = () => {
       if (isSavingRef.current) return;
-      hasLoadedRef.current = false;
       const current = tenantService.getActiveTenant();
+      if (normalizeInstitutionId(current.id) === normalizeInstitutionId(activeTenantIdRef.current)) {
+        return;
+      }
+      activeTenantIdRef.current = current.id;
+      hasLoadedRef.current = false;
       setActiveTenantId(current.id);
       setLocal(loadCachedConfig(current.id));
       setMedicoDefaults(loadNom004Defaults(current.id));
       setMedicosCatalog(loadMedicosCatalog(current.id));
+      setCustomDomainMs(current.hosting?.customDomainMediSwift || '');
     };
     const unsub = tenantService.subscribe(syncTenant);
     window.addEventListener('mediswift_tenant_changed', syncTenant);
@@ -315,26 +335,25 @@ export function GeneralSettingsView({
 
   // Cargar catálogo de médicos y prellenado NOM-004 desde IndexedDB y Firestore (aislados por hospital)
   useEffect(() => {
+    const instId = normalizeInstitutionId(activeTenantId);
+    const scopedStorage = createTenantStorage(instId);
     const medKey = getMedicosCatalogKey(activeTenantId);
     const nomKey = getNom004Key(activeTenantId);
 
-    // 1. Rehidratar desde IndexedDB si localStorage fue borrado
+    // 1. Rehidratar desde IndexedDB si almacenamiento local fue borrado
     void idbGetSetting<MedicoCatalogItem[]>(medKey).then((idbList) => {
-      if (Array.isArray(idbList) && idbList.length > 0 && !localStorage.getItem(medKey)) {
+      if (Array.isArray(idbList) && idbList.length > 0 && !scopedStorage.getJSON('medicos_catalog')) {
         setMedicosCatalog(idbList);
-        try {
-          localStorage.setItem(medKey, JSON.stringify(idbList));
-        } catch {}
+        scopedStorage.setJSON('medicos_catalog', idbList);
+        try { localStorage.setItem(medKey, JSON.stringify(idbList)); } catch {}
       }
     });
     void idbGetSetting<MedicoPrefill>(nomKey).then((idbNom) => {
-      if (idbNom && typeof idbNom === 'object' && !localStorage.getItem(nomKey)) {
+      if (idbNom && typeof idbNom === 'object' && !scopedStorage.getJSON('nom004_defaults')) {
         const merged = { ...loadNom004Defaults(activeTenantId), ...idbNom };
         setMedicoDefaults(merged);
-        try {
-          localStorage.setItem(nomKey, JSON.stringify(merged));
-          localStorage.setItem('hc_nom004_defaults', JSON.stringify(merged));
-        } catch {}
+        scopedStorage.setJSON('nom004_defaults', merged);
+        try { localStorage.setItem(nomKey, JSON.stringify(merged)); } catch {}
       }
     });
 
@@ -348,13 +367,9 @@ export function GeneralSettingsView({
           const data = docMed.data();
           if (Array.isArray(data.list) && data.list.length > 0) {
             setMedicosCatalog(data.list);
+            scopedStorage.setJSON('medicos_catalog', data.list);
             void idbSetSetting(medKey, data.list);
-            try {
-              localStorage.setItem(medKey, JSON.stringify(data.list));
-              if (activeTenantId === 'medicaciudad') {
-                localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(data.list));
-              }
-            } catch {}
+            try { localStorage.setItem(medKey, JSON.stringify(data.list)); } catch {}
           }
         }
 
@@ -379,11 +394,9 @@ export function GeneralSettingsView({
               estudios: data.estudios || SUGGESTED_NOM004_PREFILL.estudios,
             };
             setMedicoDefaults(merged);
+            scopedStorage.setJSON('nom004_defaults', merged);
             void idbSetSetting(nomKey, merged);
-            try {
-              localStorage.setItem(nomKey, JSON.stringify(merged));
-              localStorage.setItem('hc_nom004_defaults', JSON.stringify(merged));
-            } catch {}
+            try { localStorage.setItem(nomKey, JSON.stringify(merged)); } catch {}
           }
         }
       } catch (err) {
@@ -422,9 +435,18 @@ export function GeneralSettingsView({
     setSaving(true);
     const currentTenant = tenantService.getActiveTenant();
     const targetTenantId = currentTenant.id;
+    const isFlagship = normalizeInstitutionId(targetTenantId) === 'mediswift-flagship';
     const cleanedLocal = cleanFirestoreData(local);
+    const cleanedDomain = customDomainMs.trim() ? normalizeDomainInput(customDomainMs) : '';
+    if (cleanedDomain && !isValidHostname(cleanedDomain)) {
+      onNotify('Ingresa un dominio válido (ej. portal.mihospital.com) sin https:// ni rutas.', 'error');
+      setSaving(false);
+      isSavingRef.current = false;
+      return;
+    }
 
     try {
+      const scopedStorage = createTenantStorage(targetTenantId);
       const prefKey = getTenantPreferencesKey(targetTenantId);
       const nomKey = getNom004Key(targetTenantId);
       const presetPalette = THEME_PRESET_PALETTES[cleanedLocal.themePreset] || THEME_PRESET_PALETTES.clinical;
@@ -432,15 +454,15 @@ export function GeneralSettingsView({
         cleanedLocal.hospitalDisplayName !== undefined
           ? cleanedLocal.hospitalDisplayName.trim()
           : currentTenant.name;
-      const effectiveName = displayName || 'MediSwift Clinical Platform';
+      const effectiveName =
+        displayName || currentTenant.name || (isFlagship ? 'MediSwift Clinical Platform' : targetTenantId);
 
-      // 1. Guardar primero preferencias y datos del firmante en almacenamiento local e IndexedDB
+      // 1. Guardar preferencias y datos del firmante estrictamente aislados por hospital
+      scopedStorage.setJSON('app_config', cleanedLocal);
       try {
         localStorage.setItem(prefKey, JSON.stringify(cleanedLocal));
-        localStorage.setItem(UI_PREFERENCES_KEY, JSON.stringify(cleanedLocal));
       } catch {}
       void idbSetSetting(prefKey, cleanedLocal);
-      void idbSetSetting(UI_PREFERENCES_KEY, cleanedLocal);
 
       const nextDefaults = cleanFirestoreData({
         ...medicoDefaults,
@@ -449,20 +471,27 @@ export function GeneralSettingsView({
       });
       setMedicoDefaults(nextDefaults);
 
+      scopedStorage.setJSON('nom004_defaults', nextDefaults);
       try {
         localStorage.setItem(nomKey, JSON.stringify(nextDefaults));
-        localStorage.setItem('hc_nom004_defaults', JSON.stringify(nextDefaults));
-        window.dispatchEvent(
-          new StorageEvent('storage', {
-            key: 'hc_nom004_defaults',
-            newValue: JSON.stringify(nextDefaults),
-          }),
-        );
       } catch {}
       void idbSetSetting(nomKey, nextDefaults);
-      void idbSetSetting('hc_nom004_defaults', nextDefaults);
 
-      // 2. Persistir perfil del hospital en TenantService
+      const nextHosting = cleanedDomain
+        ? buildDefaultHostingConfig(targetTenantId, {
+            ...currentTenant.hosting,
+            enabled: true,
+            customDomainMediSwift: cleanedDomain,
+            status: currentTenant.hosting?.status === 'active' ? 'active' : 'pending_dns',
+          })
+        : currentTenant.hosting
+          ? buildDefaultHostingConfig(targetTenantId, {
+              ...currentTenant.hosting,
+              customDomainMediSwift: undefined,
+            })
+          : undefined;
+
+      // 2. Persistir perfil del hospital en TenantService (sin tocar otro hospital)
       const updatedTenant = cleanFirestoreData({
         ...currentTenant,
         name: effectiveName,
@@ -486,6 +515,7 @@ export function GeneralSettingsView({
         folioPrefix: cleanedLocal.recipeFolioPrefix !== undefined ? cleanedLocal.recipeFolioPrefix : '',
         rentNotice: cleanedLocal.hospitalRentNotice !== undefined ? cleanedLocal.hospitalRentNotice : '',
         logoUrl: cleanedLocal.hospitalLogoUrl || currentTenant.logoUrl,
+        ...(nextHosting ? { hosting: nextHosting } : {}),
         theme: {
           ...currentTenant.theme,
           primary: cleanedLocal.shellPrimary || currentTenant.theme.primary || presetPalette.primary,
@@ -502,6 +532,16 @@ export function GeneralSettingsView({
       });
       await tenantService.saveTenant(updatedTenant);
       applyAppConfigToDom(cleanedLocal);
+
+      if (cleanedDomain) {
+        try {
+          const routePayload = buildDomainRoutePayload(cleanedDomain, updatedTenant, {
+            appTarget: 'mediswift',
+            status: nextHosting?.status === 'active' ? 'active' : 'pending_dns',
+          });
+          await setDoc(doc(db, 'domain_routes', cleanedDomain), cleanFirestoreData(routePayload), { merge: true });
+        } catch {}
+      }
 
       // Sincronizar congruencia con la configuración de formatos de impresión y AcheSwift de esta marca/clínica
       try {
@@ -546,16 +586,58 @@ export function GeneralSettingsView({
         window.dispatchEvent(new CustomEvent('mediswift_branding_updated', { detail: updatedTenant }));
       } catch {}
 
-      // 3. Sincronizar en Firestore Cloud
+      // 3. Sincronizar en Firestore Cloud (sin mezclar campos de design y operaciones)
       try {
         const targetInstId = normalizeInstitutionId(targetTenantId);
         const designPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', targetInstId);
         const opsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', targetInstId);
+        const nowIso = new Date().toISOString();
         await Promise.all([
-          setDoc(doc(db, designPath), cleanedLocal, { merge: true }),
+          setDoc(
+            doc(db, designPath),
+            cleanFirestoreData({
+              institutionId: targetInstId,
+              displayName: effectiveName,
+              shortName: updatedTenant.shortName,
+              tagline: cleanedLocal.hospitalTagline ?? '',
+              logoUrl: cleanedLocal.hospitalLogoUrl || updatedTenant.logoUrl || '',
+              primary: updatedTenant.theme.primary,
+              navy: updatedTenant.theme.navy,
+              accent: updatedTenant.theme.accent,
+              bgLight: updatedTenant.theme.bgLight,
+              bgDark: updatedTenant.theme.bgDark,
+              surfaceLight: updatedTenant.theme.surfaceLight,
+              surfaceDark: updatedTenant.theme.surfaceDark,
+              fontFamily: updatedTenant.theme.fontFamily,
+              mode: updatedTenant.theme.mode,
+              contrast: updatedTenant.theme.contrast,
+              updatedAt: nowIso,
+            }),
+            { merge: true },
+          ),
           setDoc(
             doc(db, opsPath),
-            { ...nextDefaults, tenantId: targetInstId, institutionId: targetInstId, updatedAt: new Date().toISOString() },
+            cleanFirestoreData({
+              ...nextDefaults,
+              address: cleanedLocal.hospitalAddress ?? '',
+              phone: cleanedLocal.hospitalPhone ?? '',
+              location: cleanedLocal.hospitalLocation ?? '',
+              clues: cleanedLocal.hospitalClues ?? '',
+              oid: cleanedLocal.hospitalOid ?? '',
+              licenciaSanitaria: cleanedLocal.hospitalLicenciaSanitaria ?? '',
+              responsableSanitario: cleanedLocal.hospitalResponsableSanitario ?? '',
+              cedulaResponsable: cleanedLocal.hospitalCedulaResponsable ?? '',
+              rfc: cleanedLocal.hospitalRfc ?? '',
+              razonSocial: cleanedLocal.hospitalRazonSocial ?? '',
+              emailContacto: cleanedLocal.hospitalEmail ?? '',
+              emergencyPhone: cleanedLocal.hospitalEmergencyPhone ?? '',
+              folioPrefix: cleanedLocal.recipeFolioPrefix ?? '',
+              rentNotice: cleanedLocal.hospitalRentNotice ?? '',
+              ...(nextHosting ? { hosting: nextHosting } : {}),
+              tenantId: targetInstId,
+              institutionId: targetInstId,
+              updatedAt: nowIso,
+            }),
             { merge: true },
           ),
         ]);
@@ -564,13 +646,13 @@ export function GeneralSettingsView({
       }
 
       onNotify(
-        `Configuración de "${displayName || HOSPITAL_NAME}" guardada exitosamente y protegida de sobreescritura.`,
+        `Configuración de "${displayName || effectiveName}" guardada exitosamente y protegida de sobreescritura.`,
         'success',
       );
     } catch (e) {
       console.warn('Error en guardado general:', e);
       onNotify(
-        `Preferencias de "${local.hospitalDisplayName || HOSPITAL_NAME}" respaldadas en este dispositivo (IndexedDB).`,
+        `Preferencias de "${local.hospitalDisplayName || currentTenant.name}" respaldadas en este dispositivo (IndexedDB).`,
         'warning',
       );
     } finally {
@@ -600,11 +682,11 @@ export function GeneralSettingsView({
     const nextList = cleanFirestoreData([...medicosCatalog, item]);
     setMedicosCatalog(nextList);
     const medKey = getMedicosCatalogKey(activeTenantId);
+    const scopedStorage = createTenantStorage(activeTenantId);
     try {
+      scopedStorage.setJSON('medicos_catalog', nextList);
       localStorage.setItem(medKey, JSON.stringify(nextList));
-      localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
       void idbSetSetting(medKey, nextList);
-      void idbSetSetting('hc_medicos_catalog_v1', nextList);
       const instId = normalizeInstitutionId(activeTenantId);
       const catalogsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', instId);
       await setDoc(
@@ -629,9 +711,9 @@ export function GeneralSettingsView({
     });
     setMedicoDefaults(updated);
     const nomKey = getNom004Key(activeTenantId);
+    createTenantStorage(activeTenantId).setJSON('nom004_defaults', updated);
     try {
       localStorage.setItem(nomKey, JSON.stringify(updated));
-      localStorage.setItem('hc_nom004_defaults', JSON.stringify(updated));
     } catch {}
     void persistMultiLayerSetting({
       localKey: nomKey,
@@ -647,11 +729,11 @@ export function GeneralSettingsView({
     const nextList = cleanFirestoreData(medicosCatalog.filter((m) => m.id !== id));
     setMedicosCatalog(nextList);
     const medKey = getMedicosCatalogKey(activeTenantId);
+    const scopedStorage = createTenantStorage(activeTenantId);
     try {
+      scopedStorage.setJSON('medicos_catalog', nextList);
       localStorage.setItem(medKey, JSON.stringify(nextList));
-      localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(nextList));
       void idbSetSetting(medKey, nextList);
-      void idbSetSetting('hc_medicos_catalog_v1', nextList);
       const instId = normalizeInstitutionId(activeTenantId);
       const catalogsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', instId);
       await setDoc(
@@ -663,25 +745,24 @@ export function GeneralSettingsView({
     onNotify(`Dr(a). ${nombre} removido del catálogo.`, 'success');
   };
 
-  // Exportar respaldo JSON completo
+  // Exportar respaldo JSON completo (aislado por institución)
   const handleExportBackup = async () => {
     try {
       setIsExportingBackup(true);
       onNotify('Generando archivo de respaldo institucional...', 'warning');
+      const instId = normalizeInstitutionId(activeTenantId);
+      const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', instId);
       let patients: any[] = [];
       if (auth.currentUser && !auth.currentUser.isAnonymous) {
         try {
-          const snap = await getDocs(collection(db, 'patients'));
+          const snap = await getDocs(collection(db, patientsCol));
           patients = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         } catch {}
       }
       if (patients.length === 0) {
         try {
-          const rawLocal = localStorage.getItem('mediswift_patients') || localStorage.getItem('hc_historial');
-          if (rawLocal) {
-            const parsed = JSON.parse(rawLocal);
-            if (Array.isArray(parsed)) patients = parsed;
-          }
+          const cached = createTenantStorage(instId).getJSON<any[]>('patients_cache');
+          if (Array.isArray(cached)) patients = cached;
         } catch {}
       }
 
@@ -778,8 +859,8 @@ export function GeneralSettingsView({
       if (restoreConfirmData.defaultData) {
         const cleanedDefault = cleanFirestoreData(restoreConfirmData.defaultData);
         const nomKey = getNom004Key(activeTenantId);
+        createTenantStorage(instId).setJSON('nom004_defaults', cleanedDefault);
         localStorage.setItem(nomKey, JSON.stringify(cleanedDefault));
-        localStorage.setItem('hc_nom004_defaults', JSON.stringify(cleanedDefault));
         void idbSetSetting(nomKey, cleanedDefault);
         setMedicoDefaults(cleanedDefault);
         const opsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', instId);
@@ -792,10 +873,8 @@ export function GeneralSettingsView({
       if (restoreConfirmData.medicos && Array.isArray(restoreConfirmData.medicos)) {
         const cleanedMedicos = cleanFirestoreData(restoreConfirmData.medicos);
         const medKey = getMedicosCatalogKey(activeTenantId);
+        createTenantStorage(instId).setJSON('medicos_catalog', cleanedMedicos);
         localStorage.setItem(medKey, JSON.stringify(cleanedMedicos));
-        if (activeTenantId === 'medicaciudad') {
-          localStorage.setItem('hc_medicos_catalog_v1', JSON.stringify(cleanedMedicos));
-        }
         void idbSetSetting(medKey, cleanedMedicos);
         setMedicosCatalog(cleanedMedicos);
         const catalogsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', instId);
@@ -1254,6 +1333,72 @@ export function GeneralSettingsView({
                     </div>
                   </div>
                 </div>
+
+              {/* Página Independiente y Dominio Propio del Hospital */}
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className={`text-xs font-bold uppercase tracking-wider ${theme.text}`}>
+                      Página Web Independiente y Dominio Propio
+                    </h4>
+                    <p className={`text-[11px] ${theme.muted} mt-0.5`}>
+                      URLs dedicadas de esta institución para evitar cualquier cruce de datos o marcas con otros hospitales.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const hCfg = buildDefaultHostingConfig(activeTenantId);
+                      const url = `https://${hCfg.siteIdMediSwift}.web.app`;
+                      if (navigator.clipboard?.writeText) {
+                        void navigator.clipboard.writeText(url);
+                        onNotify(`URL independiente copiada: ${url}`, 'success');
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 text-xs font-bold cursor-pointer"
+                  >
+                    <LinkIcon className="w-3.5 h-3.5" />
+                    <span>Copiar URL MediSwift</span>
+                  </button>
+                </div>
+
+                {(() => {
+                  const hCfg = buildDefaultHostingConfig(activeTenantId);
+                  return (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono">
+                      <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
+                        <span className={`block text-[10px] font-sans font-bold uppercase ${theme.muted}`}>MediSwift Independiente</span>
+                        <span className="font-bold break-all">https://{hCfg.siteIdMediSwift}.web.app</span>
+                      </div>
+                      <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
+                        <span className={`block text-[10px] font-sans font-bold uppercase ${theme.muted}`}>Ache-Swift Independiente</span>
+                        <span className="font-bold break-all">https://{hCfg.siteIdAcheSwift}.web.app</span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <label className="block">
+                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>
+                    Dominio Propio Asignado (opcional)
+                  </span>
+                  <span className="ms-field-hint">
+                    Formato: portal.tuhospital.com (sin https:// ni barras)
+                  </span>
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    pattern="^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$"
+                    value={customDomainMs}
+                    onChange={(e) => setCustomDomainMs(e.target.value)}
+                    className={`ms-validated-input w-full px-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
+                    placeholder="portal.tuhospital.com"
+                  />
+                  <span className="ms-field-error">
+                    Ingresa un dominio válido, por ejemplo portal.tuhospital.com
+                  </span>
+                </label>
+              </div>
 
               {/* Certificaciones Oficiales y Registro Sanitario */}
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-4">

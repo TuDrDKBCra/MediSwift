@@ -12,6 +12,7 @@ import { normalizeSwiftTenantId, persistBootBrandingSnapshot } from '../utils/bo
 import { createTenantStorage, normalizeInstitutionId } from '../services/tenantStorage';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { injectDesignTokensToDOM } from '../contexts/DesignTokenProvider';
+import { stripUndefined } from '../utils/firestore';
 
 export type ThemePreset =
   | 'classic'
@@ -262,11 +263,6 @@ const FAKE_SAMPLE_VALUES = new Set([
   'MSW230101ABC',
   '2.16.840.1.113883.3.215.100',
   '2.16.840.1.113883.3.215.1',
-  'Consultorio y Hospital General',
-  'Consultorio Médico Especializado',
-  'Av. Fco. I. Madero 714, Primera, 21100 Mexicali, B.C.',
-  'Tel. 686 552 5220',
-  'Cuidamos la vida',
 ]);
 
 export function sanitizeHospitalField(val: unknown): string {
@@ -739,6 +735,16 @@ export async function saveAppConfig(
     await Promise.all([
       setDoc(doc(db, designDocPath), designPatch, { merge: true }),
       setDoc(doc(db, opsDocPath), opsPatch, { merge: true }),
+      setDoc(
+        doc(db, 'institutions', tenantId),
+        stripUndefined({
+          id: tenantId,
+          ...(partialConfig.hospitalDisplayName !== undefined ? { name: partialConfig.hospitalDisplayName } : {}),
+          ...(partialConfig.hospitalLogoUrl !== undefined ? { logoUrl: partialConfig.hospitalLogoUrl } : {}),
+          updatedAt: now,
+        }),
+        { merge: true },
+      ).catch(() => {}),
     ]);
   } catch (err) {
     console.warn(`[saveAppConfig] Cloud write to ${tenantId} pending:`, err);
@@ -747,11 +753,18 @@ export async function saveAppConfig(
   const current = loadCachedConfig(tenantId);
   const merged = normalizeAppConfig({ ...current, ...partialConfig }, tenantId);
   storage.setJSON('app_config', merged);
-  applyAppConfigToDom(merged);
+  const existingDesign = storage.getJSON<Record<string, unknown>>('config/design') || storage.getJSON<Record<string, unknown>>('config_design') || {};
+  const nextDesign = { ...existingDesign, ...designPatch };
+  storage.setJSON('config/design', nextDesign);
+  storage.setJSON('config_design', nextDesign);
 
-  try {
-    window.dispatchEvent(new CustomEvent('mediswift_branding_updated', { detail: { id: tenantId, ...partialConfig } }));
-  } catch {}
+  const activeId = normalizeSwiftTenantId(tenantService.getActiveTenant().id);
+  if (activeId === tenantId) {
+    applyAppConfigToDom(merged);
+    try {
+      window.dispatchEvent(new CustomEvent('mediswift_branding_updated', { detail: { id: tenantId, ...partialConfig } }));
+    } catch {}
+  }
 }
 
 export function useAppConfig() {
@@ -885,13 +898,15 @@ export function useAppConfig() {
     };
   }, [tenantId, storage]);
 
-  // Sincronización reactiva instantánea por eventos locales
+  // Sincronización reactiva instantánea por eventos locales (solo para la clínica activa actual)
   useEffect(() => {
     const handleBrandingUpdate = (e: Event) => {
       const detail = (e as CustomEvent<any>).detail;
       if (!detail) return;
-      const activeId = normalizeSwiftTenantId(detail.id || tenantService.getActiveTenant().id);
-      setTenantId(activeId);
+      const currentActiveId = normalizeSwiftTenantId(tenantService.getActiveTenant().id);
+      const eventTenantId = detail.id ? normalizeSwiftTenantId(detail.id) : currentActiveId;
+      if (eventTenantId !== currentActiveId) return;
+
       setConfig((prev) => {
         const next = normalizeAppConfig(
           {
@@ -922,7 +937,7 @@ export function useAppConfig() {
             shellSurfaceDark: detail.theme?.surfaceDark ?? detail.shellSurfaceDark ?? prev.shellSurfaceDark,
             hospitalContrast: detail.theme?.contrast ?? detail.hospitalContrast ?? prev.hospitalContrast,
           },
-          activeId,
+          currentActiveId,
         );
         applyAppConfigToDom(next);
         return next;

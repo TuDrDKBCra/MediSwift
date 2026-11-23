@@ -92,7 +92,7 @@ export default function App() {
   const verifiedUser = !isLoadingSession && isAuthenticated && profile ? user : null;
 
   const { activePrices } = useServicePrices(!!verifiedUser);
-  const { patients, loading: loadingPatients, syncError, savePatient, deletePatient, deletePatientsBulk, restorePatient } = usePatients(verifiedUser);
+  const { patients, loading: loadingPatients, syncError, savePatient, deletePatient, deletePatientsBulk, restorePatient, purgePatient } = usePatients(verifiedUser);
   const { medStock, loading: medStockLoading, updateMed, decrementMedStock, importMeds } = useMedStock(verifiedUser);
 
   const [loginLoading, setLoginLoading] = useState(false);
@@ -304,7 +304,13 @@ export default function App() {
     onHardLogout: handleLogout,
   });
 
-  const { handleSavePatient, handleDeletePatient, handleDeletePatientsBulk, handleRestorePatient } = usePatientWorkflows({
+  const {
+    handleSavePatient,
+    handleDeletePatient,
+    handleDeletePatientsBulk,
+    handleRestorePatient,
+    handlePurgePatient,
+  } = usePatientWorkflows({
     user,
     profile,
     patients,
@@ -314,6 +320,7 @@ export default function App() {
     deletePatient,
     deletePatientsBulk,
     restorePatient,
+    purgePatient,
     triggerNotification,
     setSelectedPatientId: nav.setSelectedPatientId,
     setShowDeleteConfirmation: modals.setShowDeleteConfirmation,
@@ -884,6 +891,7 @@ export default function App() {
             onDeletePatientDirect={handleDeletePatient}
             onDeletePatientsBulk={handleDeletePatientsBulk}
             onRestorePatient={handleRestorePatient}
+            onPurgePatient={handlePurgePatient}
             onSavePatient={handleSavePatient}
             onUpdateMed={updateMed}
             onImportMeds={importMeds}

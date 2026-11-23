@@ -128,6 +128,8 @@ export function BrandLogo({
         <img
           src={resolvedCustomLogo}
           alt={logoAlt}
+          loading="eager"
+          fetchPriority="high"
           className={`h-full w-auto max-h-full object-contain bg-transparent select-none ${
             isEffectiveDark ? 'drop-shadow-[0_2px_8px_rgba(255,255,255,0.12)]' : ''
           }`}

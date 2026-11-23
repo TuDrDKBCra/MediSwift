@@ -21,7 +21,7 @@ export function injectDesignTokensToDOM(
   design: Partial<TenantDesignConfig>,
   rawInstitutionId?: string,
 ): void {
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined' || !document.documentElement) return;
 
   const institutionId = normalizeInstitutionId(
     rawInstitutionId || design.institutionId || tenantService.getActiveTenant().id,
@@ -108,11 +108,11 @@ export function injectDesignTokensToDOM(
   root.setAttribute('data-tenant', institutionId);
   root.setAttribute('data-neutral', institutionId === 'mediswift-flagship' ? 'true' : 'false');
 
-  const displayName = design.displayName || design.shortName;
-  if (displayName && institutionId !== 'mediswift-flagship') {
-    document.title = `${displayName} — MediSwift HIS`;
+  const displayName = design.displayName || design.shortName || '';
+  if (institutionId !== 'mediswift-flagship') {
+    document.title = displayName || 'Portal Clínico';
   } else {
-    document.title = 'MediSwift — Sistema Hospitalario';
+    document.title = displayName || 'MediSwift — Sistema Hospitalario';
   }
 
   // 5. Persistir snapshot de arranque para Zero-Flash
@@ -153,7 +153,9 @@ export function DesignTokenProvider({
   const storage = useMemo(() => createTenantStorage(institutionId), [institutionId]);
 
   const [design, setDesign] = useState<Partial<TenantDesignConfig>>(() => {
-    const cached = storage.getJSON<Partial<TenantDesignConfig>>('config_design');
+    const cached =
+      storage.getJSON<Partial<TenantDesignConfig>>('config/design') ||
+      storage.getJSON<Partial<TenantDesignConfig>>('config_design');
     if (cached) {
       injectDesignTokensToDOM(cached, institutionId);
       return cached;
@@ -194,6 +196,35 @@ export function DesignTokenProvider({
   // Suscripción en tiempo real a /institutions/{institutionId}/config/design
   useEffect(() => {
     setLoading(true);
+    const localCached =
+      storage.getJSON<Partial<TenantDesignConfig>>('config/design') ||
+      storage.getJSON<Partial<TenantDesignConfig>>('config_design');
+    if (localCached) {
+      setDesign(localCached);
+      injectDesignTokensToDOM(localCached, institutionId);
+    } else {
+      const tenant = tenantService.getActiveTenant();
+      if (normalizeInstitutionId(tenant.id) === institutionId) {
+        const tenantDesign: Partial<TenantDesignConfig> = {
+          institutionId,
+          displayName: tenant.name,
+          shortName: tenant.shortName,
+          tagline: tenant.tagline,
+          primary: tenant.theme.primary,
+          navy: tenant.theme.navy,
+          accent: tenant.theme.accent,
+          bgLight: tenant.theme.bgLight,
+          bgDark: tenant.theme.bgDark,
+          surfaceLight: tenant.theme.surfaceLight,
+          surfaceDark: tenant.theme.surfaceDark,
+          fontFamily: tenant.theme.fontFamily,
+          logoUrl: tenant.logoUrl,
+        };
+        setDesign(tenantDesign);
+        injectDesignTokensToDOM(tenantDesign, institutionId);
+      }
+    }
+
     const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', institutionId);
     const docRef = doc(db, designDocPath);
 
@@ -207,11 +238,13 @@ export function DesignTokenProvider({
             institutionId,
           };
           setDesign(merged);
+          storage.setJSON('config/design', merged);
           storage.setJSON('config_design', merged);
           injectDesignTokensToDOM(merged, institutionId);
         } else {
-          // Fallback a almacenamiento local particionado
-          const local = storage.getJSON<Partial<TenantDesignConfig>>('config_design');
+          const local =
+            storage.getJSON<Partial<TenantDesignConfig>>('config/design') ||
+            storage.getJSON<Partial<TenantDesignConfig>>('config_design');
           if (local) {
             setDesign(local);
             injectDesignTokensToDOM(local, institutionId);

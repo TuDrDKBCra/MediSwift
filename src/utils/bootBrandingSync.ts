@@ -51,10 +51,24 @@ export function getCachedInstitutionForHostname(rawHost?: string | null): string
   if (typeof window === 'undefined') return null;
   const host = normalizeHostname(rawHost ?? window.location.hostname);
   if (!host) return null;
+  const isSharedDefaultHost =
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === 'mediswift-hospital.web.app' ||
+    host === 'mediswift-hospital.firebaseapp.com' ||
+    host === 'ache-swift.web.app' ||
+    host === 'ache-swift.firebaseapp.com';
+  if (isSharedDefaultHost) return null;
   try {
     const cached = window.localStorage.getItem(`${DOMAIN_MAP_STORAGE_PREFIX}${host}`);
     if (cached && cached.trim()) {
-      return normalizeSwiftTenantId(cached);
+      const trimmed = cached.trim();
+      if (trimmed.startsWith('{')) {
+        const parsed = JSON.parse(trimmed) as { institutionId?: string; tenantId?: string };
+        const id = parsed.institutionId || parsed.tenantId;
+        return id ? normalizeSwiftTenantId(id) : null;
+      }
+      return normalizeSwiftTenantId(trimmed);
     }
   } catch {
     // ignore storage errors
@@ -62,15 +76,44 @@ export function getCachedInstitutionForHostname(rawHost?: string | null): string
   return null;
 }
 
-/** Almacena en caché local el mapeo `ms:v2:domain_map:${normalizedHostname}` -> `institutionId`. */
-export function cacheInstitutionForHostname(rawHost: string, institutionId: string): void {
+/** Retorna el ID institucional bloqueado por meta tag `<meta name="ms-locked-tenant">` o dominio dedicado. */
+export function getLockedOriginTenantId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const metaEl = document.querySelector('meta[name="ms-locked-tenant"]') as HTMLMetaElement | null;
+    if (metaEl?.content && metaEl.content.trim()) {
+      return normalizeSwiftTenantId(metaEl.content.trim());
+    }
+    const fromDomain = getCachedInstitutionForHostname(window.location.hostname);
+    if (fromDomain) return fromDomain;
+  } catch {}
+  return null;
+}
+
+export function isOriginLockedToSingleTenant(): boolean {
+  return Boolean(getLockedOriginTenantId());
+}
+
+/** Almacena en caché local el mapeo `ms:v2:domain_map:${normalizedHostname}` -> `{ institutionId, ... }`. */
+export function cacheInstitutionForHostname(
+  rawHost: string,
+  institutionId: string,
+  extra?: { primaryDomain?: string; status?: string; customBranding?: Record<string, unknown> | null },
+): void {
   if (typeof window === 'undefined') return;
   const host = normalizeHostname(rawHost);
   if (!host || !institutionId) return;
+  const normId = normalizeSwiftTenantId(institutionId);
   try {
     window.localStorage.setItem(
       `${DOMAIN_MAP_STORAGE_PREFIX}${host}`,
-      normalizeSwiftTenantId(institutionId),
+      JSON.stringify({
+        institutionId: normId,
+        tenantId: normId,
+        primaryDomain: extra?.primaryDomain || host,
+        status: extra?.status || 'active',
+        ...(extra?.customBranding ? { customBranding: extra.customBranding } : {}),
+      }),
     );
   } catch {
     // ignore storage errors
@@ -98,16 +141,17 @@ export function isCustomHospitalLogoUrl(url?: string | null): boolean {
 export function resolveInitialSessionTenantId(): string {
   if (typeof window === 'undefined') return 'mediswift-flagship';
   try {
-    // 1. Prioridad máxima: caché particionado por dominio/hostname (`ms:v2:domain_map:${normalizedHostname}`)
-    const fromDomainMap = getCachedInstitutionForHostname(window.location.hostname);
-    if (fromDomainMap) {
+    // 1. Prioridad máxima: sitio dedicado bloqueado (<meta name="ms-locked-tenant"> o domain_map)
+    const lockedTenant = getLockedOriginTenantId();
+    if (lockedTenant) {
       try {
-        sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, fromDomainMap);
+        sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, lockedTenant);
+        localStorage.setItem(ACTIVE_TENANT_STORAGE_KEY, lockedTenant);
       } catch {}
-      return fromDomainMap;
+      return lockedTenant;
     }
 
-    // 2. Parámetros explícitos de URL (?tenant=, ?clinic=, ?hospital=)
+    // 2. Parámetros explícitos de URL (?tenant=, ?clinic=, ?hospital=) en orígenes compartidos
     const params = new URLSearchParams(window.location.search);
     const fromUrl = params.get('tenant') || params.get('clinic') || params.get('hospital');
     if (fromUrl) {
@@ -170,13 +214,18 @@ export function resolveBootBrandingSnapshot(rawTenantId?: string): BootBrandingE
 
   // 3. Fallback síncrono desde capas particionadas / locales ya guardadas por la institución activa
   try {
-    const designCfg = scopedStorage.getJSON<Record<string, unknown>>('config/design');
-    const opsCfg = scopedStorage.getJSON<Record<string, unknown>>('config/operations');
+    const designCfg =
+      scopedStorage.getJSON<Record<string, unknown>>('config/design') ||
+      scopedStorage.getJSON<Record<string, unknown>>('config_design');
+    const opsCfg =
+      scopedStorage.getJSON<Record<string, unknown>>('config/operations') ||
+      scopedStorage.getJSON<Record<string, unknown>>('config_operations');
+    const appCfg = scopedStorage.getJSON<Record<string, unknown>>('app_config');
 
     const uiPrefRaw =
       localStorage.getItem(`mediswift_user_ui_preferences:${tenantId}`) ||
       (tenantId === 'medicaciudad' ? localStorage.getItem('mediswift_user_ui_preferences') : null);
-    const uiPref = uiPrefRaw ? (JSON.parse(uiPrefRaw) as Record<string, unknown>) : null;
+    const uiPref = appCfg || (uiPrefRaw ? (JSON.parse(uiPrefRaw) as Record<string, unknown>) : null);
 
     const printRaw = localStorage.getItem(`mediswift_print_config_${tenantId}`);
     const printCfg = printRaw ? (JSON.parse(printRaw) as Record<string, unknown>) : null;
@@ -250,7 +299,12 @@ export function resolveBootBrandingSnapshot(rawTenantId?: string): BootBrandingE
       logoUrl: customLogo || (tenantId === 'mediswift-flagship' ? '/mediswift-logo.png' : ''),
       isCustomLogo: Boolean(customLogo),
       displayName,
-      shortName: String(designCfg?.shortName || fleetMatch?.shortName || displayName || 'MediSwift'),
+      shortName: String(
+        designCfg?.shortName ||
+          fleetMatch?.shortName ||
+          displayName ||
+          (tenantId === 'mediswift-flagship' ? 'MediSwift' : ''),
+      ),
       tagline: String(
         designCfg?.tagline || uiPref?.hospitalTagline || fleetMatch?.tagline || instMatch?.tagline || '',
       ),
@@ -312,7 +366,10 @@ export function persistBootBrandingSnapshot(
       partial.displayName !== undefined
         ? partial.displayName
         : prev?.displayName || (tenantId === 'mediswift-flagship' ? 'MediSwift Clinical Platform' : ''),
-    shortName: partial.shortName !== undefined ? partial.shortName : prev?.shortName || 'MediSwift',
+    shortName:
+      partial.shortName !== undefined
+        ? partial.shortName
+        : prev?.shortName || (tenantId === 'mediswift-flagship' ? 'MediSwift' : ''),
     tagline: partial.tagline !== undefined ? partial.tagline : prev?.tagline,
     address: partial.address !== undefined ? partial.address : prev?.address,
     phone: partial.phone !== undefined ? partial.phone : prev?.phone,

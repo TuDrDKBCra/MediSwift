@@ -1,11 +1,18 @@
 import { execSync } from 'child_process';
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '..');
-const acheSwiftDir = 'c:/Users/Jose/OneDrive/Desktop/ache-swift';
+const acheSwiftCandidates = [
+  process.env.ACHESWIFT_DIR,
+  path.join(os.homedir(), 'OneDrive', 'Desktop', 'ache-swift'),
+  path.join(os.homedir(), 'Desktop', 'ache-swift'),
+].filter(Boolean);
+const acheSwiftDir = acheSwiftCandidates.find((d) => fs.existsSync(path.join(d, 'firebase.json'))) || acheSwiftCandidates[0];
 
 const env = {
   ...process.env,

@@ -29,6 +29,7 @@ tools/dicom-bridge/since.txt
 tools/dicom-bridge/tmp/
 
 # Artefactos temporales de desarrollo
+.site-builds/
 tmp_*
 tmp_*/
 test_qualitas.pdf

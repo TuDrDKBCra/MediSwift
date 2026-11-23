@@ -100,8 +100,14 @@ export interface Patient {
   finanzas?: Finanzas;
   /** Bitácora NOM-024: quién consultó, editó, anuló o restauró. */
   bitacora?: AuditEntry[];
-  /** Soft-delete: el expediente no se borra; queda anulado con rastro. */
+  /** Soft-delete y ciclo de vida sincronizado entre Swifts */
   anulado?: boolean;
+  papelera?: boolean;
+  deleted?: boolean;
+  purgado?: boolean;
+  purgedAt?: string;
+  deletedAt?: string;
+  rev?: number;
   anuladoAt?: string;
   anuladoPor?: string;
   anuladoMotivo?: string;
@@ -128,7 +134,8 @@ export type AuditAction =
   | 'edicion'
   | 'nota'
   | 'anulacion'
-  | 'restauracion';
+  | 'restauracion'
+  | 'purga';
 
 export interface AuditEntry {
   id: string;

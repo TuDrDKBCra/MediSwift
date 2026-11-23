@@ -57,6 +57,7 @@ interface Props {
   onDeletePatient?: (patientId: string) => Promise<void>;
   onDeletePatientsBulk?: (patientIds: string[]) => Promise<void>;
   onRestorePatient?: (patientId: string) => Promise<void>;
+  onPurgePatient?: (patientId: string) => Promise<void>;
   onImportAcheSwift?: () => Promise<{ imported: number; updated: number; total: number }>;
 }
 
@@ -68,12 +69,15 @@ export function PatientsView({
   onDeletePatient,
   onDeletePatientsBulk,
   onRestorePatient,
+  onPurgePatient,
   onImportAcheSwift,
 }: Props) {
   const [deletingPatient, setDeletingPatient] = useState<Patient | null>(null);
+  const [purgingPatient, setPurgingPatient] = useState<Patient | null>(null);
   const [importingAche, setImportingAche] = useState(false);
   const [showBulkDeleteModal, setShowBulkDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isPurging, setIsPurging] = useState(false);
   const [viewMode, setViewMode] = useState<'camas' | 'directorio' | 'papelera'>('directorio');
 
   useEffect(() => {
@@ -127,14 +131,15 @@ export function PatientsView({
   const insurers = useMemo(() => uniqueInsurers(patients), [patients]);
 
   const filteredPatients = useMemo(() => {
+    const nonPurged = patients.filter((p) => !p.purgado);
     if (viewMode === 'papelera') {
       return applyPatientFilters(
-        patients.filter((p) => p.anulado),
+        nonPurged.filter((p) => p.anulado || p.papelera || p.deleted),
         { ...filters, estado: 'all' },
         { includeAnulados: true },
       );
     }
-    const list = applyPatientFilters(patients, filters);
+    const list = applyPatientFilters(nonPurged, filters);
     if (filterScope === 'hoy') {
       return list.filter((p) => EN_CURSO.has(p.estado) && esDeHoy(p));
     }
@@ -300,7 +305,7 @@ export function PatientsView({
       </div>
 
       {viewMode === 'camas' ? (
-        <HospitalBedMap patients={patients.filter((p) => !p.anulado)} theme={theme} canDelete={canDelete} onSelectPatient={onSelect} />
+        <HospitalBedMap patients={patients.filter((p) => !p.anulado && !p.purgado)} theme={theme} canDelete={canDelete} onSelectPatient={onSelect} />
       ) : (
         <HisPanel
           title="Directorio e Historial de Pacientes"
@@ -512,19 +517,34 @@ export function PatientsView({
                         <ArrowRight className="w-3.5 h-3.5 ml-0.5" />
                       </button>
                     ) : (
-                      onRestorePatient && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void onRestorePatient(p.id);
-                          }}
-                          className="flex-1 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Restaurar Expediente</span>
-                        </button>
-                      )
+                      <div className="flex-1 flex items-center gap-2">
+                        {onRestorePatient && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void onRestorePatient(p.id);
+                            }}
+                            className="flex-1 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Restaurar</span>
+                          </button>
+                        )}
+                        {onPurgePatient && canDelete && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPurgingPatient(p);
+                            }}
+                            className="py-2 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Eliminar definitivo</span>
+                          </button>
+                        )}
+                      </div>
                     )}
                     {viewMode !== 'papelera' && canDelete && (
                       <div className="relative">
@@ -677,19 +697,37 @@ export function PatientsView({
                               <span>Abrir Expediente</span>
                             </button>
                           )}
-                          {viewMode === 'papelera' && onRestorePatient ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void onRestorePatient(p.id);
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition cursor-pointer"
-                              title={`Restaurar expediente de ${p.nombre}`}
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" strokeWidth={2} />
-                              <span>Restaurar</span>
-                            </button>
+                          {viewMode === 'papelera' ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              {onRestorePatient && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void onRestorePatient(p.id);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition cursor-pointer"
+                                  title={`Restaurar expediente de ${p.nombre}`}
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={2} />
+                                  <span>Restaurar</span>
+                                </button>
+                              )}
+                              {onPurgePatient && canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setPurgingPatient(p);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 shadow-xs transition cursor-pointer"
+                                  title={`Eliminar definitivamente el expediente de ${p.nombre}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
+                                  <span>Eliminar definitivo</span>
+                                </button>
+                              )}
+                            </div>
                           ) : (
                             canDelete && (
                               <div className="relative inline-block text-left">
@@ -840,6 +878,84 @@ export function PatientsView({
                   >
                     <Trash2 className="w-4 h-4" />
                     <span>{isDeleting ? 'Anulando…' : 'Sí, anular expediente'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal de Confirmación de Eliminación Definitiva desde Papelera */}
+          {purgingPatient && onPurgePatient && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="purge-patient-title"
+            >
+              <div className={`w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden p-6 space-y-4 ${theme.panel}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="p-3 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600">
+                    <AlertTriangle className="w-6 h-6" />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isPurging}
+                    onClick={() => setPurgingPatient(null)}
+                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="space-y-1">
+                  <h3 id="purge-patient-title" className="text-base font-black text-slate-900 dark:text-white">
+                    ¿Eliminar definitivamente este expediente?
+                  </h3>
+                  <p className={`text-xs ${theme.muted}`}>
+                    Desaparecerá de la lista y papelera en MediSwift y Ache-Swift, y no volverá a aparecer al recargar la página.
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs space-y-1.5">
+                  <div>
+                    <strong>Paciente:</strong> {purgingPatient.nombre}
+                  </div>
+                  <div>
+                    <strong>Folio:</strong> <span className="font-mono text-mdc-blue dark:text-teal-400 font-bold">{purgingPatient.id}</span>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={isPurging}
+                    onClick={() => setPurgingPatient(null)}
+                    className="his-btn-secondary text-xs px-4 py-2"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isPurging}
+                    onClick={async () => {
+                      if (!purgingPatient || !onPurgePatient) return;
+                      setIsPurging(true);
+                      try {
+                        await onPurgePatient(purgingPatient.id);
+                        setSelectedIds((prev) => {
+                          const next = new Set(prev);
+                          next.delete(purgingPatient.id);
+                          return next;
+                        });
+                        setPurgingPatient(null);
+                      } finally {
+                        setIsPurging(false);
+                      }
+                    }}
+                    className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold text-xs shadow transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>{isPurging ? 'Eliminando…' : 'Sí, eliminar definitivo'}</span>
                   </button>
                 </div>
               </div>

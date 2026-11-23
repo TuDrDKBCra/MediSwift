@@ -50,29 +50,46 @@
         try {
           var hostname = window.location.hostname ? window.location.hostname.toLowerCase().trim() : '';
           var domainMappedTenant = null;
+          var domainCustomBranding = null;
+          var lockedMetaEl = document.querySelector('meta[name="ms-locked-tenant"]');
+          var metaLockedTenant = lockedMetaEl && lockedMetaEl.content && lockedMetaEl.content.trim()
+            ? normTenant(lockedMetaEl.content.trim())
+            : null;
           try {
-            if (hostname && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+            var isSharedDefaultHost = !hostname || hostname === 'localhost' || hostname === '127.0.0.1' ||
+              hostname === 'mediswift-hospital.web.app' || hostname === 'mediswift-hospital.firebaseapp.com' ||
+              hostname === 'ache-swift.web.app' || hostname === 'ache-swift.firebaseapp.com';
+            if (hostname && !isSharedDefaultHost) {
               var domainMapRaw = localStorage.getItem('ms:v2:domain_map:' + hostname);
-              if (domainMapRaw) {
-                var parsedDomain = JSON.parse(domainMapRaw);
-                if (parsedDomain && parsedDomain.institutionId) {
-                  domainMappedTenant = normTenant(parsedDomain.institutionId);
+              if (domainMapRaw && domainMapRaw.trim()) {
+                var dmTrim = domainMapRaw.trim();
+                if (dmTrim.charAt(0) === '{') {
+                  var parsedDomain = JSON.parse(dmTrim);
+                  if (parsedDomain && (parsedDomain.institutionId || parsedDomain.tenantId)) {
+                    domainMappedTenant = normTenant(parsedDomain.institutionId || parsedDomain.tenantId);
+                  }
+                  if (parsedDomain && parsedDomain.customBranding && typeof parsedDomain.customBranding === 'object') {
+                    domainCustomBranding = parsedDomain.customBranding;
+                  }
+                } else {
+                  domainMappedTenant = normTenant(dmTrim);
                 }
               }
             }
           } catch (_) {}
 
+          var lockedOriginTenant = metaLockedTenant || domainMappedTenant || null;
           var params = new URLSearchParams(window.location.search);
           var urlT = params.get('tenant') || params.get('clinic') || params.get('hospital');
           var activeTenantId = 'mediswift-flagship';
-          if (urlT) {
-            activeTenantId = normTenant(urlT);
+          if (lockedOriginTenant) {
+            activeTenantId = lockedOriginTenant;
             try {
               sessionStorage.setItem('mediswift_session_tenant_id', activeTenantId);
               localStorage.setItem('mediswift_active_tenant_id', activeTenantId);
             } catch (_) {}
-          } else if (domainMappedTenant) {
-            activeTenantId = domainMappedTenant;
+          } else if (urlT) {
+            activeTenantId = normTenant(urlT);
             try {
               sessionStorage.setItem('mediswift_session_tenant_id', activeTenantId);
               localStorage.setItem('mediswift_active_tenant_id', activeTenantId);
@@ -119,6 +136,22 @@
           }
 
           var uiPref = null;
+          var designCfgSnap = null;
+          var opsCfgSnap = null;
+          try {
+            var dSlashRaw = localStorage.getItem('ms:v2:' + activeTenantId + ':config/design');
+            var dUndRaw = localStorage.getItem('ms:v2:' + activeTenantId + ':config_design');
+            if (dSlashRaw || dUndRaw) {
+              designCfgSnap = JSON.parse(dSlashRaw || dUndRaw);
+            }
+          } catch (_) {}
+          try {
+            var oSlashRaw = localStorage.getItem('ms:v2:' + activeTenantId + ':config/operations') || localStorage.getItem('ms:v2:' + activeTenantId + ':config_operations');
+            if (oSlashRaw) opsCfgSnap = JSON.parse(oSlashRaw);
+          } catch (_) {}
+          if (!bootSnap && domainCustomBranding) {
+            bootSnap = domainCustomBranding;
+          }
           try {
             var prefPartKey = 'ms:v2:' + activeTenantId + ':app_config';
             var prefPartRaw = localStorage.getItem(prefPartKey);
@@ -218,6 +251,7 @@
 
           var candidates = [
             bootSnap && bootSnap.isCustomLogo ? bootSnap.logoUrl : '',
+            designCfgSnap && designCfgSnap.logoUrl,
             uiPref && uiPref.hospitalLogoUrl,
             printCfg && printCfg.logoUrl,
             fleetMatch && fleetMatch.logoUrl,
@@ -229,6 +263,7 @@
           }
 
           var resolvedName = (bootSnap && bootSnap.displayName) ||
+            (designCfgSnap && designCfgSnap.displayName) ||
             (uiPref && uiPref.hospitalDisplayName) ||
             (printCfg && printCfg.institutionName) ||
             (fleetMatch && fleetMatch.name) ||
@@ -236,6 +271,20 @@
             '';
           if (resolvedName) {
             document.title = resolvedName;
+          } else if (activeTenantId !== 'mediswift-flagship') {
+            document.title = 'Portal Clínico';
+          }
+
+          if (resolvedCustomLogo && resolvedCustomLogo.indexOf('data:') !== 0 && !document.getElementById('ms-preload-logo')) {
+            try {
+              var preloadLogo = document.createElement('link');
+              preloadLogo.id = 'ms-preload-logo';
+              preloadLogo.rel = 'preload';
+              preloadLogo.as = 'image';
+              preloadLogo.href = resolvedCustomLogo;
+              preloadLogo.setAttribute('fetchpriority', 'high');
+              document.head.appendChild(preloadLogo);
+            } catch (_) {}
           }
 
           window.__MEDISWIFT_BOOT_BRAND__ = {
@@ -344,7 +393,7 @@
       </style>
       <div class="boot-inner">
         <div class="boot-mark">
-          <img id="boot-splash-logo" alt="" style="display:none;background:transparent;" />
+          <img id="boot-splash-logo" fetchpriority="high" alt="" style="display:none;background:transparent;" />
         </div>
         <p id="boot-splash-label">Iniciando sesión…</p>
         <div class="boot-bar-track" role="progressbar" aria-label="Cargando">

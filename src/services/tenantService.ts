@@ -13,6 +13,8 @@ import { tenantDatabaseBridge } from './tenantDatabaseBridge';
 import {
   cacheInstitutionForHostname,
   getCachedInstitutionForHostname,
+  getLockedOriginTenantId,
+  isOriginLockedToSingleTenant,
   normalizeHostname,
   normalizeSwiftTenantId,
   persistBootBrandingSnapshot,
@@ -178,6 +180,7 @@ export function tenantToOperationalConfig(tenant: TenantProfile): TenantOperatio
     location: tenant.location,
     folioPrefix: tenant.folioPrefix,
     rentNotice: tenant.rentNotice,
+    hosting: tenant.hosting,
     modules: tenant.modules,
     subscription: tenant.subscription,
     versionControl: tenant.versionControl,
@@ -234,6 +237,7 @@ export function mergeConfigsIntoTenant(
     if (ops.location !== undefined) next.location = ops.location;
     if (ops.folioPrefix !== undefined) next.folioPrefix = ops.folioPrefix;
     if (ops.rentNotice !== undefined) next.rentNotice = ops.rentNotice;
+    if (ops.hosting) next.hosting = ops.hosting;
     if (ops.modules) next.modules = { ...next.modules, ...ops.modules };
     if (ops.subscription) next.subscription = ops.subscription;
     if (ops.versionControl) next.versionControl = { ...next.versionControl, ...ops.versionControl };
@@ -471,9 +475,13 @@ class TenantService {
       if (!snap.exists()) return null;
 
       const route = snap.data() as Partial<DomainRouteRecord>;
-      if (route.status === 'active' && route.institutionId) {
+      if (route.status !== 'disabled' && route.institutionId) {
         const resolvedId = normalizeInstitutionId(route.institutionId);
-        cacheInstitutionForHostname(hostname, resolvedId);
+        cacheInstitutionForHostname(hostname, resolvedId, {
+          primaryDomain: route.primaryDomain || hostname,
+          status: route.status || 'active',
+          customBranding: route.customBranding || null,
+        });
 
         const resolvedTenant = this.hydrateTenantWithPartitionedStorage(
           this.createFallbackTenantShell(resolvedId),
@@ -575,39 +583,36 @@ class TenantService {
             const localReg = this.getRegistry();
             const map = new Map<string, TenantProfile>();
             for (const item of localReg) map.set(item.id, item);
-            for (const cloudItem of data.registry) {
-              if (!cloudItem?.id) continue;
-              const existing = map.get(cloudItem.id);
+            for (const rawCloudItem of data.registry) {
+              if (!rawCloudItem?.id) continue;
+              const normId = normalizeInstitutionId(rawCloudItem.id);
+              const isFlag = normId === 'mediswift-flagship';
+              const cloudItem: TenantProfile = {
+                ...rawCloudItem,
+                logoUrl:
+                  rawCloudItem.logoUrl && rawCloudItem.logoUrl.includes('logo-medicaciudad')
+                    ? isFlag
+                      ? '/mediswift-logo.png'
+                      : ''
+                    : !isFlag &&
+                        (rawCloudItem.logoUrl === '/logo-mediswift.png' ||
+                          rawCloudItem.logoUrl === '/mediswift-logo.png')
+                      ? ''
+                      : rawCloudItem.logoUrl || '',
+                name: rawCloudItem.name || (isFlag ? 'MediSwift Clinical Platform' : rawCloudItem.shortName || normId),
+                shortName: rawCloudItem.shortName || (isFlag ? 'MediSwift' : rawCloudItem.name || normId),
+              };
+              const existing = map.get(rawCloudItem.id) || map.get(normId);
               if (!existing) {
                 map.set(cloudItem.id, cloudItem);
               } else {
                 const cloudTime = cloudItem.updatedAt ? new Date(cloudItem.updatedAt).getTime() : 0;
                 const localTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
-                if (cloudItem.logoUrl && cloudItem.logoUrl.includes('logo-medicaciudad')) {
-                  cloudItem.logoUrl = '/logo-mediswift.png';
-                }
-                if (
-                  !cloudItem.name ||
-                  cloudItem.name === 'Hospital Médica de la Ciudad' ||
-                  cloudItem.name === 'Médica de la Ciudad'
-                ) {
-                  cloudItem.name =
-                    cloudItem.id === 'medicaciudad'
-                      ? 'MediSwift'
-                      : cloudItem.shortName || `Sede ${cloudItem.id}`;
-                }
-                if (
-                  !cloudItem.shortName ||
-                  (cloudItem.id === 'medicaciudad' &&
-                    (cloudItem.shortName === 'medicaciudad' ||
-                      cloudItem.shortName === 'Sede Hospitalaria' ||
-                      cloudItem.shortName === 'Médica de la Ciudad'))
-                ) {
-                  cloudItem.shortName =
-                    cloudItem.id === 'medicaciudad' ? 'MediSwift' : cloudItem.id;
-                }
-                if (cloudTime > localTime) {
-                  map.set(cloudItem.id, { ...existing, ...cloudItem });
+                const localDesign = createTenantStorage(normId).getJSON<TenantDesignConfig>('config/design');
+                const designTime = localDesign?.updatedAt ? new Date(localDesign.updatedAt).getTime() : 0;
+                const effectiveLocalTime = Math.max(localTime, designTime);
+                if (cloudTime > effectiveLocalTime) {
+                  map.set(existing.id, { ...existing, ...cloudItem });
                 }
               }
             }
@@ -618,6 +623,7 @@ class TenantService {
             void idbSetSetting(STORAGE_KEY_REGISTRY, merged);
 
             const sessionId =
+              getLockedOriginTenantId() ||
               getCachedInstitutionForHostname() ||
               (typeof sessionStorage !== 'undefined' &&
                 sessionStorage.getItem(SESSION_TENANT_STORAGE_KEY)) ||
@@ -625,7 +631,9 @@ class TenantService {
               localStorage.getItem(STORAGE_KEY_ACTIVE_ID) ||
               'mediswift-flagship';
             const updatedActive = this.hydrateTenantWithPartitionedStorage(
-              merged.find((t) => t.id === sessionId) || this.activeTenant || FLAGSHIP_TENANT,
+              merged.find((t) => normalizeInstitutionId(t.id) === normalizeInstitutionId(sessionId)) ||
+                this.activeTenant ||
+                FLAGSHIP_TENANT,
             );
             this.activeTenant = updatedActive;
             this.applyThemeToDOM(updatedActive);
@@ -731,25 +739,25 @@ class TenantService {
         if (Array.isArray(parsed) && parsed.length > 0) {
           let updated = false;
           const normalized = parsed.map((t: TenantProfile) => {
+            const normId = normalizeInstitutionId(t.id);
+            const isFlag = normId === 'mediswift-flagship';
             const rawName = t.name?.trim();
-            const isLegacyOldName =
-              rawName === 'Hospital Médica de la Ciudad' || rawName === 'Médica de la Ciudad';
-            const cleanName = isLegacyOldName ? 'MediSwift' : rawName;
             const rawShort = t.shortName?.trim();
-            const isLegacyShort =
-              t.id === 'medicaciudad' &&
-              (rawShort === 'medicaciudad' ||
-                rawShort === 'Sede Hospitalaria' ||
-                rawShort === 'Médica de la Ciudad');
-            const cleanShort = isLegacyShort ? 'MediSwift' : rawShort;
-            const hasLegacyLogo = t.logoUrl && t.logoUrl.includes('logo-medicaciudad');
-            if (!cleanName || isLegacyOldName || isLegacyShort || hasLegacyLogo) {
+            const hasLegacyLogo = Boolean(t.logoUrl && t.logoUrl.includes('logo-medicaciudad'));
+            const hasWrongFlagshipLogo = Boolean(
+              !isFlag &&
+                t.logoUrl &&
+                (t.logoUrl === '/logo-mediswift.png' ||
+                  t.logoUrl === '/mediswift-logo.png' ||
+                  t.logoUrl.includes('mediswift-logo')),
+            );
+            if (!rawName || hasLegacyLogo || hasWrongFlagshipLogo) {
               updated = true;
               return {
                 ...t,
-                name: cleanName || cleanShort || (t.id === 'medicaciudad' ? 'MediSwift' : `Sede ${t.id}`),
-                shortName: cleanShort || t.id,
-                logoUrl: hasLegacyLogo || !t.logoUrl ? '/logo-mediswift.png' : t.logoUrl,
+                name: rawName || rawShort || (isFlag ? 'MediSwift Clinical Platform' : `Sede ${t.id}`),
+                shortName: rawShort || rawName || (isFlag ? 'MediSwift' : t.id),
+                logoUrl: hasLegacyLogo || hasWrongFlagshipLogo ? (isFlag ? '/mediswift-logo.png' : '') : t.logoUrl || '',
               };
             }
             return t;
@@ -770,11 +778,11 @@ class TenantService {
     if (this.activeTenant) return this.activeTenant;
 
     if (typeof window !== 'undefined') {
-      // 1. Verificar si existe mapeo de dominio cacheado (`ms:v2:domain_map:${normalizedHostname}`)
-      const domainTenantId = getCachedInstitutionForHostname(window.location.hostname);
-      if (domainTenantId) {
+      // 1. Prioridad máxima: sitio web dedicado/bloqueado (`<meta name="ms-locked-tenant">` o `ms:v2:domain_map:${host}`)
+      const lockedTenantId = getLockedOriginTenantId();
+      if (lockedTenantId) {
         const found = this.hydrateTenantWithPartitionedStorage(
-          this.createFallbackTenantShell(domainTenantId),
+          this.createFallbackTenantShell(lockedTenantId),
         );
         this.activeTenant = found;
         this.writeSessionTenantKeys(found.id);
@@ -782,7 +790,7 @@ class TenantService {
         return found;
       }
 
-      // 2. Verificar si viene especificado por URL (?tenant=xyz o ?clinic=xyz)
+      // 2. Verificar si viene especificado por URL (?tenant=xyz o ?clinic=xyz) en orígenes compartidos
       const params = new URLSearchParams(window.location.search);
       const urlTenant = params.get('tenant') || params.get('clinic') || params.get('hospital');
       if (urlTenant) {
@@ -840,8 +848,12 @@ class TenantService {
   }
 
   public setActiveTenant(tenantId: string): TenantProfile {
-    const registry = this.getRegistry();
     const normalized = normalizeSwiftTenantId(tenantId);
+    const lockedId = getLockedOriginTenantId();
+    if (lockedId && isOriginLockedToSingleTenant() && normalized !== lockedId) {
+      return this.getActiveTenant();
+    }
+    const registry = this.getRegistry();
     const foundRaw =
       registry.find((t) => t.id === tenantId || t.id === normalized) ||
       this.createFallbackTenantShell(normalized);
@@ -879,12 +891,42 @@ class TenantService {
     const designCfg = tenantToDesignConfig(updated);
     const opsCfg = tenantToOperationalConfig(updated);
     storage.setJSON('config/design', designCfg);
+    storage.setJSON('config_design', designCfg);
     storage.setJSON('config/operations', opsCfg);
     void storage.idbSet('config/design', designCfg);
     void storage.idbSet('config/operations', opsCfg);
 
+    const existingAppCfg = storage.getJSON<Record<string, unknown>>('app_config');
+    if (existingAppCfg && typeof existingAppCfg === 'object') {
+      storage.setJSON('app_config', {
+        ...existingAppCfg,
+        hospitalDisplayName: updated.name,
+        hospitalTagline: updated.tagline || '',
+        hospitalAddress: updated.address || '',
+        hospitalPhone: updated.phone || '',
+        hospitalClues: updated.clues || '',
+        hospitalLogoUrl: updated.logoUrl || '',
+        shellPrimary: updated.theme?.primary || existingAppCfg.shellPrimary || '',
+        shellNavy: updated.theme?.navy || existingAppCfg.shellNavy || '',
+        shellAccent: updated.theme?.accent || existingAppCfg.shellAccent || '',
+      });
+    }
+
     try {
       await Promise.all([
+        setDoc(
+          doc(db, 'institutions', normalizedId),
+          cleanFirestoreData({
+            id: normalizedId,
+            name: updated.name,
+            shortName: updated.shortName,
+            tagline: updated.tagline || '',
+            logoUrl: updated.logoUrl || '',
+            hosting: updated.hosting,
+            updatedAt: updated.updatedAt,
+          }),
+          { merge: true },
+        ),
         setDoc(
           doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('design', normalizedId)),
           designCfg,
@@ -900,18 +942,18 @@ class TenantService {
       console.warn('[TenantService] Error sincronizando /institutions/{id}/config/*:', err);
     }
 
+    const activeIdNow = this.activeTenant ? normalizeInstitutionId(this.activeTenant.id) : undefined;
     await this.persistRegistryEverywhere(
       newRegistry,
-      this.activeTenant?.id === updated.id ? updated.id : this.activeTenant?.id,
+      activeIdNow === normalizedId ? updated.id : this.activeTenant?.id,
     );
 
-    if (normalizeInstitutionId(this.activeTenant?.id) === normalizedId) {
+    if (activeIdNow === normalizedId) {
       this.activeTenant = updated;
       this.applyThemeToDOM(updated);
       this.notify(updated);
+      this.emitTenantEvents(updated);
     }
-
-    this.emitTenantEvents(updated);
   }
 
   public deleteTenant(tenantId: string): boolean {

@@ -37,6 +37,17 @@ export interface TenantThemeTokens {
   contrast: 'standard' | 'high';
 }
 
+export interface TenantHostingConfig {
+  enabled: boolean;
+  siteIdMediSwift: string;
+  siteIdAcheSwift: string;
+  customDomainMediSwift?: string;
+  customDomainAcheSwift?: string;
+  status: 'not_provisioned' | 'pending_dns' | 'active';
+  provisionedAt?: string;
+  lastDeployedAt?: string;
+}
+
 export interface TenantProfile {
   id: string;              // Identificador único (slug): 'mediswift-flagship', 'medicaciudad'
   name: string;            // Nombre formal: 'MediSwift' | 'MediSwift Clinical Platform'
@@ -80,6 +91,8 @@ export interface TenantProfile {
     allowCoreUpdates: boolean;
     lastCoreSyncDate?: string;
   };
+  /** Personalización independiente de dominio / Firebase Hosting multi-site */
+  hosting?: TenantHostingConfig;
   createdAt: string;
   updatedAt: string;
 }
@@ -88,6 +101,10 @@ export interface TenantProfile {
 export interface DomainRouteRecord {
   hostname: string;
   institutionId: string;
+  tenantId?: string;
+  primaryDomain?: string;
+  appTarget?: 'mediswift' | 'ache-swift';
+  customBranding?: Record<string, unknown>;
   isPrimary: boolean;
   status: 'active' | 'disabled' | 'pending_dns';
   createdAt: string;
@@ -160,6 +177,7 @@ export interface TenantOperationalConfig {
     updatedAt?: string;
   } | null;
   modules: TenantModuleMatrix;
+  hosting?: TenantHostingConfig;
   subscription?: TenantProfile['subscription'];
   versionControl?: TenantProfile['versionControl'];
   updatedAt: string;

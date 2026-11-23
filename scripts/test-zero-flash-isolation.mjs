@@ -35,8 +35,17 @@ class MemoryStorage {
 
 globalThis.localStorage = new MemoryStorage();
 globalThis.sessionStorage = new MemoryStorage();
+const metaTags = new Map();
+globalThis.document = {
+  querySelector: (sel) => {
+    if (sel === 'meta[name="ms-locked-tenant"]' && metaTags.has('ms-locked-tenant')) {
+      return { content: metaTags.get('ms-locked-tenant') };
+    }
+    return null;
+  },
+};
 globalThis.window = {
-  location: { search: '' },
+  location: { search: '', hostname: 'mediswift-hospital.web.app' },
   localStorage: globalThis.localStorage,
   sessionStorage: globalThis.sessionStorage,
   addEventListener: () => {},
@@ -56,6 +65,10 @@ const {
   persistBootBrandingSnapshot,
   resolveBootBrandingSnapshot,
   resolveInitialSessionTenantId,
+  getCachedInstitutionForHostname,
+  cacheInstitutionForHostname,
+  getLockedOriginTenantId,
+  isOriginLockedToSingleTenant,
 } = await import('../src/utils/bootBrandingSync.ts');
 
 const { getAcheClinicNamespace } = await import('../src/services/acheSwiftSyncService.ts');
@@ -137,22 +150,22 @@ test('resolveInitialSessionTenantId prioritizes URL query -> sessionStorage -> l
 
 test('getAcheClinicNamespace strictly isolates Firestore collections and localStorage keys per clinic', () => {
   const mc = getAcheClinicNamespace('medicaciudad');
-  assert.equal(mc.patientsCol, 'patients');
-  assert.equal(mc.pacientesGlobalCol, 'hc_pacientes_global');
-  assert.equal(mc.colaCol, 'cola_recepcion');
-  assert.deepEqual(mc.localHistorialKeys, ['hc_historial', 'hc_historial_v1']);
+  assert.equal(mc.patientsCol, 'institutions/medicaciudad/patients');
+  assert.equal(mc.pacientesGlobalCol, mc.patientsCol);
+  assert.equal(mc.colaCol, 'institutions/medicaciudad/ache_queue');
+  assert.deepEqual(mc.localHistorialKeys, ['ms:v2:medicaciudad:historial']);
 
   const flagship = getAcheClinicNamespace('mediswift-flagship');
-  assert.equal(flagship.patientsCol, 'mediswift_patients');
-  assert.equal(flagship.pacientesGlobalCol, 'mediswift_hc_pacientes_global');
-  assert.equal(flagship.colaCol, 'mediswift_cola_recepcion');
-  assert.deepEqual(flagship.localHistorialKeys, ['hc_historial:mediswift-flagship']);
+  assert.equal(flagship.patientsCol, 'institutions/mediswift-flagship/patients');
+  assert.equal(flagship.pacientesGlobalCol, flagship.patientsCol);
+  assert.equal(flagship.colaCol, 'institutions/mediswift-flagship/ache_queue');
+  assert.deepEqual(flagship.localHistorialKeys, ['ms:v2:mediswift-flagship:historial']);
 
   const custom = getAcheClinicNamespace('clinica-sur');
-  assert.equal(custom.patientsCol, 'hosp_clinica-sur_patients');
-  assert.equal(custom.pacientesGlobalCol, 'hosp_clinica-sur_hc_pacientes_global');
-  assert.equal(custom.colaCol, 'hosp_clinica-sur_cola_recepcion');
-  assert.deepEqual(custom.localHistorialKeys, ['hc_historial:clinica-sur']);
+  assert.equal(custom.patientsCol, 'institutions/clinica-sur/patients');
+  assert.equal(custom.pacientesGlobalCol, custom.patientsCol);
+  assert.equal(custom.colaCol, 'institutions/clinica-sur/ache_queue');
+  assert.deepEqual(custom.localHistorialKeys, ['ms:v2:clinica-sur:historial']);
 });
 
 test('Static guardrails verify 0ms boot flash & synchronous patient isolation in MediSwift + AcheSwift', () => {
@@ -188,6 +201,119 @@ test('Static guardrails verify 0ms boot flash & synchronous patient isolation in
   assert.ok(
     publicAchePrintSuite.includes('Documento Oficial'),
     'public/ache-swift/clinical-print-suite.js must include unified Documento Oficial print bar',
+  );
+});
+
+test('cacheInstitutionForHostname & getCachedInstitutionForHostname support JSON + plain-string domain maps and ignore shared hosts', () => {
+  globalThis.localStorage.clear();
+  cacheInstitutionForHostname('https://clinica-sur.example.com/', 'clinica-sur', {
+    primaryDomain: 'clinica-sur.example.com',
+    status: 'active',
+  });
+  assert.equal(getCachedInstitutionForHostname('clinica-sur.example.com'), 'clinica-sur');
+
+  globalThis.localStorage.setItem('ms:v2:domain_map:norte.mediswift.mx', 'clinica-norte');
+  assert.equal(getCachedInstitutionForHostname('norte.mediswift.mx'), 'clinica-norte');
+
+  cacheInstitutionForHostname('mediswift-hospital.web.app', 'clinica-sur');
+  globalThis.localStorage.setItem('ms:v2:domain_map:ache-swift.web.app', 'clinica-sur');
+  assert.equal(getCachedInstitutionForHostname('mediswift-hospital.web.app'), null);
+  assert.equal(getCachedInstitutionForHostname('ache-swift.web.app'), null);
+});
+
+test('Locked dedicated origin (<meta name="ms-locked-tenant"> and domain map) overrides URL ?clinic= and sessionStorage', () => {
+  globalThis.localStorage.clear();
+  globalThis.sessionStorage.clear();
+  metaTags.clear();
+
+  globalThis.sessionStorage.setItem('mediswift_session_tenant_id', 'otra-clinica');
+  globalThis.window.location.search = '?clinic=otra-clinica';
+  globalThis.window.location.hostname = 'ms-hospital-norte.web.app';
+  metaTags.set('ms-locked-tenant', 'hospital-norte');
+
+  assert.equal(getLockedOriginTenantId(), 'hospital-norte');
+  assert.equal(isOriginLockedToSingleTenant(), true);
+  assert.equal(resolveInitialSessionTenantId(), 'hospital-norte');
+
+  metaTags.clear();
+  cacheInstitutionForHostname('ms-hospital-este.web.app', 'hospital-este');
+  globalThis.window.location.hostname = 'ms-hospital-este.web.app';
+  assert.equal(getLockedOriginTenantId(), 'hospital-este');
+  assert.equal(resolveInitialSessionTenantId(), 'hospital-este');
+
+  metaTags.clear();
+  globalThis.window.location.search = '';
+  globalThis.window.location.hostname = 'mediswift-hospital.web.app';
+});
+
+test('Non-flagship resolveBootBrandingSnapshot returns null when empty and preserves custom hospital branding', () => {
+  globalThis.localStorage.clear();
+  globalThis.sessionStorage.clear();
+  metaTags.clear();
+
+  assert.equal(resolveBootBrandingSnapshot('hospital-exclusivo'), null);
+
+  persistBootBrandingSnapshot('hospital-exclusivo', {
+    displayName: 'Hospital Exclusivo SC',
+    shortName: 'Exclusivo',
+    logoUrl: 'https://cdn.example.com/exclusivo.png',
+  });
+  const snap = resolveBootBrandingSnapshot('hospital-exclusivo');
+  assert.ok(snap);
+  assert.equal(snap.displayName, 'Hospital Exclusivo SC');
+  assert.equal(snap.shortName, 'Exclusivo');
+  assert.equal(snap.logoUrl, 'https://cdn.example.com/exclusivo.png');
+  assert.equal(snap.isCustomLogo, true);
+});
+
+test('Static guardrails verify scoped tenant events, preserved hospital names, and AcheSwift twin parity', () => {
+  const tenantServiceTs = fs.readFileSync(
+    path.join(REPO_ROOT, 'src', 'services', 'tenantService.ts'),
+    'utf8',
+  );
+  assert.ok(
+    tenantServiceTs.includes('if (activeIdNow === normalizedId)'),
+    'tenantService.saveTenant must emit active DOM events only when editing the active tenant',
+  );
+  assert.ok(
+    !tenantServiceTs.includes("toLowerCase().includes('médica de la ciudad') ? 'MediSwift'"),
+    'tenantService.ts must not force-rename Médica de la Ciudad to MediSwift',
+  );
+
+  const publicAcheHtml = fs.readFileSync(
+    path.join(REPO_ROOT, 'public', 'ache-swift', 'index.html'),
+    'utf8',
+  );
+  assert.ok(
+    publicAcheHtml.includes('purgarExpedienteDePapelera'),
+    'public/ache-swift/index.html must include purgarExpedienteDePapelera',
+  );
+  assert.ok(
+    publicAcheHtml.includes('resolveAcheDomainRouteFromCloud'),
+    'public/ache-swift/index.html must include resolveAcheDomainRouteFromCloud',
+  );
+  assert.ok(
+    publicAcheHtml.includes('fetchpriority="high"'),
+    'public/ache-swift/index.html must include fetchpriority="high" on priority logo',
+  );
+
+  const publicAcheInst = fs.readFileSync(
+    path.join(REPO_ROOT, 'public', 'ache-swift', 'instituciones-manager.js'),
+    'utf8',
+  );
+  assert.ok(
+    publicAcheInst.includes('function parseCloudTsMs'),
+    'public/ache-swift/instituciones-manager.js must include parseCloudTsMs',
+  );
+  assert.ok(
+    publicAcheInst.includes('function isFlagshipClinicId'),
+    'public/ache-swift/instituciones-manager.js must include isFlagshipClinicId',
+  );
+  const flagshipFnMatch = publicAcheInst.match(/function isFlagshipClinicId\([^)]*\)\s*\{[\s\S]*?\n\s*\}/);
+  assert.ok(flagshipFnMatch, 'isFlagshipClinicId definition must be inspectable');
+  assert.ok(
+    !flagshipFnMatch[0].includes('medicaciudad'),
+    'isFlagshipClinicId must not treat medicaciudad as flagship',
   );
 });
 

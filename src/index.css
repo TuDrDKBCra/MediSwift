@@ -1932,3 +1932,32 @@ html.dark .ms-chrome-panel,
       grid-template-columns: repeat(3, 1fr) !important;
     }
   }
+
+/* Validación progresiva tras interacción del usuario (:user-invalid / :user-valid) */
+.ms-field-hint {
+  display: block;
+  font-size: 11px;
+  color: #64748b;
+  margin-bottom: 4px;
+}
+
+.ms-validated-input:user-invalid {
+  border-color: #dc2626 !important;
+  background-color: rgba(254, 242, 242, 0.7) !important;
+}
+
+.ms-validated-input:user-valid {
+  border-color: #059669 !important;
+}
+
+.ms-field-error {
+  display: none;
+  font-size: 11px;
+  font-weight: 600;
+  color: #dc2626;
+  margin-top: 4px;
+}
+
+.ms-validated-input:user-invalid + .ms-field-error {
+  display: block;
+}

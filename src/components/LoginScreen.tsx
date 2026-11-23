@@ -17,6 +17,7 @@ import {
 import { getDemoLoginConfig } from '../constants/demo';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { useTenant } from '../hooks/useTenant';
+import { isOriginLockedToSingleTenant } from '../utils/bootBrandingSync';
 import { Building2, ChevronDown } from 'lucide-react';
 
 interface Props {
@@ -92,7 +93,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
       <header className="w-full max-w-md pt-4 text-center animate-in fade-in slide-in-from-top-4 duration-300">
         <BrandLogo className="h-28 sm:h-36 lg:h-40 mx-auto mb-1 drop-shadow-md" onDark />
         <div className="mt-1 flex flex-col items-center justify-center">
-          {fleet.length > 1 ? (
+          {fleet.length > 1 && !isOriginLockedToSingleTenant() ? (
             <div className="mt-1 flex flex-col items-center gap-1 w-full max-w-xs">
               <label htmlFor="login-institution-select" className="text-[10.5px] font-bold uppercase tracking-wider text-slate-300">
                 Institución / Sede activa:
@@ -109,7 +110,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                     const displayName =
                       (t.name && t.name.trim()) ||
                       (t.shortName && t.shortName.trim()) ||
-                      (t.id === 'medicaciudad' ? 'MediSwift' : `Sede ${t.id}`);
+                      (t.id === 'mediswift-flagship' ? 'MediSwift' : `Sede ${t.id}`);
                     return (
                       <option key={t.id} value={t.id} className="bg-slate-900 text-white font-semibold py-1">
                         {displayName} {t.clues ? `(${t.clues})` : ''}
@@ -130,7 +131,10 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
             <>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
                 <Building2 className="w-3.5 h-3.5 text-blue-400" />
-                <span>{activeTenant.name || 'MediSwift Clinical Platform'}</span>
+                <span>
+                  {activeTenant.name ||
+                    (activeTenant.id === 'mediswift-flagship' ? 'MediSwift Clinical Platform' : 'Portal Clínico')}
+                </span>
               </div>
               {activeTenant.clues ? (
                 <span className="text-[10px] font-mono text-teal-400 font-bold tracking-wider mt-0.5">

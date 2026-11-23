@@ -103,6 +103,15 @@
 </style>
 <script>
   (function initAcheBootClinicIsolation() {
+    var SHARED_HOSTS = {
+      'ache-swift.web.app': 1,
+      'ache-swift.firebaseapp.com': 1,
+      'mediswift-hospital.web.app': 1,
+      'mediswift-hospital.firebaseapp.com': 1,
+      'localhost': 1,
+      '127.0.0.1': 1
+    };
+
     function normalizeClinicId(raw) {
       var clean = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
       if (!clean || clean === 'mediswift-general' || clean === 'mediswift-flagship' || clean === 'mediswift') {
@@ -127,16 +136,48 @@
         .replace(/[^a-z0-9.-]/g, '');
     }
 
+    function getMetaLockedTenantId() {
+      try {
+        var meta = document.querySelector('meta[name="ms-locked-tenant"]');
+        var content = meta ? String(meta.getAttribute('content') || '').trim() : '';
+        return content ? normalizeClinicId(content) : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
     function getCachedInstitutionForHostname(rawHost) {
       try {
         var host = normalizeHostname(rawHost || location.hostname);
         if (!host) return '';
         var cached = localStorage.getItem('ms:v2:domain_map:' + host);
-        return cached && cached.trim() ? normalizeClinicId(cached) : '';
+        if (!cached || !cached.trim()) return '';
+        var trimmed = cached.trim();
+        if (trimmed.charAt(0) === '{') {
+          try {
+            var parsed = JSON.parse(trimmed);
+            if (parsed && parsed.institutionId) return normalizeClinicId(parsed.institutionId);
+          } catch (eJson) {}
+        }
+        return normalizeClinicId(trimmed);
       } catch (e) {
         return '';
       }
     }
+
+    function isAcheOriginLocked() {
+      if (getMetaLockedTenantId()) return true;
+      var host = normalizeHostname(location.hostname);
+      if (host && !SHARED_HOSTS[host] && getCachedInstitutionForHostname(host)) {
+        return true;
+      }
+      return false;
+    }
+
+    window.getAcheLockedTenantId = getMetaLockedTenantId;
+    window.isAcheOriginLocked = isAcheOriginLocked;
+    window.normalizeAcheHostname = normalizeHostname;
+    window.getCachedAcheInstitutionForHostname = getCachedInstitutionForHostname;
 
     function createAcheTenantStorage(rawInstitutionId) {
       var institutionId = normalizeClinicId(rawInstitutionId);
@@ -224,9 +265,21 @@
           document.body.classList.add('embed-hc');
         });
       }
+      var lockedTenant = getMetaLockedTenantId();
       var urlClinic = sp.get('clinic') || sp.get('tenant') || sp.get('inst');
-      var domainClinic = !urlClinic ? getCachedInstitutionForHostname(location.hostname) : '';
-      if (urlClinic) {
+      var domainClinic = getCachedInstitutionForHostname(location.hostname);
+      var currentHost = normalizeHostname(location.hostname);
+      var isDedicatedDomain = Boolean(currentHost && !SHARED_HOSTS[currentHost] && domainClinic);
+
+      if (lockedTenant) {
+        sessionStorage.setItem('ache_swift_session_clinic_id', lockedTenant);
+        sessionStorage.setItem('mediswift_session_tenant_id', lockedTenant);
+        localStorage.setItem('ache_swift_active_institution_id', lockedTenant);
+        localStorage.setItem('mediswift_active_tenant_id', lockedTenant);
+      } else if (isDedicatedDomain) {
+        sessionStorage.setItem('ache_swift_session_clinic_id', domainClinic);
+        sessionStorage.setItem('mediswift_session_tenant_id', domainClinic);
+      } else if (urlClinic) {
         sessionStorage.setItem('ache_swift_session_clinic_id', normalizeClinicId(urlClinic));
       } else if (domainClinic) {
         sessionStorage.setItem('ache_swift_session_clinic_id', domainClinic);
@@ -243,12 +296,21 @@
     window.getAcheClinicContext = function () {
       var rawId = '';
       try {
-        rawId = sessionStorage.getItem('ache_swift_session_clinic_id') ||
-          sessionStorage.getItem('mediswift_session_tenant_id') ||
-          getCachedInstitutionForHostname(location.hostname) ||
-          localStorage.getItem('ache_swift_active_institution_id') ||
-          localStorage.getItem('mediswift_active_tenant_id') ||
-          'mediswift-flagship';
+        var locked = getMetaLockedTenantId();
+        var host = normalizeHostname(location.hostname);
+        var hostMapped = getCachedInstitutionForHostname(host);
+        if (locked) {
+          rawId = locked;
+        } else if (host && !SHARED_HOSTS[host] && hostMapped) {
+          rawId = hostMapped;
+        } else {
+          rawId = sessionStorage.getItem('ache_swift_session_clinic_id') ||
+            sessionStorage.getItem('mediswift_session_tenant_id') ||
+            hostMapped ||
+            localStorage.getItem('ache_swift_active_institution_id') ||
+            localStorage.getItem('mediswift_active_tenant_id') ||
+            'mediswift-flagship';
+        }
       } catch (e) {
         rawId = 'mediswift-flagship';
       }
@@ -264,6 +326,7 @@
         institutionId: institutionId,
         isMedicaCiudad: isMedicaCiudad,
         isFlagship: isFlagship,
+        isOriginLocked: isAcheOriginLocked(),
         storagePrefix: storage.prefix,
         storage: storage,
         institutionPath: basePath,
@@ -299,13 +362,26 @@
     window.getAcheBootBranding = function () {
       var ctx = window.getAcheClinicContext();
       var storage = ctx.storage;
+      var isCustomDefaultLogo = function (u) {
+        var s = String(u || '').trim();
+        return Boolean(
+          s &&
+          s !== './logo-mediswift.png' &&
+          s !== '/logo-mediswift.png' &&
+          s !== '/mediswift-logo.png' &&
+          s !== '/mediswift-logo-white.png' &&
+          s !== '/mediswift-logo-dark.png' &&
+          s.indexOf('mediswift-logo') === -1 &&
+          s.indexOf('logo-medicaciudad') === -1
+        );
+      };
       try {
         var cleanTag = function (v) {
           var s = String(v || '').trim();
           return /^expediente\s+cl[ií]nico\s+oficial$/i.test(s) ? '' : s;
         };
-        var designCfg = storage ? storage.getJSON('config/design') : null;
-        var opsCfg = storage ? storage.getJSON('config/operations') : null;
+        var designCfg = storage ? (storage.getJSON('config/design') || storage.getJSON('config_design')) : null;
+        var opsCfg = storage ? (storage.getJSON('config/operations') || storage.getJSON('config_operations')) : null;
         var profileCfg = storage ? storage.getJSON('institution_profile') : null;
         var scopedSnap = storage ? storage.getJSON('boot_branding') : null;
 
@@ -314,17 +390,20 @@
             (profileCfg && profileCfg.name) ||
             (scopedSnap && (scopedSnap.displayName || scopedSnap.hospitalName)) ||
             (ctx.isFlagship ? 'MediSwift Clinical Platform' : '');
-          var sLogo = (designCfg && designCfg.logoUrl) ||
+          var rawLogo = (designCfg && designCfg.logoUrl) ||
             (profileCfg && profileCfg.logoUrl) ||
             (scopedSnap && (scopedSnap.logoUrl || scopedSnap.logoLight)) ||
-            (ctx.isFlagship ? './logo-mediswift.png' : '');
+            '';
+          var sLogo = ctx.isFlagship
+            ? (rawLogo || './logo-mediswift.png')
+            : (isCustomDefaultLogo(rawLogo) ? rawLogo : '');
           var sTag = cleanTag(
             (designCfg && (designCfg.tagline || designCfg.hospitalSubtitle)) ||
             (profileCfg && profileCfg.tagline) ||
             (scopedSnap && (scopedSnap.tagline || scopedSnap.hospitalSubtitle))
           );
           return {
-            name: sName || 'MediSwift Clinical Platform',
+            name: sName || (ctx.isFlagship ? 'MediSwift Clinical Platform' : ''),
             logoUrl: sLogo,
             address: (opsCfg && opsCfg.address) || (profileCfg && profileCfg.address) || (scopedSnap && scopedSnap.address) || '',
             phone: (opsCfg && opsCfg.phone) || (profileCfg && profileCfg.phone) || (scopedSnap && scopedSnap.phone) || '',
@@ -334,7 +413,7 @@
               (profileCfg && profileCfg.accentColor) ||
               (scopedSnap && (scopedSnap.primary || scopedSnap.primaryColor)) ||
               '#1F4E79',
-            hydrated: Boolean(sLogo || ctx.isFlagship)
+            hydrated: Boolean(sLogo || sName || ctx.isFlagship)
           };
         }
 
@@ -346,15 +425,18 @@
               return x && (x.id === ctx.rawId || normalizeClinicId(x.id) === ctx.institutionId);
             });
             if (found) {
+              var foundLogo = ctx.isFlagship
+                ? (found.logoUrl || './logo-mediswift.png')
+                : (isCustomDefaultLogo(found.logoUrl) ? found.logoUrl : '');
               return {
-                name: found.name || 'MediSwift Clinical Platform',
-                logoUrl: found.logoUrl || (ctx.isFlagship ? './logo-mediswift.png' : ''),
+                name: found.name || (ctx.isFlagship ? 'MediSwift Clinical Platform' : ''),
+                logoUrl: foundLogo,
                 address: found.address || '',
                 phone: found.phone || '',
                 tagline: cleanTag(found.tagline),
                 clues: found.clues || '',
                 accentColor: found.accentColor || '#1F4E79',
-                hydrated: Boolean(found.logoUrl || ctx.isFlagship)
+                hydrated: Boolean(foundLogo || found.name || ctx.isFlagship)
               };
             }
           }
@@ -363,22 +445,25 @@
         if (rawBoot) {
           var bootMap = JSON.parse(rawBoot);
           var snap = bootMap && (bootMap[ctx.institutionId] || bootMap[ctx.rawId]);
-          if (snap && snap.logoUrl) {
+          if (snap) {
+            var snapLogo = ctx.isFlagship
+              ? (snap.logoUrl || './logo-mediswift.png')
+              : (isCustomDefaultLogo(snap.logoUrl) ? snap.logoUrl : '');
             return {
-              name: snap.displayName || 'MediSwift Clinical Platform',
-              logoUrl: snap.logoUrl,
+              name: snap.displayName || (ctx.isFlagship ? 'MediSwift Clinical Platform' : ''),
+              logoUrl: snapLogo,
               address: snap.address || '',
               phone: snap.phone || '',
               tagline: cleanTag(snap.hospitalSubtitle || snap.tagline),
               clues: snap.clues || '',
               accentColor: snap.primary || '#1F4E79',
-              hydrated: true
+              hydrated: Boolean(snapLogo || snap.displayName || ctx.isFlagship)
             };
           }
         }
       } catch (e) {}
       return {
-        name: 'MediSwift Clinical Platform',
+        name: ctx.isFlagship ? 'MediSwift Clinical Platform' : '',
         logoUrl: ctx.isFlagship ? './logo-mediswift.png' : '',
         address: '',
         phone: '',
@@ -391,11 +476,23 @@
 
     try {
       var bootBrand = window.getAcheBootBranding();
-      if (!bootBrand.hydrated) {
+      if (bootBrand.name && !window.getAcheClinicContext().isFlagship) {
+        document.title = bootBrand.name + ' · Historia Clínica';
+      }
+      if (bootBrand.logoUrl && bootBrand.logoUrl.indexOf('data:') !== 0 && !document.getElementById('ache-preload-logo')) {
+        var preloadLink = document.createElement('link');
+        preloadLink.id = 'ache-preload-logo';
+        preloadLink.rel = 'preload';
+        preloadLink.as = 'image';
+        preloadLink.href = bootBrand.logoUrl;
+        preloadLink.setAttribute('fetchpriority', 'high');
+        document.head.appendChild(preloadLink);
+      }
+      if (!bootBrand.logoUrl && !window.getAcheClinicContext().isFlagship) {
         document.documentElement.classList.add('ache-boot-pending-logo');
         setTimeout(function () {
           document.documentElement.classList.remove('ache-boot-pending-logo');
-        }, 900);
+        }, 2200);
       }
     } catch (e) {}
   })();
@@ -7714,23 +7811,59 @@
   // Hidratación síncrona en 0ms antes del primer pintado para que jamás parpadee otro logotipo o clínica
   (function hydrateAcheBrandBeforePaint() {
     try {
+      var ctx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : { isFlagship: true };
       var b = typeof window.getAcheBootBranding === 'function' ? window.getAcheBootBranding() : null;
-      if (!b || !b.logoUrl) return;
       var imgs = document.querySelectorAll('.print-running-header img, #doc_hc .logo-box img, #ne_logo_img, #ic_logo_img, #rx_logo_img, #lab_logo_img, #img_logo_img, #rm_logo');
-      imgs.forEach(function (img) {
-        img.src = b.logoUrl;
-        img.alt = 'Logo ' + (b.name || 'Institucional');
-      });
+      if (b && b.logoUrl) {
+        imgs.forEach(function (img) {
+          img.src = b.logoUrl;
+          img.alt = 'Logo ' + (b.name || 'Institucional');
+          img.style.opacity = '1';
+          img.style.display = '';
+        });
+        var heroLogo = document.querySelector('#doc_hc .logo-box img');
+        if (heroLogo) heroLogo.setAttribute('fetchpriority', 'high');
+        document.documentElement.classList.remove('ache-boot-pending-logo');
+      } else if (!ctx.isFlagship) {
+        imgs.forEach(function (img) {
+          img.removeAttribute('src');
+          img.alt = '';
+          img.style.opacity = '0';
+          img.style.display = 'none';
+        });
+      }
+
+      if (!ctx.isFlagship) {
+        var displayName = (b && b.name) ? b.name : '';
+        var displaySub = displayName ? (displayName + (b && b.tagline ? (' — ' + b.tagline) : '')) : '';
+        document.querySelectorAll('.doc-panel .header .header-sub').forEach(function (subEl) {
+          subEl.textContent = displaySub;
+        });
+        document.querySelectorAll('.doc-footer-static').forEach(function (foot) {
+          foot.innerHTML = displayName
+            ? ('<div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">' + displayName.replace(/</g, '&lt;') + '</div>')
+            : '';
+        });
+        var runFoot = document.querySelector('.print-running-footer');
+        if (runFoot) {
+          runFoot.innerHTML = displayName
+            ? ('<strong>' + displayName.replace(/</g, '&lt;') + '</strong>')
+            : '';
+        }
+      }
+
       var rxName = document.querySelector('#rx_hospital_info .h-name');
-      if (rxName && b.name) rxName.textContent = b.name.toUpperCase();
+      if (rxName && b && b.name) rxName.textContent = b.name.toUpperCase();
+      else if (rxName && !ctx.isFlagship) rxName.textContent = '';
       var rxSub = document.querySelector('#rx_hospital_info .h-sub');
-      if (rxSub) {
+      if (rxSub && b) {
         var rxPhone = b.phone ? (/^tel\.?\b/i.test(b.phone) ? b.phone : ('Tel. ' + b.phone)) : '';
         var rxAddr = String(b.address || '').replace(/^(?:direcci[oó]n|domicilio)\s*:\s*/i, '').trim();
         rxSub.textContent = [rxPhone, rxAddr].filter(Boolean).join(' · ');
       }
       var icSub = document.querySelector('#doc_interconsulta .header div[style*="font-size:11px"]');
-      if (icSub && b.name) icSub.textContent = [b.name.toUpperCase(), b.address].filter(Boolean).join(' — ');
+      if (icSub && b && b.name) icSub.textContent = [b.name.toUpperCase(), b.address].filter(Boolean).join(' — ');
+      else if (icSub && !ctx.isFlagship) icSub.textContent = '';
     } catch (e) {}
   })();
 </script>
@@ -14179,73 +14312,264 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
     data: d,
     rev: mDoc.rev || Date.now(),
     guardado_local: mDoc.lastModifiedAt || new Date().toISOString(),
-    papelera: !!(mDoc.anulado || mDoc.deleted),
-    deletedAt: mDoc.anuladoAt || ((mDoc.anulado || mDoc.deleted) ? (mDoc.lastModifiedAt || new Date().toISOString()) : null)
+    papelera: !!(mDoc.papelera || mDoc.anulado || mDoc.deleted || mDoc.purgado),
+    anulado: !!(mDoc.anulado || mDoc.papelera || mDoc.deleted || mDoc.purgado),
+    deleted: !!(mDoc.deleted || mDoc.papelera || mDoc.anulado || mDoc.purgado),
+    purgado: !!mDoc.purgado,
+    purgedAt: mDoc.purgedAt || null,
+    deletedAt: mDoc.anuladoAt || mDoc.deletedAt || ((mDoc.papelera || mDoc.anulado || mDoc.deleted || mDoc.purgado) ? (mDoc.lastModifiedAt || new Date().toISOString()) : null)
   };
 }
 window.convertMediSwiftDocToAcheEntry = convertMediSwiftDocToAcheEntry;
 
-async function pullPatientsFromDb(targetDb, mods, globalCol, mediCol, entriesToMerge, counts) {
-  let count = 0;
-  const pushDoc = (docSnap) => {
-    const raw = docSnap.data() || {};
-    if (raw.data) {
-      if (!raw.id) raw.id = docSnap.id;
-      if (raw.nombre != null) raw.nombre = String(raw.nombre);
-      if (raw.dx != null) raw.dx = String(raw.dx);
-      if (raw.patientKey != null) raw.patientKey = String(raw.patientKey);
-      entriesToMerge.push(raw);
-      count++;
-      return;
+function isEntryPurged(raw) {
+  return !!(raw && raw.purgado === true);
+}
+
+function isEntryDeleted(raw) {
+  return !!(raw && (raw.papelera === true || raw.anulado === true || raw.deleted === true || raw.purgado === true));
+}
+
+function getEntryRev(raw) {
+  if (!raw) return 0;
+  const n = Number(raw.rev || 0);
+  if (isFinite(n) && n > 0) return n;
+  if (raw.updatedAt && typeof raw.updatedAt.toMillis === 'function') {
+    const ms = raw.updatedAt.toMillis();
+    if (isFinite(ms) && ms > 0) return ms;
+  }
+  if (raw.actualizado_server && typeof raw.actualizado_server.toMillis === 'function') {
+    const ms = raw.actualizado_server.toMillis();
+    if (isFinite(ms) && ms > 0) return ms;
+  }
+  const iso = raw.purgedAt || raw.anuladoAt || raw.deletedAt || raw.lastModifiedAt || raw.guardado_local;
+  if (iso) {
+    const parsed = Date.parse(iso);
+    if (isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return 0;
+}
+
+function getTombstoneStorageKey() {
+  return typeof window.getAcheClinicContext === 'function'
+    ? window.getAcheClinicContext().lsKey('deleted_tombstones')
+    : 'ms:v2:mediswift-flagship:deleted_tombstones';
+}
+
+function getTombstonesMap() {
+  try {
+    const raw = localStorage.getItem(getTombstoneStorageKey());
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const now = Date.now();
+    const NINETY_DAYS = 90 * 24 * 60 * 60 * 1000;
+    const out = {};
+    let changed = false;
+    Object.keys(parsed).forEach((k) => {
+      const item = parsed[k];
+      if (!item || typeof item !== 'object') { changed = true; return; }
+      if (!item.purgado && !item.pendingSync) {
+        const parsedDeletedAt = Date.parse(item.deletedAt || '');
+        const revNum = Number(item.rev || 0);
+        const ts = (Number.isFinite(parsedDeletedAt) && parsedDeletedAt > 0)
+          ? parsedDeletedAt
+          : (revNum > 1e12 ? revNum : 0);
+        if (ts > 0 && now - ts > NINETY_DAYS) {
+          changed = true;
+          return;
+        }
+      }
+      out[String(k)] = item;
+    });
+    if (changed) {
+      localStorage.setItem(getTombstoneStorageKey(), JSON.stringify(out));
     }
-    if (raw.acheSwift || raw.signosVitales || raw.historiaClinicaNom004) {
-      const converted = convertMediSwiftDocToAcheEntry(raw, docSnap.id);
-      if (converted) {
-        entriesToMerge.push(converted);
-        count++;
-        return;
+    return out;
+  } catch (e) {
+    return {};
+  }
+}
+
+function setTombstone(id, meta) {
+  if (id == null || id === '') return;
+  meta = meta || {};
+  const key = String(id);
+  const map = getTombstonesMap();
+  const prev = map[key];
+  const nextRev = Number(meta.rev || Date.now());
+  const nextPurged = !!(meta.purgado || (prev && prev.purgado && nextRev <= Number(prev.rev || 0)));
+  if (!prev || nextRev >= Number(prev.rev || 0) || (nextPurged && !prev.purgado)) {
+    map[key] = {
+      id: key,
+      rev: nextRev,
+      deleted: true,
+      purgado: nextPurged,
+      deletedAt: meta.deletedAt || (prev && prev.deletedAt) || new Date().toISOString(),
+      purgedAt: meta.purgedAt || (prev && prev.purgedAt) || null,
+      pendingSync: meta.pendingSync !== false
+    };
+    try {
+      localStorage.setItem(getTombstoneStorageKey(), JSON.stringify(map));
+    } catch (e) {}
+  }
+}
+
+function clearTombstone(id, rev) {
+  if (id == null || id === '') return;
+  const key = String(id);
+  const map = getTombstonesMap();
+  const prev = map[key];
+  if (!prev) return;
+  const r = Number(rev || 0);
+  if (!r || r > Number(prev.rev || 0)) {
+    delete map[key];
+    try {
+      localStorage.setItem(getTombstoneStorageKey(), JSON.stringify(map));
+    } catch (e) {}
+  }
+}
+
+async function resolveAcheDomainRouteFromCloud() {
+  try {
+    const hostname = String(window.location && window.location.hostname || '').toLowerCase().trim();
+    const sharedHosts = ['localhost', '127.0.0.1', 'ache-swift.web.app', 'ache-swift.firebaseapp.com', 'mediswift-hospital.web.app', 'mediswift-hospital.firebaseapp.com'];
+    if (!hostname || sharedHosts.includes(hostname)) return null;
+
+    const tryReadRoute = async (targetDb, mods) => {
+      if (!targetDb || !mods || typeof mods.getDoc !== 'function') return null;
+      const snap = await mods.getDoc(mods.doc(targetDb, 'domain_routes', hostname));
+      if (!snap || !snap.exists()) return null;
+      return snap.data() || null;
+    };
+
+    let routeData = null;
+    if (typeof window.ensureMediSwiftBridge === 'function') {
+      const ms = await window.ensureMediSwiftBridge().catch(() => null);
+      if (ms && ms.db && ms.mods) {
+        routeData = await tryReadRoute(ms.db, ms.mods).catch(() => null);
       }
     }
-    if (!raw.id) raw.id = docSnap.id;
-    if (raw.nombre != null) raw.nombre = String(raw.nombre);
-    if (raw.dx != null) raw.dx = String(raw.dx);
-    if (raw.patientKey != null) raw.patientKey = String(raw.patientKey);
-    entriesToMerge.push(raw);
+    if (!routeData && typeof ensureFirebase === 'function') {
+      const ctx = await ensureFirebase().catch(() => null);
+      if (ctx && ctx.db && ctx.mods) {
+        routeData = await tryReadRoute(ctx.db, ctx.mods).catch(() => null);
+      }
+    }
+    if (!routeData || routeData.status === 'disabled') return null;
+    const rawTarget = String(routeData.institutionId || routeData.tenantId || '').trim();
+    if (!rawTarget) return null;
+
+    const routeRecord = {
+      institutionId: rawTarget,
+      tenantId: rawTarget,
+      primaryDomain: routeData.primaryDomain || hostname,
+      status: routeData.status || 'active',
+      customBranding: routeData.customBranding || null
+    };
+    try {
+      localStorage.setItem('ms:v2:domain_map:' + hostname, JSON.stringify(routeRecord));
+    } catch (e) {}
+
+    if (routeData.customBranding && typeof routeData.customBranding === 'object') {
+      try {
+        localStorage.setItem('ms:v2:' + rawTarget + ':boot_branding', JSON.stringify(routeData.customBranding));
+      } catch (e) {}
+    }
+
+    const currentCtx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
+    if (currentCtx && currentCtx.institutionId !== rawTarget) {
+      let meta = document.querySelector('meta[name="ms-locked-tenant"]');
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.name = 'ms-locked-tenant';
+        document.head.appendChild(meta);
+      }
+      meta.setAttribute('content', rawTarget);
+      try {
+        sessionStorage.setItem('ache_swift_session_clinic_id', rawTarget);
+        localStorage.setItem('ache_swift_clinic_id', rawTarget);
+      } catch (e) {}
+      if (typeof window.onAcheClinicSessionSwitched === 'function') {
+        window.onAcheClinicSessionSwitched(rawTarget, currentCtx.institutionId);
+      }
+    }
+    return routeRecord;
+  } catch (e) {
+    console.warn('[Ache-Swift domain_routes] lookup error:', e);
+    return null;
+  }
+}
+window.resolveAcheDomainRouteFromCloud = resolveAcheDomainRouteFromCloud;
+
+async function pullPatientsFromDb(targetDb, mods, globalCol, mediCol, entriesToMerge, counts) {
+  let count = 0;
+  const normalizeAndPushDoc = (docSnap) => {
+    const raw = docSnap.data() || {};
+    const docId = String(raw.id || docSnap.id);
+    const purged = isEntryPurged(raw);
+    const deleted = purged || isEntryDeleted(raw);
+    const rev = getEntryRev(raw);
+
+    let entryObj = null;
+    if (raw.data) {
+      entryObj = Object.assign({}, raw, {
+        id: docId,
+        nombre: raw.nombre != null ? String(raw.nombre) : '',
+        dx: raw.dx != null ? String(raw.dx) : '',
+        patientKey: raw.patientKey != null ? String(raw.patientKey) : '',
+        rev: rev,
+        purgado: purged,
+        papelera: deleted,
+        deleted: deleted,
+        anulado: deleted,
+        purgedAt: raw.purgedAt || (purged ? (raw.anuladoAt || raw.lastModifiedAt || new Date().toISOString()) : null),
+        deletedAt: raw.deletedAt || raw.anuladoAt || (deleted ? (raw.lastModifiedAt || new Date().toISOString()) : null)
+      });
+    } else if (raw.acheSwift || raw.signosVitales || raw.historiaClinicaNom004) {
+      entryObj = convertMediSwiftDocToAcheEntry(raw, docId);
+    } else {
+      entryObj = Object.assign({}, raw, {
+        id: docId,
+        nombre: raw.nombre != null ? String(raw.nombre) : '',
+        dx: raw.dx != null ? String(raw.dx) : '',
+        patientKey: raw.patientKey != null ? String(raw.patientKey) : '',
+        rev: rev,
+        purgado: purged,
+        papelera: deleted,
+        deleted: deleted,
+        anulado: deleted
+      });
+    }
+
+    if (!entryObj) return;
+    entriesToMerge.push(entryObj);
+    if (counts && counts.remoteSummary) {
+      const prev = counts.remoteSummary[docId];
+      const nextRev = getEntryRev(entryObj);
+      const nextDel = isEntryDeleted(entryObj);
+      const nextPurged = isEntryPurged(entryObj);
+      if (!prev || nextRev > prev.rev || (nextRev === prev.rev && (nextPurged || nextDel))) {
+        counts.remoteSummary[docId] = { rev: nextRev, deleted: nextDel, purgado: nextPurged };
+      }
+    }
     count++;
   };
 
   try {
-    const qGlobal = mods.query(
-      mods.collection(targetDb, globalCol),
-      mods.orderBy('actualizado_server', 'desc'),
-      mods.limit(400)
-    );
-    const snapGlobal = await mods.getDocs(qGlobal);
+    const snapGlobalAll = await mods.getDocs(mods.collection(targetDb, globalCol));
     if (counts) {
-      if (!snapGlobal.metadata || !snapGlobal.metadata.fromCache) counts.ok = true;
+      if (!snapGlobalAll.metadata || !snapGlobalAll.metadata.fromCache) counts.ok = true;
       else counts.fromCache = true;
     }
-    snapGlobal.forEach(d => {
+    snapGlobalAll.forEach(d => {
       try {
-        pushDoc(d);
-      } catch (eG) { if (counts) counts.errors++; }
+        normalizeAndPushDoc(d);
+      } catch (eG2) { if (counts) counts.errors++; }
     });
-  } catch (e1) {
-    try {
-      const snapGlobalAll = await mods.getDocs(mods.collection(targetDb, globalCol));
-      if (counts) {
-        if (!snapGlobalAll.metadata || !snapGlobalAll.metadata.fromCache) counts.ok = true;
-        else counts.fromCache = true;
-      }
-      snapGlobalAll.forEach(d => {
-        try {
-          pushDoc(d);
-        } catch (eG2) { if (counts) counts.errors++; }
-      });
-    } catch (eGlobalFallback) {
-      if (counts) counts.networkErrors = (counts.networkErrors || 0) + 1;
-      console.warn('syncCloudHistorial global fallback error (' + globalCol + '):', eGlobalFallback);
-    }
+  } catch (eGlobalFetch) {
+    if (counts) counts.networkErrors = (counts.networkErrors || 0) + 1;
+    console.warn('syncCloudHistorial collection fetch error (' + globalCol + '):', eGlobalFetch);
   }
 
   if (mediCol && mediCol !== globalCol) {
@@ -14257,12 +14581,7 @@ async function pullPatientsFromDb(targetDb, mods, globalCol, mediCol, entriesToM
       }
       snapMedi.forEach(d => {
         try {
-          const raw = d.data() || {};
-          const converted = convertMediSwiftDocToAcheEntry(raw, d.id);
-          if (converted) {
-            entriesToMerge.push(converted);
-            count++;
-          }
+          normalizeAndPushDoc(d);
         } catch (eM) { if (counts) counts.errors++; }
       });
     } catch (eMedi) {
@@ -14288,7 +14607,7 @@ async function syncCloudHistorial() {
   if (!ctx) throw new Error('No se pudo conectar a Firebase');
 
   let n = 0;
-  const counts = { errors: 0 };
+  const counts = { errors: 0, remoteSummary: {} };
   const entriesToMerge = [];
 
   const clinicCtx = typeof window.getAcheClinicContext === 'function'
@@ -14325,36 +14644,8 @@ async function syncCloudHistorial() {
 
   const errors = counts.errors;
 
-  // 3. Fusionar expedientes del localStorage ESTRICTAMENTE de la clínica activa (jamás cruzar otra clínica)
-  try {
-    const scopedLocalKeys = Array.from(new Set(
-      (clinicCtx.isMedicaCiudad
-        ? [clinicCtx.lsKey('hc_historial'), 'hc_historial:' + clinicCtx.clinicId, 'mediswift_patients:medicaciudad', 'hc_historial_v1', 'hc_historial']
-        : [clinicCtx.lsKey('hc_historial'), 'hc_historial:' + clinicCtx.clinicId, 'mediswift_patients:' + clinicCtx.clinicId]
-      ).filter(Boolean)
-    ));
-    scopedLocalKeys.forEach(key => {
-      const stored = localStorage.getItem(key);
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed)) {
-          parsed.forEach(item => {
-            if (item && (item.id || item.folio)) {
-              if (item.signosVitales || item.historiaClinicaNom004) {
-                const conv = convertMediSwiftDocToAcheEntry(item, item.id);
-                if (conv) entriesToMerge.push(conv);
-              } else {
-                entriesToMerge.push(item);
-              }
-            }
-          });
-        }
-      }
-    });
-  } catch (eStore) {}
-
-  // 4. Batch merge al historial activo
-  n = mergePatientEntriesBatch(entriesToMerge, { force: false, skipRemoteForm: false });
+  // 3. Batch merge al historial activo (sin re-inyectar llaves globales heredadas de localStorage para evitar resurrecciones)
+  n = mergePatientEntriesBatch(entriesToMerge, { force: false, skipRemoteForm: false, authoritative: !!counts.ok, remoteSummary: counts.remoteSummary });
 
   if (counts.ok) {
     try { setCloudStatus('conectado'); } catch (e) {}
@@ -14365,6 +14656,7 @@ async function syncCloudHistorial() {
   if (errors && !n && entriesToMerge.length === 0) {
     throw new Error('No se pudo fusionar ningún expediente (' + errors + ' error(es)).');
   }
+  window._lastRemotePatientSummary = counts.remoteSummary;
   return n;
 }
 
@@ -15646,16 +15938,23 @@ function getHistorial(forceRefresh) {
       const legacyClinicKey = 'hc_historial:' + clinicId;
       raw = localStorage.getItem(legacyClinicKey) || (typeof storageGet === 'function' ? storageGet(legacyClinicKey) : null);
     }
-    if (!raw && isMedica) {
-      raw = localStorage.getItem('hc_historial_v1') || localStorage.getItem('hc_historial') || (typeof storageGet === 'function' ? storageGet('hc_historial_v1') : null);
-    }
     if (raw) {
-      const arr = JSON.parse(raw);
-      if (Array.isArray(arr)) {
-        arr._clinicKey = clinicKey;
-        for (let i = 0; i < arr.length; i++) {
-          indexHistorialItem(arr[i]);
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        const tombstones = typeof getTombstonesMap === 'function' ? getTombstonesMap() : {};
+        const arr = [];
+        for (let i = 0; i < parsed.length; i++) {
+          const item = parsed[i];
+          if (!item || !item.id) continue;
+          if (typeof isEntryDeleted === 'function' && isEntryDeleted(item)) continue;
+          const t = tombstones[String(item.id)];
+          if (t && (t.purgado || (typeof getEntryRev === 'function' ? getEntryRev(item) <= Number(t.rev || 0) : true))) {
+            continue;
+          }
+          indexHistorialItem(item);
+          arr.push(item);
         }
+        arr._clinicKey = clinicKey;
         _cachedHistorial = arr;
         return _cachedHistorial;
       }
@@ -15679,14 +15978,25 @@ function getPapelera() {
     const key = getPapeleraStorageKey();
     const raw = (typeof storageGet === 'function' ? storageGet(key) : null) || localStorage.getItem(key);
     const arr = JSON.parse(raw || '[]');
-    return Array.isArray(arr) ? arr : [];
+    if (!Array.isArray(arr)) return [];
+    const tombstones = typeof getTombstonesMap === 'function' ? getTombstonesMap() : {};
+    return arr.filter((t) => {
+      if (!t || !t.id) return false;
+      if (typeof isEntryPurged === 'function' && isEntryPurged(t)) return false;
+      const tomb = tombstones[String(t.id)];
+      if (tomb && tomb.purgado) return false;
+      return true;
+    });
   } catch (e) { return []; }
 }
 
 function setPapelera(arr) {
   try {
     const key = getPapeleraStorageKey();
-    const payload = JSON.stringify(Array.isArray(arr) ? arr : []);
+    const cleaned = Array.isArray(arr)
+      ? arr.filter(t => t && t.id && !(typeof isEntryPurged === 'function' && isEntryPurged(t)))
+      : [];
+    const payload = JSON.stringify(cleaned);
     if (typeof storageSet === 'function') storageSet(key, payload);
     else localStorage.setItem(key, payload);
   } catch (e) {
@@ -15694,21 +16004,46 @@ function setPapelera(arr) {
   }
 }
 
+function cleanupLegacyHistorialKeys() {
+  try {
+    const ctx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
+    const clinicId = ctx ? (ctx.institutionId || ctx.clinicId || '') : '';
+    const legacyKeys = ['hc_historial_v1', 'hc_historial'];
+    if (clinicId) {
+      legacyKeys.push('hc_historial:' + clinicId);
+      legacyKeys.push('mediswift_patients:' + clinicId);
+    }
+    if (ctx && ctx.isMedicaCiudad) legacyKeys.push('mediswift_patients:medicaciudad');
+    const activeKey = getHistorialStorageKey();
+    legacyKeys.forEach((k) => {
+      if (k && k !== activeKey) {
+        try { localStorage.removeItem(k); } catch (eRm) {}
+      }
+    });
+  } catch (e) {}
+}
+
 function setHistorialActivo(hist) {
   const clinicKey = getHistorialStorageKey();
-  const isMedica = typeof window.getAcheClinicContext === 'function'
-    ? window.getAcheClinicContext().isMedicaCiudad
-    : false;
-  const cleanArr = Array.isArray(hist) ? hist.slice() : [];
+  const tombstones = typeof getTombstonesMap === 'function' ? getTombstonesMap() : {};
+  const cleanArr = (Array.isArray(hist) ? hist : []).filter((h) => {
+    if (!h || !h.id) return false;
+    if (typeof isEntryDeleted === 'function' && isEntryDeleted(h)) return false;
+    const t = tombstones[String(h.id)];
+    if (t && (t.purgado || (typeof getEntryRev === 'function' ? getEntryRev(h) <= Number(t.rev || 0) : true))) {
+      return false;
+    }
+    return true;
+  });
   cleanArr._clinicKey = clinicKey;
   _cachedHistorial = cleanArr;
+  _cachedPacientesAgrupados = null;
+  cleanupLegacyHistorialKeys();
   const payloadStr = JSON.stringify(cleanArr);
   try {
-    if (isMedica) localStorage.removeItem('hc_historial_v1');
     localStorage.setItem(clinicKey, payloadStr);
   } catch (e) {
     try {
-      if (isMedica) localStorage.removeItem('hc_historial_v1');
       const compact = cleanArr.slice(0, 120);
       localStorage.setItem(clinicKey, JSON.stringify(compact));
     } catch (e2) {
@@ -15758,10 +16093,27 @@ function purgarPapeleraVencida(showToast, opts) {
   return purged;
 }
 
-/** Mueve expedientes del historial activo a la papelera (por ids) — multi-PC vía nube */
+function broadcastPatientLifecycleEvent(payload) {
+  try {
+    if (!payload || !payload.id || typeof BroadcastChannel === 'undefined') return;
+    const ctx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
+    const tid = (ctx && (ctx.institutionId || ctx.clinicId)) || 'mediswift-flagship';
+    const chName = typeof MEDISWIFT_BRIDGE_CHANNEL === 'string' ? MEDISWIFT_BRIDGE_CHANNEL : 'mediswift_ache_swift_sync';
+    const bc = mediSwiftBridgeChannel || new BroadcastChannel(chName);
+    bc.postMessage({
+      type: 'MEDISWIFT_PATIENT_UPDATED',
+      tenantId: tid,
+      clinicId: tid,
+      source: 'ache-swift-lifecycle',
+      payload: Object.assign({}, payload, { tenantId: tid })
+    });
+  } catch (e) {}
+}
+
+/** Mueve expedientes del historial activo a la papelera (por ids) — multi-PC + MediSwift */
 function moverExpedientesAPapelera(ids, reason) {
   if (!ids || !ids.length) return 0;
-  purgarPapeleraVencida(false);
+  purgarPapeleraVencida(false, { skipRender: true });
   const idSet = new Set(ids.map(String));
   let hist = getHistorial();
   const moving = [];
@@ -15772,25 +16124,39 @@ function moverExpedientesAPapelera(ids, reason) {
   });
   if (!moving.length) return 0;
   const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const purgeIso = new Date(now + PAPELERA_MS).toISOString();
   const trash = getPapelera();
-  moving.forEach(entry => {
+  const deletedBy = (typeof getMedicoSesion === 'function' ? (getMedicoSesion().med_nombre || '') : '');
+  const devId = (typeof getDeviceId === 'function' ? getDeviceId() : '');
+  const toSync = [];
+
+  moving.forEach((entry, idx) => {
+    const rev = Math.max(now + idx, (typeof getEntryRev === 'function' ? getEntryRev(entry) : Number(entry.rev || 0)) + 1);
     const exists = trash.findIndex(t => String(t.id) === String(entry.id));
     const payload = Object.assign({}, entry, {
-      deletedAt: new Date(now).toISOString(),
-      purgeAt: new Date(now + PAPELERA_MS).toISOString(),
+      deletedAt: nowIso,
+      anuladoAt: nowIso,
+      purgeAt: purgeIso,
       deletedReason: reason || 'user',
-      deletedBy: (typeof getMedicoSesion === 'function' ? (getMedicoSesion().med_nombre || '') : ''),
+      deletedBy: deletedBy,
       papelera: true,
-      rev: Date.now(),
-      deviceId: (typeof getDeviceId === 'function' ? getDeviceId() : '')
+      anulado: true,
+      deleted: true,
+      purgado: false,
+      purgedAt: null,
+      rev: rev,
+      deviceId: devId,
+      guardado_local: nowIso
     });
+    if (typeof setTombstone === 'function') {
+      setTombstone(entry.id, { rev: rev, deleted: true, purgado: false, deletedAt: nowIso, pendingSync: true });
+    }
     if (exists >= 0) trash[exists] = payload;
     else trash.unshift(payload);
-    // Nube: marcar papelera para que otros PCs lo quiten del listado activo
-    if (typeof syncPatientToCloud === 'function') {
-      Promise.resolve(syncPatientToCloud(payload)).catch(() => {});
-    }
+    toSync.push(payload);
   });
+
   if (trash.length > 500) trash.length = 500;
   setHistorialActivo(remaining);
   setPapelera(trash);
@@ -15798,11 +16164,34 @@ function moverExpedientesAPapelera(ids, reason) {
   try {
     if (window.AcheHIS && typeof window.AcheHIS.refresh === 'function') window.AcheHIS.refresh();
   } catch (e) {}
+
+  toSync.forEach((payload) => {
+    broadcastPatientLifecycleEvent(payload);
+    if (typeof syncPatientToCloud === 'function') {
+      Promise.resolve(syncPatientToCloud(payload)).then((res) => {
+        if (!res || !res.ok) {
+          console.warn('[Papelera] Falló sync de eliminación, reintentando vía outbox:', payload.id, res);
+          try {
+            if (window.AcheHIS && typeof window.AcheHIS.enqueue === 'function') {
+              window.AcheHIS.enqueue({ type: 'patient', entry: payload });
+            }
+          } catch (eQ) {}
+        }
+      }).catch((err) => {
+        console.warn('[Papelera] Error al sincronizar eliminación:', payload.id, err);
+        try {
+          if (window.AcheHIS && typeof window.AcheHIS.enqueue === 'function') {
+            window.AcheHIS.enqueue({ type: 'patient', entry: payload });
+          }
+        } catch (eQ) {}
+      });
+    }
+  });
   return moving.length;
 }
 
 function restaurarDesdePapelera(id) {
-  purgarPapeleraVencida(false);
+  purgarPapeleraVencida(false, { skipRender: true });
   let trash = getPapelera();
   const idx = trash.findIndex(t => String(t.id) === String(id));
   if (idx < 0) {
@@ -15819,16 +16208,28 @@ function restaurarDesdePapelera(id) {
   trash.splice(idx, 1);
   setPapelera(trash);
 
-  // restaurar a historial + nube multi-PC
+  const prevRev = typeof getEntryRev === 'function' ? getEntryRev(item) : Number(item.rev || 0);
+  const nextRev = Math.max(Date.now(), prevRev + 1);
+  if (typeof clearTombstone === 'function') {
+    clearTombstone(id, nextRev);
+  }
+
+  // restaurar a historial + nube multi-PC + MediSwift
   let hist = getHistorial();
+  const nowIso = new Date().toISOString();
   const clean = Object.assign({}, item, {
     papelera: false,
-    rev: Date.now(),
+    anulado: false,
+    deleted: false,
+    purgado: false,
+    rev: nextRev,
     deviceId: (typeof getDeviceId === 'function' ? getDeviceId() : ''),
-    guardado_local: new Date().toISOString()
+    guardado_local: nowIso
   });
   delete clean.deletedAt;
+  delete clean.anuladoAt;
   delete clean.purgeAt;
+  delete clean.purgedAt;
   delete clean.deletedReason;
   delete clean.deletedBy;
   hist = hist.filter(h => String(h.id) !== String(clean.id));
@@ -15840,10 +16241,73 @@ function restaurarDesdePapelera(id) {
   if (typeof renderHistorial === 'function') renderHistorial();
   if (typeof refreshPatientPanel === 'function') refreshPatientPanel();
   renderPapelera();
+  broadcastPatientLifecycleEvent(clean);
   if (typeof syncPatientToCloud === 'function') {
-    Promise.resolve(syncPatientToCloud(clean)).catch(() => {});
+    Promise.resolve(syncPatientToCloud(clean)).then((res) => {
+      if (!res || !res.ok) {
+        console.warn('[Papelera] Falló sync de restauración:', clean.id, res);
+      }
+    }).catch((err) => console.warn('[Papelera] Error al sincronizar restauración:', err));
   }
   toast('Expediente restaurado (local y nube): ' + (clean.nombre || clean.tipo || clean.id));
+  return true;
+}
+
+async function purgarExpedienteDePapelera(id, opts) {
+  opts = opts || {};
+  const strId = String(id || '').trim();
+  if (!strId) return false;
+  if (!opts.skipConfirm) {
+    const ok = confirm('¿Eliminar definitivamente este expediente de la papelera?\n\nSe borrará permanentemente en Ache-Swift y MediSwift y no reaparecerá al recargar.');
+    if (!ok) return false;
+  }
+  let trash = getPapelera();
+  const existing = trash.find(t => String(t.id) === strId) || getHistorial().find(h => String(h.id) === strId) || { id: strId };
+  const nextTrash = trash.filter(t => String(t.id) !== strId);
+  setPapelera(nextTrash);
+
+  const hist = getHistorial().filter(h => String(h.id) !== strId);
+  const nowIso = new Date().toISOString();
+  const rev = Math.max(Date.now(), (typeof getEntryRev === 'function' ? getEntryRev(existing) : Number(existing.rev || 0)) + 1);
+  if (typeof setTombstone === 'function') {
+    setTombstone(strId, { rev: rev, deleted: true, purgado: true, deletedAt: existing.deletedAt || nowIso, purgedAt: nowIso, pendingSync: true });
+  }
+  setHistorialActivo(hist);
+  updatePapeleraBadge();
+  try { renderPapelera(); } catch (e) {}
+  try { renderHistorialPanel(); } catch (e) {}
+
+  const purgePayload = Object.assign({}, existing, {
+    id: strId,
+    papelera: true,
+    anulado: true,
+    deleted: true,
+    purgado: true,
+    deletedAt: existing.deletedAt || nowIso,
+    anuladoAt: existing.anuladoAt || existing.deletedAt || nowIso,
+    purgedAt: nowIso,
+    rev: rev,
+    deviceId: (typeof getDeviceId === 'function' ? getDeviceId() : ''),
+    guardado_local: nowIso
+  });
+  broadcastPatientLifecycleEvent(purgePayload);
+  if (typeof syncPatientToCloud === 'function') {
+    try {
+      const res = await syncPatientToCloud(purgePayload);
+      if (!res || !res.ok) {
+        if (window.AcheHIS && typeof window.AcheHIS.enqueue === 'function') {
+          window.AcheHIS.enqueue({ type: 'patient', entry: purgePayload });
+        }
+        toast('Eliminado localmente; se sincronizará al restablecer conexión.');
+      } else {
+        toast('Expediente eliminado definitivamente en ambos sistemas.');
+      }
+    } catch (eSync) {
+      if (window.AcheHIS && typeof window.AcheHIS.enqueue === 'function') {
+        try { window.AcheHIS.enqueue({ type: 'patient', entry: purgePayload }); } catch (e2) {}
+      }
+    }
+  }
   return true;
 }
 
@@ -15994,6 +16458,8 @@ function renderPapelera() {
       html += '<span class="pr-days">' + (days > 0 ? (days + ' día(s) restantes') : 'Vence hoy / purga') + '</span>';
       html += '<button type="button" class="btn-ui soft-green" style="font-size:11.5px;font-weight:700;" data-papelera-act="restore" data-doc-id="' +
         escapeHtml(String(item.id)) + '"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><polyline points="1 4 1 10 7 10"></polyline><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path></svg>Restaurar</button>';
+      html += '<button type="button" class="btn-ui" style="font-size:11.5px;font-weight:700;background:#fee2e2;color:#991b1b;border-color:#fca5a5;margin-left:6px;" data-papelera-act="purge" data-doc-id="' +
+        escapeHtml(String(item.id)) + '"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>Eliminar definitivo</button>';
       html += '</div>';
     });
     html += '</div>';
@@ -16009,10 +16475,12 @@ function renderPapelera() {
           restaurarDesdePapelera(btn.getAttribute('data-doc-id'));
         } else if (act === 'restore-patient') {
           restaurarPacienteDesdePapelera(btn.getAttribute('data-patient-key'));
+        } else if (act === 'purge') {
+          purgarExpedienteDePapelera(btn.getAttribute('data-doc-id'));
         }
       } catch (err) {
         console.error(err);
-        toast('No se pudo restaurar');
+        toast('No se pudo completar la acción en papelera');
       }
     });
   });
@@ -16038,6 +16506,7 @@ window.cerrarPapelera = cerrarPapelera;
 window.renderPapelera = renderPapelera;
 window.restaurarDesdePapelera = restaurarDesdePapelera;
 window.restaurarPacienteDesdePapelera = restaurarPacienteDesdePapelera;
+window.purgarExpedienteDePapelera = purgarExpedienteDePapelera;
 window.purgarPapeleraVencida = purgarPapeleraVencida;
 window.moverExpedientesAPapelera = moverExpedientesAPapelera;
 window.vaciarHistorialAPapelera = vaciarHistorialAPapelera;
@@ -16051,22 +16520,129 @@ try { purgarPapeleraVencida(false); } catch (e) {}
 function mergePatientEntriesBatch(entries, opts) {
   opts = opts || {};
   if (!Array.isArray(entries) || !entries.length) return 0;
-  let hist = getHistorial().slice();
-  let modifiedCount = 0;
-  let lastNormalized = null;
 
-  for (const entry of entries) {
-    if (!entry) continue;
-    const id = entry.id != null ? String(entry.id) : '';
+  // 1. Deduplicar entradas entrantes por ID usando LWW + prioridad de eliminación/purga en empate
+  const byId = new Map();
+  for (const rawEntry of entries) {
+    if (!rawEntry || rawEntry.id == null) continue;
+    const id = String(rawEntry.id).trim();
     if (!id) continue;
-    const data = entry.data || null;
-
-    if (entry.papelera === true || entry.deleted === true) {
-      const beforeLen = hist.length;
-      hist = hist.filter(h => String(h.id) !== id);
-      if (hist.length !== beforeLen) modifiedCount++;
+    const prev = byId.get(id);
+    if (!prev) {
+      byId.set(id, rawEntry);
       continue;
     }
+    const prevRev = getEntryRev(prev);
+    const nextRev = getEntryRev(rawEntry);
+    const prevDel = isEntryDeleted(prev);
+    const nextDel = isEntryDeleted(rawEntry);
+    const prevPurged = isEntryPurged(prev);
+    const nextPurged = isEntryPurged(rawEntry);
+    if (
+      nextRev > prevRev ||
+      (nextRev === prevRev && ((nextPurged && !prevPurged) || (nextDel && !prevDel)))
+    ) {
+      byId.set(id, rawEntry);
+    }
+  }
+
+  let hist = getHistorial().slice();
+  let trash = getPapelera().slice();
+  const tombstones = getTombstonesMap();
+  let modifiedCount = 0;
+  let trashChanged = false;
+  let lastNormalized = null;
+
+  for (const entry of byId.values()) {
+    const id = String(entry.id).trim();
+    const data = entry.data || null;
+    const entryRev = getEntryRev(entry);
+    const purged = isEntryPurged(entry);
+    const deleted = purged || isEntryDeleted(entry);
+    const tomb = tombstones[id];
+
+    if (deleted) {
+      const tombRev = tomb ? Number(tomb.rev || 0) : 0;
+      const effectiveRev = Math.max(entryRev, tombRev);
+      setTombstone(id, {
+        rev: effectiveRev,
+        deleted: true,
+        purgado: purged || !!(tomb && tomb.purgado && effectiveRev === tombRev),
+        deletedAt: entry.deletedAt || entry.anuladoAt || (tomb && tomb.deletedAt) || new Date().toISOString(),
+        purgedAt: entry.purgedAt || (purged ? new Date().toISOString() : null),
+        pendingSync: false
+      });
+
+      const prevHistIdx = hist.findIndex(h => String(h.id) === id);
+      if (prevHistIdx >= 0) {
+        const prevRev = getEntryRev(hist[prevHistIdx]);
+        if (purged || !prevRev || entryRev >= prevRev || opts.force === true) {
+          hist.splice(prevHistIdx, 1);
+          modifiedCount++;
+        }
+      }
+
+      if (purged) {
+        const beforeT = trash.length;
+        trash = trash.filter(t => String(t.id) !== id);
+        if (trash.length !== beforeT) trashChanged = true;
+      } else {
+        const existingTIdx = trash.findIndex(t => String(t.id) === id);
+        if (existingTIdx < 0) {
+          trash.unshift(Object.assign({}, entry, {
+            id,
+            papelera: true,
+            anulado: true,
+            deleted: true,
+            purgado: false,
+            rev: effectiveRev,
+            deletedAt: entry.deletedAt || entry.anuladoAt || entry.guardado_local || new Date().toISOString(),
+            purgeAt: entry.purgeAt || new Date(Date.now() + PAPELERA_MS).toISOString()
+          }));
+          trashChanged = true;
+        } else {
+          const prevTRev = getEntryRev(trash[existingTIdx]);
+          if (effectiveRev > prevTRev) {
+            trash[existingTIdx] = Object.assign({}, trash[existingTIdx], entry, {
+              id,
+              papelera: true,
+              anulado: true,
+              deleted: true,
+              purgado: false,
+              rev: effectiveRev
+            });
+            trashChanged = true;
+          }
+        }
+      }
+      continue;
+    }
+
+    // Bloqueo anti-resurrección contra tombstone local/remoto
+    if (tomb) {
+      const tombRev = Number(tomb.rev || 0);
+      if (entryRev <= tombRev && opts.force !== true) {
+        const beforeLen = hist.length;
+        hist = hist.filter(h => String(h.id) !== id);
+        if (hist.length !== beforeLen) modifiedCount++;
+        if (tomb.purgado) {
+          const beforeT = trash.length;
+          trash = trash.filter(t => String(t.id) !== id);
+          if (trash.length !== beforeT) trashChanged = true;
+        }
+        continue;
+      }
+      // Restaurado explícitamente con rev estrictamente mayor al tombstone
+      clearTombstone(id, entryRev);
+    }
+
+    // Si estaba en papelera local y en la nube fue restaurado con rev mayor, quitar de papelera
+    const tBefore = trash.length;
+    trash = trash.filter(t => {
+      if (String(t.id) !== id) return true;
+      return getEntryRev(t) >= entryRev && opts.force !== true;
+    });
+    if (trash.length !== tBefore) trashChanged = true;
 
     let nombre = String(entry.nombre || '').trim();
     if (!nombre && data) {
@@ -16076,7 +16652,7 @@ function mergePatientEntriesBatch(entries, opts) {
       nombre = [ap, am, nom].filter(Boolean).join(' ').trim() || String(data.nombre_completo || '').trim();
     }
     if (!nombre) nombre = 'Paciente sin nombre';
-    const cloudRev = Number(entry.rev || 0);
+    const cloudRev = entryRev;
     const cloudTs = entry.guardado_local || '';
     const normalized = Object.assign({}, entry, {
       id,
@@ -16092,13 +16668,16 @@ function mergePatientEntriesBatch(entries, opts) {
       rev: cloudRev || entry.rev || 0,
       deviceId: entry.deviceId || '',
       guardado_local: cloudTs || new Date().toISOString(),
-      papelera: false
+      papelera: false,
+      anulado: false,
+      deleted: false,
+      purgado: false
     });
 
     const existsIndex = hist.findIndex(h => String(h.id) === String(normalized.id));
     if (existsIndex >= 0) {
       const prev = hist[existsIndex];
-      const prevRev = Number(prev.rev || 0);
+      const prevRev = getEntryRev(prev);
       const prevTs = prev.guardado_local || '';
       const remoteWins = (cloudRev && cloudRev >= prevRev) ||
         (!cloudRev && cloudTs && prevTs && String(cloudTs) >= String(prevTs)) ||
@@ -16127,6 +16706,27 @@ function mergePatientEntriesBatch(entries, opts) {
     }
   }
 
+  // Barrido final contra tombstones vigentes
+  const latestTombs = getTombstonesMap();
+  const finalHist = hist.filter(h => {
+    const t = latestTombs[String(h.id)];
+    if (!t) return true;
+    if (t.purgado) return false;
+    return getEntryRev(h) > Number(t.rev || 0);
+  });
+  if (finalHist.length !== hist.length) {
+    hist = finalHist;
+    modifiedCount++;
+  }
+
+  if (trashChanged) {
+    setPapelera(trash.slice(0, 500));
+    updatePapeleraBadge();
+    if (document.body.classList.contains('view-papelera') && typeof renderPapelera === 'function') {
+      try { renderPapelera(); } catch (e) {}
+    }
+  }
+
   if (modifiedCount > 0) {
     hist.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || (Number(b.id) - Number(a.id)));
     if (hist.length > 400) hist = hist.slice(0, 400);
@@ -16152,29 +16752,63 @@ function mergePatientEntryToLocalHistorial(entry, opts) {
   if (!entry) return false;
   try {
     const data = entry.data || null;
-    const id = entry.id != null ? String(entry.id) : '';
+    const id = entry.id != null ? String(entry.id).trim() : '';
     if (!id) return false;
+    const entryRev = getEntryRev(entry);
+    const purged = isEntryPurged(entry);
+    const deleted = purged || isEntryDeleted(entry);
+    const tombstones = getTombstonesMap();
+    const tomb = tombstones[id];
 
-    // Expediente en papelera en la nube → espejo local
-    if (entry.papelera === true || entry.deleted === true) {
+    // Expediente eliminado/purgado en nube o canal local → espejo en papelera/tombstone
+    if (deleted) {
       try {
+        const tombRev = tomb ? Number(tomb.rev || 0) : 0;
+        const effRev = Math.max(entryRev, tombRev);
+        setTombstone(id, {
+          rev: effRev,
+          deleted: true,
+          purgado: purged || !!(tomb && tomb.purgado && effRev === tombRev),
+          deletedAt: entry.deletedAt || entry.anuladoAt || new Date().toISOString(),
+          purgedAt: entry.purgedAt || (purged ? new Date().toISOString() : null),
+          pendingSync: false
+        });
         let hist = getHistorial().filter(h => String(h.id) !== id);
         setHistorialActivo(hist);
-        const trash = getPapelera();
-        const payload = Object.assign({}, entry, {
-          id,
-          deletedAt: entry.deletedAt || entry.guardado_local || new Date().toISOString(),
-          purgeAt: entry.purgeAt || new Date(Date.now() + PAPELERA_MS).toISOString()
-        });
-        const ti = trash.findIndex(t => String(t.id) === id);
-        if (ti >= 0) trash[ti] = Object.assign({}, trash[ti], payload);
-        else trash.unshift(payload);
+        let trash = getPapelera();
+        if (purged) {
+          trash = trash.filter(t => String(t.id) !== id);
+        } else {
+          const payload = Object.assign({}, entry, {
+            id,
+            papelera: true,
+            anulado: true,
+            deleted: true,
+            purgado: false,
+            rev: effRev,
+            deletedAt: entry.deletedAt || entry.anuladoAt || entry.guardado_local || new Date().toISOString(),
+            purgeAt: entry.purgeAt || new Date(Date.now() + PAPELERA_MS).toISOString()
+          });
+          const ti = trash.findIndex(t => String(t.id) === id);
+          if (ti >= 0) trash[ti] = Object.assign({}, trash[ti], payload);
+          else trash.unshift(payload);
+        }
         setPapelera(trash.slice(0, 500));
         updatePapeleraBadge();
+        if (typeof refreshPatientPanel === 'function') refreshPatientPanel();
         if (typeof renderHistorial === 'function' && document.body.classList.contains('app-view-menu')) renderHistorial();
         if (document.body.classList.contains('view-papelera') && typeof renderPapelera === 'function') renderPapelera();
       } catch (e) {}
       return true;
+    }
+
+    if (tomb && entryRev <= Number(tomb.rev || 0) && opts.force !== true) {
+      let hist = getHistorial().filter(h => String(h.id) !== id);
+      setHistorialActivo(hist);
+      return false;
+    }
+    if (tomb && entryRev > Number(tomb.rev || 0)) {
+      clearTombstone(id, entryRev);
     }
 
     let nombre = String(entry.nombre || '').trim();
@@ -16186,7 +16820,7 @@ function mergePatientEntryToLocalHistorial(entry, opts) {
         || String(data.nombre_completo || '').trim();
     }
     if (!nombre) nombre = 'Paciente sin nombre';
-    const cloudRev = Number(entry.rev || 0);
+    const cloudRev = entryRev;
     const cloudTs = entry.guardado_local || '';
     const normalized = Object.assign({}, entry, {
       id,
@@ -16202,10 +16836,13 @@ function mergePatientEntryToLocalHistorial(entry, opts) {
       rev: cloudRev || entry.rev || 0,
       deviceId: entry.deviceId || '',
       guardado_local: cloudTs || new Date().toISOString(),
-      papelera: false
+      papelera: false,
+      anulado: false,
+      deleted: false,
+      purgado: false
     });
     let hist = getHistorial();
-    // Si estaba en papelera local y la nube lo restauró, quitar de papelera
+    // Si estaba en papelera local y la nube lo restauró con rev mayor, quitar de papelera
     try {
       let trash = getPapelera();
       const tBefore = trash.length;
@@ -16219,7 +16856,7 @@ function mergePatientEntryToLocalHistorial(entry, opts) {
     const existsIndex = hist.findIndex(h => String(h.id) === String(normalized.id));
     if (existsIndex >= 0) {
       const prev = hist[existsIndex];
-      const prevRev = Number(prev.rev || 0);
+      const prevRev = getEntryRev(prev);
       const prevTs = prev.guardado_local || '';
       const remoteWins = (cloudRev && cloudRev >= prevRev) ||
         (!cloudRev && cloudTs && prevTs && String(cloudTs) >= String(prevTs)) ||
@@ -20376,12 +21013,23 @@ function attachClinicPatientListeners(targetDb, mods, globalCol, mediCol, option
 
   const normalizeDocToEntry = (docSnap) => {
     const raw = docSnap.data() || {};
+    const docId = String(raw.id || docSnap.id);
     if (!raw.data && (raw.acheSwift || raw.signosVitales || raw.historiaClinicaNom004)) {
-      const conv = convertMediSwiftDocToAcheEntry(raw, docSnap.id);
+      const conv = convertMediSwiftDocToAcheEntry(raw, docId);
       if (conv) return conv;
     }
-    if (!raw.id) raw.id = docSnap.id;
-    return raw;
+    const purged = typeof isEntryPurged === 'function' ? isEntryPurged(raw) : !!raw.purgado;
+    const deleted = purged || (typeof isEntryDeleted === 'function' ? isEntryDeleted(raw) : !!(raw.papelera || raw.anulado || raw.deleted));
+    return Object.assign({}, raw, {
+      id: docId,
+      rev: typeof getEntryRev === 'function' ? getEntryRev(raw) : Number(raw.rev || 0),
+      purgado: purged,
+      papelera: deleted,
+      deleted: deleted,
+      anulado: deleted,
+      purgedAt: raw.purgedAt || (purged ? (raw.anuladoAt || raw.lastModifiedAt || new Date().toISOString()) : null),
+      deletedAt: raw.deletedAt || raw.anuladoAt || (deleted ? (raw.lastModifiedAt || new Date().toISOString()) : null)
+    });
   };
 
   const applySnap = (snap) => {
@@ -20390,10 +21038,26 @@ function attachClinicPatientListeners(targetDb, mods, globalCol, mediCol, option
       if (!first && typeof snap.docChanges === 'function') changes = snap.docChanges();
     } catch (e) { changes = null; }
 
+    const isFromCache = !!(snap.metadata && snap.metadata.fromCache);
     const entriesToMerge = [];
     if (changes && changes.length) {
       changes.forEach((ch) => {
-        if (ch.type === 'removed') return;
+        if (ch.type === 'removed') {
+          if (!isFromCache) {
+            const removedIso = new Date().toISOString();
+            entriesToMerge.push({
+              id: String(ch.doc.id),
+              papelera: true,
+              anulado: true,
+              deleted: true,
+              purgado: true,
+              purgedAt: removedIso,
+              deletedAt: removedIso,
+              rev: Date.now()
+            });
+          }
+          return;
+        }
         entriesToMerge.push(normalizeDocToEntry(ch.doc));
       });
     } else {
@@ -20406,31 +21070,18 @@ function attachClinicPatientListeners(targetDb, mods, globalCol, mediCol, option
     if (n) {
       try { renderHistorialPanel(); } catch (e) {}
     }
-    if (!snap.metadata || !snap.metadata.fromCache) {
+    if (!isFromCache) {
       try { setCloudStatus('conectado'); } catch (e) {}
     }
   };
 
   const onErr = (err) => {
     console.warn('pacientesUnsub error (' + globalCol + ')', err);
-    try {
-      const fbUnsub = mods.onSnapshot(
-        mods.collection(targetDb, globalCol),
-        applySnap,
-        (e2) => console.warn('pacientesUnsub fallback (' + globalCol + ')', e2)
-      );
-      track(fbUnsub);
-      if (opts.assignMainGlobal) pacientesUnsub = fbUnsub;
-    } catch (e3) {}
   };
 
   try {
-    const q = mods.query(
-      mods.collection(targetDb, globalCol),
-      mods.orderBy('actualizado_server', 'desc'),
-      mods.limit(400)
-    );
-    const uGlobal = mods.onSnapshot(q, applySnap, onErr);
+    // Consultar toda la colección sin orderBy('actualizado_server') para incluir docs escritos por MediSwift
+    const uGlobal = mods.onSnapshot(mods.collection(targetDb, globalCol), applySnap, onErr);
     track(uGlobal);
     if (opts.assignMainGlobal) pacientesUnsub = uGlobal;
   } catch (e) {
@@ -20559,13 +21210,53 @@ function startPacientesListenerIfNeeded() {
   }
 }
 
-/** Sube expedientes locales que falten o estén desactualizados en la nube */
-async function pushLocalHistorialToCloud(limit) {
+/** Reconcilia cambios locales pendientes hacia la nube sin resucitar eliminados/purgados */
+async function reconcilePendingLocalChangesToCloud(limit) {
   limit = limit || 500;
   if (!getFirebaseConfigStored()) return 0;
-  const hist = typeof getHistorial === 'function' ? getHistorial() : [];
+  const tombstones = typeof getTombstonesMap === 'function' ? getTombstonesMap() : {};
+  const remoteSummary = (typeof window._lastRemotePatientSummary === 'object' && window._lastRemotePatientSummary) || {};
   let n = 0;
+
+  // 1. Asegurar sincronización de eliminaciones/purgas pendientes
+  const tombIds = Object.keys(tombstones);
+  for (const tid of tombIds) {
+    const t = tombstones[tid];
+    if (!t) continue;
+    const remote = remoteSummary[tid];
+    const remoteOutdated = !remote || Number(t.rev || 0) > Number(remote.rev || 0) || (!remote.deleted) || (t.purgado && !remote.purgado);
+    if (t.pendingSync || remoteOutdated) {
+      try {
+        const res = await syncPatientToCloud({
+          id: tid,
+          rev: Number(t.rev || Date.now()),
+          papelera: true,
+          anulado: true,
+          deleted: true,
+          purgado: !!t.purgado,
+          deletedAt: t.deletedAt || new Date().toISOString(),
+          anuladoAt: t.deletedAt || new Date().toISOString(),
+          purgedAt: t.purgedAt || null,
+          guardado_local: t.purgedAt || t.deletedAt || new Date().toISOString()
+        }, { silent: true, tombstoneOnly: true });
+        if (res && res.ok) n++;
+      } catch (eT) {}
+    }
+  }
+
+  // 2. Empujar solo expedientes locales nuevos o más recientes que su copia remota y nunca en tombstone
+  const hist = typeof getHistorial === 'function' ? getHistorial() : [];
   for (const entry of hist.slice(0, limit)) {
+    if (!entry || entry.id == null) continue;
+    const id = String(entry.id);
+    if (tombstones[id]) continue;
+    if (typeof isEntryDeleted === 'function' && isEntryDeleted(entry)) continue;
+    const localRev = typeof getEntryRev === 'function' ? getEntryRev(entry) : Number(entry.rev || 0);
+    const remote = remoteSummary[id];
+    if (remote) {
+      if (remote.purgado || remote.deleted) continue;
+      if (Number(remote.rev || 0) >= localRev) continue;
+    }
     try {
       const res = await syncPatientToCloud(entry);
       if (res && res.ok) n++;
@@ -20573,9 +21264,13 @@ async function pushLocalHistorialToCloud(limit) {
   }
   return n;
 }
+async function pushLocalHistorialToCloud(limit) {
+  return reconcilePendingLocalChangesToCloud(limit);
+}
+window.reconcilePendingLocalChangesToCloud = reconcilePendingLocalChangesToCloud;
 window.pushLocalHistorialToCloud = pushLocalHistorialToCloud;
 
-/** Arranque multi-PC: pull + listener + push local + settings */
+/** Arranque multi-PC: domain_route + pull + listener + reconcile + settings */
 async function bootstrapCloudSync() {
   try {
     if (typeof isEmbedHc === 'function' ? isEmbedHc() : document.documentElement.classList.contains('embed-hc')) {
@@ -20586,6 +21281,11 @@ async function bootstrapCloudSync() {
     setCloudStatus(navigator.onLine ? 'conectando' : 'offline');
     if (!navigator.onLine) return;
     await ensureFirebase();
+    try {
+      if (typeof resolveAcheDomainRouteFromCloud === 'function') {
+        await resolveAcheDomainRouteFromCloud().catch(() => {});
+      }
+    } catch (eRoute) {}
     try { await pullAdminPassHashFromCloud(true); } catch (e) {}
     try { await pullHospitalPinFromCloud(); } catch (e) {}
     try { startSettingsListenerIfNeeded(); } catch (e) {}
@@ -20599,11 +21299,11 @@ async function bootstrapCloudSync() {
     } catch (e) {
       console.warn('bootstrap pull', e);
     }
-    // Empujar locales a la nube para que otros PCs los vean solo si hay conexión confirmada
+    // Reconciliar solo pendientes locales no eliminados (nunca re-sube zombis ni pisa nube más reciente)
     if (typeof isFirestoreConnected === 'function' && isFirestoreConnected()) {
       try {
-        const up = await pushLocalHistorialToCloud(500);
-        if (up > 0) console.log('[HC] push local→nube', up);
+        const up = await reconcilePendingLocalChangesToCloud(500);
+        if (up > 0) console.log('[HC] reconcile local→nube', up);
       } catch (e) {}
     } else if (cloudStatus === 'conectando') {
       setCloudStatus('offline');
@@ -20630,6 +21330,10 @@ async function syncPatientToCloud(entry, opts) {
     const { db, mods } = ctx;
     const docId = String(entry.id);
     const rev = Number(entry.rev) || Date.now();
+    const _isPurged = !!(entry.purgado === true);
+    const _isPapelera = _isPurged || !!(entry.papelera || entry.anulado || entry.deleted);
+    const _delIso = _isPapelera ? (entry.deletedAt || entry.anuladoAt || entry.guardado_local || new Date().toISOString()) : null;
+    const _purgedIso = _isPurged ? (entry.purgedAt || entry.guardado_local || new Date().toISOString()) : null;
     window._swiftsLastSeenRev = window._swiftsLastSeenRev || {};
     window._swiftsLastSeenRev[docId] = Math.max(window._swiftsLastSeenRev[docId] || 0, rev);
     const payload = {
@@ -20645,10 +21349,17 @@ async function syncPatientToCloud(entry, opts) {
       data: entry.data || null,
       rev: rev,
       deviceId: entry.deviceId || (typeof getDeviceId === 'function' ? getDeviceId() : ''),
-      papelera: !!entry.papelera,
-      deletedAt: entry.deletedAt || null,
+      papelera: _isPapelera,
+      anulado: _isPapelera,
+      deleted: _isPapelera,
+      purgado: _isPurged,
+      purgedAt: _purgedIso,
+      deletedAt: _delIso,
+      anuladoAt: _delIso,
       purgeAt: entry.purgeAt || null,
       actualizado_server: mods.serverTimestamp(),
+      updatedAt: mods.serverTimestamp(),
+      lastModifiedAt: entry.guardado_local || new Date().toISOString(),
       guardado_local: entry.guardado_local || new Date().toISOString()
     };
     const clinicCtxSync = typeof window.getAcheClinicContext === 'function'
@@ -20662,6 +21373,57 @@ async function syncPatientToCloud(entry, opts) {
     const instIdSync = clinicCtxSync.institutionId || clinicCtxSync.clinicId;
     payload.clinicId = instIdSync;
     payload.institutionId = instIdSync;
+
+    const isTombstoneOnly = !!(opts.tombstoneOnly || (_isPapelera && !entry.data && !entry.nombre));
+    if (isTombstoneOnly) {
+      const lifecyclePatch = {
+        id: docId,
+        institutionId: instIdSync,
+        tenantId: instIdSync,
+        clinicId: instIdSync,
+        rev: rev,
+        papelera: _isPapelera,
+        anulado: _isPapelera,
+        deleted: _isPapelera,
+        purgado: _isPurged,
+        purgedAt: _purgedIso,
+        deletedAt: _delIso,
+        anuladoAt: _delIso,
+        actualizado_server: mods.serverTimestamp(),
+        updatedAt: mods.serverTimestamp(),
+        lastModifiedAt: entry.guardado_local || new Date().toISOString()
+      };
+      const colA = clinicCtxSync.patientsCol;
+      const colB = clinicCtxSync.pacientesGlobalCol;
+      await mods.setDoc(mods.doc(db, colA, docId), lifecyclePatch, { merge: true });
+      if (colB && colB !== colA) {
+        await mods.setDoc(mods.doc(db, colB, docId), lifecyclePatch, { merge: true }).catch(() => {});
+      }
+      let bridgeSynced = false;
+      if (typeof window.ensureMediSwiftBridge === 'function') {
+        try {
+          const ms = await window.ensureMediSwiftBridge();
+          if (ms && ms.db && ms.mods) {
+            const msPatch = Object.assign({}, lifecyclePatch, {
+              actualizado_server: ms.mods.serverTimestamp(),
+              updatedAt: ms.mods.serverTimestamp()
+            });
+            await ms.mods.setDoc(ms.mods.doc(ms.db, colA, docId), msPatch, { merge: true });
+            if (colB && colB !== colA) {
+              await ms.mods.setDoc(ms.mods.doc(ms.db, colB, docId), msPatch, { merge: true }).catch(() => {});
+            }
+            bridgeSynced = true;
+          }
+        } catch (eBridgeTomb) {
+          console.warn('[Ache-Swift -> MediSwift tombstone patch error]', docId, eBridgeTomb);
+        }
+      }
+      if (_isPapelera && typeof setTombstone === 'function') {
+        setTombstone(docId, { rev: rev, deleted: true, purgado: _isPurged, deletedAt: _delIso, purgedAt: _purgedIso, pendingSync: !bridgeSynced });
+      }
+      try { setCloudStatus('conectado'); } catch (e) {}
+      return { ok: true, id: docId, rev: rev, tombstoneOnly: true };
+    }
 
     if (document.documentElement.classList.contains('embed-hc')) {
       await mods.setDoc(mods.doc(db, clinicCtxSync.pacientesGlobalCol, docId), payload, { merge: true });
@@ -20761,9 +21523,13 @@ async function syncPatientToCloud(entry, opts) {
         diagnostico: entry.dx || d.dx || d.diagnostico || d.ne_dx || '',
         medicoAtencion: d.med_nombre || d.medicoTratante || '',
         medicoTratante: d.med_nombre || d.medicoTratante || '',
-        papelera: !!entry.papelera,
-        anulado: !!entry.papelera,
-        anuladoAt: entry.papelera ? (entry.deletedAt || new Date().toISOString()) : null,
+        papelera: _isPapelera,
+        anulado: _isPapelera,
+        deleted: _isPapelera,
+        purgado: _isPurged,
+        purgedAt: _purgedIso,
+        deletedAt: _delIso,
+        anuladoAt: _delIso,
         fechaIngreso: entry.fecha ? `${entry.fecha}T00:00:00.000Z` : (entry.guardado_local || new Date().toISOString()),
         signosVitales: _svObj,
         historiaClinicaNom004: {
@@ -20894,7 +21660,7 @@ async function syncPatientToCloud(entry, opts) {
       if (mediDoc.historiaClinicaNom004.rxItems === undefined) delete mediDoc.historiaClinicaNom004.rxItems;
       try {
         const payloadKey = 'ms:v2:' + instIdSync + ':ache_swift_patient_payload';
-        localStorage.setItem(payloadKey, JSON.stringify(Object.assign({}, _acheDataPreserved, { id: docId, folio: docId, tenantId: instIdSync, rev: rev, papelera: !!entry.papelera })));
+        localStorage.setItem(payloadKey, JSON.stringify(Object.assign({}, _acheDataPreserved, { id: docId, folio: docId, tenantId: instIdSync, rev: rev, papelera: _isPapelera, anulado: _isPapelera, deleted: _isPapelera, purgado: _isPurged })));
       } catch (eLs) {}
       const cleanMediDoc = {};
       Object.keys(mediDoc).forEach((k) => {
@@ -20905,27 +21671,40 @@ async function syncPatientToCloud(entry, opts) {
         : cleanMediDoc;
       await mods.setDoc(mods.doc(db, clinicCtxSync.patientsCol, docId), primaryTargetDoc, { merge: true });
 
+      let bridgeSynced = false;
       if (typeof window.ensureMediSwiftBridge === 'function') {
         try {
           const ms = await window.ensureMediSwiftBridge();
           if (ms && ms.db && ms.mods) {
-            const msPayload = Object.assign({}, payload, { actualizado_server: ms.mods.serverTimestamp() });
+            const msPayload = Object.assign({}, payload, { actualizado_server: ms.mods.serverTimestamp(), updatedAt: ms.mods.serverTimestamp() });
             const msMediDoc = Object.assign({}, cleanMediDoc, { updatedAt: ms.mods.serverTimestamp() });
             if (isUnifiedPatientsCol) {
               const msUnified = Object.assign({}, msMediDoc, msPayload);
-              await ms.mods.setDoc(ms.mods.doc(ms.db, clinicCtxSync.patientsCol, docId), msUnified, { merge: true }).catch(() => {});
+              await ms.mods.setDoc(ms.mods.doc(ms.db, clinicCtxSync.patientsCol, docId), msUnified, { merge: true });
+              bridgeSynced = true;
             } else {
-              await ms.mods.setDoc(ms.mods.doc(ms.db, clinicCtxSync.pacientesGlobalCol, docId), msPayload, { merge: true }).catch(() => {});
-              await ms.mods.setDoc(ms.mods.doc(ms.db, clinicCtxSync.patientsCol, docId), msMediDoc, { merge: true }).catch(() => {});
+              await ms.mods.setDoc(ms.mods.doc(ms.db, clinicCtxSync.pacientesGlobalCol, docId), msPayload, { merge: true });
+              await ms.mods.setDoc(ms.mods.doc(ms.db, clinicCtxSync.patientsCol, docId), msMediDoc, { merge: true });
+              bridgeSynced = true;
             }
           }
-        } catch (eBridgeWrite) {}
+        } catch (eBridgeWrite) {
+          console.warn('[Ache-Swift -> MediSwift bridge write error]', docId, eBridgeWrite);
+          try {
+            if (window.AcheHIS && typeof AcheHIS.enqueue === 'function') {
+              AcheHIS.enqueue({ type: 'patient', entry: entry });
+            }
+          } catch (eQ) {}
+        }
+      }
+      if (_isPapelera && typeof setTombstone === 'function') {
+        setTombstone(docId, { rev: rev, deleted: true, purgado: _isPurged, deletedAt: _delIso, purgedAt: _purgedIso, pendingSync: !bridgeSynced });
       }
     } catch (eMed) {
       if (isUnifiedPatientsCol) {
         await mods.setDoc(mods.doc(db, clinicCtxSync.pacientesGlobalCol, docId), payload, { merge: true });
       }
-      // Silenciar resto cuando la sesión es local/anónima y usa hc_workspaces
+      console.warn('syncPatientToCloud primary fallback:', docId, eMed);
     }
 
     try { setCloudStatus('conectado'); } catch (e) {}
@@ -22378,6 +23157,34 @@ function getMediSwiftPayloadStorageKey() {
   return 'ms:v2:' + tid + ':ache_swift_patient_payload';
 }
 
+function applyIncomingMediSwiftSyncPayload(payload, source) {
+  if (!payload) return;
+  const activeCtx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
+  const activeCid = activeCtx ? (activeCtx.institutionId || activeCtx.clinicId || '') : '';
+  const payloadTid = payload.tenantId || payload.institutionId || payload.clinicId || '';
+  if (payloadTid && activeCid && String(payloadTid) !== String(activeCid)) return;
+
+  const isDel = !!(payload.papelera || payload.anulado || payload.deleted || payload.purgado);
+  const pid = payload.id || payload.folio || '';
+  if (isDel && pid) {
+    if (typeof mergePatientEntryToLocalHistorial === 'function') {
+      mergePatientEntryToLocalHistorial({
+        id: String(pid),
+        nombre: payload.nombre || '',
+        rev: typeof getEntryRev === 'function' ? getEntryRev(payload) : Number(payload.rev || Date.now()),
+        papelera: true,
+        anulado: true,
+        deleted: true,
+        purgado: !!payload.purgado,
+        deletedAt: payload.deletedAt || payload.anuladoAt || new Date().toISOString(),
+        purgedAt: payload.purgedAt || null
+      }, { skipRemoteForm: true });
+    }
+    return;
+  }
+  cargarPayloadMediSwift(payload, { silent: true, source: source || 'bridge' });
+}
+
 function initMediSwiftBridge() {
   if ('BroadcastChannel' in window) {
     try {
@@ -22387,7 +23194,7 @@ function initMediSwiftBridge() {
         if (msg && msg.type === 'MEDISWIFT_PATIENT_UPDATED' && msg.payload) {
           const activeCid = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : '';
           if (msg.tenantId && activeCid && msg.tenantId !== activeCid) return;
-          cargarPayloadMediSwift(msg.payload, { silent: true, source: 'broadcast' });
+          applyIncomingMediSwiftSyncPayload(Object.assign({}, msg.payload, { tenantId: msg.tenantId || msg.payload.tenantId }), 'broadcast');
         }
         if (msg && msg.type === 'DOCTOR_TURN_CHANGED' && msg.doctor) {
           try {
@@ -22411,6 +23218,9 @@ function initMediSwiftBridge() {
       const legacyBc = new BroadcastChannel('ache_swift_channel');
       legacyBc.onmessage = (event) => {
         const msg = event.data;
+        if (msg && msg.type === 'MEDISWIFT_PATIENT_UPDATED' && msg.payload) {
+          applyIncomingMediSwiftSyncPayload(msg.payload, 'legacy-broadcast');
+        }
         if (msg && msg.type === 'DOCTOR_TURN_CHANGED' && msg.doctor) {
           try {
             localStorage.setItem('ache_swift_active_doctor', JSON.stringify(msg.doctor));
@@ -22435,7 +23245,7 @@ function initMediSwiftBridge() {
       const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
       if (!data || !data.type) return;
       if (data.type === 'MEDISWIFT_PATIENT_UPDATED' && data.payload) {
-        cargarPayloadMediSwift(data.payload, { silent: true, source: 'postMessage' });
+        applyIncomingMediSwiftSyncPayload(data.payload, 'postMessage');
       }
       if (data.type === 'ACHE_SWIFT_SET_DOC_TIPO' && data.value && typeof onLeftRailTipoDocChange === 'function') {
         onLeftRailTipoDocChange(data.value);
@@ -22461,11 +23271,7 @@ function initMediSwiftBridge() {
       if (typeof isEmbedHc === 'function' && isEmbedHc()) return;
       try {
         const payload = JSON.parse(e.newValue);
-        const activeTid = typeof window.getAcheClinicContext === 'function'
-          ? (window.getAcheClinicContext().institutionId || window.getAcheClinicContext().clinicId)
-          : '';
-        if (payload && payload.tenantId && activeTid && payload.tenantId !== activeTid) return;
-        cargarPayloadMediSwift(payload, { silent: true, source: 'storage' });
+        applyIncomingMediSwiftSyncPayload(payload, 'storage');
       } catch (err) {}
     }
   });
@@ -22843,6 +23649,9 @@ window.onAcheClinicSessionSwitched = function (newRawId, prevRawId) {
     // Reconectar listeners en tiempo real hacia las colecciones aisladas de la nueva clínica
     try { startSettingsListenerIfNeeded(); } catch (e) {}
     try { startColaListenerIfNeeded(); } catch (e) {}
+    try {
+      if (typeof startPacientesListenerIfNeeded === 'function') startPacientesListenerIfNeeded();
+    } catch (e) {}
     if (typeof syncCloudHistorial === 'function' && navigator.onLine) {
       syncCloudHistorial().then((n) => {
         if (n > 0) {

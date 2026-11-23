@@ -378,18 +378,16 @@ class ClinicalInstitutionService {
           const deletedIds = this.getDeletedIds();
           const sanitizedCloud = data.institutions
             .filter((inst: ClinicalInstitution) => inst && inst.id && !deletedIds.has(inst.id))
-            .map((inst: ClinicalInstitution) => ({
-              ...inst,
-              name:
-                inst.name === 'Hospital Médica de la Ciudad' || inst.name === 'Médica de la Ciudad'
-                  ? 'MediSwift'
-                  : inst.name || 'Institución Médica',
-              logoUrl:
-                (inst.logoUrl && !inst.logoUrl.includes('logo-medicaciudad') ? inst.logoUrl : '') ||
-                (inst.id === 'medicaciudad' || inst.id === 'mediswift-general'
-                  ? '/logo-mediswift.png'
-                  : ''),
-            }));
+            .map((inst: ClinicalInstitution) => {
+              const isFlag = inst.id === 'mediswift-general' || inst.id === 'mediswift-flagship';
+              return {
+                ...inst,
+                name: inst.name || (isFlag ? 'MediSwift' : 'Institución Médica'),
+                logoUrl:
+                  (inst.logoUrl && !inst.logoUrl.includes('logo-medicaciudad') ? inst.logoUrl : '') ||
+                  (isFlag ? '/logo-mediswift.png' : ''),
+              };
+            });
           const currentList = this.getInstitutions();
           const merged = currentList.map((local) => {
             const cloud = sanitizedCloud.find((c: ClinicalInstitution) => c.id === local.id);
@@ -611,7 +609,7 @@ class ClinicalInstitutionService {
   }
 
   public applyFormatToDOM(settings?: ClinicalFormatSettings): void {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || !document.documentElement) return;
     const s = settings || this.getFormatSettings();
     const root = document.documentElement;
     root.style.setProperty('--as-logo-height', `${s.logoHeight || 98}px`);
@@ -667,18 +665,12 @@ class ClinicalInstitutionService {
         if (deletedIds.has(targetId) || deletedIds.has(t.id)) return;
         const existing = stored.find((i) => i.id === targetId);
         if (!existing) {
-          const normalizedName =
-            t.name === 'Hospital Médica de la Ciudad' || t.name === 'Médica de la Ciudad'
-              ? 'MediSwift'
-              : t.name || 'Institución Médica';
+          const isFlag = targetId === 'mediswift-general' || targetId === 'mediswift-flagship';
+          const normalizedName = t.name || (isFlag ? 'MediSwift' : 'Institución Médica');
           stored.push({
             id: targetId,
             name: normalizedName,
-            logoUrl:
-              cleanImageSource(t.logoUrl || '') ||
-              (targetId === 'mediswift-general' || targetId === 'medicaciudad'
-                ? '/logo-mediswift.png'
-                : ''),
+            logoUrl: cleanImageSource(t.logoUrl || '') || (isFlag ? '/logo-mediswift.png' : ''),
             templateId: 'hc',
             address: t.address || '',
             phone: t.phone || '',
@@ -978,15 +970,15 @@ class ClinicalInstitutionService {
         if (!t || !t.id) continue;
         const instId = t.id === 'mediswift-flagship' ? 'mediswift-general' : t.id;
         if (deletedIds.has(instId) || deletedIds.has(t.id)) continue;
+        const isFlag = instId === 'mediswift-general';
         const existing = map.get(instId);
+        const rawClean = cleanImageSource(t.logoUrl || '');
         const cleanLogo =
-          cleanImageSource(t.logoUrl || '') ||
-          (instId === 'medicaciudad' || instId === 'mediswift-general' ? '/logo-mediswift.png' : '');
+          !isFlag && (rawClean === '/logo-mediswift.png' || rawClean === '/mediswift-logo.png' || rawClean.includes('mediswift-logo'))
+            ? ''
+            : rawClean || (isFlag ? '/logo-mediswift.png' : '');
 
-        const normalizedName =
-          t.name === 'Hospital Médica de la Ciudad' || t.name === 'Médica de la Ciudad'
-            ? 'MediSwift'
-            : t.name || 'Institución Médica';
+        const normalizedName = t.name || (isFlag ? 'MediSwift' : 'Institución Médica');
 
         if (!existing) {
           map.set(instId, {

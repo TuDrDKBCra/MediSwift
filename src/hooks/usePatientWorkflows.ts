@@ -31,6 +31,10 @@ export interface UsePatientWorkflowsOptions {
     patientId: string,
     meta?: { actorNombre?: string; actorUid?: string },
   ) => Promise<void>;
+  purgePatient?: (
+    patientId: string,
+    meta?: { actorNombre?: string; actorUid?: string; motivo?: string },
+  ) => Promise<void>;
   triggerNotification: (text: string, type?: Notification['type']) => void;
   setSelectedPatientId: (id: string | null) => void;
   setShowDeleteConfirmation: (show: boolean) => void;
@@ -47,6 +51,7 @@ export function usePatientWorkflows({
   deletePatient,
   deletePatientsBulk,
   restorePatient,
+  purgePatient,
   triggerNotification,
   setSelectedPatientId,
   setShowDeleteConfirmation,
@@ -243,11 +248,31 @@ export function usePatientWorkflows({
     [restorePatient, triggerNotification, profile],
   );
 
+  const handlePurgePatient = useCallback(
+    async (patientId: string) => {
+      if (!purgePatient) return;
+      try {
+        await purgePatient(patientId, {
+          actorNombre: profile?.nombre,
+          actorUid: profile?.uid,
+          motivo: 'Eliminado definitivamente desde Papelera',
+        });
+        triggerNotification('Expediente eliminado definitivamente en ambos sistemas');
+        setSelectedPatientId(null);
+      } catch (e) {
+        console.error(e);
+        triggerNotification('Error al eliminar definitivamente el expediente', 'error');
+      }
+    },
+    [purgePatient, triggerNotification, setSelectedPatientId, profile],
+  );
+
   return {
     handleSavePatient,
     handleDeletePatient,
     handleDeletePatientsBulk,
     handleRestorePatient,
+    handlePurgePatient,
     isSaving,
     lastSavedId,
   };

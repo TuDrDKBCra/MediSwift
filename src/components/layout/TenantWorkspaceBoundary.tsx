@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { tenantService } from '../../services/tenantService';
 import { normalizeInstitutionId } from '../../services/tenantStorage';
+import { isOriginLockedToSingleTenant } from '../../utils/bootBrandingSync';
 import { ShieldCheck, Building2, ChevronDown, Check } from 'lucide-react';
 
 interface TenantWorkspaceBoundaryProps {
@@ -31,16 +32,17 @@ export function TenantWorkspaceBoundary({
     return registry.find((t) => t.id === normalizedId) || tenantService.getActiveTenant();
   }, [registry, normalizedId]);
 
+  const originLocked = isOriginLockedToSingleTenant();
   const handleSwitch = (targetId: string) => {
-    if (!isSuperAdmin) return;
+    if (!isSuperAdmin || originLocked) return;
     setDropdownOpen(false);
     tenantService.setActiveTenant(targetId);
   };
 
   return (
     <div key={normalizedId} className="flex-1 flex flex-col min-w-0 min-h-0 relative h-full w-full">
-      {/* Selector de Institución: Visible EXCLUSIVAMENTE para Super Administradores */}
-      {isSuperAdmin && (
+      {/* Selector de Institución: Visible EXCLUSIVAMENTE para Super Administradores en orígenes compartidos */}
+      {isSuperAdmin && !originLocked && (
         <div className="bg-slate-900 border-b border-sky-800/40 text-slate-200 px-3 py-1.5 text-xs flex items-center justify-between z-40">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-950 text-sky-400 border border-sky-700/50 flex items-center gap-1">

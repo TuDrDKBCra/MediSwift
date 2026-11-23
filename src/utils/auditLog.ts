@@ -12,6 +12,7 @@ const ACTION_LABEL: Record<AuditAction, string> = {
   nota: 'Nota clínica',
   anulacion: 'Anulación',
   restauracion: 'Restauración',
+  purga: 'Eliminación definitiva',
 };
 
 export function auditActionLabel(action: AuditAction): string {

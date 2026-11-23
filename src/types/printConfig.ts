@@ -89,33 +89,35 @@ function escHtml(val: unknown): string {
 export function getDefaultPrintConfigForTenant(tenantId?: string): HospitalPrintConfig {
   const activeTenant = tenantService.getActiveTenant();
   const id = tenantId || activeTenant.id;
+  const isFlagship = id === 'mediswift-flagship' || id === 'mediswift-general';
   const tenant = tenantService.getRegistry().find((t) => t.id === id) || activeTenant;
   const inst = clinicalInstitutionService
     .getInstitutions()
     .find((i) => i.id === id || (id === 'mediswift-flagship' && i.id === 'mediswift-general'));
 
-  const isMedica = id === 'medicaciudad';
   const name =
     tenant.name ||
     inst?.name ||
-    HOSPITAL_NAME ||
-    'MediSwift Clinical Platform';
+    (isFlagship ? (HOSPITAL_NAME || 'MediSwift Clinical Platform') : '');
   const address =
     tenant.address ||
     inst?.address ||
-    HOSPITAL_ADDRESS ||
-    '';
+    (isFlagship ? (HOSPITAL_ADDRESS || '') : '');
   const phone =
     tenant.phone ||
     inst?.phone ||
-    HOSPITAL_PHONE ||
-    '';
+    (isFlagship ? (HOSPITAL_PHONE || '') : '');
   const clues = tenant.clues || (inst as any)?.clues || '';
+  const rawTenantLogo = tenant.logoUrl && !tenant.logoUrl.includes('logo-medicaciudad') ? tenant.logoUrl : '';
+  const rawInstLogo = inst?.logoUrl && !inst.logoUrl.includes('logo-medicaciudad') ? inst.logoUrl : '';
+  const cleanLogo = (u: string) =>
+    !u || (!isFlagship && (u === '/logo-mediswift.png' || u === '/mediswift-logo.png' || u.includes('mediswift-logo')))
+      ? ''
+      : u;
   const logo =
-    (tenant.logoUrl && !tenant.logoUrl.includes('logo-medicaciudad') ? tenant.logoUrl : '') ||
-    (inst?.logoUrl && !inst.logoUrl.includes('logo-medicaciudad') ? inst.logoUrl : '') ||
-    HOSPITAL_LOGO_BASE64 ||
-    '/logo-mediswift.png';
+    cleanLogo(rawTenantLogo) ||
+    cleanLogo(rawInstLogo) ||
+    (isFlagship ? (HOSPITAL_LOGO_BASE64 || '/logo-mediswift.png') : '');
 
   return {
     tenantId: id,
@@ -129,11 +131,11 @@ export function getDefaultPrintConfigForTenant(tenantId?: string): HospitalPrint
     phone,
     clues,
     sanitaryRegistry: tenant.oid || '',
-    showLogo: true,
+    showLogo: isFlagship || Boolean(logo),
     logoUrl: logo,
     footerLegalText:
-      HOSPITAL_LEGAL_NOTE ||
-      'MediSwift Clinical Platform · Documento Oficial de Consulta y Expediente Clínico',
+      (isFlagship ? HOSPITAL_LEGAL_NOTE : '') ||
+      (name ? `${name} · Documento Oficial de Consulta y Expediente Clínico` : 'Documento Oficial de Consulta y Expediente Clínico'),
     showDigitalSeal: false,
     showValidationQr: false,
     showWatermark: false,
@@ -257,13 +259,19 @@ export interface ResolvedPrintBranding {
 export function resolveActivePrintBranding(tenantId?: string): ResolvedPrintBranding {
   const cfg = getHospitalPrintConfig(tenantId);
   const defaults = getDefaultPrintConfigForTenant(tenantId);
-  const name = (cfg.institutionName || defaults.institutionName || 'MediSwift Clinical Platform').trim();
+  const resolvedTid = cfg.tenantId || defaults.tenantId || 'mediswift-flagship';
+  const isFlagship = resolvedTid === 'mediswift-flagship' || resolvedTid === 'mediswift-general';
+  const name = (cfg.institutionName || defaults.institutionName || (isFlagship ? 'MediSwift Clinical Platform' : '')).trim();
   const subtitle = (cfg.subtitle ?? defaults.subtitle ?? '').trim();
   const address = (cfg.address ?? defaults.address ?? '').trim();
   const phone = (cfg.phone ?? defaults.phone ?? '').trim();
   const clues = (cfg.clues ?? defaults.clues ?? '').trim();
   const sanitaryRegistry = (cfg.sanitaryRegistry ?? defaults.sanitaryRegistry ?? '').trim();
-  const logoUrl = (cfg.logoUrl || defaults.logoUrl || HOSPITAL_LOGO_BASE64).trim();
+  const rawLogo = (cfg.logoUrl || defaults.logoUrl || (isFlagship ? HOSPITAL_LOGO_BASE64 : '')).trim();
+  const logoUrl =
+    !isFlagship && (rawLogo === '/logo-mediswift.png' || rawLogo === '/mediswift-logo.png' || rawLogo.includes('mediswift-logo'))
+      ? ''
+      : rawLogo;
   const accentColor = (cfg.accentColor || defaults.accentColor || '#0B2F64').trim();
 
   return {
@@ -275,7 +283,7 @@ export function resolveActivePrintBranding(tenantId?: string): ResolvedPrintBran
     clues,
     sanitaryRegistry,
     logoUrl,
-    showLogo: cfg.showLogo !== false,
+    showLogo: cfg.showLogo !== false && Boolean(logoUrl),
     accentColor,
     headerLayout: cfg.headerLayout || 'modern',
     paperMargin: cfg.paperMargin || 'normal',

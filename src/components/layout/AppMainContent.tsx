@@ -142,6 +142,7 @@ export interface AppMainContentProps {
   onDeletePatientDirect: (id: string) => Promise<void>;
   onDeletePatientsBulk?: (ids: string[]) => Promise<void>;
   onRestorePatient?: (id: string) => Promise<void>;
+  onPurgePatient?: (id: string) => Promise<void>;
   onSavePatient: (updatedPatient: Partial<Patient> & { id: string }) => Promise<void>;
   onUpdateMed: (med: any) => Promise<void>;
   onImportMeds: (meds: any[]) => Promise<void>;
@@ -194,6 +195,7 @@ export function AppMainContent({
   onDeletePatientDirect,
   onDeletePatientsBulk,
   onRestorePatient,
+  onPurgePatient,
   onSavePatient,
   onUpdateMed,
   onImportMeds,
@@ -446,6 +448,7 @@ export function AppMainContent({
                   onDeletePatient={onDeletePatientDirect}
                   onDeletePatientsBulk={onDeletePatientsBulk}
                   onRestorePatient={onRestorePatient}
+                  onPurgePatient={onPurgePatient}
                   onImportAcheSwift={onImportAcheSwift}
               />
             </SuspenseWithRetry>

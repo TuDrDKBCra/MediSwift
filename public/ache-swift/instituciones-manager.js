@@ -41,7 +41,7 @@
 
   function isFlagshipClinicId(id) {
     var clean = String(id || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
-    return !clean || clean === 'mediswift-general' || clean === 'mediswift-flagship' || clean === 'mediswift' || clean === 'medicaciudad';
+    return !clean || clean === 'mediswift-general' || clean === 'mediswift-flagship' || clean === 'mediswift';
   }
 
   function getTenantStorage(instId) {
@@ -242,6 +242,7 @@
       emailContacto: (inst && (inst.emailContacto || inst.email || inst.hospitalEmail)) || '',
       folioPrefix: (inst && (inst.recipeFolioPrefix || inst.folioPrefix)) || '',
       rentNotice: (inst && (inst.rentNotice || inst.hospitalRentNotice)) || '',
+      hosting: (inst && inst.hosting && typeof inst.hosting === 'object') ? inst.hosting : undefined,
       updatedAt: (inst && inst.updatedAt) || new Date().toISOString(),
       clientApp: 'ache-swift'
     });
@@ -272,11 +273,24 @@
     var cid = normalizeInstitutionId(inst.id);
     var designPayload = instToDesignConfig(inst, format);
     var opsPayload = instToOperationsConfig(inst);
+    var rootPayload = cleanCloudObject({
+      id: cid,
+      name: (inst && inst.name) || cid,
+      displayName: (inst && inst.name) || cid,
+      tagline: (inst && inst.tagline) || '',
+      logoUrl: (inst && inst.logoUrl) || '',
+      hosting: (inst && inst.hosting && typeof inst.hosting === 'object') ? inst.hosting : undefined,
+      updatedAt: (inst && inst.updatedAt) || new Date().toISOString()
+    });
     saveInstitutionPartitionedLocal(inst, format);
 
     var writeOnDb = function (fb) {
       if (!fb || !fb.db || !fb.mods) return;
       try {
+        var rootRef = fb.mods.doc(fb.db, 'institutions', cid);
+        fb.mods.setDoc(rootRef, rootPayload, { merge: true }).catch(function (errRoot) {
+          console.warn('[Ache-Swift Cloud Institution Root]', errRoot);
+        });
         if (opts.writeDesign !== false) {
           var designRef = fb.mods.doc(fb.db, 'institutions', cid, 'config', 'design');
           fb.mods.setDoc(designRef, designPayload, { merge: true }).catch(function (err) {
@@ -426,8 +440,10 @@
     return s;
   }
 
-  function getDefaultLogoSrc() {
-    return './logo-mediswift.png';
+  var TRANSPARENT_1PX = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+  function getDefaultLogoSrc(instId) {
+    return isFlagshipClinicId(instId) ? './logo-mediswift.png' : TRANSPARENT_1PX;
   }
 
   var FAKE_INST_VALUES = {
@@ -437,20 +453,12 @@
     'Responsable Sanitario': 1,
     'MSW230101ABC': 1,
     '2.16.840.1.113883.3.215.100': 1,
-    '2.16.840.1.113883.3.215.1': 1,
-    'Consultorio y Hospital General': 1,
-    'Consultorio Médico Especializado': 1
+    '2.16.840.1.113883.3.215.1': 1
   };
 
   function sanitizeInstFields(inst) {
     if (!inst || typeof inst !== 'object') return inst;
     var copy = Object.assign({}, inst);
-    if (
-      copy.id === 'medicaciudad' &&
-      (!copy.name || copy.name === 'Hospital Médica de la Ciudad' || copy.name === 'Médica de la Ciudad')
-    ) {
-      copy.name = 'MediSwift';
-    }
     ['address', 'clues', 'licenciaSanitaria', 'hospitalLicenciaSanitaria', 'responsableSanitario', 'hospitalResponsableSanitario', 'rfc', 'hospitalRfc', 'oid'].forEach(function (k) {
       if (copy[k] && FAKE_INST_VALUES[String(copy[k]).trim()]) {
         copy[k] = '';
@@ -854,8 +862,13 @@
 
   function applyInstitutionToDOM(inst, applyTemplate) {
     if (!inst) return;
-    var logo = inst.logoUrl || (isFlagshipClinicId(inst.id) ? './logo-mediswift.png' : '');
-    var name = inst.name || 'MediSwift Clinical Platform';
+    var isFlagship = isFlagshipClinicId(inst.id);
+    var rawLogo = String(inst.logoUrl || '').trim();
+    var logo = rawLogo || (isFlagship ? './logo-mediswift.png' : '');
+    if (!isFlagship && logo && (logo === './logo-mediswift.png' || logo === '/logo-mediswift.png' || logo.indexOf('mediswift-logo') !== -1)) {
+      logo = '';
+    }
+    var name = inst.name || (isFlagship ? 'MediSwift Clinical Platform' : '');
     var address = String(inst.address || '').replace(/^(?:direcci[oó]n|domicilio)\s*:\s*/i, '').trim();
     var phone = String(inst.phone || '').trim();
     var phonePart = phone ? (/^tel\.?\b/i.test(phone) ? phone : ('Tel. ' + phone)) : '';
@@ -880,7 +893,9 @@
       document.querySelectorAll(sel).forEach(function (img) {
         if (logo) {
           img.src = logo;
-          img.alt = 'Logo ' + name;
+          img.alt = name ? ('Logo ' + name) : 'Logo institucional';
+          img.loading = 'eager';
+          img.setAttribute('fetchpriority', 'high');
           img.style.opacity = '1';
           img.style.display = '';
         } else {
@@ -891,7 +906,12 @@
         }
       });
     });
-    var fullSub = name + (tagline ? (' — ' + tagline) : '');
+    if (name && !isFlagship) {
+      try { document.title = name + ' · Historia Clínica'; } catch (eTitle) {}
+    } else if (isFlagship) {
+      try { document.title = 'MediSwift Clinical Platform · Historia Clínica'; } catch (eTitle2) {}
+    }
+    var fullSub = name + (tagline ? (name ? (' — ' + tagline) : tagline) : '');
     document.querySelectorAll('.doc-panel .header .header-sub').forEach(function (subEl) {
       subEl.textContent = fullSub;
     });
@@ -1006,6 +1026,18 @@
   // =========================================================================
 
   function injectBarAndModal() {
+    var originLocked = typeof window.isAcheOriginLocked === 'function' && window.isAcheOriginLocked();
+    if (!document.getElementById('ache_hub_validation_css')) {
+      var st = document.createElement('style');
+      st.id = 'ache_hub_validation_css';
+      st.textContent =
+        '#ache_hub_custom_domain:user-invalid{border-color:#dc2626 !important;background:#fef2f2 !important;outline:none;}' +
+        '#ache_hub_custom_domain:user-valid{border-color:#059669 !important;}' +
+        '#ache_hub_custom_domain:user-invalid + .ache-domain-err{display:block !important;}' +
+        '.ache-domain-err{display:none;color:#b91c1c;font-size:10.5px;margin-top:3px;font-weight:600;}';
+      document.head.appendChild(st);
+    }
+
     // 1. Barra superior compacta sobre el lienzo
     if (!document.getElementById('ache_inst_bar')) {
       var printArea = document.getElementById('print-area');
@@ -1019,7 +1051,9 @@
           '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">' +
           '<button type="button" id="ache_btn_toggle_rail" onclick="if(typeof toggleLeftRail===\'function\')toggleLeftRail();" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11px;font-weight:700;cursor:pointer;" title="Mostrar u ocultar panel lateral"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>Panel</button>' +
           '<span style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.3px;">Clínica:</span>' +
-          '<select id="ache_inst_select" aria-label="Elegir clínica activa" style="padding:4px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-weight:700;color:#0f172a;background:#f8fafc;cursor:pointer;max-width:270px;"></select>' +
+          (originLocked
+            ? '<span id="ache_locked_clinic_badge" style="padding:4px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-weight:700;color:#0f172a;background:#f8fafc;"></span>'
+            : '<select id="ache_inst_select" aria-label="Elegir clínica activa" style="padding:4px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-weight:700;color:#0f172a;background:#f8fafc;cursor:pointer;max-width:270px;"></select>') +
           '<span id="ache_inst_tpl_badge" style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;font-family:monospace;"></span>' +
           '</div>' +
           '<div style="display:flex;align-items:center;gap:6px;">' +
@@ -1033,6 +1067,7 @@
         var sel = document.getElementById('ache_inst_select');
         if (sel) {
           sel.addEventListener('change', function () {
+            if (originLocked) return;
             if (this.value === '__new__') {
               startNewInstitutionFlow();
               refreshUI(false);
@@ -1052,9 +1087,9 @@
       }
     }
 
-    // 2. Selector rápido en el Rail Izquierdo
+    // 2. Selector rápido en el Rail Izquierdo (oculto en orígenes independientes dedicados)
     var lrDoc = document.getElementById('lr_menu_documento');
-    if (lrDoc && !document.getElementById('lr_sel_institucion')) {
+    if (lrDoc && !originLocked && !document.getElementById('lr_sel_institucion')) {
       var lbl = document.createElement('label');
       lbl.className = 'lr-menu-group-title';
       lbl.setAttribute('for', 'lr_sel_institucion');
@@ -1066,6 +1101,7 @@
       lrSel.className = 'lr-tipo-select';
       lrSel.setAttribute('aria-label', 'Clínica activa');
       lrSel.addEventListener('change', function () {
+        if (originLocked) return;
         if (this.value === '__new__') {
           startNewInstitutionFlow();
           refreshUI(false);
@@ -1260,10 +1296,22 @@
         '</div>' +
         '</div>' +
 
+        '<div style="border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;background:#f8fafc;margin-bottom:12px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">' +
+        '<span style="font-size:11px;font-weight:800;color:#0f172a;text-transform:uppercase;">Página Web Independiente y Dominio</span>' +
+        '<button type="button" id="ache_hub_copy_url_btn" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:5px;border:1px solid #bae6fd;background:#e0f2fe;color:#0369a1;font-size:10.5px;font-weight:700;cursor:pointer;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg><span>Copiar URL</span></button>' +
+        '</div>' +
+        '<div id="ache_hub_site_urls" style="font-size:11px;font-family:monospace;color:#334155;background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;margin-bottom:8px;word-break:break-all;"></div>' +
+        '<label for="ache_hub_custom_domain" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:2px;">Dominio Propio (opcional)</label>' +
+        '<div style="font-size:10px;color:#64748b;margin-bottom:4px;">Formato: expediente.tuhospital.com (sin https:// ni rutas)</div>' +
+        '<input type="text" id="ache_hub_custom_domain" autocomplete="off" pattern="^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$" placeholder="expediente.tuhospital.com" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
+        '<div class="ache-domain-err">Ingresa un subdominio o dominio válido, por ejemplo expediente.tuhospital.com</div>' +
+        '</div>' +
+
         '<div style="border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;background:#ffffff;">' +
         '<div style="font-size:10px;font-weight:800;color:#64748b;text-transform:uppercase;margin-bottom:6px;">Vista Previa del Encabezado</div>' +
         '<div id="ache_hub_pv_container" style="display:flex;justify-content:center;align-items:center;min-height:56px;border:1px dashed #e2e8f0;border-radius:8px;padding:8px;background:#ffffff;">' +
-        '<img id="ache_hub_pv_img" src="' + (activeInst.logoUrl || (isFlagshipClinicId(activeInst.id) ? './logo-mediswift.png' : 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')) + '" alt="Vista previa de logo" style="height:52px;max-height:60px;max-width:360px;object-fit:contain;background:transparent;">' +
+        '<img id="ache_hub_pv_img" src="' + (activeInst.logoUrl || getDefaultLogoSrc(activeInst.id)) + '" alt="Vista previa de logo" style="height:52px;max-height:60px;max-width:360px;object-fit:contain;background:transparent;">' +
         '</div>' +
         '</div>' +
         '</div>' +
@@ -1520,12 +1568,26 @@
         });
       });
 
-      // Logo URL / Clipboard / Archivo
+      // Logo URL / Clipboard / Archivo / Copiar URL independiente
       var logoInp = document.getElementById('ache_hub_logo_url');
       logoInp.addEventListener('input', function () {
         var pvImg = document.getElementById('ache_hub_pv_img');
-        if (pvImg) pvImg.src = this.value || getDefaultLogoSrc();
+        var act = getActiveInstitution();
+        if (pvImg) pvImg.src = this.value || getDefaultLogoSrc(isCreatingNewInstitution ? 'new' : (act && act.id));
       });
+
+      var copySiteBtn = document.getElementById('ache_hub_copy_url_btn');
+      if (copySiteBtn) {
+        copySiteBtn.addEventListener('click', function () {
+          var box = document.getElementById('ache_hub_site_urls');
+          var txt = box ? (box.getAttribute('data-primary-url') || box.textContent || '') : '';
+          if (txt && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(function () {
+              if (typeof window.toast === 'function') window.toast('URL independiente copiada');
+            }).catch(function () {});
+          }
+        });
+      }
 
       document.getElementById('ache_hub_paste_btn').addEventListener('click', async function () {
         try {
@@ -1591,6 +1653,12 @@
         var newRazon = getFieldVal('ache_hub_inst_razon');
         var newFolio = getFieldVal('ache_hub_inst_folio').toUpperCase();
         var newRent = getFieldVal('ache_hub_inst_rent');
+        var domainEl = document.getElementById('ache_hub_custom_domain');
+        if (domainEl && domainEl.value.trim() && typeof domainEl.checkValidity === 'function' && !domainEl.checkValidity()) {
+          domainEl.reportValidity();
+          return;
+        }
+        var newCustomDomain = domainEl ? domainEl.value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') : '';
         var newPaperMargin = document.getElementById('ache_hub_paper_margin').value || 'normal';
         var newTopMargin = Number(document.getElementById('ache_hub_top_margin').value) || 0;
 
@@ -1621,8 +1689,18 @@
         var newPadX = newPadY * 1.7;
         var newMinH = Number(document.getElementById('ache_hub_minh_slider').value) || 28;
 
+        var targetCid = normalizeInstitutionId(targetId);
+        var hostSlug = slugify(targetCid) || targetCid;
         var foundIdx = list.findIndex(function (x) { return x.id === targetId; });
         var existingData = foundIdx >= 0 ? list[foundIdx] : {};
+        var prevHosting = (existingData && existingData.hosting) || {};
+        var nextHosting = Object.assign({}, prevHosting, {
+          enabled: Boolean(newCustomDomain || prevHosting.enabled || !isFlagshipClinicId(targetCid)),
+          siteIdMediSwift: prevHosting.siteIdMediSwift || (isFlagshipClinicId(targetCid) ? 'mediswift-hospital' : ('ms-' + hostSlug).slice(0, 30)),
+          siteIdAcheSwift: prevHosting.siteIdAcheSwift || (isFlagshipClinicId(targetCid) ? 'ache-swift' : ('as-' + hostSlug).slice(0, 30)),
+          customDomainAcheSwift: newCustomDomain || undefined,
+          status: newCustomDomain ? (prevHosting.status || 'pending_dns') : (prevHosting.status || 'not_provisioned')
+        });
         var updatedInst = Object.assign({}, existingData, {
           id: targetId,
           name: newInstName,
@@ -1650,6 +1728,7 @@
           recipeFolioPrefix: newFolio,
           rentNotice: newRent,
           hospitalRentNotice: newRent,
+          hosting: cleanCloudObject(nextHosting),
           paperMargin: newPaperMargin,
           topMarginMm: newTopMargin,
           fontFamily: selectedFont,
@@ -1668,13 +1747,20 @@
         if (foundIdx >= 0) list[foundIdx] = updatedInst;
         else list.push(updatedInst);
 
-        var targetCid = normalizeInstitutionId(targetId);
         try {
           localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(list));
           localStorage.setItem(STORAGE_KEY_ACTIVE, targetCid);
           localStorage.setItem('mediswift_active_tenant_id', targetCid);
           sessionStorage.setItem('ache_swift_session_clinic_id', targetCid);
           sessionStorage.setItem('mediswift_session_tenant_id', targetCid);
+          if (newCustomDomain) {
+            localStorage.setItem('ms:v2:domain_map:' + newCustomDomain, JSON.stringify({
+              institutionId: targetCid,
+              tenantId: targetCid,
+              primaryDomain: newCustomDomain,
+              status: nextHosting.status || 'pending_dns'
+            }));
+          }
         } catch (e) {}
 
         var newFormat = {
@@ -1696,6 +1782,34 @@
           writeDesign: true,
           writeOperations: true
         });
+        if (newCustomDomain) {
+          var writeDomainRoute = function (fb) {
+            if (!fb || !fb.db || !fb.mods) return;
+            try {
+              fb.mods.setDoc(fb.mods.doc(fb.db, 'domain_routes', newCustomDomain), cleanCloudObject({
+                hostname: newCustomDomain,
+                institutionId: targetCid,
+                tenantId: targetCid,
+                primaryDomain: newCustomDomain,
+                appTarget: 'ache-swift',
+                status: nextHosting.status === 'active' ? 'active' : 'pending_dns',
+                customBranding: {
+                  displayName: newInstName,
+                  shortName: newInstName,
+                  logoUrl: newLogoUrl,
+                  primary: newAccent,
+                  hospitalSubtitle: newTagline,
+                  address: newAddr,
+                  phone: newPhone,
+                  clues: newClues
+                },
+                updatedAt: updatedInst.updatedAt
+              }), { merge: true }).catch(function () {});
+            } catch (eDr) {}
+          };
+          try { if (typeof window.ensureFirebase === 'function') window.ensureFirebase().then(writeDomainRoute).catch(function () {}); } catch (eDr1) {}
+          try { if (typeof window.ensureMediSwiftBridge === 'function') window.ensureMediSwiftBridge().then(writeDomainRoute).catch(function () {}); } catch (eDr2) {}
+        }
         broadcastUpdate(list, targetCid);
 
         setActiveInstitutionById(targetId, true);
@@ -1783,11 +1897,33 @@
     document.getElementById('ache_hub_paper_margin').value = inst.paperMargin || 'normal';
     document.getElementById('ache_hub_top_margin').value = Number(inst.topMarginMm || 0);
 
+    var originLocked = typeof window.isAcheOriginLocked === 'function' && window.isAcheOriginLocked();
+    var newBtn = document.getElementById('ache_hub_btn_new_inst');
+    if (newBtn) {
+      newBtn.style.display = originLocked ? 'none' : 'inline-block';
+    }
     var delBtn = document.getElementById('ache_hub_btn_del_inst');
     if (delBtn) {
       var allInsts = getInstitutions();
-      var canDelete = !isCreatingNewInstitution && inst.id !== 'mediswift-general' && inst.id !== 'mediswift-flagship' && allInsts.length > 1;
+      var canDelete = !originLocked && !isCreatingNewInstitution && inst.id !== 'mediswift-general' && inst.id !== 'mediswift-flagship' && allInsts.length > 1;
       delBtn.style.display = canDelete ? 'inline-block' : 'none';
+    }
+
+    var hostBox = document.getElementById('ache_hub_site_urls');
+    var domainInp = document.getElementById('ache_hub_custom_domain');
+    var cidClean = normalizeInstitutionId(inst.id);
+    var hostSlug = slugify(cidClean) || cidClean;
+    var hCfg = (inst && inst.hosting) || {};
+    var msSiteId = hCfg.siteIdMediSwift || (isFlagshipClinicId(cidClean) ? 'mediswift-hospital' : ('ms-' + hostSlug).slice(0, 30));
+    var asSiteId = hCfg.siteIdAcheSwift || (isFlagshipClinicId(cidClean) ? 'ache-swift' : ('as-' + hostSlug).slice(0, 30));
+    var msUrl = 'https://' + msSiteId + '.web.app';
+    var asUrl = 'https://' + asSiteId + '.web.app';
+    if (hostBox) {
+      hostBox.setAttribute('data-primary-url', asUrl);
+      hostBox.innerHTML = '<div><strong>Ache-Swift:</strong> ' + escapeHtml(asUrl) + '</div><div><strong>MediSwift:</strong> ' + escapeHtml(msUrl) + '</div>';
+    }
+    if (domainInp) {
+      domainInp.value = hCfg.customDomainAcheSwift || hCfg.customDomainMediSwift || '';
     }
 
     var logoSlider = document.getElementById('ache_hub_logo_slider');
@@ -1796,7 +1932,7 @@
 
     var pvImg = document.getElementById('ache_hub_pv_img');
     if (pvImg) {
-      pvImg.src = inst.logoUrl || getDefaultLogoSrc();
+      pvImg.src = inst.logoUrl || getDefaultLogoSrc(isCreatingNewInstitution ? 'new' : inst.id);
       pvImg.style.height = logoSlider.value + 'px';
       pvImg.style.maxHeight = (Number(logoSlider.value) + 12) + 'px';
     }
@@ -2065,8 +2201,14 @@
 
   function refreshUI(applyTemplate) {
     injectBarAndModal();
+    var originLocked = typeof window.isAcheOriginLocked === 'function' && window.isAcheOriginLocked();
     var list = getInstitutions();
     var active = getActiveInstitution();
+
+    var lockedBadge = document.getElementById('ache_locked_clinic_badge');
+    if (lockedBadge && active) {
+      lockedBadge.textContent = active.name || (isFlagshipClinicId(active.id) ? 'MediSwift Clinical Platform' : active.id);
+    }
 
     var optionsHtml = '';
     list.forEach(function (inst) {
@@ -2081,11 +2223,16 @@
         (inst.templateId ? ' [' + escapeHtml(inst.templateId) + ']' : '') +
         '</option>';
     });
-    optionsHtml += '<option value="__new__">+ Registrar nueva clínica u hospital…</option>';
+    if (!originLocked) {
+      optionsHtml += '<option value="__new__">+ Registrar nueva clínica u hospital…</option>';
+    }
 
     ['ache_inst_select', 'lr_sel_institucion', 'cfg_inst_select'].forEach(function (selId) {
       var el = document.getElementById(selId);
-      if (el) el.innerHTML = optionsHtml;
+      if (el) {
+        el.innerHTML = optionsHtml;
+        if (originLocked) el.disabled = true;
+      }
     });
 
     var badge = document.getElementById('ache_inst_tpl_badge');
@@ -2376,10 +2523,13 @@
         merged.rentNotice = opsDoc.rentNotice;
         merged.hospitalRentNotice = opsDoc.rentNotice;
       }
+      if (opsDoc.hosting && typeof opsDoc.hosting === 'object') {
+        merged.hosting = Object.assign({}, merged.hosting || {}, opsDoc.hosting);
+      }
     }
 
     merged = sanitizeInstFields(merged);
-    if (!merged.logoUrl && normalizeInstitutionId(merged.id) === 'mediswift-flagship') {
+    if (!merged.logoUrl && isFlagshipClinicId(merged.id)) {
       merged.logoUrl = './logo-mediswift.png';
     }
 
@@ -2394,6 +2544,16 @@
     return merged;
   }
 
+  function parseCloudTsMs(tsVal) {
+    if (!tsVal) return 0;
+    if (typeof tsVal === 'number') return isFinite(tsVal) ? tsVal : 0;
+    if (typeof tsVal === 'object' && typeof tsVal.toMillis === 'function') {
+      try { return Number(tsVal.toMillis()) || 0; } catch (e) { return 0; }
+    }
+    var ms = Date.parse(String(tsVal));
+    return isFinite(ms) ? ms : 0;
+  }
+
   function applyCloudInstitutionConfig(cid, designData, opsData) {
     var targetCid = normalizeInstitutionId(cid);
     if (targetCid !== getActiveClinicCid()) return;
@@ -2404,14 +2564,35 @@
     var scopedStorage = getTenantStorage(targetCid);
     var existingDesign = scopedStorage.getJSON('config/design');
     var existingOps = scopedStorage.getJSON('config/operations');
-    var mergedDesign = designData ? Object.assign({}, existingDesign || {}, designData) : existingDesign;
-    var mergedOps = opsData ? Object.assign({}, existingOps || {}, opsData) : existingOps;
 
-    if (designData) {
+    var acceptDesign = designData;
+    if (designData && existingDesign) {
+      var inDesignMs = parseCloudTsMs(designData.updatedAt);
+      var exDesignMs = parseCloudTsMs(existingDesign.updatedAt);
+      if (exDesignMs > 0 && inDesignMs > 0 && inDesignMs < exDesignMs) {
+        acceptDesign = null;
+      }
+    }
+
+    var acceptOps = opsData;
+    if (opsData && existingOps) {
+      var inOpsMs = parseCloudTsMs(opsData.updatedAt);
+      var exOpsMs = parseCloudTsMs(existingOps.updatedAt);
+      if (exOpsMs > 0 && inOpsMs > 0 && inOpsMs < exOpsMs) {
+        acceptOps = null;
+      }
+    }
+
+    if (designData && !acceptDesign && opsData && !acceptOps) return;
+
+    var mergedDesign = acceptDesign ? Object.assign({}, existingDesign || {}, acceptDesign) : existingDesign;
+    var mergedOps = acceptOps ? Object.assign({}, existingOps || {}, acceptOps) : existingOps;
+
+    if (acceptDesign) {
       scopedStorage.setJSON('config/design', mergedDesign);
       idbSet('ms:v2:' + targetCid + ':config/design', mergedDesign);
     }
-    if (opsData) {
+    if (acceptOps) {
       scopedStorage.setJSON('config/operations', mergedOps);
       idbSet('ms:v2:' + targetCid + ':config/operations', mergedOps);
     }
@@ -2422,12 +2603,13 @@
     var idx = currentList.findIndex(function (x) {
       return x && normalizeInstitutionId(x.id) === targetCid;
     });
+    var isFlagship = isFlagshipClinicId(targetCid);
     var baseInst = idx >= 0
       ? currentList[idx]
       : (scopedStorage.getJSON('institution_profile') || {
           id: targetCid,
-          name: (mergedDesign && mergedDesign.displayName) || targetCid,
-          logoUrl: targetCid === 'mediswift-flagship' ? './logo-mediswift.png' : '',
+          name: (mergedDesign && mergedDesign.displayName) || (isFlagship ? 'MediSwift Clinical Platform' : ''),
+          logoUrl: isFlagship ? './logo-mediswift.png' : '',
           templateId: 'hc',
           accentColor: '#0B2F64',
           paperMargin: 'normal',
@@ -2437,6 +2619,7 @@
     var mergedInst = mergeCloudConfigsIntoInst(baseInst, mergedDesign, mergedOps);
 
     // Preservar campos clave locales si el documento remoto parcial no los incluía
+    if (!mergedInst.name && baseInst.name) mergedInst.name = baseInst.name;
     if (!mergedInst.logoUrl && baseInst.logoUrl) mergedInst.logoUrl = baseInst.logoUrl;
     if (!mergedInst.address && baseInst.address) mergedInst.address = baseInst.address;
     if (!mergedInst.phone && baseInst.phone) mergedInst.phone = baseInst.phone;
