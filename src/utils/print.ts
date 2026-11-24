@@ -1,28 +1,19 @@
 import type { Patient, Finanzas } from '../types';
-import type { NotaMedicaNom004 } from '../types/nom004';
-import {
-  HOSPITAL_NAME as STATIC_HOSPITAL_NAME,
-  HOSPITAL_TAGLINE as STATIC_HOSPITAL_TAGLINE,
-  HOSPITAL_ADDRESS as STATIC_HOSPITAL_ADDRESS,
-  HOSPITAL_PHONE as STATIC_HOSPITAL_PHONE,
-  HOSPITAL_LOGO_BASE64 as STATIC_HOSPITAL_LOGO_BASE64,
-  HOSPITAL_LEGAL_NOTE as STATIC_HOSPITAL_LEGAL_NOTE,
-} from '../constants/hospitalBranding';
 import {
   resolveActivePrintBranding,
   buildConfigurableWatermarkHtml,
   buildConfigurableTopMarginHtml,
-  buildConfigurableFooterHtml,
 } from '../types/printConfig';
-import { openHtmlInPrintWindow } from './printWindowHelper';
 import {
+  asFooter,
+  asHeader,
+  asPatientId,
   escapeHtml,
+  openAsDocWin,
   physicianFromProfile,
   printOfficialByTemplateId,
-  openAsDocWin,
   type PrintPhysicianProfile,
 } from './printOfficialClinical';
-import { displayFolio } from './patientFolio';
 
 export { escapeHtml, physicianFromProfile };
 
@@ -33,25 +24,6 @@ export interface PrintPhysician {
   cargo?: string;
 }
 
-function getActiveHospName(): string {
-  return resolveActivePrintBranding().name || STATIC_HOSPITAL_NAME;
-}
-function getActiveHospTagline(): string {
-  return resolveActivePrintBranding().subtitle || STATIC_HOSPITAL_TAGLINE;
-}
-function getActiveHospAddress(): string {
-  return resolveActivePrintBranding().address || STATIC_HOSPITAL_ADDRESS;
-}
-function getActiveHospPhone(): string {
-  return resolveActivePrintBranding().phone || STATIC_HOSPITAL_PHONE;
-}
-function getActiveHospLogo(): string {
-  return resolveActivePrintBranding().logoUrl || STATIC_HOSPITAL_LOGO_BASE64;
-}
-function getActiveHospLegalNote(): string {
-  return resolveActivePrintBranding().footerLegalText || STATIC_HOSPITAL_LEGAL_NOTE;
-}
-
 export function buildPhysicianFooterHtml(physician?: PrintPhysician): string {
   if (!physician?.nombre?.trim()) return '';
   const lines = [
@@ -60,7 +32,7 @@ export function buildPhysicianFooterHtml(physician?: PrintPhysician): string {
     physician.cedulaProfesional ? `<div class="dr-meta">Cédula: ${escapeHtml(physician.cedulaProfesional)}</div>` : '',
   ].filter(Boolean);
   return `<div class="physician-signature-box" style="margin-top:18px;text-align:center;">
-    <div style="width:240px;border-top:1.5px solid #1F4E79;margin:0 auto;padding-top:4px;">
+    <div style="width:240px;border-top:1.5px solid var(--as-accent, #1F4E79);margin:0 auto;padding-top:4px;">
       ${lines.join('')}
       <div style="font-size:8px;color:#94a3b8;margin-top:2px;">Firma y Sello</div>
     </div>
@@ -104,7 +76,7 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
     <div style="display:flex;align-items:center;gap:8px;shrink:0;">
       <div id="nom004TimerContainer" style="display:flex;align-items:center;gap:6px;background:#1e293b;border:1px solid #334155;padding:4px 10px;border-radius:6px;font-size:11px;font-family:ui-monospace,monospace;white-space:nowrap;">
         <span style="color:#94a3b8;">Edición:</span>
-        <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">15:00</span>
+        <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">30:00</span>
       </div>
 
       ${enableEdit ? `
@@ -136,7 +108,7 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
   <script>
     var isEditing = false;
     var docTimestamp = ${createdAtMs};
-    var GRACE_PERIOD_MS = 15 * 60 * 1000;
+    var GRACE_PERIOD_MS = 30 * 60 * 1000;
     var patientId = '${patientId}';
     var docType = '${docType}';
 
@@ -153,13 +125,13 @@ export function buildPrintToolbar(title: string, options?: PrintToolbarOptions):
         if (timerContainer) {
           timerContainer.style.background = '#450a0a';
           timerContainer.style.borderColor = '#ef4444';
-          timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Bloqueado (>15 min)</span>';
+          timerContainer.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Bloqueado (>30 min)</span>';
         }
         if (editBtn) {
           editBtn.disabled = true;
           editBtn.style.opacity = '0.5';
           editBtn.style.cursor = 'not-allowed';
-          editBtn.innerHTML = 'Bloqueado (>15m)';
+          editBtn.innerHTML = 'Bloqueado (>30m)';
         }
       } else {
         var mins = Math.floor(remaining / 60000);
@@ -561,73 +533,37 @@ export function printAccountStatement(
   patient: Patient,
   logoUrl?: string,
 ): void {
+  void logoUrl;
   const finanzas = patient.finanzas || { montoInicial: 0, numeroAutorizacion: '', estadoTramite: 'En revisión', cargos: [], abonos: [] };
   const totalCargos = (finanzas.cargos || []).reduce((s, c) => s + Number(c.monto || 0), 0);
   const totalAbonos = (finanzas.abonos || []).reduce((s, a) => s + Number(a.monto || 0), 0);
   const saldoRestante = finanzas.montoInicial - totalCargos + totalAbonos;
-  const logoImg = logoUrl || getActiveHospLogo();
-  const b = resolveActivePrintBranding();
   const title = `Estado de Cuenta — ${patient.nombre}`;
 
-  const html = `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <title>${escapeHtml(title)}</title>
-  <style>
-    @page { size: letter portrait; margin: 10mm 12mm; }
-    * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 16px; color: #0f172a; background: #f8fafc; font-size: 11px; }
-    .doc-container { max-width: 860px; margin: 0 auto; background: #fff; padding: 20px 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 4px; }
-    @media print {
-      body { background: #fff !important; padding: 0 !important; }
-      .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
-      .no-print { display: none !important; }
-    }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10.5px; }
-    th { background: #1F4E79; color: #fff; padding: 6px 8px; text-align: left; font-size: 9.5px; text-transform: uppercase; }
-    td { padding: 6px 8px; border-bottom: 1px solid #cbd5e1; }
-  </style>
-</head>
-<body>
-  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.25);">
-    <div style="display:flex;align-items:center;gap:8px;">
-      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;">Documento Oficial</span>
-      <strong style="font-size:12px;">${escapeHtml(title)}</strong>
+  const body = `
+    <div class="as-sec" data-block="resumen_cuenta">RESUMEN DE CUENTA HOSPITALARIA</div>
+    <div class="as-grid as-g3" data-block="resumen_cuenta">
+      <div class="as-field"><label>Aseguradora</label><div class="val">${escapeHtml(patient.aseguradora || 'Particular')}</div></div>
+      <div class="as-field"><label>Estado del trámite</label><div class="val">${escapeHtml(finanzas.estadoTramite || 'En revisión')}</div></div>
+      <div class="as-field row-end"><label>Límite / Autorizado</label><div class="val">$${finanzas.montoInicial.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div></div>
+      <div class="as-field row-last"><label>Total cargos</label><div class="val">$${totalCargos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div></div>
+      <div class="as-field row-last"><label>Total abonos</label><div class="val">$${totalAbonos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div></div>
+      <div class="as-field row-last row-end"><label>Saldo</label><div class="val" style="color:${saldoRestante >= 0 ? '#059669' : '#b91c1c'};font-weight:800;">$${saldoRestante.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div></div>
     </div>
-    <div style="display:flex;gap:8px;">
-      <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Imprimir (Ctrl+P)</button>
-      <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">Cerrar</button>
-    </div>
-  </div>
-  <div class="doc-container">
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;">
-      ${logoImg ? `<img src="${logoImg}" alt="Logo" style="height:55px;object-fit:contain;background:transparent;">` : '<div></div>'}
-      <div style="text-align:right;">
-        <h2 style="margin:0;color:#1F4E79;font-size:15px;font-weight:900;text-transform:uppercase;">${escapeHtml(getActiveHospName())}</h2>
-        <div style="font-size:9.5px;color:#64748b;">ESTADO DE CUENTA HOSPITALARIO · Folio: ${escapeHtml(displayFolio(patient))}</div>
-      </div>
-    </div>
-    <div style="background:#f1f5f9;border:1px solid #cbd5e1;padding:10px 14px;border-radius:4px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;font-size:10.5px;">
-      <div><strong>Paciente:</strong> ${escapeHtml(patient.nombre)}</div>
-      <div><strong>Folio:</strong> ${escapeHtml(displayFolio(patient))}</div>
-      <div><strong>Aseguradora:</strong> ${escapeHtml(patient.aseguradora || 'Particular')}</div>
-      <div><strong>Límite / Autorizado:</strong> $${finanzas.montoInicial.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
-      <div><strong>Total Cargos:</strong> $${totalCargos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
-      <div style="color:${saldoRestante >= 0 ? '#059669' : '#b91c1c'};font-weight:800;"><strong>Saldo:</strong> $${saldoRestante.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
-    </div>
-    <h3 style="color:#1F4E79;font-size:11px;font-weight:800;text-transform:uppercase;margin:12px 0 4px;">Detalle de Cargos y Consumos</h3>
-    <table>
+    <div class="as-sec" data-block="detalle_cargos">DETALLE DE CARGOS Y CONSUMOS</div>
+    <table class="as-table" data-block="detalle_cargos">
       <thead><tr><th>Concepto / Insumo</th><th>Área</th><th style="text-align:right;">Monto (MXN)</th></tr></thead>
       <tbody>
         ${(finanzas.cargos || []).length === 0 ? '<tr><td colspan="3" style="text-align:center;color:#94a3b8;padding:16px;">Sin cargos registrados</td></tr>' : (finanzas.cargos || []).map((c) => `<tr><td>${escapeHtml(c.concepto)}</td><td>${escapeHtml(c.categoria || 'Hospitalización')}</td><td style="text-align:right;font-weight:700;">$${Number(c.monto).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</td></tr>`).join('')}
       </tbody>
     </table>
-    ${buildConfigurableFooterHtml({ branding: b })}
-  </div>
-</body>
-</html>`;
-  openHtmlInPrintWindow(html, { title, width: 880, height: 1100 });
+  `;
+
+  void openAsDocWin(
+    title,
+    `${asHeader('ESTADO DE CUENTA HOSPITALARIO')}${asPatientId(patient)}${body}${asFooter()}`,
+    { patientId: patient.id, docType: 'estado_cuenta', enableInlineEdit: false, width: 880, height: 1100 },
+  );
 }
 
 // ─── RECIBO OFICIAL DE COBRO ───────────────────────────────────────────────────
@@ -636,72 +572,33 @@ export function printHospitalReceipt(
   finanzasOverride?: Finanzas,
   logoUrl?: string,
 ): void {
+  void logoUrl;
   const finanzas = finanzasOverride || patient.finanzas || { montoInicial: 0, numeroAutorizacion: '', estadoTramite: 'En revisión', cargos: [], abonos: [] };
   const totalCargos = (finanzas.cargos || []).reduce((s, c) => s + Number(c.monto || 0), 0);
   const totalAbonos = (finanzas.abonos || []).reduce((s, a) => s + Number(a.monto || 0), 0);
   const montoAutorizado = Number(finanzas.montoInicial || 0);
   const saldoRestante = montoAutorizado > 0 ? (montoAutorizado - totalCargos + totalAbonos) : (totalCargos - totalAbonos);
-  const logoImg = logoUrl || getActiveHospLogo();
-  const b = resolveActivePrintBranding();
   const title = `Recibo Oficial de Cobro — ${patient.nombre}`;
 
-  const html = `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <title>${escapeHtml(title)}</title>
-  <style>
-    @page { size: letter portrait; margin: 10mm 12mm; }
-    * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 16px; color: #0f172a; background: #f8fafc; font-size: 11px; }
-    .doc-container { max-width: 860px; margin: 0 auto; background: #fff; padding: 20px 24px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 4px; }
-    @media print {
-      body { background: #fff !important; padding: 0 !important; }
-      .doc-container { max-width: 100% !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
-      .no-print { display: none !important; }
-    }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10.5px; }
-    th { background: #1F4E79; color: #fff; padding: 6px 8px; text-align: left; font-size: 9.5px; text-transform: uppercase; }
-    td { padding: 6px 8px; border-bottom: 1px solid #cbd5e1; }
-  </style>
-</head>
-<body>
-  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.25);">
-    <div style="display:flex;align-items:center;gap:8px;">
-      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;">Documento Oficial</span>
-      <strong style="font-size:12px;">${escapeHtml(title)}</strong>
+  const body = `
+    <div class="as-sec" data-block="resumen_cobro">RESUMEN DE COBROS Y ABONOS</div>
+    <div class="as-grid as-g3" data-block="resumen_cobro">
+      <div class="as-field row-last"><label>Total cargos</label><div class="val">$${totalCargos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div></div>
+      <div class="as-field row-last"><label>Total pagado</label><div class="val">$${totalAbonos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div></div>
+      <div class="as-field row-last row-end"><label>Saldo pendiente</label><div class="val" style="font-weight:800;">$${Math.max(0, saldoRestante).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div></div>
     </div>
-    <div style="display:flex;gap:8px;">
-      <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">Imprimir (Ctrl+P)</button>
-      <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">Cerrar</button>
-    </div>
-  </div>
-  <div class="doc-container">
-    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;">
-      ${logoImg ? `<img src="${logoImg}" alt="Logo" style="height:55px;object-fit:contain;background:transparent;">` : '<div></div>'}
-      <div style="text-align:right;">
-        <h2 style="margin:0;color:#1F4E79;font-size:15px;font-weight:900;text-transform:uppercase;">${escapeHtml(getActiveHospName())}</h2>
-        <div style="font-size:9.5px;color:#64748b;">COMPROBANTE OFICIAL DE PAGO / RECIBO HOSPITALARIO</div>
-      </div>
-    </div>
-    <div style="background:#f1f5f9;border:1px solid #cbd5e1;padding:10px 14px;border-radius:4px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;font-size:10.5px;">
-      <div><strong>Paciente:</strong> ${escapeHtml(patient.nombre)}</div>
-      <div><strong>Folio:</strong> ${escapeHtml(displayFolio(patient))}</div>
-      <div><strong>Fecha:</strong> ${escapeHtml(new Date().toLocaleDateString('es-MX'))}</div>
-      <div><strong>Total Cargos:</strong> $${totalCargos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
-      <div><strong>Total Pagado:</strong> $${totalAbonos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
-      <div style="font-weight:800;color:#0f172a;"><strong>Saldo Pendiente:</strong> $${Math.max(0, saldoRestante).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</div>
-    </div>
-    <h3 style="color:#1F4E79;font-size:11px;font-weight:800;text-transform:uppercase;margin:12px 0 4px;">Historial de Pagos y Abonos</h3>
-    <table>
+    <div class="as-sec" data-block="historial_pagos">HISTORIAL DE PAGOS Y ABONOS</div>
+    <table class="as-table" data-block="historial_pagos">
       <thead><tr><th>Fecha</th><th>Forma de Pago</th><th>Referencia</th><th style="text-align:right;">Monto Recibido</th></tr></thead>
       <tbody>
         ${(finanzas.abonos || []).length === 0 ? '<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:16px;">Sin pagos registrados</td></tr>' : (finanzas.abonos || []).map((a) => `<tr><td>${escapeHtml(a.fecha || '—')}</td><td>Efectivo / Transferencia</td><td>${escapeHtml(a.concepto || 'Abono registrado')}</td><td style="text-align:right;font-weight:700;color:#059669;">$${Number(a.monto).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</td></tr>`).join('')}
       </tbody>
     </table>
-    ${buildConfigurableFooterHtml({ branding: b })}
-  </div>
-</body>
-</html>`;
-  openHtmlInPrintWindow(html, { title, width: 880, height: 1100 });
+  `;
+
+  void openAsDocWin(
+    title,
+    `${asHeader('RECIBO OFICIAL DE COBRO')}${asPatientId(patient)}${body}${asFooter()}`,
+    { patientId: patient.id, docType: 'recibo_cobro', enableInlineEdit: false, width: 880, height: 1100 },
+  );
 }

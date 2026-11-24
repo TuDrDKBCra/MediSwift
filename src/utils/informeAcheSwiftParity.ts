@@ -8,6 +8,7 @@ import type { Patient } from '../types';
 import type { NotaMedicaNom004 } from '../types/nom004';
 import type { UserProfile } from '../types/auth';
 import { HOSPITAL_NAME, HOSPITAL_LOCATION } from '../constants/hospitalBranding';
+import { resolveActivePrintBranding } from '../types/printConfig';
 import { formatPatientFullName, physicianFields } from './pdfFormHelpers';
 import { formatFechaLargaEs, ensurePeriod } from './resumenEngine';
 import { stringifyHcValue } from './resolveMappedHcValue';
@@ -274,7 +275,9 @@ export function generateSoapSummaryFromHc(
   const estudios = g('estudios');
   const cie = g('cie10');
 
-  let intro = `${nombre}, de ${edadRaw} años de edad, acudió al servicio de urgencias de ${HOSPITAL_NAME} el ${fecha}`;
+  const branding = resolveActivePrintBranding();
+  const hospLabelIntro = branding.name || (branding.isFlagship ? HOSPITAL_NAME : 'la unidad médica');
+  let intro = `${nombre}, de ${edadRaw} años de edad, acudió al servicio de urgencias de ${hospLabelIntro} el ${fecha}`;
   if (motivo) intro += ` por ${motivo.replace(/\.$/, '')}`;
   intro += '.';
   paragraphs.push(intro);
@@ -475,7 +478,16 @@ export async function generateInformeHospitalarioPdf(
   });
   y -= 2;
   draw('INFORME MÉDICO OFICIAL DE ATENCIÓN Y RESUMEN CLÍNICO', 13, { bold: true, center: true, color: body });
-  draw(`${HOSPITAL_NAME} · ${HOSPITAL_LOCATION}`, 9, { center: true, color: muted });
+  const branding = resolveActivePrintBranding();
+  const footerPlace = [
+    branding.name || (branding.isFlagship ? HOSPITAL_NAME : ''),
+    branding.address || (branding.isFlagship ? HOSPITAL_LOCATION : ''),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  if (footerPlace) {
+    draw(footerPlace, 9, { center: true, color: muted });
+  }
   y -= 8;
   page.drawLine({ start: { x: mx, y }, end: { x: pageW - mx, y }, thickness: 1.5, color: navy });
   y -= 16;

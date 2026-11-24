@@ -672,7 +672,7 @@
 
     const activeInstName = (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function' && global.AcheInstituciones.getActive() && global.AcheInstituciones.getActive().name)
       ? global.AcheInstituciones.getActive().name
-      : 'MediSwift Clinical Platform';
+      : ((typeof global.getAcheClinicContext === 'function' && global.getAcheClinicContext().isFlagship) ? 'MediSwift Clinical Platform' : '');
     const blob = new Blob([JSON.stringify({
       version: 1,
       exportedAt: new Date().toISOString(),

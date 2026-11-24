@@ -19,6 +19,11 @@
     return false;
   }
 
+  function isFlagshipId(rawId) {
+    const clean = String(rawId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    return !clean || clean === 'mediswift-general' || clean === 'mediswift-flagship' || clean === 'mediswift';
+  }
+
   function resolvePedActiveBrand() {
     const flagship = isFlagshipClinicActive();
     try {
@@ -27,13 +32,14 @@
         if (inst) {
           let tag = String(inst.tagline || '').trim();
           if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(tag)) tag = '';
-          const instFlagship = !inst.id || inst.id === 'mediswift-flagship' || inst.id === 'mediswift-general' || inst.id === 'medicaciudad';
+          const instFlagship = isFlagshipId(inst.id);
           return {
-            name: inst.name || 'MediSwift Clinical Platform',
+            name: inst.name || (instFlagship ? 'MediSwift Clinical Platform' : ''),
             logoUrl: inst.logoUrl || (instFlagship ? './logo-mediswift.png' : ''),
             tagline: tag,
             address: inst.address || '',
-            phone: inst.phone || ''
+            phone: inst.phone || '',
+            isFlagship: instFlagship
           };
         }
       }
@@ -42,15 +48,16 @@
         let tagB = String(b.hospitalSubtitle || b.tagline || '').trim();
         if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(tagB)) tagB = '';
         return {
-          name: b.hospitalName || b.name || 'MediSwift Clinical Platform',
+          name: b.hospitalName || b.name || (flagship ? 'MediSwift Clinical Platform' : ''),
           logoUrl: b.logoUrl || (flagship ? './logo-mediswift.png' : ''),
           tagline: tagB,
           address: b.address || '',
-          phone: b.phone || ''
+          phone: b.phone || '',
+          isFlagship: flagship
         };
       }
     } catch (e) {}
-    return { name: 'MediSwift Clinical Platform', logoUrl: flagship ? './logo-mediswift.png' : '', tagline: '', address: '', phone: '' };
+    return { name: flagship ? 'MediSwift Clinical Platform' : '', logoUrl: flagship ? './logo-mediswift.png' : '', tagline: '', address: '', phone: '', isFlagship: flagship };
   }
 
   function buildDynamicFooterHtml() {
@@ -58,8 +65,8 @@
     if (global.AcheClinicalFormat && typeof global.AcheClinicalFormat.buildFooterData === 'function') {
       const f = global.AcheClinicalFormat.buildFooterData(b);
       const esc = global.AcheClinicalFormat.esc;
-      return '<div class="doc-footer-static" style="margin-top:18px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;">' +
-        '<div style="font-size:10px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;">' + esc(f.hospitalName.toUpperCase()) + '</div>' +
+      return '<div class="doc-footer-static" style="margin-top:18px;padding-top:8px;border-top:1.5px solid var(--as-accent, #1F4E79);text-align:center;">' +
+        (f.hospitalName ? '<div style="font-size:10px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;">' + esc(f.hospitalName.toUpperCase()) + '</div>' : '') +
         (f.tagline ? '<div style="font-size:9px;font-weight:700;color:#0f172a;margin-top:1px;">' + esc(f.tagline) + '</div>' : '') +
         (f.contactLine ? '<div style="font-size:8px;color:#64748b;margin-top:2px;">' + esc(f.contactLine) + '</div>' : '') +
         '</div>';
@@ -68,8 +75,9 @@
     const cleanAddr = String(b.address || '').replace(/^(?:direcci[oó]n|domicilio)\s*:\s*/i, '').trim();
     const phonePart = b.phone ? (/^tel\.?\b/i.test(b.phone) ? b.phone : ('Tel. ' + b.phone)) : '';
     const addrLine = [phonePart, cleanAddr].filter(Boolean).join(' · ');
-    return '<div class="doc-footer-static" style="margin-top:18px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;">' +
-      '<div style="font-size:10px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;">' + esc((b.name || 'MediSwift Clinical Platform').toUpperCase()) + '</div>' +
+    const safeName = b.name || (b.isFlagship ? 'MediSwift Clinical Platform' : '');
+    return '<div class="doc-footer-static" style="margin-top:18px;padding-top:8px;border-top:1.5px solid var(--as-accent, #1F4E79);text-align:center;">' +
+      (safeName ? '<div style="font-size:10px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;">' + esc(safeName.toUpperCase()) + '</div>' : '') +
       (b.tagline ? '<div style="font-size:9px;font-weight:700;color:#0f172a;margin-top:1px;">' + esc(b.tagline) + '</div>' : '') +
       (addrLine ? '<div style="font-size:8px;color:#64748b;margin-top:2px;">' + esc(addrLine) + '</div>' : '') +
       '</div>';
@@ -92,7 +100,8 @@
   function buildOfficialHeaderBlock(title) {
     const b = resolvePedActiveBrand();
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const subLine = (b.name || 'MediSwift Clinical Platform') + (b.tagline ? (' — ' + b.tagline) : '');
+    const safeName = b.name || (b.isFlagship ? 'MediSwift Clinical Platform' : '');
+    const subLine = safeName + (b.tagline ? ((safeName ? ' — ' : '') + b.tagline) : '');
     return '<div class="header">' + logoHtml() +
       '<div class="header-center"><h2>' + esc(title) + '</h2><p class="header-sub">' + esc(subLine) + '</p></div>' +
       '<div class="header-spacer"></div></div>';

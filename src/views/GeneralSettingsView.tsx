@@ -65,7 +65,6 @@ import { EspecialidadesAdminPanel } from '../components/admin/EspecialidadesAdmi
 import { RoleAccessMatrix } from '../components/admin/RoleAccessMatrix';
 import { useBedContext } from '../contexts/BedContext';
 import { BedFormModal } from '../components/census/BedModals';
-import { HOSPITAL_NAME, HOSPITAL_ADDRESS } from '../constants/hospitalBranding';
 import { BrandLogo } from '../components/BrandLogo';
 import { HospitalPrintFormatDesigner } from '../components/admin/HospitalPrintFormatDesigner';
 import { Nom024AuditViewer } from '../components/admin/Nom024AuditViewer';
@@ -122,8 +121,8 @@ const SUGGESTED_NOM004_PREFILL: MedicoPrefill = {
   med_universidad: '',
   med_caracter: '',
   med_sello: '',
-  med_estab: HOSPITAL_NAME,
-  med_dom: HOSPITAL_ADDRESS,
+  med_estab: '',
+  med_dom: '',
   habitus: 'Edad aparente igual a cronológica, marcha normal, actitud libre, cooperador, orientado en tiempo, persona y espacio. Estado general bueno.',
   plan: 'Medidas generales, vigilancia clínica estrecha y revaloración según evolución.',
   pronostico: 'Bueno para la vida y la función.',
@@ -2414,7 +2413,7 @@ export function GeneralSettingsView({
               <div className="flex items-center gap-2">
                 <Sun className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
                 <h3 className={`font-bold text-sm uppercase ${theme.text}`}>
-                  Modo de Visualización de {local.hospitalDisplayName || HOSPITAL_NAME}
+                  Modo de Visualización de {local.hospitalDisplayName || 'esta institución'}
                 </h3>
               </div>
               <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-mdc-teal/15 text-mdc-teal">
@@ -2423,7 +2422,7 @@ export function GeneralSettingsView({
             </header>
             <div className="p-4 space-y-3">
               <p className={`text-xs ${theme.muted}`}>
-                Elige si esta institución se observa en modo claro, oscuro o automático. Esta preferencia queda guardada de forma independiente para <strong>{local.hospitalDisplayName || HOSPITAL_NAME}</strong> sin afectar a otros hospitales registrados.
+                Elige si esta institución se observa en modo claro, oscuro o automático. Esta preferencia queda guardada de forma independiente para <strong>{local.hospitalDisplayName || 'esta institución'}</strong> sin afectar a otros hospitales registrados.
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {(
@@ -2534,7 +2533,7 @@ export function GeneralSettingsView({
                   Colores del Tema
                 </h3>
                 <p className={`text-xs mt-1 ${theme.muted}`}>
-                  Configura los colores exclusivos de <strong>{local.hospitalDisplayName || HOSPITAL_NAME}</strong>.
+                  Configura los colores exclusivos de <strong>{local.hospitalDisplayName || 'esta institución'}</strong>.
                 </p>
               </div>
               <button

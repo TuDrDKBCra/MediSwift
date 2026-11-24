@@ -927,7 +927,8 @@
       page.drawText(safeWinAnsi(titleText).slice(0, 60), {
         x: 36, y: 734, size: 13, font: fontBold, color: brandBlue
       });
-      var subText = String(h.hospitalName || 'MediSwift Clinical Platform').toUpperCase() + (h.brandTagline ? (' — ' + h.brandTagline) : '');
+      var defaultHospPdfName = (typeof global.getAcheClinicContext === 'function' && global.getAcheClinicContext().isFlagship) ? 'MediSwift Clinical Platform' : '';
+      var subText = String(h.hospitalName || defaultHospPdfName).toUpperCase() + (h.brandTagline ? (' — ' + h.brandTagline) : '');
       page.drawText(safeWinAnsi(subText).slice(0, 85), {
         x: 36, y: 708, size: 8.5, font: fontReg, color: muted
       });
@@ -1020,7 +1021,7 @@
 
       // Pie de página oficial
       page.drawRectangle({ x: 36, y: 38, width: 540, height: 1.2, color: brandBlue });
-      page.drawText(safeWinAnsi(String(h.hospitalName || 'MediSwift Clinical Platform').toUpperCase()).slice(0, 60), {
+      page.drawText(safeWinAnsi(String(h.hospitalName || defaultHospPdfName).toUpperCase()).slice(0, 60), {
         x: 36, y: 26, size: 8, font: fontBold, color: brandBlue
       });
       var cleanAddrFooter = String(h.hospitalAddr || '').replace(/^(?:direcci[oó]n|domicilio)\s*:\s*/i, '').trim();

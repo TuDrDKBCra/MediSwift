@@ -19,6 +19,7 @@ import {
 } from '../constants/hospitalBranding';
 import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
 import {
+  type ResolvedPrintBranding,
   resolveActivePrintBranding,
   buildConfigurableWatermarkHtml,
   buildConfigurableTopMarginHtml,
@@ -127,39 +128,496 @@ export function inferTemplateIdFromEvent(
   return null;
 }
 
-export const AS_PRINT_CSS = `
+function resolveFontStackCss(rawFont?: string): string {
+  const f = String(rawFont || '').trim();
+  if (!f) return '"Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif';
+  const low = f.toLowerCase();
+  if (low === 'inter' || low === 'plus-jakarta') return "'Inter', system-ui, -apple-system, sans-serif";
+  if (low === 'outfit') return "'Outfit', 'Inter', system-ui, sans-serif";
+  if (low === 'segoe ui' || low === 'system') return "'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif";
+  if (low === 'arial') return 'Arial, Helvetica, sans-serif';
+  if (low === 'times new roman' || low === 'playfair display') return "'Times New Roman', Georgia, serif";
+  if (low === 'courier prime' || low === 'roboto mono') return "'Courier New', Courier, monospace";
+  return f;
+}
+
+const INSURER_OR_JUNK_FOLIO_RE = /^(qualitas|qu[aá]litas|chubb|gnp|axa|mapfre|metlife|allianz|banorte|inbursa|pemex|imss|issste|issstecali|seguros?\s*monterrey|monterrey|bupa|panamerican|zurich|hdi|sura|aba|general\s*de\s*seguros|afirme|atlas|latino|particular|consulta[_\s-]*(privada|externa)|privad[ao]|convenio|aseguradora|ningun[ao]?|otro|urgencias|n\/?a|na|pendiente|sin\s*folio|undefined|null|[-—]+)$/i;
+const INSURER_PREFIX_FOLIO_RE = /^(seguros?\s+.+|aseguradora\s+.+|mutualidad\s+.+)$/i;
+
+export function sanitizePrintFolio(patient: Patient, extraCandidates?: unknown[]): string {
+  const exclude = new Set(
+    [patient.aseguradora, (patient as any).modalidad, (patient as any).convenio]
+      .filter(Boolean)
+      .map((v) => String(v).trim().toLowerCase()),
+  );
+  const pool = [
+    patient.folioNumero,
+    patient.folio,
+    (patient as any).folioClinico,
+    (patient as any)._clinical_folio,
+    patient.acheSwift?.data?.folio,
+    ...(extraCandidates || []),
+    displayFolio(patient),
+  ];
+  for (const cand of pool) {
+    const s = String(cand ?? '').trim();
+    if (!s) continue;
+    if (exclude.has(s.toLowerCase())) continue;
+    if (INSURER_OR_JUNK_FOLIO_RE.test(s) || INSURER_PREFIX_FOLIO_RE.test(s)) continue;
+    if (/^\d{4}-\d{2}-\d{2}(?:[T\s].*)?$/i.test(s)) continue;
+    if (/^1[5-9]\d{11,}$/.test(s)) continue;
+    if (/^[A-Za-z0-9_-]{20,}$/.test(s) && !/^(EXP|HC|MSW|FOL)-/i.test(s)) continue;
+    return s;
+  }
+  return '—';
+}
+
+export function formatPrintDateYYYYMMDD(rawDate?: unknown, fallbackTs?: unknown): string {
+  for (const val of [rawDate, fallbackTs]) {
+    if (val == null || val === '') continue;
+    if (typeof val === 'number' && Number.isFinite(val) && val > 100000000000) {
+      const dn = new Date(val);
+      if (!Number.isNaN(dn.getTime())) {
+        return `${dn.getFullYear()}-${String(dn.getMonth() + 1).padStart(2, '0')}-${String(dn.getDate()).padStart(2, '0')}`;
+      }
+    }
+    const s = String(val).trim();
+    if (!s || /^[-—]+$/.test(s)) continue;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const dmy = s.match(/^(\d{2})[\/\-](\d{2})[\/\-](\d{4})$/);
+    if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+    const parsed = new Date(s);
+    if (!Number.isNaN(parsed.getTime())) {
+      return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+    }
+    const ymdPrefix = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (ymdPrefix) return ymdPrefix[1];
+  }
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+export function formatPrintHour24(rawTime?: unknown, isoFallback?: unknown): string {
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  for (const val of [rawTime, isoFallback]) {
+    if (val == null || val === '') continue;
+    if (typeof val === 'number' && Number.isFinite(val) && val > 100000000000) {
+      const dn = new Date(val);
+      if (!Number.isNaN(dn.getTime())) return `${pad2(dn.getHours())}:${pad2(dn.getMinutes())}`;
+    }
+    const s = String(val).trim();
+    if (!s || /^[-—]+$/.test(s)) continue;
+    const m24 = s.match(/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/);
+    if (m24) return `${m24[1]}:${m24[2]}`;
+    const mAmPm = s.match(/^(\d{1,2}):(\d{2})\s*(a\.?\s*m\.?|p\.?\s*m\.?)$/i);
+    if (mAmPm) {
+      let hh = parseInt(mAmPm[1], 10);
+      const isPm = /^p/i.test(mAmPm[3]);
+      if (hh === 12) hh = isPm ? 12 : 0;
+      else if (isPm) hh += 12;
+      return `${pad2(hh)}:${pad2(parseInt(mAmPm[2], 10))}`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(s)) {
+      const isoD = new Date(s);
+      if (!Number.isNaN(isoD.getTime())) return `${pad2(isoD.getHours())}:${pad2(isoD.getMinutes())}`;
+    }
+  }
+  const now = new Date();
+  return `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+}
+
+export function formatPrintVital(rawVal: unknown, unit = ''): string {
+  const s = String(rawVal ?? '').trim();
+  if (!s || /^[-—]+$/.test(s) || /^n\/?a$/i.test(s)) return '—';
+  if (/^[-—]+\s*[a-z°%²\/]+$/i.test(s)) return '—';
+  if (!unit) return s;
+  const norm = s.toLowerCase();
+  const uLow = unit.toLowerCase();
+  if (
+    norm.includes(uLow) ||
+    (uLow === 'kg/m²' && (norm.includes('kg/m') || norm.includes('m2'))) ||
+    (uLow === '°c' && (norm.includes('°c') || /\bc$/.test(norm))) ||
+    (uLow === '%' && norm.includes('%'))
+  ) {
+    return s;
+  }
+  return unit === '%' ? `${s}%` : `${s} ${unit}`;
+}
+
+export function buildAsPrintCss(branding?: ResolvedPrintBranding, extraCss?: string): string {
+  const acc = String(branding?.accentColor || '#1F4E79').replace(/[^#a-zA-Z0-9(),.\s%-]/g, '') || '#1F4E79';
+  const fontCss = resolveFontStackCss(branding?.fontFamily);
+  const logoH = branding?.logoHeightPx ? Math.min(Math.max(branding.logoHeightPx, 38), 68) : 52;
+  const pageMargin = branding?.isCompact ? '7mm 9mm 9mm 9mm' : '10mm 12mm 12mm 12mm';
+
+  return `
   @page {
     size: letter portrait;
-    margin: 10mm 12mm 12mm 12mm;
+    margin: ${pageMargin};
   }
   :root {
-    --as-blue: #1F4E79;
-    --as-blue2: #2E75B6;
-    --as-light: #D6E3F0;
-    --as-border: #bcd;
+    --as-accent: ${acc};
+    --as-blue: ${acc};
+    --blue: ${acc};
+    --accent: ${acc};
+    --as-accent-soft: #EAF1F7;
+    --as-accent-soft: color-mix(in srgb, ${acc} 12%, #ffffff);
+    --as-accent-ink: #1a3a5c;
+    --as-accent-ink: color-mix(in srgb, ${acc} 85%, #0f172a);
+    --as-accent-border: #cbd5e1;
+    --as-accent-border: color-mix(in srgb, ${acc} 32%, #cbd5e1);
+    --as-sub-bg: #2E75B6;
+    --as-sub-bg: color-mix(in srgb, ${acc} 78%, #ffffff);
+    --as-light: var(--as-accent-soft);
+    --as-border: var(--as-accent-border);
+    --as-font: ${fontCss};
+    --as-logo-max-h: ${logoH}px;
   }
   * { box-sizing: border-box; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  html, body {
+    font-family: var(--as-font);
     color: #0f172a;
     margin: 0;
-    padding: 16px;
-    font-size: 11.5px;
+    padding: 0;
+    font-size: 10.5px;
     line-height: 1.4;
     background: #f1f5f9;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
-  .doc-container {
-    max-width: 860px;
-    margin: 0 auto;
+  .doc-container, .as-doc-shell {
+    max-width: 820px;
+    margin: 12px auto 24px;
     background: #ffffff;
-    padding: 18px 24px;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    padding: 22px 30px;
+    box-shadow: 0 4px 20px rgba(15,23,42,0.10);
     border-radius: 4px;
+    position: relative;
+    font-family: var(--as-font);
+  }
+  .as-header, .header {
+    display: grid;
+    grid-template-columns: minmax(135px, 1fr) auto minmax(135px, 1fr);
+    align-items: center;
+    gap: 12px;
+    border-bottom: 2px solid var(--as-accent);
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+  }
+  .as-header.as-header-centered {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+    gap: 6px;
+  }
+  .as-header.as-header-centered .as-header-logo,
+  .as-header.as-header-centered .logo-box {
+    justify-content: center;
+  }
+  .as-header.as-header-centered .as-header-spacer,
+  .as-header.as-header-centered .header-spacer {
+    display: none;
+  }
+  .as-header.as-header-classic {
+    border-bottom: 3px double var(--as-accent);
+  }
+  .as-header-logo, .header .logo-box {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 44px;
+  }
+  .as-header-logo img, .as-header img, .header .logo-box img {
+    max-height: var(--as-logo-max-h, 52px);
+    height: auto;
+    max-width: 185px;
+    width: auto;
+    object-fit: contain;
+    background: transparent;
+    display: block;
+    margin: 0;
+  }
+  .as-header-center, .header .header-center {
+    text-align: center;
+  }
+  .as-header-center h2, .as-header h2, .header h2, .ne-title {
+    margin: 0;
+    color: var(--as-accent);
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .as-header-center p, .as-header p, .header p, .header-sub {
+    margin: 3px 0 0;
+    color: #475569;
+    font-size: 10.5px;
+    font-weight: 500;
+    font-style: normal;
+    line-height: 1.3;
+    text-align: center;
+  }
+  .as-header-spacer, .header .header-spacer {
+    min-width: 1px;
+  }
+  .as-sec, .sec {
+    background: var(--as-accent);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 9.5px;
+    padding: 4px 8px;
+    margin: 8px 0 0;
+    text-transform: uppercase;
+    letter-spacing: 0.45px;
+    break-after: avoid;
+    page-break-after: avoid;
+    border-radius: 0;
+  }
+  .as-sub, .sub, .as-block-label, .ne-block-label {
+    background: var(--as-sub-bg);
+    color: #ffffff;
+    font-size: 8.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    margin-top: 6px;
+    letter-spacing: 0.35px;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .as-grid, .grid, .ne-sv-grid {
+    display: grid;
+    gap: 0;
+    border: 1px solid var(--as-accent);
+    border-top: none;
+    background: #ffffff;
+  }
+  .g2, .as-g2 { grid-template-columns: repeat(2, 1fr); }
+  .g3, .as-g3 { grid-template-columns: repeat(3, 1fr); }
+  .g4, .as-g4, .as-sv, .ne-sv-grid { grid-template-columns: repeat(4, 1fr); }
+  .g6, .as-g6 { grid-template-columns: repeat(6, 1fr); }
+  .g8, .as-g8 { grid-template-columns: repeat(8, 1fr); }
+  .as-span-2 { grid-column: span 2; }
+  .as-span-3 { grid-column: span 3; }
+  .as-span-full, .field.full { grid-column: 1 / -1; }
+  .as-field, .field {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--as-accent-border);
+    border-bottom: 1px solid var(--as-accent-border);
+    min-width: 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .as-grid .as-field.row-end { border-right: none; }
+  .as-grid .as-field.row-last { border-bottom: none; }
+  .as-field label, .field label {
+    background: var(--as-accent-soft);
+    color: var(--as-accent-ink);
+    font-weight: 700;
+    font-size: 7.8px;
+    padding: 2.5px 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.35px;
+    border-bottom: 1px solid var(--as-accent-border);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .as-field .val, .field .val {
+    padding: 4px 6px;
+    min-height: 20px;
+    font-size: 10px;
+    font-weight: 500;
+    color: #0f172a;
+    line-height: 1.3;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .as-field .val.nowrap { white-space: nowrap; }
+  .as-block-body, .ne-block-body {
+    border: 1px solid var(--as-accent);
+    border-top: none;
+    padding: 6px 8px;
+    background: #ffffff;
+    font-size: 10px;
+    line-height: 1.44;
+    color: #0f172a;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .as-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--as-accent);
+    border-top: none;
+    font-size: 9.5px;
+  }
+  .as-table th {
+    background: var(--as-accent-soft);
+    color: var(--as-accent-ink);
+    font-size: 7.8px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 4px 7px;
+    border-bottom: 1px solid var(--as-accent-border);
+    border-right: 1px solid var(--as-accent-border);
+    text-align: left;
+    letter-spacing: 0.3px;
+  }
+  .as-table th:last-child, .as-table td:last-child { border-right: none; }
+  .as-table td {
+    padding: 4.5px 7px;
+    border-bottom: 1px solid #e2e8f0;
+    border-right: 1px solid #e2e8f0;
+    color: #0f172a;
+    vertical-align: top;
+  }
+  .as-firma-container {
+    margin-top: 20px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: center;
+    gap: 36px;
+    text-align: center;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .firma-box {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    border: 1px solid var(--as-accent);
+    border-top: none;
+    background: #ffffff;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .firma-col {
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .firma-col:first-child { border-right: 1px solid var(--as-accent-border); }
+  .firma-col h4 {
+    margin: 0 0 4px 0;
+    font-size: 9.5px;
+    color: var(--as-accent);
+    text-transform: uppercase;
+    font-weight: 800;
+    border-bottom: 1px solid var(--as-accent-border);
+    padding-bottom: 2px;
+  }
+  .firma-field { display: flex; flex-direction: column; margin-bottom: 2px; }
+  .firma-field label { font-size: 7.8px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; }
+  .firma-field .val { font-size: 10px; font-weight: 600; color: #0f172a; min-height: 16px; }
+  .prognostico-box {
+    border: 1px solid var(--as-accent);
+    border-top: none;
+    padding: 7px 10px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .prognostico-opts {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .badge-prio {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 9.5px;
+  }
+  .as-firma-box {
+    width: 240px;
+    border-top: 1.5px solid var(--as-accent);
+    padding-top: 5px;
+    text-align: center;
+  }
+  .as-firma-name { font-size: 10px; font-weight: 700; color: #0f172a; line-height: 1.3; }
+  .as-firma-meta { font-size: 8.8px; color: #475569; margin-top: 1.5px; line-height: 1.28; }
+  .as-footer, .doc-footer-static, .msw-configurable-footer {
+    margin-top: 12px;
+    padding-top: 7px;
+    border-top: 1.5px solid var(--as-accent);
+    text-align: center;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .as-footer-name { font-size: 10px; font-weight: 800; color: var(--as-accent); text-transform: uppercase; letter-spacing: 0.3px; line-height: 1.3; }
+  .as-footer-tagline { font-size: 9px; font-weight: 700; color: #0f172a; margin-top: 1px; line-height: 1.3; }
+  .as-footer-contact { font-size: 8px; color: #64748b; margin-top: 2px; line-height: 1.3; }
+  .as-prio {
+    display: flex;
+    gap: 22px;
+    align-items: center;
+    flex-wrap: wrap;
+    background: #f8fafc;
+    border: 1px solid var(--as-accent-border);
+    border-top: none;
+    padding: 7px 10px;
+    font-weight: 700;
+  }
+  .row-sys {
+    display: flex;
+    border: 1px solid var(--as-accent);
+    border-top: none;
+    background: #ffffff;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .row-sys .lab {
+    width: 135px;
+    flex-shrink: 0;
+    background: var(--as-accent-soft);
+    color: var(--as-accent-ink);
+    font-weight: 700;
+    font-size: 8.5px;
+    padding: 5px 7px;
+    border-right: 1px solid var(--as-accent-border);
+    display: flex;
+    align-items: center;
+    text-transform: uppercase;
+  }
+  .row-sys .cont {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .row-sys .checks {
+    padding: 3px 6px;
+    background: #fffbeb;
+    font-size: 9.5px;
+    border-bottom: 1px solid var(--as-accent-border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    align-items: center;
+  }
+  .row-sys .detail {
+    padding: 4px 6px;
+    min-height: 20px;
+    font-size: 9.8px;
+    white-space: pre-wrap;
+    color: #0f172a;
+    line-height: 1.3;
   }
   @media print {
     @page {
       size: letter portrait;
-      margin: 8mm 10mm 10mm 10mm;
+      margin: ${pageMargin};
     }
     html, body {
       background: #ffffff !important;
@@ -168,9 +626,9 @@ export const AS_PRINT_CSS = `
       padding: 0 !important;
       -webkit-print-color-adjust: exact !important;
       print-color-adjust: exact !important;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+      font-family: var(--as-font) !important;
     }
-    .doc-container, .as-doc, .hc-sheet, #print-area, .wrap {
+    .doc-container, .as-doc-shell, .as-doc, .hc-sheet, #print-area, .wrap {
       max-width: 100% !important;
       width: 100% !important;
       box-shadow: none !important;
@@ -179,283 +637,83 @@ export const AS_PRINT_CSS = `
       border: none !important;
       background: #fff !important;
     }
-    .no-print, .bar {
+    .no-print, .bar, .print-toolbar-container, .print-alert-box, button:not(.keep-print) {
       display: none !important;
     }
-    /* Estructura fija de cuadrículas en impresión */
     .as-g2, .grid.g2, .g2 { display: grid !important; grid-template-columns: 1fr 1fr !important; }
     .as-g3, .grid.g3, .g3 { display: grid !important; grid-template-columns: 1fr 1fr 1fr !important; }
     .as-g4, .grid.g4, .g4 { display: grid !important; grid-template-columns: 1fr 1fr 1fr 1fr !important; }
     .as-g6, .grid.g6, .g6 { display: grid !important; grid-template-columns: repeat(6, 1fr) !important; }
+    .as-g8, .grid.g8, .g8 { display: grid !important; grid-template-columns: repeat(8, 1fr) !important; }
     .as-sv, .ne-sv-grid { display: grid !important; grid-template-columns: repeat(4, 1fr) !important; }
-
     .as-header, .header {
-      display: flex !important;
-      flex-direction: row !important;
-      align-items: center !important;
-      justify-content: space-between !important;
-      border-bottom: 1.5pt solid #1F4E79 !important;
-      padding-bottom: 2mm !important;
-      margin-bottom: 2.5mm !important;
+      border-bottom-color: var(--as-accent) !important;
     }
-    .as-header .logo-box, .header .logo-box {
-      flex: 0 0 auto !important;
-      display: flex !important;
-      align-items: center !important;
+    .as-header-center h2, .as-header h2, .header h2, .ne-title {
+      color: var(--as-accent) !important;
     }
-    .as-header img, .header .logo-box img {
-      height: 18mm !important;
-      max-height: 20mm !important;
-      max-width: 65mm !important;
-      width: auto !important;
-      object-fit: contain !important;
-      margin: 0 !important;
+    .as-header-logo img, .as-header img, .header .logo-box img {
+      max-height: var(--as-logo-max-h, 52px) !important;
     }
-    .as-header .header-center, .header .header-center {
-      flex: 1 1 auto !important;
-      text-align: center !important;
-      padding: 0 2mm !important;
-    }
-    .as-header h2, .header h2, .ne-title {
-      font-size: 13pt !important;
-      letter-spacing: 0.8px !important;
-      margin: 0 !important;
-      text-align: center !important;
-      color: #1F4E79 !important;
-      font-weight: 800 !important;
-      text-transform: uppercase !important;
-    }
-    .as-header p, .header p, .header-sub {
-      font-size: 8pt !important;
-      margin: 1mm 0 0 !important;
-      text-align: center !important;
-      color: #555 !important;
-      font-style: normal !important;
-    }
-    .as-header .header-spacer, .header .header-spacer {
-      flex: 0 0 65mm !important;
-      display: block !important;
-    }
-
-    .as-sec {
-      background: #1F4E79 !important;
+    .as-sec, .sec {
+      background: var(--as-accent) !important;
       color: #fff !important;
-      font-size: 8.5pt !important;
-      font-weight: 700 !important;
-      padding: 1mm 2mm !important;
-      margin-top: 2mm !important;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
-    .as-field label {
-      background: #E8F0F7 !important;
-      color: #1a3a5c !important;
-      font-size: 6.8pt !important;
-      padding: 1.5px 3.5px !important;
-      line-height: 1.15 !important;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
-    }
-    .as-field .val, .val, .print-val, .as-block-body {
-      font-size: 8.5pt !important;
-      min-height: 17px !important;
-      padding: 2px 4px !important;
-      line-height: 1.25 !important;
-      color: #0f172a !important;
-      word-break: break-word !important;
-    }
-
-    /* Paginación fluida: permite dividir la cuadrícula y evita saltos con espacios vacíos */
-    .as-grid, .grid, table {
-      break-inside: auto !important;
-      page-break-inside: auto !important;
-    }
-    .as-field, .as-block-body, .as-firma-container, .as-firma-box, tr {
-      break-inside: avoid !important;
-      page-break-inside: avoid !important;
-    }
-    .as-sec, .as-block-label, h2, h3, h4 {
       break-after: avoid !important;
       page-break-after: avoid !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
     }
-    .as-footer, .doc-footer-static, .msw-configurable-footer {
-      border-top: 0.8pt solid #1F4E79 !important;
-      text-align: center !important;
-      font-size: 7.5pt !important;
-      margin-top: 2.5mm !important;
-      padding-top: 1.2mm !important;
-      color: #555 !important;
+    .as-sub, .sub, .as-block-label, .ne-block-label {
+      background: var(--as-sub-bg) !important;
+      color: #fff !important;
+      break-after: avoid !important;
+      page-break-after: avoid !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .as-field label, .field label, .as-table th, .row-sys .lab {
+      background: var(--as-accent-soft) !important;
+      color: var(--as-accent-ink) !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .as-grid, .grid, .ne-sv-grid, table {
+      break-inside: auto !important;
+      page-break-inside: auto !important;
+      border-color: var(--as-accent) !important;
+    }
+    .as-field, .field, .row-sys, .as-firma-container, .as-firma-box, .as-footer, .doc-footer-static, .msw-configurable-footer, tr {
       break-inside: avoid !important;
       page-break-inside: avoid !important;
     }
+    .as-footer, .doc-footer-static, .msw-configurable-footer {
+      border-top-color: var(--as-accent) !important;
+    }
   }
-
-  /* Propuesta 1: Clásico Hospitalario */
-  body.tpl-clasico .as-sec, .tpl-clasico .as-sec { background: #f1f5f9 !important; color: #0f172a !important; border: 1px solid #cbd5e1 !important; border-left: 4px solid var(--as-blue, #1F4E79) !important; padding: 4px 8px !important; margin-top: 10px !important; font-size: 8.5pt !important; font-weight: 800 !important; }
-  body.tpl-clasico .as-field label, .tpl-clasico .as-field label { background: #f8fafc !important; color: #334155 !important; border-bottom: 1px solid #e2e8f0 !important; font-size: 6.8pt !important; padding: 2px 4px !important; }
-  body.tpl-clasico .as-field, .tpl-clasico .as-field { border: 1px solid #e2e8f0 !important; background: #ffffff !important; }
-
-  /* Propuesta 2: Editorial Clínico (EGM Recomendada) */
-  body.tpl-editorial .as-sec, .tpl-editorial .as-sec { background: transparent !important; color: #0f172a !important; border: none !important; border-bottom: 1.5pt solid #0f172a !important; padding: 3px 0 !important; margin-top: 10px !important; font-size: 9pt !important; font-weight: 800 !important; text-transform: uppercase !important; letter-spacing: 0.5px !important; }
-  body.tpl-editorial .as-field label, .tpl-editorial .as-field label { background: transparent !important; color: #64748b !important; border-bottom: 0.5pt solid #cbd5e1 !important; font-weight: 700 !important; font-size: 6.8pt !important; padding: 1px 0 !important; }
-  body.tpl-editorial .as-field, .tpl-editorial .as-field { border: none !important; border-bottom: 0.5pt solid #e2e8f0 !important; background: transparent !important; padding: 2px 4px !important; }
-  body.tpl-editorial .as-grid, .tpl-editorial .as-grid { border: none !important; gap: 4px 8px !important; }
-  body.tpl-editorial .as-block-body, .tpl-editorial .as-block-body { border: none !important; border-bottom: 0.5pt solid #e2e8f0 !important; padding: 6px 0 !important; }
-
-  /* Propuesta 3: Ejecutivo Compacto (1 Página) */
-  body.tpl-compacto .as-header, .tpl-compacto .as-header { padding-bottom: 1mm !important; margin-bottom: 1.5mm !important; }
-  body.tpl-compacto .as-header img, .tpl-compacto .as-header img { max-height: 12mm !important; }
-  body.tpl-compacto .as-header h2, .tpl-compacto .as-header h2 { font-size: 10.5pt !important; }
-  body.tpl-compacto .as-sec, .tpl-compacto .as-sec { background: #1e293b !important; color: #ffffff !important; font-size: 7.5pt !important; padding: 1.5px 4px !important; margin-top: 4px !important; }
-  body.tpl-compacto .as-field label, .tpl-compacto .as-field label { font-size: 6pt !important; padding: 1px 2px !important; }
-  body.tpl-compacto .as-field .val, .tpl-compacto .val, .tpl-compacto .as-block-body { font-size: 7.5pt !important; line-height: 1.25 !important; }
-  body.tpl-compacto .as-grid, .tpl-compacto .as-grid { margin-bottom: 4px !important; }
-  body.tpl-compacto .doc-container { padding: 10px 14px !important; }
-
-  .as-header {
-    border-bottom: 2px solid #1F4E79;
-    padding-bottom: 8px;
-    margin-bottom: 10px;
-  }
-  .as-header img {
-    height: 64px;
-    max-height: 72px;
-    width: auto;
-    object-fit: contain;
-    background: transparent;
-  }
-  .as-header h2 {
-    color: #1F4E79;
-    font-size: 15px;
-    letter-spacing: 1.1px;
-    margin: 4px 0 0;
-    font-weight: 800;
-    text-transform: uppercase;
-  }
-  .as-header p {
-    color: #555;
-    font-size: 10px;
-    font-weight: 600;
-    margin: 2px 0 0;
-  }
-  .as-sec {
-    background: #1F4E79;
-    color: #ffffff;
-    font-weight: 700;
-    font-size: 10px;
-    padding: 4px 8px;
-    margin: 8px 0 0;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-  .as-grid {
-    display: grid;
-    gap: 0;
-    border: 1px solid #1F4E79;
-    border-top: none;
-  }
-  .g2 { grid-template-columns: 1fr 1fr; }
-  .g3 { grid-template-columns: 1fr 1fr 1fr; }
-  .g4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
-  .g6 { grid-template-columns: repeat(6, 1fr); }
-  .as-field {
-    display: flex;
-    flex-direction: column;
-    border-right: 1px solid #bcd;
-    border-bottom: 1px solid #bcd;
-    padding: 0;
-  }
-  .as-field:last-child {
-    border-right: none;
-  }
-  .as-field label {
-    background: #D6E3F0;
-    font-weight: 700;
-    font-size: 8.5px;
-    padding: 2.5px 6px;
-    color: #1a3a5c;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
-  }
-  .as-field .val {
-    padding: 4px 6px;
-    min-height: 20px;
-    white-space: pre-wrap;
-    font-weight: 600;
-  }
-  .as-block-label {
-    background: #2E75B6;
-    color: #ffffff;
-    font-size: 9.5px;
-    font-weight: 700;
-    text-transform: uppercase;
-    padding: 3px 8px;
-    margin-top: 6px;
-    letter-spacing: 0.4px;
-  }
-  .as-block-body {
-    border: 1px solid #1F4E79;
-    border-top: none;
-    padding: 6px 8px;
-    min-height: 38px;
-    white-space: pre-wrap;
-    line-height: 1.45;
-  }
-  .as-sv {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    border: 1px solid #1F4E79;
-    border-top: none;
-  }
-  .as-firma-container {
-    margin-top: 22px;
-    display: flex;
-    justify-content: space-around;
-    text-align: center;
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-  .as-firma-box {
-    width: 250px;
-    border-top: 1.5px solid #1F4E79;
-    padding-top: 5px;
-  }
-  .as-firma-name {
-    font-weight: 800;
-    font-size: 11px;
-    color: #0f172a;
-  }
-  .as-firma-meta {
-    font-size: 9px;
-    color: #475569;
-    margin-top: 2px;
-  }
-  .as-footer {
-    margin-top: 18px;
-    padding-top: 8px;
-    border-top: 1.5px solid #1F4E79;
-    text-align: center;
-    font-size: 9px;
-    color: #475569;
-    line-height: 1.4;
-  }
-  .as-prio {
-    display: flex;
-    gap: 22px;
-    align-items: center;
-    flex-wrap: wrap;
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
-    border-top: none;
-    padding: 8px 12px;
-    font-weight: 700;
-  }
+  /* Modo Compacto (1 Página opcional, preservando cajas y color del hospital) */
+  body.tpl-compacto .as-header, .tpl-compacto .as-header, body.tpl-compacto .header { padding-bottom: 4px !important; margin-bottom: 5px !important; }
+  body.tpl-compacto .as-header img, .tpl-compacto .as-header img, body.tpl-compacto .header .logo-box img { max-height: 36px !important; }
+  body.tpl-compacto .as-header h2, .tpl-compacto .as-header h2, body.tpl-compacto .header h2 { font-size: 13px !important; }
+  body.tpl-compacto .as-sec, .tpl-compacto .as-sec, body.tpl-compacto .sec { font-size: 8pt !important; padding: 2px 5px !important; margin-top: 4px !important; }
+  body.tpl-compacto .as-field label, .tpl-compacto .as-field label, body.tpl-compacto .field label { font-size: 6.5pt !important; padding: 1.5px 4px !important; }
+  body.tpl-compacto .as-field .val, .tpl-compacto .val, .tpl-compacto .as-block-body, body.tpl-compacto .ne-block-body { font-size: 8.5pt !important; line-height: 1.25 !important; padding: 2.5px 5px !important; min-height: 15px !important; }
+  body.tpl-compacto .doc-container, body.tpl-compacto .as-doc-shell, body.tpl-compacto .wrap { padding: 10px 14px !important; }
+  ${extraCss || ''}
 `;
+}
 
-export function asField(label: string, value?: string | number | null, fieldKey?: string): string {
+export const AS_PRINT_CSS = buildAsPrintCss();
+
+export function asField(
+  label: string,
+  value?: string | number | null,
+  fieldKey?: string,
+  extraClasses = '',
+): string {
   const v = value !== undefined && value !== null && String(value).trim() !== '' ? String(value) : '—';
   const fkAttr = fieldKey ? ` data-fk="${escapeHtml(fieldKey)}"` : '';
-  return `<div class="as-field"><label>${escapeHtml(label)}</label><div class="val"${fkAttr}>${escapeHtml(v)}</div></div>`;
+  const cls = extraClasses ? `as-field ${extraClasses}` : 'as-field';
+  return `<div class="${cls}"><label>${escapeHtml(label)}</label><div class="val"${fkAttr}>${escapeHtml(v)}</div></div>`;
 }
 
 export function asBlock(label: string, value?: string | number | null, blockId?: string, fieldKey?: string): string {
@@ -468,43 +726,68 @@ export function asBlock(label: string, value?: string | number | null, blockId?:
 export function asHeader(title: string): string {
   const b = resolveActivePrintBranding();
   const inst = clinicalInstitutionService.getActiveInstitution();
-  const logo = b.logoUrl || inst.logoUrl || HOSPITAL_LOGO_BASE64;
-  const name = b.name || inst.name || HOSPITAL_NAME;
-  const tagline = b.subtitle || inst.tagline || '';
+  const logo = b.logoUrl || (b.isFlagship ? inst.logoUrl || HOSPITAL_LOGO_BASE64 : '');
+  const name = (b.name || (b.isFlagship ? inst.name || HOSPITAL_NAME : '')).trim();
+  const rawTag = (b.subtitle || inst.tagline || '').trim();
+  const tagline = /^expediente\s+cl[ií]nico\s+oficial$/i.test(rawTag) ? '' : rawTag;
   const topSpacer = buildConfigurableTopMarginHtml(b);
   const watermark = buildConfigurableWatermarkHtml(b);
+  const layoutCls =
+    b.headerLayout === 'centered'
+      ? ' as-header-centered'
+      : b.headerLayout === 'classic'
+        ? ' as-header-classic'
+        : '';
 
-  if (b.isPreprinted) {
-    return `${watermark}${topSpacer}<div class="as-header" data-block="header_institucional" style="border-bottom-color:${escapeHtml(b.accentColor)}"><h2 style="color:${escapeHtml(b.accentColor)}">${escapeHtml(title)}</h2></div>`;
+  let subtitleLine = '';
+  if (!b.isPreprinted) {
+    subtitleLine = [name, tagline].filter(Boolean).join(' — ');
+    if (b.clues && !subtitleLine.toUpperCase().includes('CLUES')) {
+      subtitleLine = `${subtitleLine ? `${subtitleLine} · ` : ''}CLUES: ${b.clues}`;
+    }
   }
 
-  const logoImg = b.showLogo && logo ? `<img src="${logo}" alt="${escapeHtml(name)}" style="background:transparent;object-fit:contain;">` : '';
-  return `${watermark}${topSpacer}<div class="as-header" data-block="header_institucional" style="border-bottom-color:${escapeHtml(b.accentColor)};text-align:${b.headerLayout === 'centered' ? 'center' : 'left'};display:${b.headerLayout === 'centered' ? 'block' : 'flex'};align-items:center;justify-content:space-between;gap:12px;">
-    <div style="display:${b.headerLayout === 'centered' ? 'block' : 'flex'};align-items:center;gap:12px;">
-      ${logoImg}
-      <div>
-        <h2 style="color:${escapeHtml(b.accentColor)}">${escapeHtml(title)}</h2>
-        <p>${escapeHtml(name)}${tagline ? ` — ${escapeHtml(tagline)}` : ''}</p>
-      </div>
-    </div>
-    ${b.clues ? `<div style="font-size:9px;color:#64748b;font-weight:700;">CLUES: ${escapeHtml(b.clues)}</div>` : ''}
-  </div>`;
+  const logoImg =
+    !b.isPreprinted && b.showLogo && logo
+      ? `<img src="${escapeHtml(logo)}" alt="${escapeHtml(name || 'Institución')}" />`
+      : '';
+
+  return `${watermark}${topSpacer}<div class="as-header${layoutCls}" data-block="header_institucional"><div class="as-header-logo">${logoImg}</div><div class="as-header-center"><h2>${escapeHtml(title.toUpperCase())}</h2>${subtitleLine ? `<p>${escapeHtml(subtitleLine)}</p>` : ''}</div><div class="as-header-spacer"></div></div>`;
 }
 
 export function asFooter(): string {
   const b = resolveActivePrintBranding();
-  return `<div data-block="pie_pagina">${buildConfigurableFooterHtml({ branding: b })}</div>`;
+  const footerHtml = buildConfigurableFooterHtml({ branding: b });
+  return footerHtml ? `<div data-block="pie_pagina">${footerHtml}</div>` : '';
 }
 
 export function asPatientId(patient: Patient): string {
-  const sexo = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : patient.sexo || '—';
+  const rawSex = String(patient.sexo || (patient.acheSwift?.data?.genero as string) || '').trim();
+  const lowSex = rawSex.toLowerCase();
+  const sexo =
+    lowSex === 'm' || lowSex === 'masc' || lowSex === 'masculino' || lowSex === 'hombre'
+      ? 'Masculino'
+      : lowSex === 'f' || lowSex === 'fem' || lowSex === 'femenino' || lowSex === 'mujer'
+        ? 'Femenino'
+        : rawSex || '—';
   const parts = clinicalNameParts(patient);
   const apPaterno = parts.apellidoPaterno || '—';
   const apMaterno = parts.apellidoMaterno || '—';
   const nombres = parts.nombres || patient.nombre || '—';
-  const cama = patient.camaLabel || patient.habitacion || (patient.isAmbulatorio ? 'Ambulatorio' : 'Hospitalización');
-  const fecha = patient.fechaIngreso || new Date().toISOString().slice(0, 10);
-  const hora = patient.horaRecepcion || new Date().toTimeString().slice(0, 5);
+  const cama =
+    patient.camaLabel ||
+    patient.habitacion ||
+    (patient.acheSwift?.data?.ne_cuarto as string) ||
+    (patient.isAmbulatorio ? 'Ambulatorio' : 'Hospitalización');
+  const fecha = formatPrintDateYYYYMMDD(
+    patient.fechaIngreso || (patient.acheSwift?.data?.fecha_hc as string) || (patient.acheSwift?.data?.ne_fecha as string),
+    patient.createdAt,
+  );
+  const hora = formatPrintHour24(
+    patient.horaRecepcion || (patient.acheSwift?.data?.ne_hora as string),
+    patient.fechaIngreso || patient.createdAt,
+  );
+  const cleanFolio = sanitizePrintFolio(patient);
 
   const alergias =
     (typeof patient.historiaClinicaNom004?.alergias === 'string' && patient.historiaClinicaNom004.alergias.trim()) ||
@@ -524,36 +807,35 @@ export function asPatientId(patient: Patient): string {
        </div>`
     : '';
 
-  return `<div class="as-sec" data-block="identificacion_paciente">Identificación del paciente</div>
-    <div class="as-grid g3" data-block="identificacion_paciente">
-      ${asField('Apellido paterno', apPaterno, 'apellido_paterno')}
-      ${asField('Apellido materno', apMaterno, 'apellido_materno')}
-      ${asField('Nombre(s)', nombres, 'nombres')}
-    </div>
-    <div class="as-grid g6" data-block="identificacion_paciente">
-      ${asField('Folio', displayFolio(patient), 'folio')}
-      ${asField('Fecha', fecha, 'fecha')}
-      ${asField('Hora', hora, 'hora')}
-      ${asField('Edad', ageLabel(patient), 'edad')}
-      ${asField('Sexo', sexo, 'sexo')}
-      ${asField('Cama / ubicación', cama, 'cama')}
+  return `<div class="as-sec" data-block="identificacion_paciente">IDENTIFICACIÓN DEL PACIENTE</div>
+    <div class="as-grid as-g6" data-block="identificacion_paciente">
+      ${asField('APELLIDO PATERNO', apPaterno, 'apellido_paterno', 'as-span-2')}
+      ${asField('APELLIDO MATERNO', apMaterno, 'apellido_materno', 'as-span-2')}
+      ${asField('NOMBRE(S)', nombres, 'nombres', 'as-span-2 row-end')}
+      ${asField('FOLIO', cleanFolio, 'folio', 'row-last')}
+      ${asField('FECHA', fecha, 'fecha', 'row-last')}
+      ${asField('HORA', hora, 'hora', 'row-last')}
+      ${asField('EDAD', ageLabel(patient), 'edad', 'row-last')}
+      ${asField('SEXO', sexo, 'sexo', 'row-last')}
+      ${asField('CAMA / UBICACIÓN', cama, 'cama', 'row-last row-end')}
     </div>
     ${allergyBanner}`;
 }
 
 export function asVitals(patient: Patient): string {
   const sv = patient.signosVitales || {};
+  const acheData = (patient.acheSwift?.data as Record<string, unknown>) || {};
   const soma = parseNotaFromPatient(patient.historiaClinicaNom004).somatometria || {};
-  return `<div class="as-sec" data-block="signos_vitales">Signos vitales y somatometría</div>
-    <div class="as-sv" data-block="signos_vitales">
-      ${asField('Peso', soma.peso ? `${soma.peso} kg` : sv.peso ? `${sv.peso} kg` : '—', 'peso')}
-      ${asField('Talla', soma.talla ? `${soma.talla} cm` : sv.talla ? `${sv.talla} cm` : '—', 'talla')}
-      ${asField('IMC', soma.imc ? String(soma.imc) : '—', 'imc')}
-      ${asField('T/A', sv.ta ? `${sv.ta} mmHg` : '—', 'pa')}
-      ${asField('FC', sv.fc ? `${sv.fc} lpm` : '—', 'fc')}
-      ${asField('FR', sv.fr ? `${sv.fr} rpm` : '—', 'fr')}
-      ${asField('Temp', sv.temp ? `${sv.temp} °C` : '—', 'temp')}
-      ${asField('SpO2', sv.satO2 ? `${sv.satO2} %` : '—', 'sato2')}
+  return `<div class="as-sec" data-block="signos_vitales">SIGNOS VITALES Y SOMATOMETRÍA</div>
+    <div class="as-grid as-g4" data-block="signos_vitales">
+      ${asField('PESO', formatPrintVital(soma.peso ?? acheData.peso ?? sv.peso, 'kg'), 'peso')}
+      ${asField('TALLA', formatPrintVital(soma.talla ?? acheData.talla ?? sv.talla, 'cm'), 'talla')}
+      ${asField('IMC', formatPrintVital(soma.imc ?? acheData.imc, 'kg/m²'), 'imc')}
+      ${asField('T/A', formatPrintVital(sv.ta ?? acheData.pa, 'mmHg'), 'pa', 'row-end')}
+      ${asField('FC', formatPrintVital(sv.fc ?? acheData.fc, 'lpm'), 'fc', 'row-last')}
+      ${asField('FR', formatPrintVital(sv.fr ?? acheData.fr, 'rpm'), 'fr', 'row-last')}
+      ${asField('TEMP', formatPrintVital(sv.temp ?? acheData.temp, '°C'), 'temp', 'row-last')}
+      ${asField('SPO2', formatPrintVital(sv.satO2 ?? acheData.sato2, '%'), 'sato2', 'row-last row-end')}
     </div>`;
 }
 
@@ -579,15 +861,135 @@ export function asPhysicianSignature(
   </div>`;
 }
 
+export const ACHE_NATIVE_SHEET_EXTRA_CSS = `
+  .as-doc .as-sv-wrap { display: flex; align-items: center; position: relative; width: 100%; }
+  .as-doc .as-sv-wrap .as-val { padding-right: 36px; }
+  .as-doc .as-sv-suffix { position: absolute; right: 6px; font-size: 9.5px; font-weight: 700; color: #64748b; pointer-events: none; text-transform: none; }
+  .as-doc .as-go-na-badge { display: inline-block; margin-left: 8px; padding: 1.5px 7px; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; border-radius: 4px; font-size: 9px; font-weight: 700; text-transform: none; vertical-align: middle; }
+  .as-doc .as-row-sys { display: grid; grid-template-columns: 150px 1fr; border: 1px solid var(--as-accent); border-top: none; break-inside: avoid; page-break-inside: avoid; }
+  .as-doc .as-sys-lab { background: var(--as-accent-soft); font-weight: 700; font-size: 8.8px; padding: 5px 7px; display: flex; align-items: center; border-right: 1px solid var(--as-accent-border); color: var(--as-accent-ink); text-transform: uppercase; }
+  .as-doc .as-sys-cont { background: #ffffff; padding: 4px 7px; display: flex; flex-direction: column; gap: 3px; }
+  .as-doc .as-sys-checks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 9.5px; color: #334155; padding-bottom: 2px; border-bottom: 1px dashed #cbd5e1; background: #fffbeb; padding: 2px 5px; }
+  .as-doc .as-sys-checks label { display: inline-flex; align-items: center; gap: 4px; background: none !important; color: #0f172a !important; text-transform: none !important; border: none !important; padding: 0 !important; }
+  .as-doc .as-sys-textarea { background: transparent !important; font-size: 10px; min-height: 20px; padding: 2px 0; }
+  .as-doc .as-prognostico-box { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--as-accent); border-top: none; padding: 6px 10px; background: #f8fafc; }
+  select, .as-select-screen { display: none !important; }
+  .as-select-print, .print-val { display: block !important; }
+  input:disabled, textarea:disabled, select:disabled {
+    opacity: 1 !important;
+    color: #0f172a !important;
+    -webkit-text-fill-color: #0f172a !important;
+    background: transparent !important;
+    border: none !important;
+  }
+  textarea {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    white-space: pre-wrap !important;
+  }
+`;
+
+export function asEntitySignatureBox(opts: {
+  medNombre?: string;
+  medCedula?: string;
+  medEspecialidad?: string;
+  medUniversidad?: string;
+  medFecha?: string;
+  estabOverride?: string;
+  domOverride?: string;
+  cluesOverride?: string;
+}): string {
+  const b = resolveActivePrintBranding();
+  const activeInst = clinicalInstitutionService.getActiveInstitution();
+  const fallbackName = b.isFlagship ? activeInst.name || HOSPITAL_NAME : activeInst.name || '';
+  const instName = String(opts.estabOverride || b.name || fallbackName || '').trim() || '—';
+  const instAddress = String(opts.domOverride || b.address || activeInst.address || '').trim() || '—';
+  const instClues = String(opts.cluesOverride || b.clues || (activeInst as any).clues || '').trim();
+  return `<div class="firma-box" data-block="medico_establecimiento">
+    <div class="firma-col">
+      <h4>DATOS DEL MÉDICO</h4>
+      <div class="firma-field">
+        <label>Nombre completo</label>
+        <div class="val" data-fk="med_nombre">${escapeHtml(opts.medNombre || '—')}</div>
+      </div>
+      <div class="firma-field">
+        <label>Cédula profesional</label>
+        <div class="val" data-fk="med_cedula">${escapeHtml(opts.medCedula || '—')}</div>
+      </div>
+      ${
+        opts.medUniversidad
+          ? `<div class="firma-field">
+        <label>Universidad de egreso</label>
+        <div class="val">${escapeHtml(opts.medUniversidad)}</div>
+      </div>`
+          : ''
+      }
+      <div class="firma-field">
+        <label>Especialidad / Carácter</label>
+        <div class="val" data-fk="med_caracter">${escapeHtml(opts.medEspecialidad || '—')}</div>
+      </div>
+      <div class="firma-field" style="margin-top:10px;text-align:center;">
+        <label>Firma autógrafa</label>
+        <div class="val" style="border-bottom:1px solid #94a3b8;width:180px;height:22px;margin:6px auto 0;"></div>
+      </div>
+    </div>
+    <div class="firma-col">
+      <h4>DATOS DEL ESTABLECIMIENTO</h4>
+      ${
+        opts.medFecha
+          ? `<div class="firma-field">
+        <label>Fecha y hora de elaboración</label>
+        <div class="val">${escapeHtml(opts.medFecha)}</div>
+      </div>`
+          : ''
+      }
+      <div class="firma-field">
+        <label>Establecimiento</label>
+        <div class="val" data-fk="med_estab">${escapeHtml(instName)}</div>
+      </div>
+      ${
+        instClues
+          ? `<div class="firma-field">
+        <label>Clave CLUES</label>
+        <div class="val" data-fk="med_clues">${escapeHtml(instClues)}</div>
+      </div>`
+          : ''
+      }
+      <div class="firma-field">
+        <label>Domicilio del establecimiento</label>
+        <div class="val" data-fk="med_dom">${escapeHtml(instAddress)}</div>
+      </div>
+      <div class="firma-field" style="margin-top:10px;">
+        <label>Sello institucional</label>
+        <div class="val" style="border:1px dashed #cbd5e1;height:32px;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:9px;"></div>
+      </div>
+    </div>
+  </div>`;
+}
+
 export function openAsDocWin(
   title: string,
   body: string,
-  options?: { patientId?: string; docType?: string; institutionId?: string; createdAt?: number },
+  options?: {
+    patientId?: string;
+    docType?: string;
+    institutionId?: string;
+    createdAt?: number;
+    extraCss?: string;
+    autoPrint?: boolean;
+    enableInlineEdit?: boolean;
+    rehydrateFormControls?: boolean;
+    width?: number;
+    height?: number;
+  },
 ): Window | null {
+  const b = resolveActivePrintBranding(options?.institutionId);
   const inst = clinicalInstitutionService.getActiveInstitution();
-  const instId = options?.institutionId || inst.id || 'mediswift-flagship';
+  const instId = options?.institutionId || b.cfg.tenantId || inst.id || 'mediswift-flagship';
   const pid = options?.patientId || '';
   const dt = options?.docType || 'general';
+  const enableEdit = options?.enableInlineEdit !== false;
   const rawCreated = options?.createdAt;
   let createdAtMs = Date.now();
   if (typeof rawCreated === 'number' && !isNaN(rawCreated) && rawCreated > 1577836800000) {
@@ -606,7 +1008,7 @@ export function openAsDocWin(
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(title)}</title>
   <style>
-    ${AS_PRINT_CSS}
+    ${buildAsPrintCss(b, options?.extraCss)}
     .editing-active [data-fk],
     .editing-active .editable-clinical-data {
       outline: 1.5px dashed #0284c7 !important;
@@ -654,7 +1056,8 @@ export function openAsDocWin(
       page-break-before: always !important;
     }
     .print-overlay-subbar {
-      display: none;
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
@@ -663,10 +1066,52 @@ export function openAsDocWin(
       border-top: 1px solid #334155;
       font-size: 11px;
     }
-    .editing-active .print-overlay-subbar {
-      display: flex;
-    }
-    @media print {
+    .row-sys {
+    display: flex;
+    border: 1px solid var(--as-accent);
+    border-top: none;
+    background: #ffffff;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .row-sys .lab {
+    width: 135px;
+    flex-shrink: 0;
+    background: var(--as-accent-soft);
+    color: var(--as-accent-ink);
+    font-weight: 700;
+    font-size: 8.5px;
+    padding: 5px 7px;
+    border-right: 1px solid var(--as-accent-border);
+    display: flex;
+    align-items: center;
+    text-transform: uppercase;
+  }
+  .row-sys .cont {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .row-sys .checks {
+    padding: 3px 6px;
+    background: #fffbeb;
+    font-size: 9.5px;
+    border-bottom: 1px solid var(--as-accent-border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+    align-items: center;
+  }
+  .row-sys .detail {
+    padding: 4px 6px;
+    min-height: 20px;
+    font-size: 9.8px;
+    white-space: pre-wrap;
+    color: #0f172a;
+    line-height: 1.3;
+  }
+  @media print {
       .print-toolbar-container, .print-alert-box, .no-print {
         display: none !important;
       }
@@ -681,20 +1126,21 @@ export function openAsDocWin(
   </style>
 </head>
 <body>
-  <div class="no-print print-toolbar-container" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.25);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+  <div class="no-print print-toolbar-container" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;max-width:820px;margin:12px auto 14px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.25);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
         <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;">Documento Oficial</span>
         <strong style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(title)}</strong>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+        ${enableEdit ? `
         <div id="nom004TimerContainer" style="display:flex;align-items:center;gap:6px;background:#1e293b;border:1px solid #334155;padding:4px 9px;border-radius:6px;font-size:11px;font-family:monospace;">
           <span style="color:#94a3b8;">Tiempo de edición:</span>
           <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">30:00</span>
         </div>
         <button type="button" id="toggleEditBtn" onclick="toggleDocumentEditing()" style="background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">
           Desbloquear y Editar
-        </button>
+        </button>` : ''}
         <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
           Imprimir
         </button>
@@ -706,15 +1152,14 @@ export function openAsDocWin(
     <div class="print-overlay-subbar">
       <div style="display:flex;align-items:center;gap:8px;">
         <span style="color:#94a3b8;font-weight:700;">Ajustes del documento:</span>
-        <button type="button" onclick="insertIntercalatedNotePrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">+ Nota aclaratoria</button>
+        ${enableEdit ? `<button type="button" onclick="insertIntercalatedNotePrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">+ Nota aclaratoria</button>` : ''}
         <button type="button" onclick="toggleBlockPageBreakPrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">Salto de Página</button>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
-        <label style="color:#94a3b8;font-weight:600;">Plantilla:</label>
+        <label style="color:#94a3b8;font-weight:600;">Densidad:</label>
         <select id="templatePresetSelect" onchange="applyTemplatePreset(this.value)" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:4px;padding:2px 6px;font-size:11px;font-weight:600;">
-          <option value="editorial" selected>Editorial Clínico (EGM)</option>
-          <option value="clasico">Clásico Hospitalario</option>
-          <option value="compacto">Ejecutivo Compacto (1 Pág)</option>
+          <option value="oficial" selected>Estándar Oficial</option>
+          <option value="compacto">Compacto (1 Página)</option>
         </select>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -780,23 +1225,26 @@ export function openAsDocWin(
     setTimeout(updateGraceTimer, 10);
 
     function applyTemplatePreset(preset) {
-      preset = preset || 'editorial';
+      preset = preset === 'compacto' ? 'compacto' : 'oficial';
       document.body.classList.remove('tpl-clasico', 'tpl-editorial', 'tpl-compacto');
-      document.body.classList.add('tpl-' + preset);
+      if (preset === 'compacto') {
+        document.body.classList.add('tpl-compacto');
+      }
       try {
-        localStorage.setItem('ache_preferred_print_template', preset);
+        localStorage.setItem('ms:v2:' + instId + ':print_density', preset);
       } catch(e) {}
     }
 
     function initPrintSuite() {
-      var preferredTemplate = 'editorial';
+      var preferredTemplate = 'oficial';
       try {
-        preferredTemplate = localStorage.getItem('ache_preferred_print_template') || 'editorial';
+        var saved = localStorage.getItem('ms:v2:' + instId + ':print_density');
+        if (saved === 'compacto') preferredTemplate = 'compacto';
       } catch(e) {}
       applyTemplatePreset(preferredTemplate);
       var tplSelect = document.getElementById('templatePresetSelect');
       if (tplSelect) tplSelect.value = preferredTemplate;
-      applyMarginPreset('normal');
+      applyMarginPreset('${b.isCompact ? 'compact' : 'normal'}');
     }
     setTimeout(initPrintSuite, 20);
 
@@ -838,13 +1286,13 @@ export function openAsDocWin(
       var marginCss = '10mm 12mm 12mm 12mm';
       var docContainer = document.querySelector('.doc-container');
       if (preset === 'compact') {
-        marginCss = '6mm 8mm 8mm 8mm';
-        if (docContainer) docContainer.style.padding = '12px 16px';
+        marginCss = '7mm 9mm 9mm 9mm';
+        if (docContainer) docContainer.style.padding = '14px 18px';
       } else if (preset === 'narrow') {
         marginCss = '4mm 5mm 5mm 5mm';
-        if (docContainer) docContainer.style.padding = '6px 10px';
+        if (docContainer) docContainer.style.padding = '8px 12px';
       } else {
-        if (docContainer) docContainer.style.padding = '18px 24px';
+        if (docContainer) docContainer.style.padding = '22px 30px';
       }
       var styleEl = document.getElementById('dynamicPageMarginStyle');
       if (!styleEl) {
@@ -987,9 +1435,42 @@ export function openAsDocWin(
       }
     }
   </script>
+  ${options?.rehydrateFormControls ? `
+  <script>
+    (function rehydratePreviewDOM() {
+      try {
+        document.querySelectorAll('input:not([type="checkbox"]):not([type="radio"])').forEach(function(el) {
+          if (el.hasAttribute('value')) el.value = el.getAttribute('value') || '';
+        });
+        document.querySelectorAll('textarea').forEach(function(el) {
+          if (el.textContent) el.value = el.textContent;
+        });
+        document.querySelectorAll('input[type="checkbox"], input[type="radio"]').forEach(function(el) {
+          el.checked = el.hasAttribute('checked');
+        });
+      } catch (e) {}
+    })();
+  </script>` : ''}
+  ${options?.autoPrint ? `
+  <script>
+    (function() {
+      var _printed = false;
+      function _doPrintOnce() {
+        if (_printed) return;
+        _printed = true;
+        try { window.print(); } catch(e) {}
+      }
+      window.addEventListener('load', function() { setTimeout(_doPrintOnce, 350); });
+      setTimeout(_doPrintOnce, 800);
+    })();
+  </script>` : ''}
 </body>
 </html>`;
-  return openHtmlInPrintWindow(html, { title, width: 880, height: 1100 });
+  return openHtmlInPrintWindow(html, {
+    title,
+    width: options?.width ?? 900,
+    height: options?.height ?? 1100,
+  });
 }
 
 export function printAcheMirror(

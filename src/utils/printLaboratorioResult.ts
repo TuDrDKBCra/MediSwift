@@ -66,12 +66,12 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
       </div>`
     : asHeader('Reporte de Resultados de Laboratorio Clínico');
 
-  const metaSectionHtml = `<div class="as-sec" style="background:${escapeHtml(accentColor)}">Datos de la orden y muestra biológica</div>
-    <div class="as-grid g4">
+  const metaSectionHtml = `<div class="as-sec" data-block="datos_orden">Datos de la orden y muestra biológica</div>
+    <div class="as-grid as-g4" data-block="datos_orden">
       ${asField('Folio de laboratorio', folioLab)}
       ${asField('Fecha de validación', dateStr)}
       ${asField('Médico solicitante', physicianName)}
-      ${asField('Muestra biológica', sampleType)}
+      ${asField('Muestra biológica', sampleType, undefined, 'row-end')}
     </div>`;
 
   let resultsContentHtml = '';
@@ -84,28 +84,28 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
           ? '<span style="background:#fee2e2;color:#991b1b;padding:1.5px 6px;border-radius:4px;font-size:8px;font-weight:800;border:1px solid #fca5a5;">FUERA DE RANGO</span>'
           : '<span style="color:#15803d;font-size:8.5px;font-weight:700;">Normal</span>';
 
-        return `<tr style="border-bottom:1px solid #cbd5e1;">
-          <td style="padding:5px 8px;font-weight:700;color:#1e293b;border-right:1px solid #cbd5e1;">${escapeHtml(item.parametro)}</td>
-          <td style="padding:5px 8px;text-align:right;border-right:1px solid #cbd5e1;${resStyle}">${escapeHtml(item.resultado || '—')}</td>
-          <td style="padding:5px 8px;color:#475569;font-size:10px;border-right:1px solid #cbd5e1;">${escapeHtml(item.unidades || '—')}</td>
-          <td style="padding:5px 8px;color:#334155;font-size:10px;border-right:1px solid #cbd5e1;">${escapeHtml(item.referencia || '—')}</td>
-          <td style="padding:5px 8px;text-align:center;">${badge}</td>
+        return `<tr>
+          <td style="font-weight:700;color:#1e293b;">${escapeHtml(item.parametro)}</td>
+          <td style="text-align:right;${resStyle}">${escapeHtml(item.resultado || '—')}</td>
+          <td style="color:#475569;">${escapeHtml(item.unidades || '—')}</td>
+          <td style="color:#334155;">${escapeHtml(item.referencia || '—')}</td>
+          <td style="text-align:center;">${badge}</td>
         </tr>`;
       })
       .join('');
 
-    resultsContentHtml = `<div class="as-sec" style="background:${escapeHtml(accentColor)};display:flex;justify-content:space-between;align-items:center;">
+    resultsContentHtml = `<div class="as-sec" data-block="estudio_laboratorio" style="display:flex;justify-content:space-between;align-items:center;">
         <span>${escapeHtml(studyName)}</span>
         <span style="font-size:8.5px;font-weight:600;opacity:0.9;">Método automatizado y verificado</span>
       </div>
-      <table style="width:100%;border-collapse:collapse;font-size:11px;border:1px solid ${escapeHtml(accentColor)};border-top:none;">
+      <table class="as-table" data-block="analisis_parametrico">
         <thead>
-          <tr style="background:#D6E3F0;color:#1a3a5c;border-bottom:1px solid #bcd;">
-            <th style="text-align:left;width:34%;padding:4px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;border-right:1px solid #bcd;">Prueba / Análisis</th>
-            <th style="text-align:right;width:18%;padding:4px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;border-right:1px solid #bcd;">Resultado</th>
-            <th style="text-align:left;width:14%;padding:4px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;border-right:1px solid #bcd;">Unidades</th>
-            <th style="text-align:left;width:20%;padding:4px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;border-right:1px solid #bcd;">Intervalo de Referencia</th>
-            <th style="text-align:center;width:14%;padding:4px 8px;font-size:8.5px;font-weight:800;text-transform:uppercase;">Estado</th>
+          <tr>
+            <th style="width:34%;">Prueba / Análisis</th>
+            <th style="text-align:right;width:18%;">Resultado</th>
+            <th style="width:14%;">Unidades</th>
+            <th style="width:20%;">Intervalo de Referencia</th>
+            <th style="text-align:center;width:14%;">Estado</th>
           </tr>
         </thead>
         <tbody>${tableRows}</tbody>

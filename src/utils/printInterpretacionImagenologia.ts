@@ -64,12 +64,12 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
       </div>`
     : asHeader('Interpretación Radiológica y de Gabinete');
 
-  const metaSectionHtml = `<div class="as-sec" style="background:${escapeHtml(accentColor)}">Datos del estudio de imagenología</div>
-    <div class="as-grid g4">
+  const metaSectionHtml = `<div class="as-sec" data-block="estudio_imagenologia">Datos del estudio de imagenología</div>
+    <div class="as-grid as-g4" data-block="estudio_imagenologia">
       ${asField('Estudio realizado', studyName)}
       ${asField('Folio gabinete', folioRad)}
       ${asField('Médico solicitante', physicianName)}
-      ${asField('Fecha de interpretación', dateStr)}
+      ${asField('Fecha de interpretación', dateStr, undefined, 'row-end')}
     </div>`;
 
   const tecnicaHtml = interpretation.tecnica

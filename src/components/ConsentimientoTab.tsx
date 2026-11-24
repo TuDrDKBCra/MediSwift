@@ -18,7 +18,7 @@ import { ShieldCheck, Printer, ExternalLink, FileText, CheckCircle, Scissors, Fl
 import { Syringe, Droplet, PenTool } from 'lucide-react';
 import { openClinicalPrintWindow, type ClinicalPrintSection } from '../utils/clinicalPrintViewer';
 import { CONSENT_TEMPLATES, type ConsentTemplate } from '../constants/consentTemplates';
-import { HOSPITAL_NAME } from '../constants/hospitalBranding';
+import { resolveActivePrintBranding } from '../types/printConfig';
 import { syncPatientFinanzas } from '../services/billingEngine';
 
 interface Props {
@@ -45,7 +45,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
   const [form, setForm] = useState<ConsentimientoInformado>(() => {
     const base = emptyConsentimiento(
       patient.id,
-      config.hospitalDisplayName || HOSPITAL_NAME,
+      config.hospitalDisplayName || resolveActivePrintBranding().name || '',
       profile?.nombre || '',
       profile?.cedulaProfesional,
       profile?.uid,
@@ -71,7 +71,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
     setForm((prev) => ({
       ...prev,
       patientId: patient.id,
-      establecimientoNombre: prev.establecimientoNombre || config.hospitalDisplayName || HOSPITAL_NAME,
+      establecimientoNombre: prev.establecimientoNombre || config.hospitalDisplayName || resolveActivePrintBranding().name || '',
       medicoNombre: profile?.nombre || prev.medicoNombre,
       medicoCedula: profile?.cedulaProfesional || prev.medicoCedula,
       medicoUid: profile?.uid || prev.medicoUid,
@@ -154,7 +154,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
         });
         const fresh = emptyConsentimiento(
           patient.id,
-          config.hospitalDisplayName || HOSPITAL_NAME,
+          config.hospitalDisplayName || resolveActivePrintBranding().name || '',
           profile?.nombre || '',
           profile?.cedulaProfesional,
           profile?.uid,
@@ -210,7 +210,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
 
     openClinicalPrintWindow({
       documentTitle: docTitle,
-      documentSubtitle: `${c.establecimientoNombre || config.hospitalDisplayName || HOSPITAL_NAME} · Folio: ${patient.id}`,
+      documentSubtitle: `${c.establecimientoNombre || config.hospitalDisplayName || resolveActivePrintBranding().name || ''} · Folio: ${patient.id}`,
       badge: 'DOCUMENTO MÉDICO',
       patient,
       profile,

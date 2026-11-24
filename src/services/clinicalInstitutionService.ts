@@ -161,8 +161,8 @@ export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
   },
   {
     id: 'medicaciudad',
-    name: 'MediSwift',
-    logoUrl: '/logo-mediswift.png',
+    name: 'Médica de la Ciudad',
+    logoUrl: '',
     templateId: 'hc',
     address: 'Blvd. Lázaro Cárdenas 2501, Col. Nuevo Mexicali, C.P. 21399, Mexicali, B.C.',
     phone: '(686) 561-8292',
@@ -545,20 +545,22 @@ class ClinicalInstitutionService {
 
     const targetInstId = normalizeInstitutionId(instKeyId);
     const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', targetInstId);
-    void setDoc(
-      doc(db, designDocPath),
-      {
-        institutionId: targetInstId,
-        sheetFontFamily: this.getFontFamilyCSS(updated.fontFamily),
-        sheetSecTitleSize: updated.secTitleSize,
-        sheetLblSize: updated.lblSize,
-        sheetValSize: updated.valSize,
-        sheetBoxDensity: updated.boxDensity,
-        logoHeightPx: updated.logoHeight,
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true },
-    ).catch(() => {});
+    try {
+      void setDoc(
+        doc(db, designDocPath),
+        cleanFirestoreData({
+          institutionId: targetInstId,
+          sheetFontFamily: this.getFontFamilyCSS(updated.fontFamily),
+          sheetSecTitleSize: updated.secTitleSize,
+          sheetLblSize: updated.lblSize,
+          sheetValSize: updated.valSize,
+          sheetBoxDensity: updated.boxDensity,
+          logoHeightPx: updated.logoHeight,
+          updatedAt: new Date().toISOString(),
+        }),
+        { merge: true },
+      ).catch(() => {});
+    } catch {}
 
     this.applyFormatToDOM(updated);
     try {
@@ -817,7 +819,7 @@ class ClinicalInstitutionService {
       cleanImageSource(input.logoUrl) ||
       (prevInst?.logoUrl && !prevInst.logoUrl.includes('logo-medicaciudad')
         ? prevInst.logoUrl
-        : id === 'mediswift-general' || id === 'medicaciudad'
+        : id === 'mediswift-general' || id === 'mediswift-flagship'
           ? '/logo-mediswift.png'
           : '');
 
@@ -865,40 +867,42 @@ class ClinicalInstitutionService {
     const canonicalInstId = normalizeInstitutionId(record.id);
     const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', canonicalInstId);
     const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', canonicalInstId);
-    void Promise.all([
-      setDoc(
-        doc(db, designDocPath),
-        {
-          institutionId: canonicalInstId,
-          displayName: record.name,
-          shortName: record.name.slice(0, 30),
-          tagline: record.tagline,
-          logoUrl: record.logoUrl,
-          primary: record.primaryColor,
-          logoHeightPx: record.logoHeight,
-          fontFamily: record.fontFamily,
-          updatedAt: new Date().toISOString(),
-        },
-        { merge: true },
-      ),
-      setDoc(
-        doc(db, opsDocPath),
-        {
-          institutionId: canonicalInstId,
-          address: record.address,
-          phone: record.phone,
-          clues: record.clues,
-          oid: record.oid,
-          licenciaSanitaria: record.licenciaSanitaria,
-          responsableSanitario: record.responsableSanitario,
-          cedulaResponsable: record.cedulaResponsable,
-          rfc: record.rfc,
-          emailContacto: record.emailContacto,
-          updatedAt: new Date().toISOString(),
-        },
-        { merge: true },
-      ),
-    ]).catch(() => {});
+    try {
+      void Promise.all([
+        setDoc(
+          doc(db, designDocPath),
+          cleanFirestoreData({
+            institutionId: canonicalInstId,
+            displayName: record.name,
+            shortName: record.name.slice(0, 30),
+            tagline: record.tagline,
+            logoUrl: record.logoUrl,
+            primary: record.primaryColor,
+            logoHeightPx: record.logoHeight,
+            fontFamily: record.fontFamily,
+            updatedAt: new Date().toISOString(),
+          }),
+          { merge: true },
+        ),
+        setDoc(
+          doc(db, opsDocPath),
+          cleanFirestoreData({
+            institutionId: canonicalInstId,
+            address: record.address,
+            phone: record.phone,
+            clues: record.clues,
+            oid: record.oid,
+            licenciaSanitaria: record.licenciaSanitaria,
+            responsableSanitario: record.responsableSanitario,
+            cedulaResponsable: record.cedulaResponsable,
+            rfc: record.rfc,
+            emailContacto: record.emailContacto,
+            updatedAt: new Date().toISOString(),
+          }),
+          { merge: true },
+        ),
+      ]).catch(() => {});
+    } catch {}
 
     persistBootBrandingSnapshot(normalizeSwiftTenantId(record.id), {
       logoUrl: record.logoUrl,
@@ -1049,7 +1053,7 @@ class ClinicalInstitutionService {
         if (!inst || !inst.id) continue;
         const tenantId = inst.id === 'mediswift-general' ? 'mediswift-flagship' : inst.id;
         const existing = fleetMap.get(tenantId);
-        const instLogo = cleanImageSource(inst.logoUrl || '') || '/logo-mediswift.png';
+        const instLogo = cleanImageSource(inst.logoUrl || '') || (tenantId === 'mediswift-flagship' ? '/logo-mediswift.png' : '');
 
         if (!existing) {
           const newTenant = tenantService.createNewTenant({
@@ -1130,7 +1134,7 @@ class ClinicalInstitutionService {
       const tenantId = inst.id === 'mediswift-general' ? 'mediswift-flagship' : inst.id;
       const fleet = tenantService.getRegistry();
       const existing = fleet.find((t) => t.id === tenantId);
-      const cleanLogo = cleanImageSource(inst.logoUrl || '') || '/logo-mediswift.png';
+      const cleanLogo = cleanImageSource(inst.logoUrl || '') || (tenantId === 'mediswift-flagship' ? '/logo-mediswift.png' : '');
 
       if (existing) {
         void tenantService.saveTenant({

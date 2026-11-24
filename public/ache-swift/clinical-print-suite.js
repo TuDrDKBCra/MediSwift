@@ -33,17 +33,28 @@
     return false;
   }
 
+  function isFlagshipId(rawId) {
+    var clean = String(rawId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    return !clean || clean === 'mediswift-general' || clean === 'mediswift-flagship' || clean === 'mediswift';
+  }
+
   function getHospitalConfig() {
     var flagship = isFlagshipClinicActive();
+    var activeFmt = null;
+    try {
+      if (global.AcheInstituciones && typeof global.AcheInstituciones.getFormatSettings === 'function') {
+        activeFmt = global.AcheInstituciones.getFormatSettings();
+      }
+    } catch (eFmt) {}
     try {
       if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
         var inst = global.AcheInstituciones.getActive();
         if (inst) {
           var rawTag = String(inst.tagline || '').trim();
           if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(rawTag)) rawTag = '';
-          var instFlagship = !inst.id || inst.id === 'mediswift-flagship' || inst.id === 'mediswift-general' || inst.id === 'medicaciudad';
+          var instFlagship = isFlagshipId(inst.id);
           return {
-            institutionName: inst.name || 'MediSwift Clinical Platform',
+            institutionName: inst.name || (instFlagship ? 'MediSwift Clinical Platform' : ''),
             logoUrl: inst.logoUrl || (instFlagship ? './logo-mediswift.png' : ''),
             address: inst.address || '',
             phone: inst.phone || '',
@@ -60,15 +71,62 @@
             folioPrefix: inst.folioPrefix || '',
             rentNotice: inst.rentNotice || '',
             accentColor: inst.accentColor || '#1F4E79',
+            headerLayout: inst.headerLayout || 'modern',
+            fontFamily: (activeFmt && activeFmt.fontFamily) || inst.fontFamily || '',
+            logoHeightPx: Number((activeFmt && activeFmt.logoHeight) || inst.logoHeight || inst.logoHeightPx || 52) || 52,
+            showLogo: inst.showLogo !== false,
+            isPreprinted: inst.paperMargin === 'preprinted',
+            showWatermark: Boolean(inst.showWatermark),
+            watermarkText: inst.watermarkText || '',
             paperMargin: inst.paperMargin || 'normal',
-            topMarginMm: Number(inst.topMarginMm) || 0
+            topMarginMm: Number(inst.topMarginMm) || 0,
+            isFlagship: instFlagship
           };
         }
       }
     } catch (e) {}
 
+    try {
+      if (typeof global.getAcheBootBranding === 'function') {
+        var bootB = global.getAcheBootBranding() || {};
+        var bootTag = String(bootB.tagline || bootB.hospitalSubtitle || '').trim();
+        if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(bootTag)) bootTag = '';
+        if (bootB.name || bootB.logoUrl || bootB.accentColor) {
+          return {
+            institutionName: bootB.name || (flagship ? 'MediSwift Clinical Platform' : ''),
+            logoUrl: bootB.logoUrl || (flagship ? './logo-mediswift.png' : ''),
+            address: bootB.address || '',
+            phone: bootB.phone || '',
+            tagline: bootTag,
+            clues: bootB.clues || '',
+            licenciaSanitaria: '',
+            responsableSanitario: '',
+            cedulaResponsable: '',
+            rfc: '',
+            oid: '',
+            razonSocial: '',
+            emailContacto: '',
+            emergencyPhone: '',
+            folioPrefix: '',
+            rentNotice: '',
+            accentColor: bootB.accentColor || '#1F4E79',
+            headerLayout: 'modern',
+            fontFamily: (activeFmt && activeFmt.fontFamily) || '',
+            logoHeightPx: Number((activeFmt && activeFmt.logoHeight) || 52) || 52,
+            showLogo: true,
+            isPreprinted: false,
+            showWatermark: false,
+            watermarkText: '',
+            paperMargin: 'normal',
+            topMarginMm: 0,
+            isFlagship: flagship
+          };
+        }
+      }
+    } catch (eBoot) {}
+
     return {
-      institutionName: 'MediSwift Clinical Platform',
+      institutionName: flagship ? 'MediSwift Clinical Platform' : '',
       logoUrl: flagship ? './logo-mediswift.png' : '',
       address: '',
       phone: '',
@@ -85,8 +143,16 @@
       folioPrefix: '',
       rentNotice: '',
       accentColor: '#1F4E79',
+      headerLayout: 'modern',
+      fontFamily: (activeFmt && activeFmt.fontFamily) || '',
+      logoHeightPx: Number((activeFmt && activeFmt.logoHeight) || 52) || 52,
+      showLogo: true,
+      isPreprinted: false,
+      showWatermark: false,
+      watermarkText: '',
       paperMargin: 'normal',
-      topMarginMm: 0
+      topMarginMm: 0,
+      isFlagship: flagship
     };
   }
 
@@ -97,7 +163,18 @@
       logoUrl: cfg.logoUrl,
       phone: cfg.phone,
       address: cfg.address,
-      accentColor: cfg.accentColor || '#1F4E79'
+      clues: cfg.clues,
+      accentColor: cfg.accentColor || '#1F4E79',
+      headerLayout: cfg.headerLayout || 'modern',
+      fontFamily: cfg.fontFamily || '',
+      logoHeightPx: cfg.logoHeightPx || 52,
+      showLogo: cfg.showLogo !== false,
+      isPreprinted: Boolean(cfg.isPreprinted),
+      paperMargin: cfg.paperMargin || 'normal',
+      topMarginMm: Number(cfg.topMarginMm) || 0,
+      showWatermark: Boolean(cfg.showWatermark),
+      watermarkText: cfg.watermarkText || '',
+      isFlagship: Boolean(cfg.isFlagship)
     };
   }
 
@@ -353,6 +430,7 @@
         </div>
 
         <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          ${options.extraToolbarButtonsHtml || ''}
           <div id="nom004TimerContainer" class="print-timer-box" title="Ventana de edición directa de 30 minutos">
             <span style="color:#94a3b8;">Tiempo de edición:</span>
             <span id="countdownTimer" style="color:#38bdf8;font-weight:800;">30:00</span>
@@ -379,11 +457,10 @@
           <button type="button" class="subbar-btn" onclick="toggleBlockPageBreakPrompt()">Salto de Página</button>
         </div>
         <div class="subbar-group">
-          <label style="color:#94a3b8;font-weight:600;">Plantilla:</label>
+          <label style="color:#94a3b8;font-weight:600;">Densidad:</label>
           <select id="templatePresetSelect" class="subbar-select" onchange="applyTemplatePreset(this.value)">
-            <option value="editorial" selected>Editorial Clínico (EGM)</option>
-            <option value="clasico">Clásico Hospitalario</option>
-            <option value="compacto">Ejecutivo Compacto (1 Pág)</option>
+            <option value="oficial" selected>Estándar Oficial</option>
+            <option value="compacto">Compacto (1 Página)</option>
           </select>
         </div>
         <div class="subbar-group">
@@ -473,11 +550,13 @@
       setTimeout(updateGraceTimer, 10);
 
       function applyTemplatePreset(preset) {
-        preset = preset || 'editorial';
+        preset = preset === 'compacto' ? 'compacto' : 'oficial';
         document.body.classList.remove('tpl-clasico', 'tpl-editorial', 'tpl-compacto');
-        document.body.classList.add('tpl-' + preset);
+        if (preset === 'compacto') {
+          document.body.classList.add('tpl-compacto');
+        }
         try {
-          localStorage.setItem('ache_preferred_print_template', preset);
+          localStorage.setItem('ms:v2:' + clinicId + ':print_density', preset);
         } catch(e) {}
       }
 
@@ -507,9 +586,10 @@
       }
 
       function initPrintSuite() {
-        var preferredTemplate = 'editorial';
+        var preferredTemplate = 'oficial';
         try {
-          preferredTemplate = localStorage.getItem('ache_preferred_print_template') || 'editorial';
+          var saved = localStorage.getItem('ms:v2:' + clinicId + ':print_density');
+          if (saved === 'compacto') preferredTemplate = 'compacto';
         } catch(e) {}
         applyTemplatePreset(preferredTemplate);
         var tplSelect = document.getElementById('templatePresetSelect');
@@ -1212,10 +1292,11 @@
         accentColor: cfg.accentColor,
         bodyHtml: body,
         toolbarHtml: toolbar,
+        extraCss: options.extraCss || '',
         omitPatientId: true
       })
       : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(docTitle) + '</title>' +
-         '<style>' + (fmt ? fmt.buildCss(cfg.accentColor) : '') + '</style>' +
+         '<style>' + (fmt ? fmt.buildCss(cfg.accentColor, options.extraCss || '', brand) : '') + '</style>' +
          '</head><body>' + toolbar + '<div class="doc-container">' + body + '</div></body></html>');
 
     if (options && options.autoPrint) {

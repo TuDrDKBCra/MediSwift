@@ -6,7 +6,9 @@ import { SectionLockActions } from './SectionLockActions';
 import { useSectionLock } from '../hooks/useSectionLock';
 import { hasFinanzasData } from '../utils/sectionData';
 import { HisPanel } from './ui/HisPanel';
-import { printAccountStatement, printHospitalReceipt } from '../utils/clinicalPrint';
+import { printAccountStatement, printHospitalReceipt, escapeHtml } from '../utils/clinicalPrint';
+import { asFooter, asHeader, asPatientId, openAsDocWin } from '../utils/printOfficialClinical';
+import { resolveActivePrintBranding } from '../types/printConfig';
 import { logoUrl } from '../assets/brand';
 import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
 import { useAppConfig } from '../hooks/useAppConfig';
@@ -449,78 +451,66 @@ export const FinanzasTab = ({
 
   // Impresión del Ticket Oficial de Corte de Caja / Arqueo de Turno
   const handlePrintCorte = () => {
-    const printWindow = window.open('', '_blank', 'width=420,height=700');
-    if (!printWindow) {
-      // Toast-replaced: te.');
-      return;
-    }
-
     const fechaCorte = new Date().toLocaleDateString('es-MX', { dateStyle: 'long' });
     const horaCorte = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
     const fondo = Number(fondoFijo) || 0;
     const efectivoEsperado = fondo + paymentsByMethod.efectivo;
     const contado = efectivoContado ? Number(efectivoContado) : null;
     const diferencia = contado !== null ? contado - efectivoEsperado : null;
+    const diferenciaTexto = diferencia === null
+      ? '—'
+      : diferencia === 0
+        ? '$0.00 (CUADRADA)'
+        : diferencia > 0
+          ? `+$${diferencia.toFixed(2)} (SOBRANTE)`
+          : `-$${Math.abs(diferencia).toFixed(2)} (FALTANTE)`;
 
-    const ticketHtml = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <title>Corte de Caja - ${patient.id}</title>
-  <style>
-    @page { size: 80mm 200mm; margin: 4mm; }
-    body { font-family: monospace, sans-serif; font-size: 11px; margin: 0; padding: 10px; color: #000; }
-    .center { text-align: center; }
-    .bold { font-weight: bold; }
-    .line { border-bottom: 1px dashed #000; margin: 6px 0; }
-    .row { display: flex; justify-content: space-between; margin: 2px 0; }
-  </style>
-</head>
-<body>
-  <div class="center bold" style="font-size: 13px;">${(clinicalInstitutionService.getActiveInstitution().name || config.hospitalDisplayName || 'MediSwift Clinical Platform').toUpperCase()}</div>
-  <div class="center" style="font-size: 10px;">CORTE DE CAJA Y ARQUEO DE TURNO</div>
-  <div class="line"></div>
-  <div class="row"><span>Fecha:</span><span>\${fechaCorte}</span></div>
-  <div class="row"><span>Hora:</span><span>\${horaCorte}</span></div>
-  <div class="row"><span>Turno:</span><span>\${corteTurno}</span></div>
-  <div class="row"><span>Cajero(a):</span><span>\${currentCashier}</span></div>
-  <div class="row"><span>Paciente:</span><span>\${patient.nombre}</span></div>
-  <div class="row"><span>Folio:</span><span>\${patient.id}</span></div>
-  <div class="line"></div>
-  <div class="bold center">DESGLOSE POR FORMA DE PAGO</div>
-  <div class="row"><span>(+) Efectivo en Caja:</span><span>$\${paymentsByMethod.efectivo.toFixed(2)}</span></div>
-  <div class="row"><span>(+) Tarjetas Déb/Créd:</span><span>$\${paymentsByMethod.tarjeta.toFixed(2)}</span></div>
-  <div class="row"><span>(+) Transferencias:</span><span>$\${paymentsByMethod.transferencia.toFixed(2)}</span></div>
-  <div class="row"><span>(+) Aseguradora:</span><span>$\${paymentsByMethod.aseguradora.toFixed(2)}</span></div>
-  <div class="line"></div>
-  <div class="row bold" style="font-size: 12px;"><span>TOTAL COBRADO:</span><span>$\${paymentsByMethod.totalAbonado.toFixed(2)}</span></div>
-  <div class="line"></div>
-  <div class="bold center">BALANCE Y ARQUEO DE CAJÓN</div>
-  <div class="row"><span>Fondo Fijo Inicial:</span><span>$\${fondo.toFixed(2)}</span></div>
-  <div class="row"><span>Cobros Efectivo:</span><span>$\${paymentsByMethod.efectivo.toFixed(2)}</span></div>
-  <div class="row bold"><span>Efectivo Esperado:</span><span>$\${efectivoEsperado.toFixed(2)}</span></div>
-  \${contado !== null ? \`
-  <div class="row"><span>Efectivo Contado:</span><span>$\${contado.toFixed(2)}</span></div>
-  <div class="row bold"><span>Diferencia:</span><span>\${diferencia === 0 ? '$0.00 (CUADRADA)' : (diferencia! > 0 ? '+$' + diferencia!.toFixed(2) + ' (SOBRANTE)' : '-$' + Math.abs(diferencia!).toFixed(2) + ' (FALTANTE)')}</span></div>
-  \` : ''}
-  <div class="line"></div>
-  <div style="margin-top: 30px;" class="center">
-    ________________________________<br>
-    Firma Cajero(a): \${currentCashier}
-  </div>
-  <div style="margin-top: 25px;" class="center">
-    ________________________________<br>
-    Firma Supervisor / Entrega de Turno
-  </div>
-  <script>window.onload = function() { window.print(); };</script>
-</body>
-</html>
+    const body = `
+      <div class="as-sec" data-block="datos_corte">DATOS DEL CORTE DE CAJA</div>
+      <div class="as-grid as-g3" data-block="datos_corte">
+        <div class="as-field"><label>Fecha de corte</label><div class="val">${escapeHtml(fechaCorte)}</div></div>
+        <div class="as-field"><label>Hora de corte</label><div class="val">${escapeHtml(horaCorte)}</div></div>
+        <div class="as-field row-end"><label>Turno</label><div class="val">${escapeHtml(corteTurno)}</div></div>
+        <div class="as-field row-last as-span-2"><label>Cajero(a) responsable</label><div class="val">${escapeHtml(currentCashier)}</div></div>
+        <div class="as-field row-last row-end"><label>Total cobrado</label><div class="val" style="font-weight:800;">$${paymentsByMethod.totalAbonado.toFixed(2)}</div></div>
+      </div>
+      <div class="as-sec" data-block="desglose_pagos">DESGLOSE POR FORMA DE PAGO</div>
+      <table class="as-table" data-block="desglose_pagos">
+        <thead><tr><th>Forma de Pago</th><th style="text-align:right;">Monto (MXN)</th></tr></thead>
+        <tbody>
+          <tr><td>(+) Efectivo en Caja</td><td style="text-align:right;font-weight:700;">$${paymentsByMethod.efectivo.toFixed(2)}</td></tr>
+          <tr><td>(+) Tarjetas Débito / Crédito</td><td style="text-align:right;font-weight:700;">$${paymentsByMethod.tarjeta.toFixed(2)}</td></tr>
+          <tr><td>(+) Transferencias</td><td style="text-align:right;font-weight:700;">$${paymentsByMethod.transferencia.toFixed(2)}</td></tr>
+          <tr><td>(+) Aseguradora</td><td style="text-align:right;font-weight:700;">$${paymentsByMethod.aseguradora.toFixed(2)}</td></tr>
+          <tr><td><strong>TOTAL COBRADO</strong></td><td style="text-align:right;font-weight:800;">$${paymentsByMethod.totalAbonado.toFixed(2)}</td></tr>
+        </tbody>
+      </table>
+      <div class="as-sec" data-block="arqueo_cajon">BALANCE Y ARQUEO DE CAJÓN</div>
+      <div class="as-grid as-g3" data-block="arqueo_cajon">
+        <div class="as-field"><label>Fondo fijo inicial</label><div class="val">$${fondo.toFixed(2)}</div></div>
+        <div class="as-field"><label>Cobros en efectivo</label><div class="val">$${paymentsByMethod.efectivo.toFixed(2)}</div></div>
+        <div class="as-field row-end"><label>Efectivo esperado</label><div class="val" style="font-weight:800;">$${efectivoEsperado.toFixed(2)}</div></div>
+        ${contado !== null ? `
+        <div class="as-field row-last as-span-2"><label>Efectivo contado</label><div class="val">$${contado.toFixed(2)}</div></div>
+        <div class="as-field row-last row-end"><label>Diferencia</label><div class="val" style="font-weight:800;">${escapeHtml(diferenciaTexto)}</div></div>` : ''}
+      </div>
+      <div class="as-firma-container" data-block="firmas_corte">
+        <div class="as-firma-box">
+          <div class="as-firma-name">${escapeHtml(currentCashier)}</div>
+          <div class="as-firma-meta">Cajero(a)</div>
+        </div>
+        <div class="as-firma-box">
+          <div class="as-firma-name">Supervisor / Entrega de Turno</div>
+          <div class="as-firma-meta">Visto Bueno</div>
+        </div>
+      </div>
     `;
 
-    printWindow.document.open();
-    printWindow.document.write(ticketHtml);
-    printWindow.document.close();
+    openAsDocWin(
+      `Corte de Caja y Arqueo de Turno — ${patient.nombre}`,
+      `${asHeader('CORTE DE CAJA Y ARQUEO DE TURNO')}${asPatientId(patient)}${body}${asFooter()}`,
+      { patientId: patient.id, docType: 'corte_caja', enableInlineEdit: false, width: 880, height: 1100 },
+    );
   };
 
   // Eliminar abono
@@ -1448,15 +1438,26 @@ export const FinanzasTab = ({
           {/* Header del Recibo Membretado */}
           <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b-2 border-mdc-navy">
             <div className="flex items-center gap-3">
-              <img src={(config as any)?.logoBase64 || config?.hospitalLogoUrl || logoUrl} alt={config?.hospitalDisplayName || "MediSwift"} className="h-12 w-auto object-contain" />
-              <div>
-                <h3 className="text-base font-black uppercase text-mdc-navy dark:text-sky-300 leading-tight">
-                  {config?.hospitalDisplayName || "MediSwift Clinical Platform"}
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 font-semibold">
-                  {config?.hospitalTagline || "Atención Médica Integral · Estado de Cuenta Oficial"}
-                </p>
-              </div>
+              {(() => {
+                const ab = resolveActivePrintBranding();
+                const receiptLogo = ab.logoUrl || (config as any)?.logoBase64 || config?.hospitalLogoUrl || '';
+                const receiptName = ab.name || config?.hospitalDisplayName || '';
+                return (
+                  <>
+                    {receiptLogo ? (
+                      <img src={receiptLogo} alt={receiptName || 'Institución'} className="h-12 w-auto object-contain" />
+                    ) : null}
+                    <div>
+                      <h3 className="text-base font-black uppercase text-mdc-navy dark:text-sky-300 leading-tight">
+                        {receiptName || 'Recibo Institucional'}
+                      </h3>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 font-semibold">
+                        {ab.subtitle || config?.hospitalTagline || 'Atención Médica Integral · Estado de Cuenta Oficial'}
+                      </p>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
             <div className="text-right">
               <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold bg-mdc-navy text-white">

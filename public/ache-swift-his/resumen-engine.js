@@ -15,23 +15,44 @@
     return false;
   }
 
+  function isFlagshipId(rawId) {
+    const clean = String(rawId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    return !clean || clean === 'mediswift-general' || clean === 'mediswift-flagship' || clean === 'mediswift';
+  }
+
   function resolveResumenBrand() {
     const flagship = isFlagshipClinicActive();
+    let activeFmt = null;
+    try {
+      if (global.AcheInstituciones && typeof global.AcheInstituciones.getFormatSettings === 'function') {
+        activeFmt = global.AcheInstituciones.getFormatSettings();
+      }
+    } catch (eFmt) {}
     try {
       if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function') {
         const inst = global.AcheInstituciones.getActive();
         if (inst) {
           let rawTag = String(inst.tagline || '').trim();
           if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(rawTag)) rawTag = '';
-          const instFlagship = !inst.id || inst.id === 'mediswift-flagship' || inst.id === 'mediswift-general' || inst.id === 'medicaciudad';
+          const instFlagship = isFlagshipId(inst.id);
           return {
-            name: inst.name || 'MediSwift Clinical Platform',
+            name: inst.name || (instFlagship ? 'MediSwift Clinical Platform' : ''),
             logoUrl: inst.logoUrl || (instFlagship ? './logo-mediswift.png' : ''),
             address: inst.address || '',
             phone: inst.phone || '',
             tagline: rawTag,
             clues: inst.clues || '',
-            accentColor: inst.accentColor || '#1F4E79'
+            accentColor: inst.accentColor || '#1F4E79',
+            headerLayout: inst.headerLayout || 'modern',
+            fontFamily: (activeFmt && activeFmt.fontFamily) || inst.fontFamily || '',
+            logoHeightPx: Number((activeFmt && activeFmt.logoHeight) || inst.logoHeight || inst.logoHeightPx || 52) || 52,
+            showLogo: inst.showLogo !== false,
+            isPreprinted: inst.paperMargin === 'preprinted',
+            paperMargin: inst.paperMargin || 'normal',
+            topMarginMm: Number(inst.topMarginMm) || 0,
+            showWatermark: Boolean(inst.showWatermark),
+            watermarkText: inst.watermarkText || '',
+            isFlagship: instFlagship
           };
         }
       }
@@ -40,20 +61,22 @@
         let tagB = String(bootB.hospitalSubtitle || bootB.tagline || '').trim();
         if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(tagB)) tagB = '';
         return Object.assign({}, bootB, {
-          name: bootB.hospitalName || bootB.name || 'MediSwift Clinical Platform',
+          name: bootB.hospitalName || bootB.name || (flagship ? 'MediSwift Clinical Platform' : ''),
           logoUrl: bootB.logoUrl || (flagship ? './logo-mediswift.png' : ''),
-          tagline: tagB
+          tagline: tagB,
+          isFlagship: flagship
         });
       }
     } catch (e) {}
     return {
-      name: 'MediSwift Clinical Platform',
+      name: flagship ? 'MediSwift Clinical Platform' : '',
       logoUrl: flagship ? './logo-mediswift.png' : '',
       address: '',
       phone: '',
       tagline: '',
       clues: '',
-      accentColor: '#1F4E79'
+      accentColor: '#1F4E79',
+      isFlagship: flagship
     };
   }
 
@@ -522,7 +545,7 @@
       const edad = getResumenField('edad') || '';
       const gen = getResumenField('genero') || '';
       const fecha = getResumenField('fecha_hc') || new Date().toISOString().slice(0, 10);
-      let tpl = RM_BLANK_TEMPLATE.replace('[institucion]', resolveResumenBrand().name || 'MediSwift Clinical Platform');
+      let tpl = RM_BLANK_TEMPLATE.replace('[institucion]', resolveResumenBrand().name || '');
       if (nombre) tpl = tpl.replace('[nombre]', nombre);
       if (edad) tpl = tpl.replace('[edad]', edad.replace(/\s*años?/i, ''));
       if (gen) tpl = tpl.replace('[femenino/masculino]', gen.toLowerCase());
@@ -878,20 +901,33 @@
     }
     _resumenPreviewWin = w;
 
-    const toolbarHtml = [
-      '<div class="bar no-print" style="position:sticky;top:0;z-index:99999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:8px;margin:12px auto 14px;max-width:820px;box-shadow:0 4px 14px rgba(0,0,0,0.28);font-family:\'Segoe UI\',-apple-system,BlinkMacSystemFont,Roboto,sans-serif;">',
-      '  <div style="display:flex;align-items:center;gap:10px;">',
-      '    <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;">Documento Oficial</span>',
-      '    <span style="font-size:12.5px;font-weight:700;">Resumen Médico</span>',
-      '  </div>',
-      '  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">',
-      '    <button type="button" id="btnAiRm" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:none;background:#059669;color:#fff;">Sintetizar con IA</button>',
-      '    <button type="button" id="btnEditRm" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;">Editar en app</button>',
-      '    <button type="button" id="btnPrintRm" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:none;background:#0284c7;color:#fff;">Imprimir</button>',
-      '    <button type="button" id="btnCloseRm" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:none;background:#334155;color:#f1f5f9;">Cerrar</button>',
-      '  </div>',
-      '</div>'
+    const extraBtnsHtml = [
+      '    <button type="button" id="btnAiRm" style="padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:none;background:#059669;color:#fff;">Sintetizar con IA</button>',
+      '    <button type="button" id="btnEditRm" style="padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;">Editar en app</button>'
     ].join('\n');
+
+    const toolbarHtml = (typeof global.buildPrintToolbarHtml === 'function')
+      ? global.buildPrintToolbarHtml('Resumen Médico', {
+        patientId: (typeof global.selectedPatientKey !== 'undefined' ? global.selectedPatientKey : '') || meta.folio || '',
+        patientNombre: meta.nombre || '',
+        docType: 'nota_resumen',
+        createdAt: Date.now(),
+        enableInlineEdit: true,
+        extraToolbarButtonsHtml: extraBtnsHtml
+      })
+      : [
+        '<div class="print-toolbar-container no-print" style="position:sticky;top:0;z-index:99999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:8px;margin:12px auto 14px;max-width:820px;box-shadow:0 4px 14px rgba(0,0,0,0.28);font-family:\'Segoe UI\',-apple-system,BlinkMacSystemFont,Roboto,sans-serif;">',
+        '  <div style="display:flex;align-items:center;gap:10px;">',
+        '    <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;">Documento Oficial</span>',
+        '    <span style="font-size:12.5px;font-weight:700;">Resumen Médico</span>',
+        '  </div>',
+        '  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">',
+        extraBtnsHtml,
+        '    <button type="button" id="btnPrintRm" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:none;background:#0284c7;color:#fff;">Imprimir</button>',
+        '    <button type="button" id="btnCloseRm" style="padding:6px 14px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:none;background:#334155;color:#f1f5f9;">Cerrar</button>',
+        '  </div>',
+        '</div>'
+      ].join('\n');
 
     const resumenSections = fmt
       ? (
@@ -961,10 +997,10 @@
       '    var el = document.getElementById("rm_preview_dx");',
       '    if (el) el.textContent = (dx && String(dx).trim()) ? String(dx).trim() : "—";',
       '  };',
-      '  document.getElementById("btnPrintRm").onclick = function(){ window.print(); };',
-      '  document.getElementById("btnCloseRm").onclick = function(){ window.close(); };',
-      '  document.getElementById("btnAiRm").onclick = async function(){',
-      '    var b = document.getElementById("btnAiRm");',
+      '  var _btnPr = document.getElementById("btnPrintRm"); if (_btnPr) _btnPr.onclick = function(){ window.print(); };',
+      '  var _btnCl = document.getElementById("btnCloseRm"); if (_btnCl) _btnCl.onclick = function(){ window.close(); };',
+      '  var _btnAi = document.getElementById("btnAiRm"); if (_btnAi) _btnAi.onclick = async function(){',
+      '    var b = _btnAi;',
       '    b.disabled = true; b.textContent = "Sintetizando…";',
       '    try {',
       '      if (window.opener && typeof window.opener.sintetizarResumenIa === "function") {',
@@ -976,7 +1012,7 @@
       '    } catch (e) { alert("Error: " + (e.message || e)); }',
       '    b.disabled = false; b.textContent = "Sintetizar con IA";',
       '  };',
-      '  document.getElementById("btnEditRm").onclick = function(){',
+      '  var _btnEd = document.getElementById("btnEditRm"); if (_btnEd) _btnEd.onclick = function(){',
       '    if (window.opener && typeof window.opener.abrirEditorResumen === "function") {',
       '      window.opener.focus();',
       '      window.opener.abrirEditorResumen("auto");',
@@ -995,7 +1031,18 @@
           logoUrl: logoSrc,
           phone: brand.phone,
           address: brand.address,
-          accentColor: accentColor
+          clues: brand.clues,
+          accentColor: accentColor,
+          headerLayout: brand.headerLayout,
+          fontFamily: brand.fontFamily,
+          logoHeightPx: brand.logoHeightPx,
+          showLogo: brand.showLogo,
+          isPreprinted: brand.isPreprinted,
+          paperMargin: brand.paperMargin,
+          topMarginMm: brand.topMarginMm,
+          showWatermark: brand.showWatermark,
+          watermarkText: brand.watermarkText,
+          isFlagship: brand.isFlagship
         },
         logoUrl: logoSrc,
         accentColor: accentColor,

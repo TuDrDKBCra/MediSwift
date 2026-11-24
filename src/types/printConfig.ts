@@ -235,6 +235,7 @@ export function subscribeHospitalPrintConfig(
 
 export interface ResolvedPrintBranding {
   cfg: HospitalPrintConfig;
+  isFlagship: boolean;
   name: string;
   subtitle: string;
   address: string;
@@ -244,6 +245,8 @@ export interface ResolvedPrintBranding {
   logoUrl: string;
   showLogo: boolean;
   accentColor: string;
+  fontFamily: string;
+  logoHeightPx: number;
   headerLayout: PrintHeaderLayout;
   paperMargin: PrintPaperMargin;
   isPreprinted: boolean;
@@ -273,9 +276,14 @@ export function resolveActivePrintBranding(tenantId?: string): ResolvedPrintBran
       ? ''
       : rawLogo;
   const accentColor = (cfg.accentColor || defaults.accentColor || '#0B2F64').trim();
+  const fmtSettings = clinicalInstitutionService.getFormatSettings();
+  const fontFamily = String(fmtSettings?.fontFamily || '').trim();
+  const rawLogoH = Number(fmtSettings?.logoHeight || 52);
+  const logoHeightPx = Number.isFinite(rawLogoH) && rawLogoH > 0 ? Math.min(Math.max(rawLogoH, 38), 68) : 52;
 
   return {
     cfg,
+    isFlagship,
     name,
     subtitle,
     address,
@@ -285,6 +293,8 @@ export function resolveActivePrintBranding(tenantId?: string): ResolvedPrintBran
     logoUrl,
     showLogo: cfg.showLogo !== false && Boolean(logoUrl),
     accentColor,
+    fontFamily,
+    logoHeightPx,
     headerLayout: cfg.headerLayout || 'modern',
     paperMargin: cfg.paperMargin || 'normal',
     isPreprinted: cfg.paperMargin === 'preprinted',
@@ -414,20 +424,22 @@ export function buildConfigurableFooterHtml(options?: {
   branding?: ResolvedPrintBranding;
 }): string {
   const b = options?.branding || resolveActivePrintBranding(options?.tenantId);
-  const hospName = (b.name || 'MediSwift Clinical Platform').trim();
-  const hospTagline = (b.subtitle || '').trim();
-  const phone = (b.phone || '').trim();
-  const address = (b.address || '').trim();
-  const contact = [
-    phone ? (phone.toLowerCase().startsWith('tel') ? phone : `Tel. ${phone}`) : '',
-    address ? (address.toLowerCase().startsWith('dir') || address.toLowerCase().startsWith('av') || address.toLowerCase().startsWith('calle') ? address : `Dirección: ${address}`) : '',
-  ].filter(Boolean).join(' · ');
+  const hospName = (b.name || (b.isFlagship ? 'MediSwift Clinical Platform' : '')).trim();
+  const rawTag = (b.subtitle || '').trim();
+  const hospTagline = /^expediente\s+cl[ií]nico\s+oficial$/i.test(rawTag) ? '' : rawTag;
+  const rawPhone = (b.phone || '').trim();
+  const phonePart = rawPhone ? (/^tel\.?\b/i.test(rawPhone) ? rawPhone : `Tel. ${rawPhone}`) : '';
+  const rawAddr = (b.address || '').trim();
+  const cleanAddress = rawAddr.replace(/^(?:direcci[oó]n|domicilio)\s*:\s*/i, '').trim();
+  const contact = [phonePart, cleanAddress].filter(Boolean).join(' · ');
+
+  if (!hospName && !hospTagline && !contact) return '';
 
   return `
-    <div class="msw-configurable-footer as-footer" style="margin-top:14px;padding-top:8px;border-top:1.5px solid ${escHtml(b.accentColor)};page-break-inside:avoid;text-align:center;font-family:inherit;">
-      <div style="font-weight:800;font-size:9.5pt;color:${escHtml(b.accentColor)};text-transform:uppercase;letter-spacing:0.5px;">${escHtml(hospName)}</div>
-      ${hospTagline ? `<div style="font-weight:700;font-size:8.5pt;color:#1e293b;margin-top:2px;">${escHtml(hospTagline)}</div>` : ''}
-      ${contact ? `<div style="font-size:7.5pt;color:#64748b;margin-top:2px;">${escHtml(contact)}</div>` : ''}
+    <div class="msw-configurable-footer as-footer" data-block="pie_pagina" style="border-top-color:${escHtml(b.accentColor)};">
+      ${hospName ? `<div class="as-footer-name" style="color:${escHtml(b.accentColor)};">${escHtml(hospName.toUpperCase())}</div>` : ''}
+      ${hospTagline ? `<div class="as-footer-tagline">${escHtml(hospTagline)}</div>` : ''}
+      ${contact ? `<div class="as-footer-contact">${escHtml(contact)}</div>` : ''}
     </div>
   `;
 }

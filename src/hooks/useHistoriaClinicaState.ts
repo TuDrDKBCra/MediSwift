@@ -225,8 +225,8 @@ function buildInitialRecord(
     plan: existingAche.plan ?? existingNota.tratamientoPlan ?? '',
     pronostico: normalizedPron,
     pronostico_fund: extraPronFund,
-    med_estab: existingAche.med_estab ?? activeInst.name ?? HOSPITAL_NAME,
-    med_dom: existingAche.med_dom ?? activeInst.address ?? HOSPITAL_ADDRESS,
+    med_estab: existingAche.med_estab ?? activeInst.name ?? (normalizeInstitutionId(activeInst.id) === 'mediswift-flagship' ? HOSPITAL_NAME : ''),
+    med_dom: existingAche.med_dom ?? activeInst.address ?? (normalizeInstitutionId(activeInst.id) === 'mediswift-flagship' ? HOSPITAL_ADDRESS : ''),
     med_clues: existingAche.med_clues ?? activeInst.clues ?? '',
   };
 

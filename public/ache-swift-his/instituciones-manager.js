@@ -682,7 +682,7 @@
     storage.setJSON('format_settings', merged);
     idbSet('ms:v2:' + activeCid + ':format_settings', merged);
 
-    var updatedInst = Object.assign({}, act || { id: activeInstId, name: 'MediSwift Clinical Platform' }, merged);
+    var updatedInst = Object.assign({}, act || { id: activeInstId, name: isFlagshipClinicId(activeInstId) ? 'MediSwift Clinical Platform' : '' }, merged);
     saveInstitutionConfigToCloud(updatedInst, merged, {
       writeDesign: true,
       writeOperations: false
@@ -820,7 +820,7 @@
       var rawTag = String(inst.tagline || '').trim();
       if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(rawTag)) rawTag = '';
       var logo = inst.logoUrl || (cid === 'mediswift-flagship' ? './logo-mediswift.png' : '');
-      var displayName = inst.name || 'MediSwift Clinical Platform';
+      var displayName = inst.name || (isFlagshipClinicId(cid) ? 'MediSwift Clinical Platform' : '');
       var payload = {
         clinicId: cid,
         tenantId: cid,
@@ -2608,7 +2608,7 @@
       ? currentList[idx]
       : (scopedStorage.getJSON('institution_profile') || {
           id: targetCid,
-          name: (mergedDesign && mergedDesign.displayName) || (isFlagship ? 'MediSwift Clinical Platform' : ''),
+          name: (mergedDesign && (mergedDesign.displayName || mergedDesign.hospitalName)) || (isFlagship ? 'MediSwift Clinical Platform' : ''),
           logoUrl: isFlagship ? './logo-mediswift.png' : '',
           templateId: 'hc',
           accentColor: '#0B2F64',

@@ -5,6 +5,7 @@ import type { InsuranceTemplate, InsuranceTemplateField } from '../types/insuran
 import { findHcCatalogField } from '../constants/hcFieldCatalog';
 import { BRAND_LOCATION, BRAND_NAME } from '../constants/brandMeta';
 import { HOSPITAL_NAME } from '../constants/hospitalBranding';
+import { resolveActivePrintBranding } from '../types/printConfig';
 import { formatPatientFullName } from './pdfFormHelpers';
 
 function asRecord(val: unknown): Record<string, unknown> {
@@ -152,10 +153,14 @@ function fromNom004AndFicha(
     case 'med_caracter':
       return pick(profile?.especialidad, 'Médico General');
     case 'med_estab':
-    case 'ficha_hospital':
-      return pick(HOSPITAL_NAME, BRAND_NAME);
-    case 'ficha_lugar':
-      return pick(BRAND_LOCATION);
+    case 'ficha_hospital': {
+      const b = resolveActivePrintBranding();
+      return b.name || (b.isFlagship ? pick(HOSPITAL_NAME, BRAND_NAME) : '');
+    }
+    case 'ficha_lugar': {
+      const b = resolveActivePrintBranding();
+      return b.address || (b.isFlagship ? pick(BRAND_LOCATION) : '');
+    }
     case 'ficha_nombre_completo':
       return fullName;
     default:

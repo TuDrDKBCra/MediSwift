@@ -1,18 +1,15 @@
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
-import { openHtmlInPrintWindow } from './printWindowHelper';
 import {
   escapeHtml,
   asHeader,
   asFooter,
   asPatientId,
   asField,
-  asBlock,
   asPhysicianSignature,
-  AS_PRINT_CSS,
+  openAsDocWin,
   type PrintPhysicianProfile,
 } from './printOfficialClinical';
-import { displayFolio } from './patientFolio';
 
 export interface ClinicalPrintSection {
   title: string;
@@ -64,6 +61,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
     authorSpecialty = profile?.especialidad || '',
     sections,
     addenda = [],
+    timestamp,
     isConsent = false,
     consentDeclaration,
     patientSignatureName = patient.nombre,
@@ -74,7 +72,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
     autorizaComplicaciones = true,
   } = opts;
 
-  // Renderizar secciones en lenguaje visual Ache-Swift
+  // Renderizar secciones en arquitectura canónica unificada
   const sectionsHtml = sections
     .filter((sec) => sec.content || sec.customHtml || (sec.items && sec.items.length > 0))
     .map((sec) => {
@@ -83,7 +81,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
         const validItems = sec.items.filter(
           (i) => i.value !== undefined && i.value !== null && String(i.value).trim() !== '',
         );
-        const colClass = validItems.length >= 4 ? 'g4' : validItems.length === 3 ? 'g3' : 'g2';
+        const colClass = validItems.length >= 4 ? 'as-g4' : validItems.length === 3 ? 'as-g3' : 'as-g2';
         bodyHtml = `<div class="as-grid ${colClass}">
           ${validItems.map((i) => asField(i.label, i.value)).join('')}
         </div>`;
@@ -126,7 +124,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
         )}
         ${
           autorizaComplicaciones
-            ? `<div style="font-size:8.5px;color:#1F4E79;font-weight:800;margin-top:6px;">AUTORIZO EXPRESAMENTE LA ATENCIÓN DE CONTINGENCIAS Y URGENCIAS DERIVADAS DEL ACTO AUTORIZADO.</div>`
+            ? `<div style="font-size:8.5px;color:var(--as-accent);font-weight:800;margin-top:6px;">AUTORIZO EXPRESAMENTE LA ATENCIÓN DE CONTINGENCIAS Y URGENCIAS DERIVADAS DEL ACTO AUTORIZADO.</div>`
             : ''
         }
       </div>
@@ -169,39 +167,21 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
     });
   }
 
-  const html = `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(documentTitle)} — ${escapeHtml(patient.nombre)} (${escapeHtml(displayFolio(patient))})</title>
-  <style>${AS_PRINT_CSS}</style>
-</head>
-<body>
-  <div class="no-print" style="position:sticky;top:0;z-index:9999;background:#0f172a;color:#f8fafc;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.25);font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
-    <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-      <span style="background:#0284c7;color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.5px;">Documento Oficial</span>
-      <strong style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(documentTitle)}</strong>
-    </div>
-    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-      <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:7px 15px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 6px rgba(14,165,233,0.4);">
-        Imprimir (Ctrl+P)
-      </button>
-      <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">
-        Cerrar
-      </button>
-    </div>
-  </div>
-  <div class="doc-container">
+  const createdMs = timestamp ? new Date(timestamp).getTime() : undefined;
+  const body = `
     ${asHeader(documentTitle)}
     ${asPatientId(patient)}
     ${sectionsHtml}
     ${addendaHtml}
     ${footerSignatureHtml}
     ${asFooter()}
-  </div>
-</body>
-</html>`;
+  `;
 
-  return openHtmlInPrintWindow(html, { title: documentTitle, width: 880, height: 1100 });
+  return openAsDocWin(documentTitle, body, {
+    patientId: patient.id,
+    docType: opts.badge || (isConsent ? 'consentimiento' : 'general'),
+    createdAt: createdMs && !Number.isNaN(createdMs) ? createdMs : undefined,
+    width: 880,
+    height: 1100,
+  });
 }

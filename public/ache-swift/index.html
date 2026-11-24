@@ -474,6 +474,21 @@
       };
     };
 
+    window.getAcheActiveHospitalName = function () {
+      try {
+        if (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function') {
+          var inst = window.AcheInstituciones.getActive();
+          if (inst && (inst.name || inst.nombre)) return String(inst.name || inst.nombre).trim();
+        }
+        var bb = typeof window.getAcheBootBranding === 'function' ? window.getAcheBootBranding() : null;
+        if (bb && bb.name) return String(bb.name).trim();
+        var ctx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
+        return (ctx && ctx.isFlagship) ? 'MediSwift Clinical Platform' : '';
+      } catch (e) {
+        return '';
+      }
+    };
+
     try {
       var bootBrand = window.getAcheBootBranding();
       if (bootBrand.name && !window.getAcheClinicContext().isFlagship) {
@@ -6497,7 +6512,7 @@
     <div class="htitle" id="print_running_title">HISTORIA CLÍNICA</div>
   </div>
   <div class="print-running-footer">
-    <strong>MediSwift Clinical Platform</strong><br>
+    <strong></strong><br>
     Confidencial · Expediente Clínico
   </div>
 
@@ -6507,7 +6522,7 @@
     <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" fetchpriority="high" decoding="sync" style="height:52px;max-height:56px;width:auto;max-width:340px;object-fit:contain;background:transparent;"></div>
     <div class="header-center">
       <h2>HISTORIA CLÍNICA</h2>
-      <p class="header-sub" id="hc_header_sub">MEDISWIFT CLINICAL PLATFORM</p>
+      <p class="header-sub" id="hc_header_sub"></p>
     </div>
     <div class="header-spacer"></div>
   </div>
@@ -7061,7 +7076,7 @@
 
 
   <div class="doc-footer-static" style="margin-top:18px; padding-top:10px; border-top:1.5px solid #1F4E79; text-align:center; font-size:11px; color:#555;">
-    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">MediSwift Clinical Platform</div>
+    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;"></div>
 
   </div>
 
@@ -7074,7 +7089,7 @@
     <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" id="ne_logo_img" style="height:52px;max-height:56px;width:auto;max-width:340px;object-fit:contain;background:transparent;"></div>
     <div class="header-center">
       <h2 class="ne-title">NOTA DE EVOLUCIÓN MÉDICA</h2>
-      <p class="header-sub" id="ne_header_sub">MEDISWIFT CLINICAL PLATFORM</p>
+      <p class="header-sub" id="ne_header_sub"></p>
     </div>
     <div class="header-spacer"></div>
   </div>
@@ -7181,7 +7196,7 @@
   </div>
 
   <div class="doc-footer-static">
-    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">MediSwift Clinical Platform</div>
+    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;"></div>
 
   </div>
 
@@ -7193,7 +7208,7 @@
     <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" id="ic_logo_img" style="height:52px;max-height:56px;width:auto;max-width:340px;object-fit:contain;background:transparent;"></div>
     <div class="header-center">
       <h2 class="ne-title">SOLICITUD FORMAL DE INTERCONSULTA</h2>
-      <p class="header-sub" id="ic_header_sub">MEDISWIFT CLINICAL PLATFORM</p>
+      <p class="header-sub" id="ic_header_sub"></p>
     </div>
     <div class="header-spacer"></div>
   </div>
@@ -7335,7 +7350,7 @@
   </div>
 
   <div class="doc-footer-static" style="margin-top:16px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;font-size:10px;color:#555;">
-    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">MediSwift Clinical Platform</div>
+    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;"></div>
 
   </div>
 </div><!-- /doc_interconsulta -->
@@ -7349,7 +7364,7 @@
     </div>
     <div class="header-center">
       <h2 class="ne-title">RECETA MÉDICA</h2>
-      <p class="header-sub" id="rx_header_sub">MEDISWIFT CLINICAL PLATFORM</p>
+      <p class="header-sub" id="rx_header_sub"></p>
     </div>
     <div class="header-spacer"></div>
   </div>
@@ -7439,7 +7454,7 @@
   </div>
 
   <div class="doc-footer-static" style="margin-top:20px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;font-size:9.5px;color:#555;">
-    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">MediSwift Clinical Platform</div>
+    <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;"></div>
 
   </div>
 </div><!-- /doc_receta -->
@@ -7450,7 +7465,7 @@
     <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" id="lab_logo_img" style="height:52px;max-height:56px;width:auto;max-width:340px;object-fit:contain;background:transparent;"></div>
     <div class="header-center">
       <h2 class="ne-title">SOLICITUD DE LABORATORIO CLÍNICO</h2>
-      <p class="header-sub" id="lab_header_sub">MEDISWIFT CLINICAL PLATFORM</p>
+      <p class="header-sub" id="lab_header_sub"></p>
     </div>
     <div class="header-spacer"></div>
   </div>
@@ -7532,7 +7547,7 @@
     <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" id="img_logo_img" style="height:52px;max-height:56px;width:auto;max-width:340px;object-fit:contain;background:transparent;"></div>
     <div class="header-center">
       <h2 class="ne-title">SOLICITUD DE IMAGENOLOGÍA Y GABINETE</h2>
-      <p class="header-sub" id="img_header_sub">MEDISWIFT CLINICAL PLATFORM</p>
+      <p class="header-sub" id="img_header_sub"></p>
     </div>
     <div class="header-spacer"></div>
   </div>
@@ -7801,7 +7816,7 @@
     </div>
     <div id="rm_body" style="white-space:pre-wrap;"></div>
     <div class="doc-footer-static" style="margin-top:18px;padding-top:10px;border-top:1.5px solid #1F4E79;text-align:center;font-size:11px;color:#555;">
-      <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">MediSwift Clinical Platform</div>
+      <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;"></div>
 
     </div>
   </div>
@@ -7832,23 +7847,21 @@
         });
       }
 
-      if (!ctx.isFlagship) {
-        var displayName = (b && b.name) ? b.name : '';
-        var displaySub = displayName ? (displayName + (b && b.tagline ? (' — ' + b.tagline) : '')) : '';
-        document.querySelectorAll('.doc-panel .header .header-sub').forEach(function (subEl) {
-          subEl.textContent = displaySub;
-        });
-        document.querySelectorAll('.doc-footer-static').forEach(function (foot) {
-          foot.innerHTML = displayName
-            ? ('<div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">' + displayName.replace(/</g, '&lt;') + '</div>')
-            : '';
-        });
-        var runFoot = document.querySelector('.print-running-footer');
-        if (runFoot) {
-          runFoot.innerHTML = displayName
-            ? ('<strong>' + displayName.replace(/</g, '&lt;') + '</strong>')
-            : '';
-        }
+      var displayName = (b && b.name) ? b.name : (ctx.isFlagship ? 'MediSwift Clinical Platform' : '');
+      var displaySub = displayName ? (displayName + (b && b.tagline ? (' — ' + b.tagline) : '')) : '';
+      document.querySelectorAll('.doc-panel .header .header-sub').forEach(function (subEl) {
+        subEl.textContent = displaySub;
+      });
+      document.querySelectorAll('.doc-footer-static').forEach(function (foot) {
+        foot.innerHTML = displayName
+          ? ('<div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;">' + displayName.replace(/</g, '&lt;') + '</div>')
+          : '';
+      });
+      var runFoot = document.querySelector('.print-running-footer');
+      if (runFoot) {
+        runFoot.innerHTML = displayName
+          ? ('<strong>' + displayName.replace(/</g, '&lt;') + '</strong>')
+          : '';
       }
 
       var rxName = document.querySelector('#rx_hospital_info .h-name');
@@ -10066,7 +10079,7 @@ function getMedicoSesion() {
     med_cedula: g('med_cedula') || '',
     med_caracter: g('med_caracter') || '',
     med_firma: g('med_firma') || '',
-    med_estab: g('med_estab') || ((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform'),
+    med_estab: g('med_estab') || getAcheActiveHospitalName(),
     med_dom: g('med_dom') || '',
     med_sello: g('med_sello') || '',
     med_fecha: g('med_fecha') || '',
@@ -12453,12 +12466,12 @@ async function buildCaratulaPdfBytes(meta = {}) {
   const darkTextColor = rgb(26 / 255, 26 / 255, 26 / 255);
   const mutedTextColor = rgb(100 / 255, 116 / 255, 139 / 255);
 
-  const activeBrandCaratula = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()) || { name: 'MediSwift Clinical Platform', address: '', phone: '' };
+  const activeBrandCaratula = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()) || { name: getAcheActiveHospitalName(), address: '', phone: '' };
   const carPhone = activeBrandCaratula.phone ? (/^tel\.?\b/i.test(activeBrandCaratula.phone) ? activeBrandCaratula.phone : ('Tel. ' + activeBrandCaratula.phone)) : '';
   const carAddr = String(activeBrandCaratula.address || '').replace(/^(?:direcci[oó]n|domicilio)\s*:\s*/i, '').trim();
   const caratulaSub = [carPhone, carAddr].filter(Boolean).join(' · ');
   page.drawRectangle({ x: 36, y: 720, width: 540, height: 3, color: primaryColor });
-  page.drawText(String(activeBrandCaratula.name || 'MediSwift Clinical Platform').toUpperCase().slice(0, 60), { x: 36, y: 735, size: 15, font: fontBold, color: primaryColor });
+  page.drawText(String(activeBrandCaratula.name || getAcheActiveHospitalName()).toUpperCase().slice(0, 60), { x: 36, y: 735, size: 15, font: fontBold, color: primaryColor });
   if (caratulaSub) page.drawText(caratulaSub.slice(0, 90), { x: 36, y: 705, size: 9, font: fontRegular, color: mutedTextColor });
 
   page.drawText('PAQUETE DE ENTREGA DE EXPEDIENTE CLÍNICO', { x: 36, y: 650, size: 13, font: fontBold, color: primaryColor });
@@ -12585,7 +12598,7 @@ function exportarBackup() {
     const data = {
       version: 1,
       exportedAt: new Date().toISOString(),
-      hospital: (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform',
+      hospital: getAcheActiveHospitalName(),
       historial: getHistorial(),
       cola: getColaRecepcion(),
       defaults: {
@@ -15640,7 +15653,7 @@ async function generarInformeAseg(opts = {}) {
             INFORME MÉDICO OFICIAL DE ATENCIÓN Y RESUMEN CLÍNICO
           </div>
           <div style="font-size:9pt;color:#64748b;font-style:italic;">
-            ${escapeHtml((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform')}
+            ${escapeHtml(getAcheActiveHospitalName())}
           </div>
         </div>
 
@@ -18027,19 +18040,24 @@ function generarResumenMedico(mode) {
 
   if (mode === 'download') {
     toast('Generando resumen…');
-    // rellenar host con layout MediSwift simplificado
     const target = document.getElementById('print-area-resumen');
     const host = document.getElementById('resumen_export_host');
     const instExport = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function') ? window.AcheInstituciones.getActive() : null;
-    const exportHospName = instExport ? (instExport.name || 'MediSwift Clinical Platform') : 'MediSwift Clinical Platform';
-    const exportFooter = instExport ? [instExport.address, instExport.phone ? ('Tel. ' + instExport.phone) : ''].filter(Boolean).join(' · ') : '';
+    const isFlagshipCtx = typeof window.getAcheClinicContext === 'function' ? !!window.getAcheClinicContext().isFlagship : false;
+    const bootExport = typeof window.getAcheBootBranding === 'function' ? window.getAcheBootBranding() : null;
+    const exportHospName = (instExport && instExport.name) || (bootExport && bootExport.name) || (isFlagshipCtx ? 'MediSwift Clinical Platform' : '');
+    const exportAccent = (instExport && instExport.accentColor) || (bootExport && bootExport.accentColor) || '#1F4E79';
+    const exportAddr = ((instExport && instExport.address) || (bootExport && bootExport.address) || '').replace(/^(?:direcci[oó]n|domicilio)\s*:\s*/i, '').trim();
+    const exportPhoneRaw = (instExport && instExport.phone) || (bootExport && bootExport.phone) || '';
+    const exportPhone = exportPhoneRaw ? (/^tel\.?\b/i.test(exportPhoneRaw) ? exportPhoneRaw : ('Tel. ' + exportPhoneRaw)) : '';
+    const exportFooter = [exportPhone, exportAddr].filter(Boolean).join(' · ');
     if (target) {
       target.innerHTML =
-        '<div style="text-align:center;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;">' +
+        '<div style="text-align:center;border-bottom:2px solid ' + escapeHtml(exportAccent) + ';padding-bottom:10px;margin-bottom:14px;">' +
         (document.getElementById('rm_logo') && document.getElementById('rm_logo').src
           ? '<img src="' + document.getElementById('rm_logo').src + '" alt="Logo" style="height:56px;margin-bottom:6px;background:transparent;object-fit:contain;">'
           : '') +
-        '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:9pt;color:#1F4E79;font-weight:700;letter-spacing:.4px;text-transform:uppercase;">' + escapeHtml(exportHospName) + '</div>' +
+        (exportHospName ? ('<div style="font-family:Segoe UI,Arial,sans-serif;font-size:9pt;color:' + escapeHtml(exportAccent) + ';font-weight:700;letter-spacing:.4px;text-transform:uppercase;">' + escapeHtml(exportHospName) + '</div>') : '') +
         '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:13pt;font-weight:700;color:#0f172a;margin:8px 0 2px;">RESUMEN MÉDICO DE ATENCIÓN</div></div>' +
         '<div style="font-family:Segoe UI,Arial,sans-serif;background:#f8fafc;border:1px solid #cbd5e1;border-radius:4px;padding:12px 16px;margin-bottom:16px;font-size:11pt;">' +
         '<div><span style="color:#64748b;font-weight:600;">Nombre completo: </span><b>' + escapeHtml(nombre) + '</b></div>' +
@@ -18047,12 +18065,14 @@ function generarResumenMedico(mode) {
         '<div><span style="color:#64748b;font-weight:600;">Fecha de atención: </span><b>' + escapeHtml(fechaAt) + '</b></div></div>' +
         soapSummaryToHtml(paragraphs) +
         (medNombre
-          ? ('<div style="margin-top:36px;text-align:center;"><div style="border-top:1.5px solid #1F4E79;width:260px;margin:40px auto 0;"></div>' +
+          ? ('<div style="margin-top:36px;text-align:center;"><div style="border-top:1.5px solid ' + escapeHtml(exportAccent) + ';width:260px;margin:40px auto 0;"></div>' +
             '<div style="font-weight:700;margin-top:6px;">' + escapeHtml(medNombre) + '</div>' +
             (medCed ? '<div style="font-size:10pt;color:#334155;">Cédula: ' + escapeHtml(medCed) + '</div>' : '') +
             (medEsp ? '<div style="font-size:9pt;color:#64748b;">' + escapeHtml(medEsp) + '</div>' : '') + '</div>')
           : '') +
-        '<div style="margin-top:20px;text-align:center;font-size:8pt;color:#64748b;">' + escapeHtml(exportHospName) + (exportFooter ? ' · ' + escapeHtml(exportFooter) : '') + '</div>';
+        ((exportHospName || exportFooter)
+          ? ('<div style="margin-top:20px;text-align:center;font-size:8pt;color:#64748b;">' + [exportHospName, exportFooter].filter(Boolean).map(escapeHtml).join(' · ') + '</div>')
+          : '');
     }
     if (host) host.hidden = false;
     const opt = {
@@ -18097,77 +18117,94 @@ function generarResumenMedico(mode) {
     return;
   }
 
-  // Vista previa estilo MediSwift printResumenDerechohabiencia
-  const w = window.open('', '_blank');
-  if (!w) { toast('Permite ventanas emergentes'); return; }
+  // Vista previa unificada con AcheClinicalFormat / openAsDocWin
   let logoSrc = '';
   try {
     const src = document.querySelector('#doc_hc .header img, #print-area .header img');
     if (src) logoSrc = src.getAttribute('src') || '';
   } catch (e) {}
   const instActiva = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function') ? window.AcheInstituciones.getActive() : null;
-  const hospitalNombre = instActiva ? (instActiva.nombre || instActiva.name) : 'MediSwift Clinical Platform';
+  const activeFmt = (window.AcheInstituciones && typeof window.AcheInstituciones.getFormatSettings === 'function') ? window.AcheInstituciones.getFormatSettings() : null;
+  const isFlagshipCtx = typeof window.getAcheClinicContext === 'function' ? !!window.getAcheClinicContext().isFlagship : false;
+  const bootBrand = typeof window.getAcheBootBranding === 'function' ? window.getAcheBootBranding() : null;
+  const hospitalNombre = (instActiva && (instActiva.nombre || instActiva.name)) || (bootBrand && bootBrand.name) || (isFlagshipCtx ? 'MediSwift Clinical Platform' : '');
+  const accentColor = (instActiva && instActiva.accentColor) || (bootBrand && bootBrand.accentColor) || '#1F4E79';
+  if (!logoSrc && instActiva && instActiva.logoUrl) logoSrc = instActiva.logoUrl;
   const bodyHtml = soapSummaryToHtml(paragraphs);
-  const logoBlock = logoSrc
-    ? '<img src="' + logoSrc.replace(/"/g, '') + '" alt="' + escapeHtml(hospitalNombre) + '" style="height:52px;margin-bottom:6px;" />'
-    : '';
-  const signBlock = medNombre
-    ? ('<div class="signature-block"><div class="sign-space"></div><div class="sign-rule"></div>' +
-      '<div class="sign-name">' + escapeHtml(medNombre) + '</div>' +
-      (medCed ? '<div class="sign-cedula">Cédula profesional: ' + escapeHtml(medCed) + '</div>' : '') +
-      '<div class="sign-specialty">' + escapeHtml(medEsp) + '</div></div>')
-    : '';
+  const dxStr = (g('dx') || g('ne_dx') || '').trim() || '—';
 
-  w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
-<title>Resumen médico — ${escapeHtml(nombre)}</title>
-<style>
-  @page { margin: 1.4cm; size: letter; }
-  * { box-sizing: border-box; }
-  body { font-family: 'Times New Roman', Georgia, serif; color: #1a2e4a; margin: 0; padding: 28px 32px; font-size: 12pt; line-height: 1.55; }
-  .bar { position: sticky; top: 0; display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: #1F4E79; color: #fff; z-index: 5; margin: -28px -32px 18px; font-family: 'Segoe UI', Arial, sans-serif; }
-  .bar button { min-height: 36px; padding: 8px 14px; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; }
-  .header { border-bottom: 2px solid #0077b6; padding-bottom: 10px; margin-bottom: 18px; text-align: center; }
-  .hospital { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9pt; color: #0077b6; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; margin-top: 4px; }
-  .doc-title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 13pt; font-weight: 700; color: #1a2e4a; margin: 10px 0 2px; }
-  .doc-subtitle { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9pt; color: #64748b; font-style: italic; }
-  .patient-block { font-family: 'Segoe UI', Arial, sans-serif; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 12px 16px; margin-bottom: 20px; font-size: 11pt; }
-  .patient-row { display: flex; gap: 8px; margin: 3px 0; flex-wrap: wrap; }
-  .patient-label { color: #64748b; min-width: 130px; font-weight: 600; }
-  .patient-value { font-weight: 700; color: #1a2e4a; }
-  .prose { margin: 0 0 14px; text-align: justify; text-indent: 1.5em; }
-  .prose:first-of-type { text-indent: 0; }
-  .signature-block { margin-top: 36px; page-break-inside: avoid; }
-  .sign-space { height: 40px; }
-  .sign-rule { border-top: 1px solid #1a2e4a; width: 300px; margin: 0 auto; }
-  .sign-name { text-align: center; font-family: 'Segoe UI', Arial, sans-serif; font-size: 11pt; font-weight: 700; margin-top: 6px; }
-  .sign-cedula { text-align: center; font-family: 'Segoe UI', Arial, monospace; font-size: 10pt; color: #334155; margin-top: 3px; }
-  .sign-specialty { text-align: center; font-family: 'Segoe UI', Arial, sans-serif; font-size: 9pt; color: #64748b; margin-top: 2px; }
-  .footer-note { margin-top: 20px; text-align: center; font-family: 'Segoe UI', Arial, sans-serif; font-size: 8pt; color: #94a3b8; }
-  @media print { .bar { display: none !important; } body { padding: 0; } }
-</style></head><body>
-<div class="bar no-print">
-  <button type="button" onclick="window.print()" style="background:#fff;color:#1F4E79;font-weight:700;">Imprimir resumen</button>
-  <button type="button" onclick="if(window.opener&&typeof window.opener.sintetizarResumenIa==='function'){window.opener.sintetizarResumenIa();setTimeout(()=>location.reload(),400);}" style="background:#059669;color:#fff;font-weight:700;">Sintetizar con IA</button>
-  <button type="button" onclick="window.close()" style="background:rgba(255,255,255,.2);color:#fff">Cerrar</button>
-  <span style="margin-left:auto;font-size:13px;opacity:.9">Resumen médico · MediSwift AI</span>
-</div>
-<div class="header">
-  ${logoBlock}
-  <div class="hospital">${escapeHtml(hospitalNombre)}</div>
-  <div class="doc-title">Resumen médico de atención</div>
-  <div class="doc-subtitle">A quien corresponda</div>
-</div>
-<div class="patient-block">
-  <div class="patient-row"><span class="patient-label">Nombre completo:</span><span class="patient-value">${escapeHtml(nombre)}</span></div>
-  <div class="patient-row"><span class="patient-label">Edad:</span><span class="patient-value">${escapeHtml(edad)} años</span></div>
-  <div class="patient-row"><span class="patient-label">Fecha de atención:</span><span class="patient-value">${escapeHtml(fechaAt)}</span></div>
-</div>
-${bodyHtml}
-${signBlock}
-<div class="footer-note">${escapeHtml(hospitalNombre)} — Documento clínico confidencial</div>
-</body></html>`);
-  w.document.close();
-  toast('Resumen listo');
+  if (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.renderOfficialDocumentHtml === 'function') {
+    const w = window.open('', '_blank');
+    if (!w) { toast('Permite ventanas emergentes'); return; }
+    const fmt = window.AcheClinicalFormat;
+    const toolbarHtml = (typeof window.buildPrintToolbarHtml === 'function')
+      ? window.buildPrintToolbarHtml('Resumen Médico', {
+        patientId: typeof selectedPatientKey !== 'undefined' ? selectedPatientKey : '',
+        patientNombre: nombre,
+        docType: 'nota_resumen',
+        createdAt: Date.now(),
+        enableInlineEdit: true,
+        extraToolbarButtonsHtml: '<button type="button" onclick="if(window.opener&&typeof window.opener.sintetizarResumenIa===\'function\'){window.opener.sintetizarResumenIa();}" style="padding:6px 12px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;border:none;background:#059669;color:#fff;">Sintetizar con IA</button>'
+      })
+      : '';
+    const sections =
+      fmt.buildSectionBoxHtml('RESUMEN DEL CUADRO CLÍNICO Y EVOLUCIÓN', bodyHtml, { editableKey: 'rm_texto', sectionId: 'resumen_clinico', justify: true }) +
+      fmt.buildSectionBoxHtml('DIAGNÓSTICO(S) CLÍNICO(S)', escapeHtml(dxStr), { editableKey: 'dx', sectionId: 'diagnostico' });
+    const fullDoc = fmt.renderOfficialDocumentHtml({
+      title: 'RESUMEN MÉDICO DE ATENCIÓN',
+      pageTitle: 'Resumen médico — ' + nombre,
+      brand: {
+        hospitalName: hospitalNombre,
+        hospitalSubtitle: (instActiva && instActiva.tagline) || (bootBrand && bootBrand.tagline) || '',
+        logoUrl: logoSrc,
+        phone: (instActiva && instActiva.phone) || '',
+        address: (instActiva && instActiva.address) || '',
+        clues: (instActiva && instActiva.clues) || '',
+        accentColor: accentColor,
+        headerLayout: (instActiva && instActiva.headerLayout) || 'modern',
+        fontFamily: (activeFmt && activeFmt.fontFamily) || '',
+        logoHeightPx: Number((activeFmt && activeFmt.logoHeight) || 52) || 52,
+        isPreprinted: instActiva && instActiva.paperMargin === 'preprinted',
+        showLogo: !instActiva || instActiva.showLogo !== false,
+        topMarginMm: (instActiva && Number(instActiva.topMarginMm)) || 0,
+        isFlagship: isFlagshipCtx
+      },
+      logoUrl: logoSrc,
+      accentColor: accentColor,
+      patient: {
+        apellido_paterno: g('apellido_paterno'),
+        apellido_materno: g('apellido_materno'),
+        nombres: g('nombres'),
+        nombre: nombre,
+        folioNumero: g('folio'),
+        edad: g('edad'),
+        genero: g('genero'),
+        ne_cuarto: g('ne_cuarto') || g('cama') || g('servicio')
+      },
+      patientMeta: {
+        fecha: g('fecha_hc') || g('ne_fecha'),
+        hora: g('ne_hora') || ''
+      },
+      bodyHtml: sections,
+      doctors: medNombre ? [{ nombre: medNombre, cedula: medCed, especialidad: medEsp, rol: 'Médico Solicitante / Tratante' }] : [],
+      toolbarHtml: toolbarHtml
+    });
+    w.document.open();
+    w.document.write(fullDoc);
+    w.document.close();
+    toast('Resumen listo');
+    return;
+  }
+
+  if (typeof window.openAsDocWin === 'function') {
+    window.openAsDocWin(
+      'Resumen Médico — ' + nombre,
+      '<div class="as-sec">RESUMEN DEL CUADRO CLÍNICO Y EVOLUCIÓN</div><div class="as-block-body prose-justify">' + bodyHtml + '</div>' +
+      '<div class="as-sec">DIAGNÓSTICO(S) CLÍNICO(S)</div><div class="as-block-body">' + escapeHtml(dxStr) + '</div>',
+      { docType: 'nota_resumen', patientNombre: nombre }
+    );
+    toast('Resumen listo');
+  }
 }
 
   /* ==========================================================================
@@ -20523,7 +20560,7 @@ function copiarResumenNube() {
   const cfg = getFirebaseConfigStored() || {};
   const auth = getFirebaseAuthStored();
   const txt = [
-    ((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform') + ' — resumen nube (sin secretos)',
+    (getAcheActiveHospitalName() || 'Hospital') + ' — resumen nube (sin secretos)',
     'projectId: ' + (cfg.projectId || '—'),
     'authDomain: ' + (cfg.authDomain || '—'),
     'colección: cola_recepcion',
@@ -20783,7 +20820,7 @@ function normalizeColaDoc(raw, docId) {
     export_data: raw.export_data || null,
     informe_tipo: raw.informe_tipo || '',
     medico: raw.medico || '',
-    hospital: raw.hospital || ((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform'),
+    hospital: raw.hospital || getAcheActiveHospitalName(),
     nota: raw.nota || '',
     _fromCloud: true
   };
@@ -21787,7 +21824,7 @@ async function publishToFirestore(entry) {
     export_data: entry.export_data || null,
     informe_tipo: entry.informe_tipo || '',
     medico: entry.medico || '',
-    hospital: entry.hospital || ((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform'),
+    hospital: entry.hospital || getAcheActiveHospitalName(),
     clinicId: typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext().clinicId : 'mediswift-flagship',
     nota: entry.nota || '',
     publicado_server: mods.serverTimestamp()
@@ -21959,6 +21996,55 @@ function vistaPreviaHC(opts) {
   const createdAtVal = opts.createdAt || (soloLectura ? (opts.timestamp || Date.now()) : Date.now());
 
   const activeClinicCtx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
+  const activeInst = (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function')
+    ? window.AcheInstituciones.getActive()
+    : null;
+  const activeFmt = (window.AcheInstituciones && typeof window.AcheInstituciones.getFormatSettings === 'function')
+    ? window.AcheInstituciones.getFormatSettings()
+    : null;
+  const bootBrand = typeof window.getAcheBootBranding === 'function' ? window.getAcheBootBranding() : null;
+  const accentColor = String((activeInst && activeInst.accentColor) || (bootBrand && bootBrand.accentColor) || '#1F4E79').trim() || '#1F4E79';
+  const headerLayout = String((activeInst && activeInst.headerLayout) || 'modern').trim();
+  const isPreprinted = Boolean(activeInst && activeInst.paperMargin === 'preprinted');
+  const showLogo = !isPreprinted && (!activeInst || activeInst.showLogo !== false);
+  const topMarginMm = Number((activeInst && activeInst.topMarginMm) || 0) || 0;
+  const showWatermark = Boolean(activeInst && activeInst.showWatermark);
+  const watermarkText = String((activeInst && (activeInst.watermarkText || activeInst.name)) || (bootBrand && bootBrand.name) || '').trim();
+  const isCompactPaper = Boolean(activeInst && activeInst.paperMargin === 'compact');
+  const rawLogoH = Number((activeFmt && activeFmt.logoHeight) || (activeInst && activeInst.logoHeight) || 52);
+  const logoMaxH = Number.isFinite(rawLogoH) && rawLogoH > 0 ? Math.min(Math.max(rawLogoH, 38), 68) : 52;
+  const rawFont = String((activeFmt && activeFmt.fontFamily) || (activeInst && activeInst.fontFamily) || '').trim();
+  const resolvedFontCss = (function (f) {
+    const low = f.toLowerCase();
+    if (!low) return '"Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif';
+    if (low === 'inter' || low === 'plus-jakarta') return "'Inter', system-ui, -apple-system, sans-serif";
+    if (low === 'outfit') return "'Outfit', 'Inter', system-ui, sans-serif";
+    if (low === 'segoe ui' || low === 'system') return "'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif";
+    if (low === 'arial') return 'Arial, Helvetica, sans-serif';
+    if (low === 'times new roman' || low === 'playfair display') return "'Times New Roman', Georgia, serif";
+    return f;
+  })(rawFont);
+
+  clone.querySelectorAll('.header').forEach(hdr => {
+    hdr.classList.remove('as-header-centered', 'as-header-classic');
+    if (headerLayout === 'centered') hdr.classList.add('as-header-centered');
+    else if (headerLayout === 'classic') hdr.classList.add('as-header-classic');
+    if (!showLogo) {
+      hdr.querySelectorAll('.logo-box, img').forEach(el => { el.style.display = 'none'; });
+    }
+    if (isPreprinted) {
+      hdr.querySelectorAll('.header-sub, p').forEach(el => { el.style.display = 'none'; });
+    }
+  });
+
+  const topSpacerHtml = topMarginMm > 0
+    ? `<div class="msw-print-top-spacer" style="height:${topMarginMm}mm;width:100%;flex-shrink:0;"></div>`
+    : '';
+  const safeEscWm = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const watermarkHtml = showWatermark && watermarkText
+    ? `<div class="msw-print-watermark" style="position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-32deg);font-size:48pt;font-weight:900;text-transform:uppercase;letter-spacing:0.15em;color:${safeEscWm(accentColor)};opacity:0.045;pointer-events:none;user-select:none;white-space:nowrap;z-index:0;">${safeEscWm(watermarkText)}</div>`
+    : '';
+
   const toolbarHtml = (typeof buildPrintToolbarHtml === 'function')
     ? buildPrintToolbarHtml(docTitle, {
         patientId: (typeof selectedPatientKey !== 'undefined' ? selectedPatientKey : '') || (currentDocHistorialId ? String(currentDocHistorialId) : ''),
@@ -21970,9 +22056,9 @@ function vistaPreviaHC(opts) {
         enableInlineEdit: !soloLectura,
         isPdfAction: !!opts.isPdfAction
       })
-    : `<div class="no-print" style="position:sticky;top:0;background:${bgBar};color:#fff;padding:10px 14px;display:flex;gap:8px;align-items:center;z-index:10;flex-wrap:wrap;">
+    : `<div class="no-print" style="position:sticky;top:0;background:#0f172a;color:#fff;padding:10px 14px;display:flex;gap:8px;align-items:center;z-index:10;flex-wrap:wrap;max-width:820px;margin:12px auto 14px;border-radius:8px;">
         <button onclick="window.print()" style="padding:8px 16px;font-weight:700;border:none;border-radius:4px;cursor:pointer;font-size:14px;background:#0284c7;color:#fff;">${opts.isPdfAction ? 'Guardar como PDF / Imprimir' : 'Imprimir'}</button>
-        <button onclick="window.close()" style="padding:8px 14px;font-weight:700;border:none;border-radius:4px;cursor:pointer;">Cerrar</button>
+        <button onclick="window.close()" style="padding:8px 14px;font-weight:700;border:none;border-radius:4px;cursor:pointer;background:#334155;color:#fff;">Cerrar</button>
         <span style="margin-left:auto;font-size:13px;opacity:.9;">${docTitle}</span>
       </div>`;
 
@@ -22001,81 +22087,114 @@ function vistaPreviaHC(opts) {
     }
   });
 
+  const safeAccent = accentColor.replace(/[^#a-zA-Z0-9(),.\s%-]/g, '') || '#1F4E79';
+  const pageMargin = isCompactPaper ? '7mm 9mm 9mm 9mm' : '10mm 12mm 12mm 12mm';
+
   w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><base href="${baseHref}"><title>${docTitle}</title>
     <style>${styles}
-      body { background:#f1f5f9; margin:0; font-family:'Segoe UI', system-ui, Arial, sans-serif; }
+      :root {
+        --as-accent: ${safeAccent};
+        --blue: ${safeAccent};
+        --accent: ${safeAccent};
+        --as-accent-soft: #EAF1F7;
+        --as-accent-soft: color-mix(in srgb, ${safeAccent} 12%, #ffffff);
+        --as-accent-ink: #1a3a5c;
+        --as-accent-ink: color-mix(in srgb, ${safeAccent} 85%, #0f172a);
+        --as-accent-border: #cbd5e1;
+        --as-accent-border: color-mix(in srgb, ${safeAccent} 32%, #cbd5e1);
+        --as-sub-bg: #2E75B6;
+        --as-sub-bg: color-mix(in srgb, ${safeAccent} 78%, #ffffff);
+        --as-font: ${resolvedFontCss};
+        --as-logo-max-h: ${logoMaxH}px;
+      }
+      @page { size: letter portrait; margin: ${pageMargin}; }
+      body { background:#f1f5f9; margin:0; font-family:var(--as-font); }
       .toolbar, .prefill-banner, .historial-panel, .recepcion-panel, .publish-modal-backdrop, .cloud-modal-backdrop, .toast, .skip-link,
       .ache-rx-bar-quick, .arb-search-box, .arb-dropdown, #cie_search, #cie_lista, #btn_cie10, #btn_cie11, #btn_cie11_oms, #btn_ef_normal { display:none !important; }
-      .wrap { box-shadow:0 4px 14px rgba(0,0,0,0.07); margin:16px auto; max-width:210mm; padding:8mm 12mm; background:#fff; border-radius:4px; }
+      .wrap { box-shadow:0 4px 20px rgba(15,23,42,0.10); margin:12px auto 24px; max-width:820px; padding:22px 30px; background:#fff; border-radius:4px; position:relative; font-family:var(--as-font); }
       .doc-panel[hidden] { display:none !important; }
       .print-running-header, .print-running-footer { display:none !important; }
-      .header { display:block !important; text-align:center !important; border-bottom:1.4pt solid #1F4E79 !important; padding-bottom:2mm !important; margin-bottom:2.5mm !important; }
-      .header img, .logo-box img { display:block !important; height:20mm !important; max-height:22mm !important; width:auto !important; max-width:75mm !important; margin:0 auto 1.5mm !important; object-fit:contain !important; }
-      .header h2, .ne-title { color:#1F4E79 !important; font-size:11pt !important; font-weight:800 !important; letter-spacing:0.8px !important; text-transform:uppercase !important; margin:0.8mm 0 !important; }
+      .header { display:grid !important; grid-template-columns:minmax(135px, 1fr) auto minmax(135px, 1fr) !important; align-items:center !important; gap:12px !important; border-bottom:2px solid var(--as-accent) !important; padding-bottom:8px !important; margin-bottom:10px !important; }
+      .header.as-header-centered { grid-template-columns:1fr !important; justify-items:center !important; text-align:center !important; gap:6px !important; }
+      .header.as-header-centered .logo-box { justify-content:center !important; }
+      .header.as-header-centered .header-spacer { display:none !important; }
+      .header.as-header-classic { border-bottom:3px double var(--as-accent) !important; }
+      .header .logo-box { display:flex !important; align-items:center !important; justify-content:flex-start !important; min-height:44px; }
+      .header img, .logo-box img { display:block !important; max-height:var(--as-logo-max-h, 52px) !important; height:auto !important; width:auto !important; max-width:185px !important; margin:0 !important; object-fit:contain !important; background:transparent !important; }
+      .header .header-center { text-align:center !important; }
+      .header h2, .ne-title { color:var(--as-accent) !important; font-size:17px !important; font-weight:800 !important; letter-spacing:0.6px !important; text-transform:uppercase !important; margin:0 !important; line-height:1.15 !important; text-align:center !important; }
+      .header p, .header-sub { margin:3px 0 0 !important; color:#475569 !important; font-size:10.5px !important; font-weight:500 !important; font-style:normal !important; line-height:1.3 !important; text-align:center !important; }
       .prefilled, .prefill-selected { outline:none !important; background:transparent !important; box-shadow:none !important; }
-      #print-area input, #print-area textarea, #print-area select { color:#111 !important; -webkit-text-fill-color:#111 !important; font-family:inherit; }
+      #print-area input, #print-area textarea, #print-area select { color:#0f172a !important; -webkit-text-fill-color:#0f172a !important; font-family:var(--as-font); }
       .print-toolbar-container select { color:#f8fafc !important; -webkit-text-fill-color:#f8fafc !important; background:#1e293b !important; }
       .print-toolbar-container select option { background:#0f172a; color:#f8fafc; }
-      input:disabled, textarea:disabled, select:disabled { opacity:1 !important; color:#111 !important; -webkit-text-fill-color:#111 !important; background:transparent !important; }
-      .sec { background:#1F4E79 !important; color:#fff !important; font-size:8.5pt !important; font-weight:700 !important; padding:1.1mm 2mm !important; margin-top:2mm !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; break-after:avoid; page-break-after:avoid; }
-      .sub { background:#2E75B6 !important; color:#fff !important; font-size:7.8pt !important; padding:0.9mm 1.6mm !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-      .field label { background:#E8F0F7 !important; color:#1a3a5c !important; font-size:6.8pt !important; padding:1px 3px !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-      .field input, .field textarea, .field select { border:none !important; box-shadow:none !important; font-size:9pt !important; background:transparent !important; color:#111 !important; line-height:1.25 !important; }
+      input:disabled, textarea:disabled, select:disabled { opacity:1 !important; color:#0f172a !important; -webkit-text-fill-color:#0f172a !important; background:transparent !important; }
+      .sec, .as-sec { background:var(--as-accent) !important; color:#fff !important; font-size:9.5px !important; font-weight:700 !important; padding:4px 8px !important; margin:8px 0 0 !important; text-transform:uppercase !important; letter-spacing:0.45px !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; break-after:avoid; page-break-after:avoid; }
+      .sub, .ne-block-label { background:var(--as-sub-bg) !important; color:#fff !important; font-size:8.5px !important; font-weight:700 !important; padding:3px 8px !important; margin-top:6px !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; break-after:avoid; page-break-after:avoid; }
+      .field { border-right:1px solid var(--as-accent-border) !important; border-bottom:1px solid var(--as-accent-border) !important; }
+      .field label { background:var(--as-accent-soft) !important; color:var(--as-accent-ink) !important; font-size:7.8px !important; font-weight:700 !important; padding:2.5px 6px !important; border-bottom:1px solid var(--as-accent-border) !important; text-transform:uppercase !important; letter-spacing:0.35px !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+      .field input, .field textarea, .field select { border:none !important; box-shadow:none !important; font-size:10px !important; background:transparent !important; color:#0f172a !important; line-height:1.3 !important; padding:4px 6px !important; }
       textarea {
         height:auto !important; max-height:none !important; min-height:24px !important;
         overflow:visible !important; white-space:pre-wrap !important;
-        line-height:1.3 !important; font-size:11px !important;
+        line-height:1.35 !important; font-size:10px !important;
       }
-      .grid, .ne-sv-grid { border:0.5pt solid #1F4E79 !important; border-top:none !important; }
+      .grid, .ne-sv-grid, .ne-block-body { border:1px solid var(--as-accent) !important; border-top:none !important; }
       .grid, .as-grid, table { break-inside:auto !important; page-break-inside:auto !important; }
       .as-g2, .grid.g2, .g2 { display:grid !important; grid-template-columns:1fr 1fr !important; }
       .as-g3, .grid.g3, .g3 { display:grid !important; grid-template-columns:1fr 1fr 1fr !important; }
       .as-g4, .grid.g4, .g4 { display:grid !important; grid-template-columns:1fr 1fr 1fr 1fr !important; }
       .as-g6, .grid.g6, .g6 { display:grid !important; grid-template-columns:repeat(6, 1fr) !important; }
       .as-g8, .grid.g8, .g8 { display:grid !important; grid-template-columns:repeat(8, 1fr) !important; }
-      .as-sv { display:grid !important; grid-template-columns:repeat(4, 1fr) !important; }
-      .row-sys { display:flex !important; flex-direction:row !important; }
-      .firma-box { break-inside:avoid; page-break-inside:avoid; margin-top:3mm !important; }
-      .doc-footer-static { border-top:0.8pt solid #1F4E79 !important; text-align:center; font-size:7.5pt !important; margin-top:2.5mm !important; padding-top:1.2mm !important; color:#555; }
-      .ne-block-body { overflow:visible !important; height:auto !important; }
+      .as-sv, .ne-sv-grid { display:grid !important; grid-template-columns:repeat(4, 1fr) !important; }
+      .row-sys { display:flex !important; flex-direction:row !important; border-bottom:1px solid var(--as-accent-border) !important; }
+      .row-sys .lab { background:var(--as-accent-soft) !important; color:var(--as-accent-ink) !important; border-right:1px solid var(--as-accent-border) !important; }
+      .firma-box { break-inside:avoid; page-break-inside:avoid; margin-top:14px !important; }
+      .doc-footer-static { border-top:1.5px solid var(--as-accent) !important; color:var(--as-accent) !important; text-align:center; font-size:9px !important; margin-top:12px !important; padding-top:7px !important; }
+      .ne-block-body { overflow:visible !important; height:auto !important; padding:6px 8px !important; font-size:10px !important; line-height:1.44 !important; }
+      body.tpl-compacto .header { padding-bottom:4px !important; margin-bottom:5px !important; }
+      body.tpl-compacto .header img { max-height:36px !important; }
+      body.tpl-compacto .header h2 { font-size:13px !important; }
+      body.tpl-compacto .sec { font-size:8pt !important; padding:2px 5px !important; margin-top:4px !important; }
+      body.tpl-compacto .field label { font-size:6.5pt !important; padding:1.5px 4px !important; }
+      body.tpl-compacto .field input, body.tpl-compacto .field textarea, body.tpl-compacto .ne-block-body { font-size:8.5pt !important; line-height:1.25 !important; }
+      body.tpl-compacto .wrap { padding:10px 14px !important; }
       /* preview window: clinical print */
       @media print {
         .no-print, .bar, .ache-rx-bar-quick, .arb-search-box, .arb-quick-input, .arb-dropdown, .arb-btn-drawer,
         #cie_search, #cie_lista, #cie_status, #cie_tags, #btn_cie10, #btn_cie11, #btn_cie11_oms, #btn_ef_normal,
         .ne-autofill-btn, .rx-cell-actions, .rx-row-del, button:not(.keep-print) { display:none !important; }
-        @page { size:letter portrait; margin:8mm 10mm 10mm 10mm; }
+        @page { size:letter portrait; margin:${pageMargin}; }
         html, body {
           background:#fff !important; margin:0 !important; padding:0 !important;
-          -webkit-print-color-adjust:exact; print-color-adjust:exact;
-          font-family:'Segoe UI', system-ui, Arial, sans-serif !important;
+          -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important;
+          font-family:var(--as-font) !important;
         }
-        .wrap { box-shadow:none !important; margin:0 !important; max-width:100% !important; padding:0 !important; border-radius:0 !important; }
+        .wrap { box-shadow:none !important; margin:0 !important; max-width:100% !important; width:100% !important; padding:0 !important; border-radius:0 !important; }
         #print-area, .doc-panel { overflow:visible !important; padding:0 !important; }
-        .header { text-align:center !important; border-bottom:1.4pt solid #1F4E79 !important; padding-bottom:2mm !important; margin-bottom:2.5mm !important; }
-        .header img, .logo-box img { display:block !important; height:20mm !important; max-height:22mm !important; max-width:75mm !important; margin:0 auto 1mm !important; object-fit:contain !important; }
-        .header h2, .ne-title { color:#1F4E79 !important; font-size:11pt !important; font-weight:800 !important; letter-spacing:0.8px !important; text-transform:uppercase !important; margin:0.8mm 0 !important; }
-        .sec { background:#1F4E79 !important; color:#fff !important; font-size:8.5pt !important; font-weight:700 !important; padding:1.1mm 2mm !important; margin-top:2mm !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; break-after:avoid; page-break-after:avoid; }
-        .sub { background:#2E75B6 !important; color:#fff !important; font-size:7.8pt !important; padding:0.9mm 1.6mm !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-        .field label { background:#E8F0F7 !important; color:#1a3a5c !important; font-size:6.8pt !important; padding:1px 3px !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-        .field input, .field textarea, .field select { border:none !important; box-shadow:none !important; font-size:9pt !important; background:transparent !important; color:#111 !important; line-height:1.25 !important; }
-        textarea { height:auto !important; max-height:none !important; overflow:visible !important; white-space:pre-wrap !important; line-height:1.25 !important; }
-        .grid, .ne-sv-grid { border:0.5pt solid #1F4E79 !important; border-top:none !important; }
+        .header { border-bottom-color:var(--as-accent) !important; }
+        .header h2, .ne-title { color:var(--as-accent) !important; }
+        .header img, .logo-box img { max-height:var(--as-logo-max-h, 52px) !important; }
+        .sec { background:var(--as-accent) !important; color:#fff !important; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; break-after:avoid; page-break-after:avoid; }
+        .sub, .ne-block-label { background:var(--as-sub-bg) !important; color:#fff !important; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+        .field label, .row-sys .lab { background:var(--as-accent-soft) !important; color:var(--as-accent-ink) !important; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+        .grid, .ne-sv-grid, .ne-block-body { border-color:var(--as-accent) !important; }
         .grid, .as-grid, table { break-inside:auto !important; page-break-inside:auto !important; }
+        .field, .row-sys, .firma-box, .doc-footer-static, tr { break-inside:avoid !important; page-break-inside:avoid !important; }
         .as-g2, .grid.g2, .g2 { display:grid !important; grid-template-columns:1fr 1fr !important; }
         .as-g3, .grid.g3, .g3 { display:grid !important; grid-template-columns:1fr 1fr 1fr !important; }
         .as-g4, .grid.g4, .g4 { display:grid !important; grid-template-columns:1fr 1fr 1fr 1fr !important; }
         .as-g6, .grid.g6, .g6 { display:grid !important; grid-template-columns:repeat(6, 1fr) !important; }
         .as-g8, .grid.g8, .g8 { display:grid !important; grid-template-columns:repeat(8, 1fr) !important; }
-        .as-sv { display:grid !important; grid-template-columns:repeat(4, 1fr) !important; }
+        .as-sv, .ne-sv-grid { display:grid !important; grid-template-columns:repeat(4, 1fr) !important; }
         .row-sys { display:flex !important; flex-direction:row !important; }
         .his-patient-bar, .doc-sidebar, .toolbar, button:not(.keep-print) { display:none !important; }
         img { max-width:100% !important; object-fit:contain !important; }
-        .firma-box { break-inside:avoid; page-break-inside:avoid; margin-top:3mm !important; }
-        .doc-footer-static { border-top:0.8pt solid #1F4E79 !important; text-align:center; font-size:7.5pt !important; margin-top:2.5mm !important; padding-top:1.2mm !important; color:#555; }
+        .doc-footer-static { border-top:1.5px solid var(--as-accent) !important; color:var(--as-accent) !important; }
       }
     </style></head><body>
     ${toolbarHtml}
-    <div class="wrap"><div id="print-area">${clone.outerHTML}</div></div>
+    <div class="wrap">${watermarkHtml}${topSpacerHtml}<div id="print-area">${clone.outerHTML}</div></div>
     ${'<' + 'script>'}
       (function rehydratePreviewDOM() {
         try {
@@ -22233,7 +22352,7 @@ async function confirmarPublicar() {
       entry.informe_tipo = informeTipo;
     }
     entry.medico = medNombre || entry.medico || '';
-    entry.hospital = entry.hospital || ((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform');
+    entry.hospital = entry.hospital || ((window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || (typeof window.getAcheActiveHospitalName === 'function' ? window.getAcheActiveHospitalName() : ''));
     entry.nota = listo ? 'HC/informe terminado por médico' : (entry.nota || '');
     if (entry.estado === 'entregado' || entry.estado === 'impreso') entry.estado = 'pendiente';
     else if (!entry.estado) entry.estado = 'pendiente';
@@ -22252,7 +22371,7 @@ async function confirmarPublicar() {
       export_data: exportData,
       informe_tipo: informeTipo,
       medico: medNombre,
-      hospital: (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || 'MediSwift Clinical Platform',
+      hospital: (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && window.AcheInstituciones.getActive()?.name) || (typeof window.getAcheActiveHospitalName === 'function' ? window.getAcheActiveHospitalName() : ''),
       nota: listo ? 'HC/informe terminado por médico' : ''
     };
   }

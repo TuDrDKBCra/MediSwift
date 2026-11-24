@@ -230,7 +230,7 @@
         med_firma: '',
         med_sello: '',
         med_caracter: '',
-        med_estab: strippedPrefill.med_estab || ((global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function' && global.AcheInstituciones.getActive() && global.AcheInstituciones.getActive().name) || 'MediSwift Clinical Platform'),
+        med_estab: strippedPrefill.med_estab || ((global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function' && global.AcheInstituciones.getActive() && global.AcheInstituciones.getActive().name) || (typeof global.getAcheActiveHospitalName === 'function' ? global.getAcheActiveHospitalName() : '')),
         med_dom: ''
       }
     };

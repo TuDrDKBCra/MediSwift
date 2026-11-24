@@ -20,25 +20,13 @@ import { PharmacyRequestsPanel } from '../components/pharmacy/PharmacyRequestsPa
 import type { PharmacyRequest } from '../types/pharmacy';
 import { evaluateLotStatus, getExpiringLotsAlert } from '../services/pharmacy/inventoryAlertEngine.ts';
 import { INVENTORY_DOC_ID } from '../constants/brandMeta';
-import {
-  HOSPITAL_NAME,
-  HOSPITAL_TAGLINE,
-  HOSPITAL_ADDRESS,
-  HOSPITAL_PHONE,
-  HOSPITAL_LOGO_BASE64,
-  HOSPITAL_LEGAL_NOTE,
-} from '../constants/hospitalBranding';
 import { openUrlPreview } from '../utils/filePreview';
-import { escapeHtml, buildPrintToolbar } from '../utils/clinicalPrint';
+import { escapeHtml } from '../utils/clinicalPrint';
+import { asFooter, asHeader, openAsDocWin } from '../utils/printOfficialClinical';
 import { logClinicalEvent } from '../services/clinicalAuditService';
 import { tenantService } from '../services/tenantService';
 import { idbGetSetting, idbSetSetting, persistMultiLayerSetting, fetchSettingFromCloudOrIdb } from '../services/persistentSettingsService';
-import {
-  resolveActivePrintBranding,
-  buildConfigurableWatermarkHtml,
-  buildConfigurableTopMarginHtml,
-  buildConfigurableFooterHtml,
-} from '../types/printConfig';
+import { resolveActivePrintBranding } from '../types/printConfig';
 
 interface Props {
   theme: Theme;
@@ -739,134 +727,67 @@ export function PharmacyView({
               <button
                 type="button"
                 onClick={() => {
-                  const win = window.open('', '_blank');
-                  if (!win) return;
                   const expired = medStock.filter((m) => {
                     const d = parseExpirationDays(m.fechaCaducidad);
                     return d !== null && d <= alertDaysThreshold;
                   });
                   const branding = resolveActivePrintBranding();
-                  win.document.write(`<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <title>Reporte de Inventario de Farmacia — ${escapeHtml(branding.name)}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: ${branding.isCompact ? '12px' : branding.isPreprinted ? '0 16px 16px 16px' : '20px'}; color: #0f172a; position: relative; }
-    .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 2.5px solid ${branding.accentColor || '#1F4E79'};
-      padding-bottom: 10px;
-      margin-bottom: 16px;
-      gap: 14px;
-    }
-    .header-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .hosp-logo {
-      height: 52px;
-      width: auto;
-      max-width: 190px;
-      object-fit: contain;
-      display: block;
-    }
-    .hosp-info h1 {
-      font-size: 13pt;
-      font-weight: 900;
-      color: ${branding.accentColor || '#1F4E79'};
-      margin: 0;
-      text-transform: uppercase;
-      line-height: 1.15;
-    }
-    .hosp-info p {
-      font-size: 8pt;
-      color: #475569;
-      margin: 2px 0 0 0;
-      font-weight: 600;
-    }
-    .header-right { text-align: right; }
-    .title { font-size: 12pt; font-weight: 800; color: #0f172a; text-transform: uppercase; }
-    .stats { display: flex; justify-content: space-around; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; margin-bottom: 16px; }
-    .stat-item { text-align: center; }
-    .stat-val { font-size: 13pt; font-weight: 800; color: ${branding.accentColor || '#1F4E79'}; }
-    .stat-lbl { font-size: 7.5pt; color: #64748b; text-transform: uppercase; }
-    table { width: 100%; border-collapse: collapse; font-size: 8pt; }
-    th { text-align: left; background: #f1f5f9; padding: 5px 6px; border-bottom: 2px solid #cbd5e1; font-size: 7pt; text-transform: uppercase; }
-    td { padding: 5px 6px; border-bottom: 1px solid #e2e8f0; }
-    .badge-vencido { color: #dc2626; font-weight: bold; background: #fee2e2; }
-    .badge-alerta { color: #d97706; font-weight: bold; background: #fef3c7; }
-    @media print {
-      body { padding: 0; }
-      .no-print { display: none !important; }
-    }
-  </style>
-</head>
-<body>
-  ${buildPrintToolbar('Inventario de Farmacia y Caducidades')}
-  ${buildConfigurableTopMarginHtml(branding)}
-  ${buildConfigurableWatermarkHtml(branding)}
+                  const totalUnits = medStock.reduce((s, m) => s + (m.stock || 0), 0);
+                  const emissionText = `${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX')}`;
+                  const rowsHtml = medStock.length === 0
+                    ? '<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:16px;">Sin medicamentos registrados en inventario</td></tr>'
+                    : medStock.map((m) => {
+                        const d = parseExpirationDays(m.fechaCaducidad);
+                        const rowStyle = d !== null && d <= 0
+                          ? 'background:#fee2e2;color:#b91c1c;font-weight:700;'
+                          : d !== null && d <= alertDaysThreshold
+                            ? 'background:#fef3c7;color:#b45309;font-weight:700;'
+                            : '';
+                        return `<tr style="${rowStyle}">
+                          <td style="font-family:monospace;">${escapeHtml(medInternationalCode(m))}</td>
+                          <td><strong>${escapeHtml(m.nombre)}</strong>${m.esControlado ? ' [Controlado]' : ''}</td>
+                          <td>${escapeHtml(m.presentacion)}</td>
+                          <td>${escapeHtml(m.categoria)}</td>
+                          <td>${escapeHtml(m.lote || '—')}</td>
+                          <td>${escapeHtml(m.fechaCaducidad || '—')}</td>
+                          <td>${d !== null ? `${d}d` : '—'}</td>
+                          <td><strong>${m.stock}</strong> ${escapeHtml(m.unidad || 'uds')}</td>
+                        </tr>`;
+                      }).join('');
 
-  <div class="header">
-    <div class="header-left">
-      ${branding.showLogo && branding.logoUrl ? `<img src="${branding.logoUrl}" alt="${escapeHtml(branding.name)}" class="hosp-logo" />` : ''}
-      <div class="hosp-info">
-        <h1>${escapeHtml(branding.name)}</h1>
-        <p>${escapeHtml(branding.subtitle || '')}</p>
-      </div>
-    </div>
-    <div class="header-right">
-      <div class="title" style="color:${branding.accentColor || '#1F4E79'};">Inventario de Farmacia y Caducidades</div>
-      <div style="font-size:7.5pt;color:#64748b;margin-top:2px;">Emisión: ${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX')} · Alerta: ≤${alertDaysThreshold} días · Sede: ${escapeHtml(branding.name)}</div>
-    </div>
-  </div>
+                  const body = `
+                    <div class="as-sec" data-block="resumen_farmacia">RESUMEN DE INVENTARIO Y CADUCIDADES</div>
+                    <div class="as-grid as-g3" data-block="resumen_farmacia">
+                      <div class="as-field"><label>Sede / Institución</label><div class="val">${escapeHtml(branding.name || '—')}</div></div>
+                      <div class="as-field"><label>Fecha y hora de emisión</label><div class="val">${escapeHtml(emissionText)}</div></div>
+                      <div class="as-field row-end"><label>Ventana de alerta</label><div class="val">≤ ${alertDaysThreshold} días</div></div>
+                      <div class="as-field row-last"><label>Total medicamentos</label><div class="val">${medStock.length}</div></div>
+                      <div class="as-field row-last"><label>En riesgo / caducados</label><div class="val" style="color:#dc2626;font-weight:800;">${expired.length}</div></div>
+                      <div class="as-field row-last row-end"><label>Unidades en existencia</label><div class="val">${totalUnits}</div></div>
+                    </div>
+                    <div class="as-sec" data-block="detalle_inventario">DETALLE DE EXISTENCIAS EN FARMACIA</div>
+                    <table class="as-table" data-block="detalle_inventario">
+                      <thead>
+                        <tr>
+                          <th>Cód / ATC</th>
+                          <th>Medicamento</th>
+                          <th>Presentación</th>
+                          <th>Categoría</th>
+                          <th>Lote</th>
+                          <th>Caducidad</th>
+                          <th>Días</th>
+                          <th>Stock</th>
+                        </tr>
+                      </thead>
+                      <tbody>${rowsHtml}</tbody>
+                    </table>
+                  `;
 
-  <div class="stats">
-    <div class="stat-item"><div class="stat-val">${medStock.length}</div><div class="stat-lbl">Total Medicamentos</div></div>
-    <div class="stat-item"><div class="stat-val" style="color:#dc2626;">${expired.length}</div><div class="stat-lbl">En Riesgo / Caducados</div></div>
-    <div class="stat-item"><div class="stat-val">${medStock.reduce((s, m) => s + (m.stock || 0), 0)}</div><div class="stat-lbl">Unidades en Existencia</div></div>
-  </div>
-
-  <table>
-    <thead>
-      <tr>
-        <th>Cód / ATC</th>
-        <th>Medicamento</th>
-        <th>Presentación</th>
-        <th>Categoría</th>
-        <th>Lote</th>
-        <th>Caducidad</th>
-        <th>Días</th>
-        <th>Stock</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${medStock.map((m) => {
-        const d = parseExpirationDays(m.fechaCaducidad);
-        const cls = d !== null && d <= 0 ? 'badge-vencido' : d !== null && d <= alertDaysThreshold ? 'badge-alerta' : '';
-        return `
-          <tr class="${cls}">
-            <td style="font-family:monospace;">${escapeHtml(medInternationalCode(m))}</td>
-            <td><strong>${escapeHtml(m.nombre)}</strong> ${m.esControlado ? '[Controlado]' : ''}</td>
-            <td>${escapeHtml(m.presentacion)}</td>
-            <td>${escapeHtml(m.categoria)}</td>
-            <td>${escapeHtml(m.lote || '—')}</td>
-            <td>${escapeHtml(m.fechaCaducidad || '—')}</td>
-            <td>${d !== null ? `${d}d` : '—'}</td>
-            <td><strong>${m.stock}</strong> ${escapeHtml(m.unidad || 'uds')}</td>
-          </tr>
-        `;
-      }).join('')}
-    </tbody>
-  </table>
-
-  ${buildConfigurableFooterHtml({ branding })}
-</body>
-</html>`);
-                  win.document.close();
+                  openAsDocWin(
+                    'Reporte de Inventario de Farmacia',
+                    `${asHeader('INVENTARIO DE FARMACIA Y CADUCIDADES')}${body}${asFooter()}`,
+                    { docType: 'inventario_farmacia', enableInlineEdit: false, width: 920, height: 1100 },
+                  );
                 }}
                 className="his-btn-secondary"
                 title="Imprimir reporte oficial de existencias y caducidades"

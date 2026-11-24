@@ -7,7 +7,8 @@ import { SomatometryEngine } from '../services/clinicalEngine/somatometry.ts';
 import { openFilePreview } from './filePreview.ts';
 import { sanitizeWinAnsi } from './pdfFormHelpers.ts';
 import { displayFolio } from './patientFolio.ts';
-import { HOSPITAL_NAME, HOSPITAL_ADDRESS, HOSPITAL_PHONE } from '../constants/hospitalBranding.ts';
+import { HOSPITAL_NAME } from '../constants/hospitalBranding.ts';
+import { resolveActivePrintBranding } from '../types/printConfig.ts';
 
 export interface PhysicianSignatureData {
   nombre: string;
@@ -69,7 +70,16 @@ export class ClinicalPdfEngine {
     const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
     const fontOblique = await pdfDoc.embedFont(StandardFonts.HelveticaOblique);
 
-    const primaryColor = rgb(0.04, 0.22, 0.45); // Azul institucional MediSwift
+    const branding = resolveActivePrintBranding();
+    const activeHospitalTitle = branding.name || (branding.isFlagship ? HOSPITAL_NAME : 'EXPEDIENTE CLÍNICO');
+    const hexMatch = /^#?([0-9a-f]{6})$/i.exec(branding.accentColor || '');
+    const primaryColor = hexMatch
+      ? rgb(
+          parseInt(hexMatch[1].slice(0, 2), 16) / 255,
+          parseInt(hexMatch[1].slice(2, 4), 16) / 255,
+          parseInt(hexMatch[1].slice(4, 6), 16) / 255,
+        )
+      : rgb(0.04, 0.22, 0.45);
     const darkSlate = rgb(0.12, 0.16, 0.23);
     const mutedSlate = rgb(0.38, 0.45, 0.55);
     const lightBg = rgb(0.96, 0.97, 0.98);
@@ -88,7 +98,7 @@ export class ClinicalPdfEngine {
       borderWidth: 1,
     });
 
-    page.drawText(sanitizeWinAnsi((HOSPITAL_NAME || 'MEDISWIFT CLINICAL PLATFORM').toUpperCase()), {
+    page.drawText(sanitizeWinAnsi(activeHospitalTitle.toUpperCase()), {
       x: 48,
       y: y - 20,
       size: 13,
@@ -104,7 +114,7 @@ export class ClinicalPdfEngine {
       color: mutedSlate,
     });
 
-    const contactLine = [HOSPITAL_ADDRESS, HOSPITAL_PHONE ? `Tel. ${HOSPITAL_PHONE}` : ''].filter(Boolean).join(' · ');
+    const contactLine = [branding.address, branding.phone ? `Tel. ${branding.phone}` : ''].filter(Boolean).join(' · ');
     if (contactLine) {
       page.drawText(sanitizeWinAnsi(contactLine), {
         x: 48,
