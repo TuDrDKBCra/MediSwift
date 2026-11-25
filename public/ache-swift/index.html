@@ -1239,7 +1239,10 @@
   body.rol-recepcion .lr-nav-doc-only { display: none !important; }
 
   .lr-brand {
-    flex: 0 0 auto;
+    flex: 0 0 76px;
+    height: 76px;
+    overflow: hidden;
+    box-sizing: border-box;
     padding: 10px 12px 8px;
     border-bottom: 1px solid rgba(255,255,255,.1);
   }
@@ -2178,8 +2181,13 @@
     overflow: hidden !important;
     align-items: stretch;
   }
-  /* Ocultar por completo textos/pie cuando está plegado (sin hover ni pin) */
-  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-brand,
+  /* Ocultar por completo textos/pie cuando está plegado (sin hover ni pin), conservando el alto de .lr-brand para que el nav no salte bajo el cursor */
+  body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-brand {
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    border-bottom-color: transparent !important;
+  }
   body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-mid,
   body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-foot,
   body.rail-collapsed:not(.rail-hover-open) .his-patient-bar.app-left-rail .lr-brand-sub,
@@ -5386,14 +5394,70 @@
     background: transparent !important;
     box-shadow: none !important;
   }
+  /* Altura nativa por CSS (evita reflow forzado en carga) + contención de paneles pesados */
+  .his-patient-bar.app-left-rail {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+  body.app-view-documento #app_shell {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+  body.app-view-menu #historial_panel {
+    display: block !important;
+  }
+  #historial_panel,
+  #recepcion_panel,
+  #config_panel,
+  #papelera_panel,
+  #print-area .doc-panel {
+    contain: layout style;
+  }
+  #print-area .doc-panel[hidden],
+  #config_panel[hidden],
+  #recepcion_panel[hidden],
+  #papelera_panel[hidden] {
+    display: none !important;
+    content-visibility: hidden;
+  }
+  .hist-table-wrap tbody tr,
+  .rec-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 56px;
+  }
   /* ===== /ACHE-SWIFT PRINT / PDF v2 ===== */
 
 </style>
-<link rel="stylesheet" href="./mobile-portrait.css">
+<link rel="stylesheet" href="./mobile-portrait.css" media="(max-width: 1024px)">
 
 
 </head>
 <body>
+<script>
+  (function achePaintInitialViewClass() {
+    try {
+      var sp = new URLSearchParams(location.search);
+      var h = (location.hash || '').replace(/^#\/?/, '').split('/')[0];
+      var view = 'menu';
+      if (sp.get('embed') === '1' || document.documentElement.classList.contains('embed-hc')) {
+        view = 'documento';
+      } else if (h === 'expediente' || h === 'documento' || h === 'hc') {
+        view = 'documento';
+      } else if (h === 'recepcion') {
+        view = 'recepcion';
+      } else if (h === 'farmacia') {
+        view = 'farmacia';
+      } else if (h === 'config' || h === 'configuracion') {
+        view = 'config';
+      }
+      document.body.classList.add('app-view-' + view);
+    } catch (e) {
+      document.body.classList.add('app-view-menu');
+    }
+  })();
+</script>
 
 <div id="left_hover_hotspot" class="no-print" aria-hidden="true"></div>
 
@@ -7879,18 +7943,18 @@
     } catch (e) {}
   })();
 </script>
-<script src="./ache-clinical-format.js"></script>
-<script src="./ache-custom-dialogs.js"></script>
-<script src="./his-system.js"></script>
-<script src="./resumen-engine.js"></script>
-<script src="./consulta-flow.js"></script>
-<script src="./session-profile.js"></script>
-<script src="./hc-ped-rn.js"></script>
-<script src="./medicos-catalog.js"></script>
-<script src="./expediente-hub.js"></script>
-<script src="./instituciones-manager.js"></script>
-<script src="./farmacia-rx-engine.js"></script>
-<script src="./clinical-print-suite.js"></script>
+<script src="./ache-clinical-format.js" defer></script>
+<script src="./ache-custom-dialogs.js" defer></script>
+<script src="./his-system.js" defer></script>
+<script src="./resumen-engine.js" defer></script>
+<script src="./consulta-flow.js" defer></script>
+<script src="./session-profile.js" defer></script>
+<script src="./hc-ped-rn.js" defer></script>
+<script src="./medicos-catalog.js" defer></script>
+<script src="./expediente-hub.js" defer></script>
+<script src="./instituciones-manager.js" defer></script>
+<script src="./farmacia-rx-engine.js" defer></script>
+<script src="./clinical-print-suite.js" defer></script>
 
 <script>
 /* ===== Menús desplegables del encabezado v1.4 ===== */
@@ -7990,11 +8054,13 @@ let _lastChromeH = -1;
 /** Altura real del área visible (evita que el rail se salga por taskbar / UI del SO) */
 function updateAppViewportHeight() {
   try {
+    if (typeof CSS !== 'undefined' && CSS.supports && CSS.supports('height', '100dvh')) {
+      return;
+    }
     let h = window.innerHeight || document.documentElement.clientHeight || 800;
     if (window.visualViewport && window.visualViewport.height) {
       h = Math.round(window.visualViewport.height);
     }
-    // clamp razonable
     if (h < 320) h = 320;
     if (_lastAppVh === h) return;
     _lastAppVh = h;
@@ -8017,11 +8083,12 @@ function updateWorkspaceChromeHeight() {
     updateAppViewportHeight();
     let h = 0;
     const rb = document.getElementById('readonly_banner');
-    if (rb && rb.offsetParent !== null && getComputedStyle(rb).display !== 'none') {
+    const rbVisible = Boolean(rb && !rb.hasAttribute('hidden') && rb.style.display && rb.style.display !== 'none');
+    if (rbVisible) {
       h += Math.ceil(rb.getBoundingClientRect().height);
     }
     const pref = document.getElementById('prefill_banner');
-    if (pref && document.body.classList.contains('modo-prefill') && pref.offsetParent !== null) {
+    if (pref && document.body.classList.contains('modo-prefill')) {
       h += Math.ceil(pref.getBoundingClientRect().height);
     }
     if (_lastChromeH !== h) {
@@ -8036,8 +8103,10 @@ function updateWorkspaceChromeHeight() {
   }
 }
 
-// Escuchar cambios de viewport de forma eficiente sin listeners en scroll (cero layout thrashing)
+// Escuchar cambios de viewport solo en navegadores sin soporte 100dvh
 (function installViewportWatch() {
+  const supportsDvh = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('height', '100dvh');
+  if (supportsDvh) return;
   let _rafTimer = null;
   const scheduleUpdate = () => {
     if (_rafTimer) return;
@@ -8050,15 +8119,12 @@ function updateWorkspaceChromeHeight() {
   window.addEventListener('orientationchange', () => setTimeout(scheduleUpdate, 80));
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', scheduleUpdate, { passive: true });
-    // Cero visualViewport.scroll para evitar recálculos continuos de reflow en cada pixel de scroll
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', scheduleUpdate);
   } else {
     scheduleUpdate();
   }
-  setTimeout(scheduleUpdate, 50);
-  setTimeout(scheduleUpdate, 300);
 })();
 
 const TOOLS_PANEL_PINNED_KEY = 'hc_tools_panel_pinned_v1';
@@ -8242,37 +8308,8 @@ function openConfigFromMenu(tabId) {
 window.openConfigFromMenu = openConfigFromMenu;
 
 function initBranchHoverMenus() {
-  const bindGroupHover = (el) => {
-    let t = null;
-    el.addEventListener('mouseenter', () => {
-      if (!isDesktopHoverCapable()) return;
-      clearTimeout(t);
-      el.classList.add('is-branch-open');
-    });
-    el.addEventListener('mouseleave', () => {
-      if (!isDesktopHoverCapable()) return;
-      clearTimeout(t);
-      t = setTimeout(() => {
-        if (!el.matches(':hover')) el.classList.remove('is-branch-open');
-      }, 170);
-    });
-    el.addEventListener('focusin', () => {
-      if (!isDesktopHoverCapable()) return;
-      clearTimeout(t);
-      el.classList.add('is-branch-open');
-    });
-    el.addEventListener('focusout', (ev) => {
-      if (!isDesktopHoverCapable()) return;
-      if (!el.contains(ev.relatedTarget)) {
-        clearTimeout(t);
-        el.classList.remove('is-branch-open');
-      }
-    });
-  };
-
-  document.querySelectorAll('.lr-branch-group, .lr-subbranch-group').forEach(bindGroupHover);
-
-  document.querySelectorAll('#doc_sidebar details.sb-more, .lr-menu details').forEach((det) => {
+  // Acordeones del menú izquierdo se abren/cierran únicamente por clic explícito para evitar desplazamientos bajo el cursor.
+  document.querySelectorAll('#doc_sidebar details.sb-more').forEach((det) => {
     let t = null;
     det.addEventListener('mouseenter', () => {
       if (!isDesktopHoverCapable()) return;
@@ -8385,12 +8422,9 @@ function setAppView(view, opts) {
   }
   document.body.classList.remove('app-view-menu', 'app-view-documento', 'app-view-recepcion', 'app-view-farmacia', 'app-view-config');
   document.body.classList.add('app-view-' + next);
-  try {
-    requestAnimationFrame(() => {
-      updateWorkspaceChromeHeight();
-      requestAnimationFrame(updateWorkspaceChromeHeight);
-    });
-  } catch (e) { try { updateWorkspaceChromeHeight(); } catch (err) {} }
+  if (next === 'documento') {
+    try { requestAnimationFrame(updateWorkspaceChromeHeight); } catch (e) {}
+  }
 
   const shell = document.getElementById('app_shell');
   const hist = document.getElementById('historial_panel');
@@ -8463,6 +8497,16 @@ function setAppView(view, opts) {
   }
 
   updateNavChrome();
+  if (!opts.fromHash && !window._acheNavigatingFromHash && !isEmbedHc()) {
+    const targetHash = '#/' + (next === 'menu' ? 'pacientes' : (next === 'documento' ? 'expediente' : next));
+    if (window.location.hash !== targetHash) {
+      try {
+        history.replaceState(null, '', targetHash);
+      } catch (e) {
+        try { window.location.hash = targetHash; } catch (e2) {}
+      }
+    }
+  }
   return true;
 }
 
@@ -14684,25 +14728,30 @@ function renderHistorialPanel() {
 window.renderHistorialPanel = renderHistorialPanel;
 
 /** Recupera expedientes de la nube y refresca paneles locales */
-async function sincronizarYRecuperarNubeHistorial() {
-  toast('Sincronizando y recuperando expedientes de la nube…');
+async function sincronizarYRecuperarNubeHistorial(opts) {
+  opts = opts || {};
+  const silent = !!opts.silent;
+  const shouldNav = opts.navigateToMenu !== undefined ? !!opts.navigateToMenu : !silent;
+  if (!silent) toast('Sincronizando y recuperando expedientes de la nube…');
   try {
     if (!getFirebaseConfigStored() && typeof ensureAcheSwiftFirebaseConfig === 'function') {
       ensureAcheSwiftFirebaseConfig();
     }
     if (!getFirebaseConfigStored()) {
-      toast('Nube no configurada. Revíselo en Configuración.');
+      if (!silent) toast('Nube no configurada. Revíselo en Configuración.');
       return;
     }
     const n = await syncCloudHistorial();
-    try {
-      if (typeof irAMenuPrincipal === 'function') irAMenuPrincipal();
-    } catch (eView) {}
+    if (shouldNav) {
+      try {
+        if (typeof irAMenuPrincipal === 'function') irAMenuPrincipal();
+      } catch (eView) {}
+    }
     try {
       renderHistorialPanel();
     } catch (eRender) {
       console.error('Error al pintar historial (HTML):', eRender);
-      toast('Datos recuperados, pero falló al mostrar la lista: ' + (eRender.message || eRender));
+      if (!silent) toast('Datos recuperados, pero falló al mostrar la lista: ' + (eRender.message || eRender));
     }
     if (typeof refrescarColaRecepcion === 'function') {
       try { refrescarColaRecepcion(); } catch (e) {}
@@ -14710,11 +14759,13 @@ async function sincronizarYRecuperarNubeHistorial() {
     if (typeof startPacientesListenerIfNeeded === 'function') {
       try { startPacientesListenerIfNeeded(); } catch (e) {}
     }
-    toast(n > 0
-      ? (n + ' expediente(s) recuperados/actualizados.')
-      : (typeof isFirestoreConnected === 'function' && isFirestoreConnected()
-          ? 'Conectado, pero sin expedientes disponibles.'
-          : 'Modo local · sin conexión confirmada con la nube.'));
+    if (!silent) {
+      toast(n > 0
+        ? (n + ' expediente(s) recuperados/actualizados.')
+        : (typeof isFirestoreConnected === 'function' && isFirestoreConnected()
+            ? 'Conectado, pero sin expedientes disponibles.'
+            : 'Modo local · sin conexión confirmada con la nube.'));
+    }
   } catch (e) {
     console.error('Error al sincronizar nube:', e);
     let msg = e.message || String(e);
@@ -14725,7 +14776,7 @@ async function sincronizarYRecuperarNubeHistorial() {
     } else if (/HTML|escapeHtml|undefined/i.test(msg)) {
       msg = 'Error al armar la lista HTML de pacientes. Recargue con Ctrl+Shift+R e intente de nuevo.';
     }
-    toast('Error al sincronizar: ' + msg);
+    if (!silent) toast('Error al sincronizar: ' + msg);
   }
 }
 window.sincronizarYRecuperarNubeHistorial = sincronizarYRecuperarNubeHistorial;
@@ -18209,22 +18260,20 @@ function generarResumenMedico(mode) {
 
   /* ==========================================================================
      ACHE-SWIFT DECLARATIVE ROUTER (Soporte de navegación declarativa y enlaces profundos)
-     Cumple con [flutter-setup-declarative-routing]
      ========================================================================== */
   (function initAcheDeclarativeRouter() {
-    let isNavigatingFromHash = false;
+    window._acheNavigatingFromHash = false;
 
     function applyRouteFromHash() {
       const hash = window.location.hash || '';
       if (!hash || hash === '#' || hash === '#/') {
-        if (typeof irARecepcion === 'function') {
-          irARecepcion(true);
-        } else if (typeof setAppView === 'function') {
-          setAppView('recepcion', { force: true });
+        const fallbackView = (typeof esPcRecepcion === 'function' && esPcRecepcion()) ? 'recepcion' : 'menu';
+        if (typeof setAppView === 'function') {
+          setAppView(fallbackView, { force: true, fromHash: true });
         }
         return;
       }
-      isNavigatingFromHash = true;
+      window._acheNavigatingFromHash = true;
 
       try {
         const cleanHash = hash.replace(/^#\/?/, '');
@@ -18236,19 +18285,26 @@ function generarResumenMedico(mode) {
           case 'pacientes':
           case 'menu':
           case 'cola':
-            if (typeof irAMenuPrincipal === 'function') irAMenuPrincipal();
+            if (typeof setAppView === 'function') setAppView('menu', { fromHash: true });
+            else if (typeof irAMenuPrincipal === 'function') irAMenuPrincipal();
             break;
           case 'documento':
           case 'expediente':
           case 'hc':
-            if (typeof irADocumentoActivo === 'function') irADocumentoActivo();
+            if (typeof setAppView === 'function') setAppView('documento', { fromHash: true });
+            else if (typeof irADocumentoActivo === 'function') irADocumentoActivo();
             break;
           case 'recepcion':
-            if (typeof irARecepcion === 'function') irARecepcion();
+            if (typeof setAppView === 'function') setAppView('recepcion', { fromHash: true });
+            else if (typeof irARecepcion === 'function') irARecepcion(true);
+            break;
+          case 'farmacia':
+            if (typeof setAppView === 'function') setAppView('farmacia', { fromHash: true });
             break;
           case 'configuracion':
           case 'config':
-            if (typeof irAConfiguracion === 'function') irAConfiguracion();
+            if (typeof setAppView === 'function') setAppView('config', { fromHash: true });
+            else if (typeof irAConfiguracion === 'function') irAConfiguracion();
             break;
           case 'papelera':
             if (typeof abrirPapelera === 'function') abrirPapelera();
@@ -18268,38 +18324,12 @@ function generarResumenMedico(mode) {
       } catch (err) {
         console.warn('[AcheRouter] Error al procesar ruta:', err);
       } finally {
-        isNavigatingFromHash = false;
+        window._acheNavigatingFromHash = false;
       }
     }
 
-    // Escuchar cambios de historial (navegación atrás / adelante del navegador)
+    window.applyRouteFromHash = applyRouteFromHash;
     window.addEventListener('hashchange', applyRouteFromHash);
-
-    // Sincronizar hash al cambiar de vista desde la interfaz
-    const originalSetAppView = window.setAppView;
-    if (typeof originalSetAppView === 'function') {
-      window.setAppView = function(view, opts) {
-        const res = originalSetAppView.apply(this, arguments);
-        if (res !== false && !isNavigatingFromHash) {
-          const targetHash = '#/' + (view === 'menu' ? 'pacientes' : (view === 'documento' ? 'expediente' : view));
-          if (window.location.hash !== targetHash) {
-            try {
-              history.replaceState(null, '', targetHash);
-            } catch (e) {
-              window.location.hash = targetHash;
-            }
-          }
-        }
-        return res;
-      };
-    }
-
-    // Inicialización al cargar la ventana
-    if (document.readyState === 'loading') {
-      window.addEventListener('DOMContentLoaded', applyRouteFromHash);
-    } else {
-      setTimeout(applyRouteFromHash, 160);
-    }
   })();
 
 function mostrarHistorial() {
@@ -20155,9 +20185,11 @@ async function pullAdminPassHashFromCloud(force) {
 }
 
 let settingsUnsub = null;
+let _settingsStarting = false;
 function startSettingsListenerIfNeeded() {
-  if (typeof settingsUnsub === 'function') return;
+  if (typeof settingsUnsub === 'function' || _settingsStarting) return;
   if (!getFirebaseConfigStored()) return;
+  _settingsStarting = true;
   ensureFirebase().then(({ db, mods }) => {
     // Admin pass
     const unsubAdmin = mods.onSnapshot(mods.doc(db, 'settings', CLOUD_ADMIN_FS_DOC), (snap) => {
@@ -20399,8 +20431,10 @@ function startSettingsListenerIfNeeded() {
       try { unsubTurn(); } catch (e) {}
       if (unsubTurnGlobal) { try { unsubTurnGlobal(); } catch (e) {} }
       settingsUnsub = null;
+      _settingsStarting = false;
     };
-  }).catch(() => {});
+    _settingsStarting = false;
+  }).catch(() => { _settingsStarting = false; });
 }
 
 async function pushSharedSetting(docId, payload) {
@@ -20871,12 +20905,20 @@ async function ensureFirebase() {
             }
           }
         } else {
-          try {
-            await mods.signInAnonymously(fbAuth);
-          } catch (err) {
-            console.warn('[Auth] Anonymous login fallback', err);
-            if (!navigator.onLine || /network|fetch|unavailable|offline/i.test(String((err && (err.code || err.message)) || ''))) {
-              authNetError = true;
+          const anonDisabledKey = 'ache_anon_disabled_' + String(cfg.projectId || 'default');
+          if (!localStorage.getItem(anonDisabledKey)) {
+            try {
+              await mods.signInAnonymously(fbAuth);
+            } catch (err) {
+              const code = String((err && err.code) || '');
+              if (code === 'auth/admin-restricted-operation' || code === 'auth/operation-not-allowed') {
+                try { localStorage.setItem(anonDisabledKey, '1'); } catch (eLs) {}
+              } else {
+                console.warn('[Auth] Anonymous login fallback', err);
+              }
+              if (!navigator.onLine || /network|fetch|unavailable|offline/i.test(String((err && (err.code || err.message)) || ''))) {
+                authNetError = true;
+              }
             }
           }
         }
@@ -21010,7 +21052,9 @@ async function probarConexionNube() {
   }
 }
 
+let _colaStarting = false;
 function stopColaListener() {
+  _colaStarting = false;
   if (typeof colaUnsub === 'function') {
     try { colaUnsub(); } catch (e) {}
   }
@@ -21022,7 +21066,11 @@ let pacientesUnsub = null;
 let pacientesMediUnsub = null;
 let auxUnsub = null;
 let msBridgeUnsubs = [];
+let _pacientesListenerClinicId = '';
+let _pacientesListenerActive = false;
 function stopPacientesListener() {
+  _pacientesListenerActive = false;
+  _pacientesListenerClinicId = '';
   if (typeof pacientesUnsub === 'function') {
     try { pacientesUnsub(); } catch (e) {}
   }
@@ -21163,8 +21211,8 @@ function attachClinicPatientListeners(targetDb, mods, globalCol, mediCol, option
   }
 }
 
-function startPacientesListenerIfNeeded() {
-  stopPacientesListener();
+function startPacientesListenerIfNeeded(opts) {
+  opts = opts || {};
   if (!getFirebaseConfigStored() && typeof ensureAcheSwiftFirebaseConfig === 'function') {
     ensureAcheSwiftFirebaseConfig();
   }
@@ -21180,7 +21228,17 @@ function startPacientesListenerIfNeeded() {
         patientsCol: '/institutions/mediswift-flagship/patients'
       };
 
+  const targetClinicId = String(clinicCtx.clinicId || clinicCtx.institutionId || 'mediswift-flagship');
+  if (!opts.force && _pacientesListenerActive && _pacientesListenerClinicId === targetClinicId) {
+    return;
+  }
+
+  stopPacientesListener();
+  _pacientesListenerActive = true;
+  _pacientesListenerClinicId = targetClinicId;
+
   ensureFirebase().then(({ db, mods }) => {
+    if (!_pacientesListenerActive || _pacientesListenerClinicId !== targetClinicId) return;
     attachClinicPatientListeners(db, mods, clinicCtx.pacientesGlobalCol, clinicCtx.patientsCol, {
       assignMainGlobal: true,
       assignMainMedi: true
@@ -21226,12 +21284,17 @@ function startPacientesListenerIfNeeded() {
         );
       }
     } catch (eAux) {}
-  }).catch(err => console.warn('startPacientesListener', err));
+  }).catch(err => {
+    _pacientesListenerActive = false;
+    _pacientesListenerClinicId = '';
+    console.warn('startPacientesListener', err);
+  });
 
   // Puente en tiempo real hacia mediswift-hospital
   if (typeof window.ensureMediSwiftBridge === 'function') {
     window.ensureMediSwiftBridge().then((ms) => {
       if (!ms || !ms.db || !ms.mods) return;
+      if (!_pacientesListenerActive || _pacientesListenerClinicId !== targetClinicId) return;
       const altCols = (clinicCtx.isFlagship || clinicCtx.isMedicaCiudad)
         ? {
             globalCol: clinicCtx.isFlagship ? 'hc_pacientes_global' : 'mediswift_hc_pacientes_global',
@@ -21759,11 +21822,16 @@ async function syncPatientToCloud(entry, opts) {
 }
 
 function startColaListenerIfNeeded() {
-  stopColaListener();
+  if (typeof colaUnsub === 'function' || _colaStarting) return;
   if (!getFirebaseConfigStored()) return;
+  _colaStarting = true;
   startPacientesListenerIfNeeded();
   // Listener activo siempre que haya config (sirve a médico y recepción)
   ensureFirebase().then(({ db, mods }) => {
+    if (typeof colaUnsub === 'function') {
+      _colaStarting = false;
+      return;
+    }
     const q = mods.query(
       mods.collection(db, getColaCloudCollection()),
       mods.orderBy('publicado', 'desc'),
@@ -21798,7 +21866,9 @@ function startColaListenerIfNeeded() {
         renderColaRecepcion();
       }
     });
+    _colaStarting = false;
   }).catch(err => {
+    _colaStarting = false;
     console.error(err);
     setCloudStatus('error');
     toast('No se pudo conectar a la nube: ' + (err.message || err));
@@ -23203,8 +23273,14 @@ async function ensureMediSwiftBridge() {
       const msDb = mods.getFirestore(msApp);
       const msAuth = mods.getAuth(msApp);
       if (msAuth && !msAuth.currentUser) {
-        if (typeof mods.signInAnonymously === 'function') {
-          await mods.signInAnonymously(msAuth).catch(() => {});
+        const msAnonKey = 'ache_anon_disabled_' + String(msCfg.projectId || 'mediswift-hospital');
+        if (typeof mods.signInAnonymously === 'function' && !localStorage.getItem(msAnonKey)) {
+          await mods.signInAnonymously(msAuth).catch((authErr) => {
+            const code = String((authErr && authErr.code) || '');
+            if (code === 'auth/admin-restricted-operation' || code === 'auth/operation-not-allowed') {
+              try { localStorage.setItem(msAnonKey, '1'); } catch (eLs) {}
+            }
+          });
         }
       }
       return { app: msApp, db: msDb, auth: msAuth, mods };
@@ -23400,9 +23476,13 @@ function initMediSwiftBridge() {
 function cargarPayloadMediSwiftInicial() {
   try {
     let payload = null;
+    const params = new URLSearchParams(window.location.search);
+    const hasExplicitParams = Boolean(params.get('folio') || params.get('nombre') || params.get('embed') === '1');
     const scopedKey = getMediSwiftPayloadStorageKey();
     const fromSession = sessionStorage.getItem(scopedKey) || sessionStorage.getItem('ache_swift_patient_payload');
-    const fromLocal = localStorage.getItem(scopedKey) || localStorage.getItem('ache_swift_patient_payload');
+    const fromLocal = hasExplicitParams
+      ? (localStorage.getItem(scopedKey) || localStorage.getItem('ache_swift_patient_payload'))
+      : null;
     if (fromSession) payload = JSON.parse(fromSession);
     else if (fromLocal) payload = JSON.parse(fromLocal);
     const activeTid = typeof window.getAcheClinicContext === 'function'
@@ -23421,7 +23501,6 @@ function cargarPayloadMediSwiftInicial() {
       }
     }
 
-    const params = new URLSearchParams(window.location.search);
     const targetDoc = params.get('tipo') || params.get('doc');
     if (targetDoc) {
       setTimeout(() => {
@@ -23731,6 +23810,7 @@ window.onAcheClinicSessionSwitched = function (newRawId, prevRawId) {
     cloudColaCache = null;
     currentDocHistorialId = null;
     selectedPatientKey = null;
+    _settingsStarting = false;
     if (typeof settingsUnsub === 'function') {
       try { settingsUnsub(); } catch (e) {}
       settingsUnsub = null;
@@ -23798,12 +23878,34 @@ window.addEventListener('DOMContentLoaded', () => {
   // Verificación de Acceso de Seguridad para Personal Hospitalario
   verificarAutenticacionInicial();
 
-  // Vista inicial: Recepción / Hub de Pacientes por defecto (evita cargar hoja con pacientes previos)
-  try {
-    setAppView('recepcion', { force: true });
-  } catch (e) {
-    try { setAppView('documento', { force: true }); } catch (e2) {}
-  }
+  // Vista inicial única y determinista (sin rebotes entre recepción y listado)
+  (function resolveInitialAppView() {
+    try {
+      if (typeof isEmbedHc === 'function' && isEmbedHc()) {
+        setAppView('documento', { force: true, fromHash: true });
+        return;
+      }
+      if (typeof esPcRecepcion === 'function' && esPcRecepcion()) {
+        setAppView('recepcion', { force: true, fromHash: true });
+        return;
+      }
+      const rawHash = (window.location.hash || '').replace(/^#\/?/, '').split('/')[0];
+      const validHashRoutes = {
+        pacientes: 1, menu: 1, cola: 1,
+        documento: 1, expediente: 1, hc: 1,
+        recepcion: 1, farmacia: 1,
+        config: 1, configuracion: 1,
+        papelera: 1, resumen: 1
+      };
+      if (rawHash && validHashRoutes[rawHash] && typeof window.applyRouteFromHash === 'function') {
+        window.applyRouteFromHash();
+        return;
+      }
+      setAppView('menu', { force: true });
+    } catch (e) {
+      try { setAppView('menu', { force: true }); } catch (e2) {}
+    }
+  })();
 
   // Inicializar preferencia de modo clínico (Rápida vs Completa)
   try { aplicarModoClinico(); } catch(e) {}
@@ -23918,17 +24020,6 @@ window.addEventListener('DOMContentLoaded', () => {
   try {
     if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
   } catch (e) {}
-  // Re-render iconos al cambiar de vista
-  try {
-    const _prevSetAppView = window.setAppView;
-  } catch (e) {}
-
-  // Sincronización automática de expedientes de todas las computadoras en la nube
-  if (getFirebaseConfigStored()) {
-    setTimeout(() => {
-      sincronizarYRecuperarNubeHistorial().catch(() => {});
-    }, 1000);
-  }
 });
 </script>
 
@@ -24634,15 +24725,19 @@ function refreshConfigStats() {
   } catch (e) {}
 }
 
-// Completitud en vivo
-document.addEventListener('input', () => {
+// Completitud en vivo (solo dentro de la hoja clínica activa, nunca en búsquedas de pacientes)
+document.addEventListener('input', (ev) => {
   if (typeof currentAppView !== 'undefined' && currentAppView === 'documento') {
+    const t = ev && ev.target;
+    if (!t || !t.closest || !t.closest('#print-area')) return;
     clearTimeout(window._hcProgT);
     window._hcProgT = setTimeout(() => { try { updateFormCompleteness(); } catch (e) {} }, 200);
   }
 }, true);
-document.addEventListener('change', () => {
+document.addEventListener('change', (ev) => {
   if (typeof currentAppView !== 'undefined' && currentAppView === 'documento') {
+    const t = ev && ev.target;
+    if (!t || !t.closest || !t.closest('#print-area')) return;
     try { updateFormCompleteness(); } catch (e) {}
   }
 }, true);
@@ -24744,21 +24839,11 @@ window.addEventListener('keydown', (ev) => {
 document.addEventListener('DOMContentLoaded', () => {
   const inp = document.getElementById('cmd_palette_input');
   if (inp) inp.addEventListener('input', onCmdPaletteInput);
-  try { updateFormCompleteness(); } catch (e) {}
-  try { renderRecentPatients(); } catch (e) {}
   try { refreshShortcutsUiHints(); } catch (e) {}
   try { restoreToolsPanelState(); } catch (e) {}
-  try { updateWorkspaceChromeHeight(); } catch (e) {}
   window.addEventListener('resize', () => {
     try { updateWorkspaceChromeHeight(); } catch (e) {}
   }, { passive: true });
-  try {
-    const tb = document.querySelector('.toolbar');
-    if (tb && typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(() => { try { updateWorkspaceChromeHeight(); } catch (e) {} });
-      ro.observe(tb);
-    }
-  } catch (e) {}
 });
 
 // Hook: recordar paciente al guardar
@@ -24793,7 +24878,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 })();
 
-/* Universal Auto-Expansión de Campos de Historia Clínica Ache-Swift (Optimizada sin bloqueo de hilo) */
+/* Universal Auto-Expansión de Campos de Historia Clínica Ache-Swift (Delegado sin escaneo inicial del DOM) */
 (function initAcheSwiftAutoExpand() {
   function autoExpandField(el) {
     if (!el || el.tagName !== 'TEXTAREA') return;
@@ -24806,29 +24891,18 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  function attachListeners(el) {
-    if (!el || el._hasAutoExpand || el.tagName !== 'TEXTAREA') return;
-    el._hasAutoExpand = true;
-    el.addEventListener('input', function() { autoExpandField(el); }, { passive: true });
-    el.addEventListener('focus', function() { autoExpandField(el); }, { passive: true });
-  }
-
-  function refreshAllClinicalFields() {
-    var targets = document.querySelectorAll('textarea');
-    for (var i = 0; i < targets.length; i++) {
-      attachListeners(targets[i]);
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.tagName === 'TEXTAREA') {
+      autoExpandField(e.target);
     }
-  }
+  }, { passive: true });
+  document.addEventListener('focusin', function (e) {
+    if (e.target && e.target.tagName === 'TEXTAREA') {
+      autoExpandField(e.target);
+    }
+  }, { passive: true });
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', refreshAllClinicalFields);
-  } else {
-    refreshAllClinicalFields();
-  }
-  document.addEventListener('hc:loaded', function() { setTimeout(refreshAllClinicalFields, 50); });
-  document.addEventListener('patient:selected', function() { setTimeout(refreshAllClinicalFields, 50); });
-  document.addEventListener('docMode:changed', function() { setTimeout(refreshAllClinicalFields, 50); });
-  window.refreshAllClinicalFieldsExpansion = refreshAllClinicalFields;
+  window.refreshAllClinicalFieldsExpansion = function () {};
 })();
 
 window.abrirCommandPalette = abrirCommandPalette;
@@ -25095,7 +25169,7 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
   };
 })();
 </script>
-<script src="./ipas-engine.js"></script>
+<script src="./ipas-engine.js" defer></script>
 <script>
 // Funciones globales para Solicitudes en pantalla (sin formato de impresión rígido hasta guardar)
 function agregarEstudioLabRapido(estudio) {
@@ -25340,7 +25414,7 @@ function guardarYEmitirSolicitudImagen() {
 }
 
 </script>
-<script src="./swifts-clinical-core.js"></script>
+<script src="./swifts-clinical-core.js" defer></script>
 
 <!-- Barra Fija Inferior Móvil (<768px, Zero-Emoji) -->
 <nav id="mobile_bottom_bar" class="no-print" aria-label="Acciones rápidas móviles">

@@ -1381,7 +1381,10 @@
       updateSyncBadge();
     });
     window.addEventListener('offline', updateSyncBadge);
-    document.addEventListener('input', () => {
+    document.addEventListener('input', (ev) => {
+      if (!document.body.classList.contains('app-view-documento')) return;
+      const t = ev && ev.target;
+      if (!t || !t.closest || !t.closest('#print-area')) return;
       clearTimeout(global._hisCheckT);
       global._hisCheckT = setTimeout(() => {
         try { renderChecklist(); } catch (e) {}
