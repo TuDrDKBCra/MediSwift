@@ -13,6 +13,94 @@ export function normalizeHostingSlug(rawId: string): string {
   return (base || 'clinica').slice(0, 27);
 }
 
+export interface ExclusiveInstitutionUrls {
+  institutionId: string;
+  mediSwiftUrl: string;
+  acheSwiftUrl: string;
+  mode: 'custom_domain' | 'cloudflare_edge' | 'exclusive_path' | 'flagship_root';
+  customDomainStatus: 'active' | 'pending_dns' | 'none';
+  customDomainLabel: string;
+  pendingCustomDomainMs?: string;
+  pendingCustomDomainAs?: string;
+}
+
+/**
+ * Resuelve los enlaces reales, vivos y 100% exclusivos de una institución.
+ * Nunca devuelve subdominios `.web.app` no aprovisionados que mostrarían "Site Not Found".
+ */
+export function getInstitutionExclusiveUrls(
+  tenantId: string,
+  hosting?: Partial<TenantHostingConfig> | null,
+  edgeBaseDomain?: string | null,
+): ExclusiveInstitutionUrls {
+  const cleanId = normalizeSwiftTenantId(tenantId || 'clinica');
+  const isFlagship = cleanId === 'mediswift-flagship';
+  const cleanEdgeDomain = String(edgeBaseDomain || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/^\*\./, '')
+    .replace(/\/.*$/, '');
+
+  const customMs = hosting?.customDomainMediSwift ? normalizeDomainInput(hosting.customDomainMediSwift) : '';
+  const customAs = hosting?.customDomainAcheSwift ? normalizeDomainInput(hosting.customDomainAcheSwift) : '';
+  const hasCustomDomains = Boolean(customMs || customAs);
+  const isCustomActive = hosting?.status === 'active' && hasCustomDomains;
+
+  const fallbackMs = cleanEdgeDomain
+    ? isFlagship
+      ? `https://${cleanEdgeDomain}`
+      : `https://${cleanId}.${cleanEdgeDomain}`
+    : isFlagship
+      ? 'https://mediswift-hospital.web.app'
+      : `https://mediswift-hospital.web.app/c/${encodeURIComponent(cleanId)}`;
+
+  const fallbackAs = cleanEdgeDomain
+    ? isFlagship
+      ? `https://as.${cleanEdgeDomain}`
+      : `https://as-${cleanId}.${cleanEdgeDomain}`
+    : isFlagship
+      ? 'https://ache-swift.web.app'
+      : `https://ache-swift.web.app/c/${encodeURIComponent(cleanId)}`;
+
+  const mediSwiftUrl = isCustomActive && customMs ? `https://${customMs}` : fallbackMs;
+  const acheSwiftUrl = isCustomActive && customAs ? `https://${customAs}` : fallbackAs;
+
+  const mode: ExclusiveInstitutionUrls['mode'] = isCustomActive
+    ? 'custom_domain'
+    : cleanEdgeDomain
+      ? 'cloudflare_edge'
+      : isFlagship
+        ? 'flagship_root'
+        : 'exclusive_path';
+
+  const customDomainStatus: ExclusiveInstitutionUrls['customDomainStatus'] = !hasCustomDomains
+    ? 'none'
+    : hosting?.status === 'active'
+      ? 'active'
+      : 'pending_dns';
+
+  const customDomainLabel =
+    customDomainStatus === 'active'
+      ? 'Dominio propio activo'
+      : customDomainStatus === 'pending_dns'
+        ? 'Dominio propio pendiente de DNS (URL exclusiva ya activa)'
+        : cleanEdgeDomain
+          ? 'Subdominio Edge exclusivo activo'
+          : 'URL exclusiva activa al instante';
+
+  return {
+    institutionId: cleanId,
+    mediSwiftUrl,
+    acheSwiftUrl,
+    mode,
+    customDomainStatus,
+    customDomainLabel,
+    ...(customDomainStatus === 'pending_dns' && customMs ? { pendingCustomDomainMs: customMs } : {}),
+    ...(customDomainStatus === 'pending_dns' && customAs ? { pendingCustomDomainAs: customAs } : {}),
+  };
+}
+
 /** Construye la configuración de hosting por defecto (o combinada) para un hospital dado. */
 export function buildDefaultHostingConfig(
   tenantId: string,

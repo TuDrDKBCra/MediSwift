@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mediswift-agents-edge",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-02-14",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": {
+    "BASE_DOMAIN": "mediswift.app",
+    "ADMIN_SUBDOMAIN": "admin",
+    "MEDISWIFT_ORIGIN": "https://mediswift-hospital.web.app",
+    "ACHESWIFT_ORIGIN": "https://ache-swift.web.app",
+    "FIREBASE_PROJECT_IDS": "mediswift-hospital,ache-swift"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ClinicAgent",
+        "class_name": "ClinicAgent"
+      },
+      {
+        "name": "RegistryAgent",
+        "class_name": "RegistryAgent"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["ClinicAgent", "RegistryAgent"]
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "CLINIC_STORAGE",
+      "bucket_name": "mediswift-clinic-vault"
+    }
+  ]
+}

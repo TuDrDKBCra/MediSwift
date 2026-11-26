@@ -46,7 +46,16 @@ function broadcastAuthEvent(type: 'LOGIN' | 'LOGOUT', data?: unknown) {
   }
 }
 
+import { getLockedOriginTenantId } from '../utils/bootBrandingSync';
+
 function applyProfileTenantIsolation(profile: UserProfile): void {
+  const lockedOriginId = getLockedOriginTenantId();
+  if (lockedOriginId) {
+    if (normalizeInstitutionId(tenantService.getActiveTenant().id) !== lockedOriginId) {
+      tenantService.setActiveTenant(lockedOriginId);
+    }
+    return;
+  }
   if (profile.isDemoAccount) {
     tenantService.setActiveTenant('mediswift-flagship');
     return;
@@ -208,8 +217,13 @@ async function readCanonicalEmployeeDoc(
 async function loadVerifiedEmployeeProfile(firebaseUser: User): Promise<UserProfile | null> {
   const email = (firebaseUser.email ?? '').toLowerCase();
   const claims = await resolveSuperAdminAndClaims(firebaseUser);
-  const activeTenantId = normalizeInstitutionId(tenantService.getActiveTenant().id);
-  const candidateInstitutionId = claims.claimInstitutionId || activeTenantId;
+  const lockedOriginId = getLockedOriginTenantId();
+  if (lockedOriginId && !claims.isSuperAdmin && claims.claimInstitutionId && claims.claimInstitutionId !== lockedOriginId) {
+    console.warn('[useAuth] Acceso bloqueado: el usuario pertenece a otra institución distinta a esta URL exclusiva.');
+    return null;
+  }
+  const activeTenantId = normalizeInstitutionId(lockedOriginId || tenantService.getActiveTenant().id);
+  const candidateInstitutionId = lockedOriginId || claims.claimInstitutionId || activeTenantId;
 
   // 1. Ruta canónica: `/institutions/{institutionId}/employees/{uid}`
   const canonicalData = await readCanonicalEmployeeDoc(candidateInstitutionId, firebaseUser.uid);
@@ -221,6 +235,20 @@ async function loadVerifiedEmployeeProfile(firebaseUser: User): Promise<UserProf
       candidateInstitutionId,
       claims.isSuperAdmin,
     );
+  }
+
+  // En una URL exclusiva bloqueada (`/c/{slug}` o dominio dedicado), un usuario no-SuperAdmin solo puede autenticarse si existe en esa institución
+  if (lockedOriginId && !claims.isSuperAdmin) {
+    const legacyCheck = await getDoc(doc(db, 'users', firebaseUser.uid)).catch(() => null);
+    if (legacyCheck?.exists()) {
+      const ld = legacyCheck.data() as Partial<UserProfile>;
+      const legInst = normalizeInstitutionId(ld.institutionId || ld.tenantId || '');
+      if (legInst !== lockedOriginId || ld.activo === false) {
+        return null;
+      }
+      return normalizeEmployeeProfile(firebaseUser, ld, lockedOriginId, false);
+    }
+    return null;
   }
 
   // 2. Respaldo transicional de solo lectura en `/users/{uid}` antes de completar migración a `/institutions/{id}/employees/{uid}`

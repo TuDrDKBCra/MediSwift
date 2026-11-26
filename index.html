@@ -55,6 +55,13 @@
           var metaLockedTenant = lockedMetaEl && lockedMetaEl.content && lockedMetaEl.content.trim()
             ? normTenant(lockedMetaEl.content.trim())
             : null;
+          var pathLockedTenant = null;
+          try {
+            var pathMatch = String(window.location.pathname || '').match(/^\/c\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+            if (pathMatch && pathMatch[1]) {
+              pathLockedTenant = normTenant(decodeURIComponent(pathMatch[1]));
+            }
+          } catch (_) {}
           try {
             var isSharedDefaultHost = !hostname || hostname === 'localhost' || hostname === '127.0.0.1' ||
               hostname === 'mediswift-hospital.web.app' || hostname === 'mediswift-hospital.firebaseapp.com' ||
@@ -78,7 +85,7 @@
             }
           } catch (_) {}
 
-          var lockedOriginTenant = metaLockedTenant || domainMappedTenant || null;
+          var lockedOriginTenant = metaLockedTenant || pathLockedTenant || domainMappedTenant || null;
           var params = new URLSearchParams(window.location.search);
           var urlT = params.get('tenant') || params.get('clinic') || params.get('hospital');
           var activeTenantId = 'mediswift-flagship';
@@ -119,9 +126,14 @@
           // Resolver snapshot síncrono particionado ms:v2:${activeTenantId}:boot_branding antes del primer frame
           var bootSnap = null;
           try {
-            var partRaw = localStorage.getItem('ms:v2:' + activeTenantId + ':boot_branding');
-            if (partRaw) {
-              bootSnap = JSON.parse(partRaw);
+            if (window.__MS_EDGE_BRANDING__ && typeof window.__MS_EDGE_BRANDING__ === 'object') {
+              bootSnap = window.__MS_EDGE_BRANDING__;
+              localStorage.setItem('ms:v2:' + activeTenantId + ':boot_branding', JSON.stringify(bootSnap));
+            } else {
+              var partRaw = localStorage.getItem('ms:v2:' + activeTenantId + ':boot_branding');
+              if (partRaw) {
+                bootSnap = JSON.parse(partRaw);
+              }
             }
           } catch (_) {}
 

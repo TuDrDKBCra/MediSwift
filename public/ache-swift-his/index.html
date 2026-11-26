@@ -2,6 +2,17 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script>
+  (function () {
+    try {
+      if (location.pathname && /^\/c\/[a-zA-Z0-9_-]+/.test(location.pathname)) {
+        var baseEl = document.createElement('base');
+        baseEl.href = '/';
+        document.head.appendChild(baseEl);
+      }
+    } catch (e) {}
+  })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
 <title>Ache-Swift HIS · Expediente Clínico</title>
 <!-- ACHE-SWIFT PWA -->
@@ -146,6 +157,17 @@
       }
     }
 
+    function getPathLockedTenantId() {
+      try {
+        var p = String(location.pathname || '');
+        var m = p.match(/^\/c\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+        if (m && m[1]) {
+          return normalizeClinicId(decodeURIComponent(m[1]));
+        }
+      } catch (e) {}
+      return '';
+    }
+
     function getCachedInstitutionForHostname(rawHost) {
       try {
         var host = normalizeHostname(rawHost || location.hostname);
@@ -165,16 +187,25 @@
       }
     }
 
-    function isAcheOriginLocked() {
-      if (getMetaLockedTenantId()) return true;
+    function resolveStrictLockedTenantId() {
+      var fromMeta = getMetaLockedTenantId();
+      if (fromMeta) return fromMeta;
+      var fromPath = getPathLockedTenantId();
+      if (fromPath) return fromPath;
       var host = normalizeHostname(location.hostname);
-      if (host && !SHARED_HOSTS[host] && getCachedInstitutionForHostname(host)) {
-        return true;
+      if (host && !SHARED_HOSTS[host]) {
+        var fromHost = getCachedInstitutionForHostname(host);
+        if (fromHost) return fromHost;
       }
-      return false;
+      return '';
     }
 
-    window.getAcheLockedTenantId = getMetaLockedTenantId;
+    function isAcheOriginLocked() {
+      return Boolean(resolveStrictLockedTenantId());
+    }
+
+    window.getAcheLockedTenantId = resolveStrictLockedTenantId;
+    window.getAchePathLockedTenantId = getPathLockedTenantId;
     window.isAcheOriginLocked = isAcheOriginLocked;
     window.normalizeAcheHostname = normalizeHostname;
     window.getCachedAcheInstitutionForHostname = getCachedInstitutionForHostname;
@@ -265,11 +296,21 @@
           document.body.classList.add('embed-hc');
         });
       }
-      var lockedTenant = getMetaLockedTenantId();
+      var lockedTenant = resolveStrictLockedTenantId();
       var urlClinic = sp.get('clinic') || sp.get('tenant') || sp.get('inst');
       var domainClinic = getCachedInstitutionForHostname(location.hostname);
       var currentHost = normalizeHostname(location.hostname);
       var isDedicatedDomain = Boolean(currentHost && !SHARED_HOSTS[currentHost] && domainClinic);
+
+      if (window.__MS_EDGE_BRANDING__ && typeof window.__MS_EDGE_BRANDING__ === 'object') {
+        try {
+          var eb = window.__MS_EDGE_BRANDING__;
+          var ebId = normalizeClinicId(eb.tenantId || eb.institutionId || lockedTenant);
+          if (ebId) {
+            localStorage.setItem('ms:v2:' + ebId + ':boot_branding', JSON.stringify(eb));
+          }
+        } catch (eEb) {}
+      }
 
       if (lockedTenant) {
         sessionStorage.setItem('ache_swift_session_clinic_id', lockedTenant);
@@ -296,7 +337,7 @@
     window.getAcheClinicContext = function () {
       var rawId = '';
       try {
-        var locked = getMetaLockedTenantId();
+        var locked = resolveStrictLockedTenantId();
         var host = normalizeHostname(location.hostname);
         var hostMapped = getCachedInstitutionForHostname(host);
         if (locked) {
@@ -4205,7 +4246,7 @@
   }
   .btn-ui {
     display: inline-flex; align-items: center; justify-content: center;
-    gap: 6px; min-height: 38px; padding: 7px 14px;
+    gap: 6px; min-height: 44px; padding: 8px 14px;
     border: 1px solid transparent; border-radius: 6px; font-weight: 700; font-size: 12.5px;
     cursor: pointer; font-family: inherit; line-height: 1;
     transition: all .18s cubic-bezier(0.4, 0, 0.2, 1);
@@ -4230,12 +4271,12 @@
   .btn-ui.soft-blue:hover { background: #bfdbfe; color: #1e3a8a; }
   .btn-ui.soft-teal { background: #ccfbf1; color: #0f766e; border-color: #99f6e4; }
   .btn-ui.soft-teal:hover { background: #99f6e4; color: #115e59; }
-  .btn-ui.act-hc { background: #1565c0; color: #fff; min-height: 32px; padding: 5px 10px; font-size: 12px; }
-  .btn-ui.act-inf { background: #6a1b9a; color: #fff; min-height: 32px; padding: 5px 10px; font-size: 12px; }
-  .btn-ui.act-inf-print { background: #7b1fa2; color: #fff; min-height: 32px; padding: 5px 10px; font-size: 12px; }
-  .btn-ui.act-inf-dl { background: #4a148c; color: #fff; min-height: 32px; padding: 5px 10px; font-size: 12px; }
-  .btn-ui.act-all { background: #00695c; color: #fff; min-height: 32px; padding: 5px 10px; font-size: 12px; }
-  .btn-ui.act-st { min-height: 32px; padding: 5px 9px; font-size: 11.5px; }
+  .btn-ui.act-hc { background: #1565c0; color: #fff; min-height: 44px; padding: 8px 12px; font-size: 12px; }
+  .btn-ui.act-inf { background: #6a1b9a; color: #fff; min-height: 44px; padding: 8px 12px; font-size: 12px; }
+  .btn-ui.act-inf-print { background: #7b1fa2; color: #fff; min-height: 44px; padding: 8px 12px; font-size: 12px; }
+  .btn-ui.act-inf-dl { background: #4a148c; color: #fff; min-height: 44px; padding: 8px 12px; font-size: 12px; }
+  .btn-ui.act-all { background: #00695c; color: #fff; min-height: 44px; padding: 8px 12px; font-size: 12px; }
+  .btn-ui.act-st { min-height: 44px; padding: 8px 10px; font-size: 11.5px; }
   .btn-ui.act-visto { background: #fff3e0; color: #bf360c; }
   .btn-ui.act-impreso { background: #e8f5e9; color: #1b5e20; }
   .btn-ui.act-entregado { background: #f3e5f5; color: #4a148c; }
@@ -7267,8 +7308,8 @@
 
 </div><!-- /doc_evol -->
 
-<!-- DOCUMENTO: INTERCONSULTA MÉDICA (Formato Oficial) -->
-<div id="doc_interconsulta" class="doc-panel" hidden>
+<!-- DOCUMENTO: INTERCONSULTA MÉDICA (Formato Oficial - Lazy DOM) -->
+<div id="doc_interconsulta" class="doc-panel" hidden><template id="tpl_doc_interconsulta">
   <div class="header">
     <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" id="ic_logo_img" style="height:52px;max-height:56px;width:auto;max-width:340px;object-fit:contain;background:transparent;"></div>
     <div class="header-center">
@@ -7418,11 +7459,11 @@
     <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;"></div>
 
   </div>
-</div><!-- /doc_interconsulta -->
+</template></div><!-- /doc_interconsulta -->
 
 
-<!-- ===== RECETA MÉDICA (Formato Oficial Ache-Swift) ===== -->
-<div id="doc_receta" class="doc-panel" hidden>
+<!-- ===== RECETA MÉDICA (Formato Oficial Ache-Swift - Lazy DOM) ===== -->
+<div id="doc_receta" class="doc-panel" hidden><template id="tpl_doc_receta">
   <div class="header">
     <div class="logo-box">
       <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" id="rx_logo_img" style="height:52px;max-height:56px;width:auto;max-width:340px;object-fit:contain;background:transparent;">
@@ -7522,10 +7563,10 @@
     <div style="font-weight:700;margin-bottom:2px;text-transform:uppercase;"></div>
 
   </div>
-</div><!-- /doc_receta -->
+</template></div><!-- /doc_receta -->
 
-<!-- ===== SOLICITUD DE LABORATORIO CLÍNICO ===== -->
-<div id="doc_lab" class="doc-panel" hidden>
+<!-- ===== SOLICITUD DE LABORATORIO CLÍNICO (Lazy DOM) ===== -->
+<div id="doc_lab" class="doc-panel" hidden><template id="tpl_doc_lab">
   <div class="header">
     <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" id="lab_logo_img" style="height:52px;max-height:56px;width:auto;max-width:340px;object-fit:contain;background:transparent;"></div>
     <div class="header-center">
@@ -7604,10 +7645,10 @@
     <button type="button" class="btn-ui muted" onclick="setDocMode('hc');" style="font-weight:700;">Volver a Historia Clínica</button>
     <button type="button" class="btn-ui primary" onclick="guardarYEmitirSolicitudLab();" style="font-weight:800;padding:8px 20px;font-size:13px;">Guardar y Emitir Solicitud</button>
   </div>
-</div><!-- /doc_lab -->
+</template></div><!-- /doc_lab -->
 
-<!-- ===== SOLICITUD DE IMAGENOLOGÍA Y GABINETE ===== -->
-<div id="doc_imagen" class="doc-panel" hidden>
+<!-- ===== SOLICITUD DE IMAGENOLOGÍA Y GABINETE (Lazy DOM) ===== -->
+<div id="doc_imagen" class="doc-panel" hidden><template id="tpl_doc_imagen">
   <div class="header">
     <div class="logo-box"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Logo Institucional" id="img_logo_img" style="height:52px;max-height:56px;width:auto;max-width:340px;object-fit:contain;background:transparent;"></div>
     <div class="header-center">
@@ -7692,7 +7733,7 @@
     <button type="button" class="btn-ui muted" onclick="setDocMode('hc');" style="font-weight:700;">Volver a Historia Clínica</button>
     <button type="button" class="btn-ui primary" onclick="guardarYEmitirSolicitudImagen();" style="font-weight:800;padding:8px 20px;font-size:13px;">Guardar y Emitir Solicitud</button>
   </div>
-</div><!-- /doc_imagen -->
+</template></div><!-- /doc_imagen -->
 
 </div><!-- /print-area -->
 </div><!-- /wrap -->
@@ -7954,6 +7995,7 @@
 <script src="./medicos-catalog.js" defer></script>
 <script src="./expediente-hub.js" defer></script>
 <script src="./instituciones-manager.js" defer></script>
+<script src="./ache-agent-bridge.js" defer></script>
 <script src="./farmacia-rx-engine.js" defer></script>
 <script src="./clinical-print-suite.js" defer></script>
 
@@ -10634,10 +10676,42 @@ window.construirSintesisInterconsulta = construirSintesisInterconsulta;
 window.snapshotClinicoParaInterconsulta = snapshotClinicoParaInterconsulta;
 
 
+function ensureLazyDocPanel(mode) {
+  const idMap = {
+    interconsulta: 'doc_interconsulta',
+    receta: 'doc_receta',
+    lab: 'doc_lab',
+    imagen: 'doc_imagen'
+  };
+  const panelId = idMap[mode];
+  if (!panelId) return null;
+  const panel = document.getElementById(panelId);
+  if (!panel) return null;
+  const tpl = panel.querySelector('template[id^="tpl_"]');
+  if (tpl && tpl.content) {
+    panel.appendChild(tpl.content.cloneNode(true));
+    tpl.remove();
+    try {
+      if (window.AcheInstituciones && typeof window.AcheInstituciones.getActive === 'function' && typeof window.AcheInstituciones.applyToDOM === 'function') {
+        const activeInst = window.AcheInstituciones.getActive();
+        if (activeInst) window.AcheInstituciones.applyToDOM(activeInst);
+      }
+      if (window.AcheMedicos && typeof window.AcheMedicos.ensureInjected === 'function') {
+        window.AcheMedicos.ensureInjected({ preferSession: true });
+      }
+      if (typeof ensureAccessibleLabelsAndInputs === 'function') ensureAccessibleLabelsAndInputs();
+      if (typeof initAutoGrow === 'function') initAutoGrow();
+    } catch (e) {}
+  }
+  return panel;
+}
+window.ensureLazyDocPanel = ensureLazyDocPanel;
+
 function setDocMode(mode, silent) {
   try {
-    if (window.AchePedRN && typeof AchePedRN.ensurePanels === 'function') AchePedRN.ensurePanels();
+    if (window.AchePedRN && typeof AchePedRN.ensurePanels === 'function') AchePedRN.ensurePanels(mode);
   } catch (e) {}
+  ensureLazyDocPanel(mode);
 
   const allowed = { hc: 1, hc_ped: 1, hc_rn: 1, evol: 1, interconsulta: 1, consent: 1, receta: 1, lab: 1, imagen: 1 };
   const next = allowed[mode] ? mode : 'hc';
@@ -10649,6 +10723,7 @@ function setDocMode(mode, silent) {
   const rx = document.getElementById('doc_receta');
   const dlab = document.getElementById('doc_lab');
   const dimg = document.getElementById('doc_imagen');
+  const hosp = document.getElementById('doc_formato_hosp');
   let consent = document.getElementById('doc_consent');
   if (next === 'consent' && !consent && window.AcheExpediente) {
     try { AcheExpediente.ensureConsentPanel(); } catch (e) {}
@@ -10678,7 +10753,7 @@ function setDocMode(mode, silent) {
   });
 
   docMode = next;
-  [hc, ev, ic, ped, rn, consent, rx, dlab, dimg].forEach(p => {
+  [hc, ev, ic, ped, rn, consent, rx, dlab, dimg, hosp].forEach(p => {
     if (p) p.setAttribute('hidden', '');
   });
   if (to) to.removeAttribute('hidden');
@@ -21920,6 +21995,59 @@ function vistaPreviaHC(opts) {
   const soloLectura = !!opts.soloLectura;
   syncNombreCompleto();
   expandAllTextareasForPrint();
+
+  // Unificación estricta: si el documento activo tiene motor oficial canónico, usar ese motor único
+  try {
+    const curData = typeof getFormData === 'function' ? getFormData() : {};
+    const patientObj = {
+      id: (typeof selectedPatientKey === 'string' && selectedPatientKey) || String(curData.folio || currentDocHistorialId || ''),
+      nombre: [curData.apellido_paterno, curData.apellido_materno, curData.nombres].filter(Boolean).join(' ') || curData.nombre || 'Paciente',
+      edad: curData.edad || '',
+      genero: curData.genero || '',
+      expediente: curData.expediente || curData.aseguradora || ''
+    };
+    if (docMode === 'lab' && typeof window.AchePrintSolicitudLab === 'function') {
+      window.AchePrintSolicitudLab({ patient: patientObj, data: curData });
+      return;
+    }
+    if (docMode === 'imagen' && typeof window.AchePrintSolicitudImagen === 'function') {
+      window.AchePrintSolicitudImagen({ patient: patientObj, data: curData });
+      return;
+    }
+    if (docMode === 'receta' && typeof window.AchePrintReceta === 'function') {
+      let rxItems = (window.AcheFarmacia && typeof AcheFarmacia.getRecetaItemsFromDom === 'function') ? AcheFarmacia.getRecetaItemsFromDom() : [];
+      let rxText = rxItems.length
+        ? rxItems.map((it, idx) => `${idx + 1}. ${it.medicamento}${it.presentacion ? ' (' + it.presentacion + ')' : ''} — ${it.indicacion}${it.cantidad > 1 ? ' · Cant: ' + it.cantidad : ''}`).join('\n')
+        : (curData.prescripcion || curData.receta || curData.plan || '');
+      window.AchePrintReceta({
+        patient: patientObj,
+        data: Object.assign({}, curData, {
+          prescripcion: rxText,
+          indicaciones: curData.rx_indicaciones_generales || curData.indicaciones || ''
+        })
+      });
+      return;
+    }
+    if (docMode === 'consent' && typeof window.AchePrintConsentimiento === 'function') {
+      window.AchePrintConsentimiento({ patient: patientObj, data: curData });
+      return;
+    }
+    if (docMode === 'interconsulta' && typeof window.AchePrintInterconsulta === 'function') {
+      window.AchePrintInterconsulta({ patient: patientObj, data: curData });
+      return;
+    }
+    const hospPanel = document.getElementById('doc_formato_hosp');
+    if (hospPanel && !hospPanel.hasAttribute('hidden') && typeof window.AchePrintHospitalFormat === 'function') {
+      window.AchePrintHospitalFormat({
+        formatId: hospPanel.dataset.formatId || 'sol_indicaciones',
+        patient: patientObj,
+        data: curData
+      });
+      return;
+    }
+  } catch (eRoute) {
+    console.warn('[vistaPreviaHC route]', eRoute);
+  }
 
   // Asegurar que solo se tome el documento clínico activo
   const activePanel = (typeof getActiveDocPanel === 'function' ? getActiveDocPanel() : null) || document.getElementById('doc_hc');

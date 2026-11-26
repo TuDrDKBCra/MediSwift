@@ -284,8 +284,8 @@
     });
     saveInstitutionPartitionedLocal(inst, format);
 
-    var writeOnDb = function (fb) {
-      if (!fb || !fb.db || !fb.mods) return;
+        var writeOnDb = function (fb) {
+          if (!fb || !fb.db || !fb.mods) return;
       try {
         var rootRef = fb.mods.doc(fb.db, 'institutions', cid);
         fb.mods.setDoc(rootRef, rootPayload, { merge: true }).catch(function (errRoot) {
@@ -312,6 +312,14 @@
       }
       if (typeof window.ensureMediSwiftBridge === 'function') {
         window.ensureMediSwiftBridge().then(writeOnDb).catch(function () {});
+      }
+      if (window.AcheAgentBridge && typeof window.AcheAgentBridge.pushConfigUpdate === 'function') {
+        if (opts.writeDesign !== false) {
+          window.AcheAgentBridge.pushConfigUpdate(cid, 'design', designPayload).catch(function () {});
+        }
+        if (opts.writeOperations !== false) {
+          window.AcheAgentBridge.pushConfigUpdate(cid, 'operations', opsPayload).catch(function () {});
+        }
       }
     } catch (e) {}
   }
@@ -1912,15 +1920,30 @@
     var hostBox = document.getElementById('ache_hub_site_urls');
     var domainInp = document.getElementById('ache_hub_custom_domain');
     var cidClean = normalizeInstitutionId(inst.id);
-    var hostSlug = slugify(cidClean) || cidClean;
     var hCfg = (inst && inst.hosting) || {};
-    var msSiteId = hCfg.siteIdMediSwift || (isFlagshipClinicId(cidClean) ? 'mediswift-hospital' : ('ms-' + hostSlug).slice(0, 30));
-    var asSiteId = hCfg.siteIdAcheSwift || (isFlagshipClinicId(cidClean) ? 'ache-swift' : ('as-' + hostSlug).slice(0, 30));
-    var msUrl = 'https://' + msSiteId + '.web.app';
-    var asUrl = 'https://' + asSiteId + '.web.app';
+    var isFlagship = isFlagshipClinicId(cidClean);
+    var edgeBaseDomain = '';
+    try {
+      edgeBaseDomain = String(localStorage.getItem('ms:v2:agents_edge_base_domain') || '').trim().toLowerCase();
+    } catch (eEd) {}
+    var activeCustomAs = (hCfg.status === 'active' && hCfg.customDomainAcheSwift) ? ('https://' + hCfg.customDomainAcheSwift) : '';
+    var activeCustomMs = (hCfg.status === 'active' && hCfg.customDomainMediSwift) ? ('https://' + hCfg.customDomainMediSwift) : '';
+    var asUrl = activeCustomAs ||
+      (edgeBaseDomain ? (isFlagship ? ('https://as.' + edgeBaseDomain) : ('https://as-' + cidClean + '.' + edgeBaseDomain)) : '') ||
+      (isFlagship ? 'https://ache-swift.web.app' : ('https://ache-swift.web.app/c/' + encodeURIComponent(cidClean)));
+    var msUrl = activeCustomMs ||
+      (edgeBaseDomain ? (isFlagship ? ('https://' + edgeBaseDomain) : ('https://' + cidClean + '.' + edgeBaseDomain)) : '') ||
+      (isFlagship ? 'https://mediswift-hospital.web.app' : ('https://mediswift-hospital.web.app/c/' + encodeURIComponent(cidClean)));
+    var pendingDomainNote = '';
+    if ((hCfg.customDomainAcheSwift || hCfg.customDomainMediSwift) && hCfg.status !== 'active') {
+      pendingDomainNote = '<div style="margin-top:4px;font-size:10px;color:#b45309;font-family:Inter,sans-serif;">Dominio propio registrado (' + escapeHtml(hCfg.customDomainAcheSwift || hCfg.customDomainMediSwift) + '): pendiente de DNS/activación. El enlace exclusivo superior ya está activo.</div>';
+    }
     if (hostBox) {
       hostBox.setAttribute('data-primary-url', asUrl);
-      hostBox.innerHTML = '<div><strong>Ache-Swift:</strong> ' + escapeHtml(asUrl) + '</div><div><strong>MediSwift:</strong> ' + escapeHtml(msUrl) + '</div>';
+      hostBox.innerHTML =
+        '<div><strong>Ache-Swift (Exclusivo Activo):</strong> <a href="' + escapeHtml(asUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0284c7;text-decoration:underline;">' + escapeHtml(asUrl) + '</a></div>' +
+        '<div style="margin-top:2px;"><strong>MediSwift (Exclusivo Activo):</strong> <a href="' + escapeHtml(msUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0284c7;text-decoration:underline;">' + escapeHtml(msUrl) + '</a></div>' +
+        pendingDomainNote;
     }
     if (domainInp) {
       domainInp.value = hCfg.customDomainAcheSwift || hCfg.customDomainMediSwift || '';
@@ -2162,6 +2185,12 @@
   }
 
   function setActiveInstitutionById(id, applyTemplate) {
+    if (typeof window.isAcheOriginLocked === 'function' && window.isAcheOriginLocked()) {
+      var lockedCid = typeof window.getAcheLockedTenantId === 'function' ? window.getAcheLockedTenantId() : '';
+      if (lockedCid && normalizeInstitutionId(id) !== lockedCid) {
+        return;
+      }
+    }
     var prevInst = getActiveInstitution();
     var prevId = prevInst ? prevInst.id : null;
     var list = getInstitutions();
@@ -2554,7 +2583,7 @@
     return isFinite(ms) ? ms : 0;
   }
 
-  function applyCloudInstitutionConfig(cid, designData, opsData) {
+  function applyCloudInstitutionConfig(cid, designData, opsData, forceAccept) {
     var targetCid = normalizeInstitutionId(cid);
     if (targetCid !== getActiveClinicCid()) return;
 
@@ -2566,7 +2595,7 @@
     var existingOps = scopedStorage.getJSON('config/operations');
 
     var acceptDesign = designData;
-    if (designData && existingDesign) {
+    if (!forceAccept && designData && existingDesign) {
       var inDesignMs = parseCloudTsMs(designData.updatedAt);
       var exDesignMs = parseCloudTsMs(existingDesign.updatedAt);
       if (exDesignMs > 0 && inDesignMs > 0 && inDesignMs < exDesignMs) {
@@ -2575,7 +2604,7 @@
     }
 
     var acceptOps = opsData;
-    if (opsData && existingOps) {
+    if (!forceAccept && opsData && existingOps) {
       var inOpsMs = parseCloudTsMs(opsData.updatedAt);
       var exOpsMs = parseCloudTsMs(existingOps.updatedAt);
       if (exOpsMs > 0 && inOpsMs > 0 && inOpsMs < exOpsMs) {
@@ -2676,6 +2705,9 @@
     instToDesignConfig: instToDesignConfig,
     instToOperationsConfig: instToOperationsConfig,
     mergeCloudConfigsIntoInst: mergeCloudConfigsIntoInst,
+    applyRemotePush: function (cid, designData, opsData) {
+      applyCloudInstitutionConfig(cid, designData, opsData, true);
+    },
   };
 
   if (document.readyState === 'loading') {

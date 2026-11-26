@@ -2,6 +2,17 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<script>
+  (function () {
+    try {
+      if (location.pathname && /^\/c\/[a-zA-Z0-9_-]+/.test(location.pathname)) {
+        var baseEl = document.createElement('base');
+        baseEl.href = '/';
+        document.head.appendChild(baseEl);
+      }
+    } catch (e) {}
+  })();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
 <title>Ache-Swift · Historia Clínica</title>
 <!-- ACHE-SWIFT PWA -->
@@ -146,6 +157,17 @@
       }
     }
 
+    function getPathLockedTenantId() {
+      try {
+        var p = String(location.pathname || '');
+        var m = p.match(/^\/c\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+        if (m && m[1]) {
+          return normalizeClinicId(decodeURIComponent(m[1]));
+        }
+      } catch (e) {}
+      return '';
+    }
+
     function getCachedInstitutionForHostname(rawHost) {
       try {
         var host = normalizeHostname(rawHost || location.hostname);
@@ -165,16 +187,25 @@
       }
     }
 
-    function isAcheOriginLocked() {
-      if (getMetaLockedTenantId()) return true;
+    function resolveStrictLockedTenantId() {
+      var fromMeta = getMetaLockedTenantId();
+      if (fromMeta) return fromMeta;
+      var fromPath = getPathLockedTenantId();
+      if (fromPath) return fromPath;
       var host = normalizeHostname(location.hostname);
-      if (host && !SHARED_HOSTS[host] && getCachedInstitutionForHostname(host)) {
-        return true;
+      if (host && !SHARED_HOSTS[host]) {
+        var fromHost = getCachedInstitutionForHostname(host);
+        if (fromHost) return fromHost;
       }
-      return false;
+      return '';
     }
 
-    window.getAcheLockedTenantId = getMetaLockedTenantId;
+    function isAcheOriginLocked() {
+      return Boolean(resolveStrictLockedTenantId());
+    }
+
+    window.getAcheLockedTenantId = resolveStrictLockedTenantId;
+    window.getAchePathLockedTenantId = getPathLockedTenantId;
     window.isAcheOriginLocked = isAcheOriginLocked;
     window.normalizeAcheHostname = normalizeHostname;
     window.getCachedAcheInstitutionForHostname = getCachedInstitutionForHostname;
@@ -265,11 +296,21 @@
           document.body.classList.add('embed-hc');
         });
       }
-      var lockedTenant = getMetaLockedTenantId();
+      var lockedTenant = resolveStrictLockedTenantId();
       var urlClinic = sp.get('clinic') || sp.get('tenant') || sp.get('inst');
       var domainClinic = getCachedInstitutionForHostname(location.hostname);
       var currentHost = normalizeHostname(location.hostname);
       var isDedicatedDomain = Boolean(currentHost && !SHARED_HOSTS[currentHost] && domainClinic);
+
+      if (window.__MS_EDGE_BRANDING__ && typeof window.__MS_EDGE_BRANDING__ === 'object') {
+        try {
+          var eb = window.__MS_EDGE_BRANDING__;
+          var ebId = normalizeClinicId(eb.tenantId || eb.institutionId || lockedTenant);
+          if (ebId) {
+            localStorage.setItem('ms:v2:' + ebId + ':boot_branding', JSON.stringify(eb));
+          }
+        } catch (eEb) {}
+      }
 
       if (lockedTenant) {
         sessionStorage.setItem('ache_swift_session_clinic_id', lockedTenant);
@@ -296,7 +337,7 @@
     window.getAcheClinicContext = function () {
       var rawId = '';
       try {
-        var locked = getMetaLockedTenantId();
+        var locked = resolveStrictLockedTenantId();
         var host = normalizeHostname(location.hostname);
         var hostMapped = getCachedInstitutionForHostname(host);
         if (locked) {
@@ -7953,6 +7994,7 @@
 <script src="./medicos-catalog.js" defer></script>
 <script src="./expediente-hub.js" defer></script>
 <script src="./instituciones-manager.js" defer></script>
+<script src="./ache-agent-bridge.js" defer></script>
 <script src="./farmacia-rx-engine.js" defer></script>
 <script src="./clinical-print-suite.js" defer></script>
 

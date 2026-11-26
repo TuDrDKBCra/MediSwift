@@ -20,9 +20,11 @@ import {
   buildDefaultHostingConfig,
   buildDomainRoutePayload,
   buildProvisionCommand,
+  getInstitutionExclusiveUrls,
   isValidHostname,
   normalizeDomainInput,
 } from '../utils/hospitalHosting';
+import { getAgentsEdgeBaseDomain } from '../services/clinicAgentClient';
 import { useTheme } from '../contexts/ThemeContext';
 import { APP_SECTIONS, type AppSection } from '../constants/navigation';
 import { CONFIGURABLE_SECTIONS, ROLE_LABELS, defaultConfigurableSections } from '../constants/permissions';
@@ -1347,32 +1349,54 @@ export function GeneralSettingsView({
                   <button
                     type="button"
                     onClick={() => {
-                      const hCfg = buildDefaultHostingConfig(activeTenantId);
-                      const url = `https://${hCfg.siteIdMediSwift}.web.app`;
+                      const exclusive = getInstitutionExclusiveUrls(
+                        activeTenantId,
+                        {
+                          ...tenantService.getActiveTenant().hosting,
+                          customDomainMediSwift: customDomainMs || tenantService.getActiveTenant().hosting?.customDomainMediSwift,
+                        },
+                        getAgentsEdgeBaseDomain(),
+                      );
                       if (navigator.clipboard?.writeText) {
-                        void navigator.clipboard.writeText(url);
-                        onNotify(`URL independiente copiada: ${url}`, 'success');
+                        void navigator.clipboard.writeText(exclusive.mediSwiftUrl);
+                        onNotify(`URL exclusiva activa copiada: ${exclusive.mediSwiftUrl}`, 'success');
                       }
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 text-xs font-bold cursor-pointer"
                   >
                     <LinkIcon className="w-3.5 h-3.5" />
-                    <span>Copiar URL MediSwift</span>
+                    <span>Copiar URL Exclusiva</span>
                   </button>
                 </div>
 
                 {(() => {
-                  const hCfg = buildDefaultHostingConfig(activeTenantId);
+                  const exclusive = getInstitutionExclusiveUrls(
+                    activeTenantId,
+                    {
+                      ...tenantService.getActiveTenant().hosting,
+                      customDomainMediSwift: customDomainMs || tenantService.getActiveTenant().hosting?.customDomainMediSwift,
+                    },
+                    getAgentsEdgeBaseDomain(),
+                  );
                   return (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono">
-                      <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
-                        <span className={`block text-[10px] font-sans font-bold uppercase ${theme.muted}`}>MediSwift Independiente</span>
-                        <span className="font-bold break-all">https://{hCfg.siteIdMediSwift}.web.app</span>
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono">
+                        <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
+                          <span className={`block text-[10px] font-sans font-bold uppercase ${theme.muted}`}>MediSwift Exclusivo (Activo)</span>
+                          <a href={exclusive.mediSwiftUrl} target="_blank" rel="noreferrer" className="font-bold break-all text-sky-600 dark:text-sky-400 hover:underline">
+                            {exclusive.mediSwiftUrl}
+                          </a>
+                        </div>
+                        <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
+                          <span className={`block text-[10px] font-sans font-bold uppercase ${theme.muted}`}>Ache-Swift Exclusivo (Activo)</span>
+                          <a href={exclusive.acheSwiftUrl} target="_blank" rel="noreferrer" className="font-bold break-all text-sky-600 dark:text-sky-400 hover:underline">
+                            {exclusive.acheSwiftUrl}
+                          </a>
+                        </div>
                       </div>
-                      <div className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60">
-                        <span className={`block text-[10px] font-sans font-bold uppercase ${theme.muted}`}>Ache-Swift Independiente</span>
-                        <span className="font-bold break-all">https://{hCfg.siteIdAcheSwift}.web.app</span>
-                      </div>
+                      <p className={`text-[11px] ${theme.muted}`}>
+                        Estado de ruteo: <strong className="text-emerald-600 dark:text-emerald-400">{exclusive.customDomainLabel}</strong>. Esta URL bloquea la sesión exclusivamente a esta institución.
+                      </p>
                     </div>
                   );
                 })()}

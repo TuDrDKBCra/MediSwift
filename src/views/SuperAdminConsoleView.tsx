@@ -14,15 +14,30 @@ import { useAuth } from '../hooks/useAuth';
 import { tenantService } from '../services/tenantService';
 import { normalizeInstitutionId } from '../services/tenantStorage';
 import type { Theme } from '../types';
-import type { TenantDesignConfig, TenantHostingConfig, TenantOperationalConfig, TenantProfile } from '../types/tenant';
+import type {
+  TenantDesignConfig,
+  TenantHostingConfig,
+  TenantModuleMatrix,
+  TenantOperationalConfig,
+  TenantProfile,
+} from '../types/tenant';
 import {
   buildDefaultHostingConfig,
   buildDomainRoutePayload,
   buildProvisionCommand,
+  getInstitutionExclusiveUrls,
   isValidHostname,
   normalizeDomainInput,
   normalizeHostingSlug,
 } from '../utils/hospitalHosting';
+import { isOriginLockedToSingleTenant } from '../utils/bootBrandingSync';
+import {
+  clinicAgentClient,
+  getAgentsEdgeBaseDomain,
+  getAgentsEdgeHost,
+  setAgentsEdgeBaseDomain,
+  setAgentsEdgeHost,
+} from '../services/clinicAgentClient';
 import {
   ShieldCheck,
   Building2,
@@ -146,10 +161,70 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
   const [newInstCustomDomainAs, setNewInstCustomDomainAs] = useState('');
   const [creatingInst, setCreatingInst] = useState(false);
 
-  // Modales por institución existente (Editar Identidad / Página Independiente)
+  // Modales por institución existente (Control Remoto en Vivo / Enlaces Exclusivos)
   const [editingTenant, setEditingTenant] = useState<TenantProfile | null>(null);
-  const [editForm, setEditForm] = useState({ name: '', shortName: '', tagline: '', logoUrl: '', primary: '#0B2F64', accent: '#0284c7' });
+  const [editModalTab, setEditModalTab] = useState<'identidad' | 'operacion' | 'modulos'>('identidad');
+  const [editForm, setEditForm] = useState<{
+    name: string;
+    shortName: string;
+    tagline: string;
+    logoUrl: string;
+    primary: string;
+    accent: string;
+    fontFamily: string;
+    mode: 'system' | 'light' | 'dark';
+    address: string;
+    phone: string;
+    emergencyPhone: string;
+    emailContacto: string;
+    clues: string;
+    licenciaSanitaria: string;
+    responsableSanitario: string;
+    cedulaResponsable: string;
+    rfc: string;
+    razonSocial: string;
+    folioPrefix: string;
+    modules: TenantModuleMatrix;
+  }>({
+    name: '',
+    shortName: '',
+    tagline: '',
+    logoUrl: '',
+    primary: '#0B2F64',
+    accent: '#0284c7',
+    fontFamily: 'plus-jakarta',
+    mode: 'system',
+    address: '',
+    phone: '',
+    emergencyPhone: '',
+    emailContacto: '',
+    clues: '',
+    licenciaSanitaria: '',
+    responsableSanitario: '',
+    cedulaResponsable: '',
+    rfc: '',
+    razonSocial: '',
+    folioPrefix: '',
+    modules: {
+      urgencias: true,
+      hospitalizacion: true,
+      farmacia: true,
+      laboratorio: true,
+      imagenologia: true,
+      aseguradoras: true,
+      censo: true,
+      reportes: true,
+      portalPacientes: false,
+      quirofano: true,
+    },
+  });
   const [savingEdit, setSavingEdit] = useState(false);
+
+  // Configuración del Edge Router & Cloudflare Agents SDK
+  const [edgeHostInput, setEdgeHostInput] = useState<string>(() => getAgentsEdgeHost());
+  const [edgeDomainInput, setEdgeDomainInput] = useState<string>(() => getAgentsEdgeBaseDomain());
+  const [edgeStatusMsg, setEdgeStatusMsg] = useState<string>('');
+  const [checkingEdge, setCheckingEdge] = useState(false);
 
   const [hostingTenant, setHostingTenant] = useState<TenantProfile | null>(null);
   const [hostingForm, setHostingForm] = useState<TenantHostingConfig>(() => buildDefaultHostingConfig('mediswift-flagship'));
@@ -422,7 +497,20 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
       };
       await tenantService.saveTenant(createdProfile);
 
-      // 7. Si habilitó dominio propio, registrar /domain_routes con esquema completo
+      // 7. Activar instantáneamente en Cloudflare Agents SDK RegistryAgent + ClinicAgent si está configurado
+      void clinicAgentClient.registerInstitutionOnEdge({
+        institutionId: cleanId,
+        name: createdProfile.name,
+        shortName: createdProfile.shortName,
+        tagline: createdProfile.tagline,
+        logoUrl: createdProfile.logoUrl,
+        primary: createdProfile.theme.primary,
+        accent: createdProfile.theme.accent,
+        hosting: hostingCfg,
+      });
+      void clinicAgentClient.pushRemoteInstitutionConfig(cleanId, designConfig, opsConfig);
+
+      // 8. Si habilitó dominio propio, registrar /domain_routes con esquema completo
       if (domainMs) {
         const routeMs = buildDomainRoutePayload(domainMs, createdProfile, {
           appTarget: 'mediswift',
@@ -440,7 +528,8 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
         await setDoc(doc(db, 'domain_routes', domainAs), routeAs, { merge: true });
       }
 
-      notify(`Institución "${newInstName}" creada con espacio aislado y sitio independiente`);
+      const exclusiveUrls = getInstitutionExclusiveUrls(cleanId, hostingCfg, edgeDomainInput);
+      notify(`Institución "${newInstName}" creada. Link exclusivo activo: ${exclusiveUrls.mediSwiftUrl}`);
       setNewInstId('');
       setNewInstName('');
       setNewInstTagline('');
@@ -456,21 +545,57 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
     }
   };
 
-  // Abrir editor exclusivo de identidad para un hospital (sin afectar otros ni cambiar la sesión)
+  // Abrir panel de Control Remoto en Tiempo Real para un hospital específico (sin contaminar de otras clínicas ni cambiar la sesión)
   const handleOpenEditIdentity = async (instId: string) => {
     const cleanId = normalizeInstitutionId(instId);
+    const defaultModules: TenantModuleMatrix = {
+      urgencias: true,
+      hospitalizacion: true,
+      farmacia: true,
+      laboratorio: true,
+      imagenologia: true,
+      aseguradoras: true,
+      censo: true,
+      reportes: true,
+      portalPacientes: false,
+      quirofano: true,
+    };
     const fromReg = tenantService.getRegistry().find((t) => normalizeInstitutionId(t.id) === cleanId);
+    const instSummary = institutions.find((x) => normalizeInstitutionId(x.id) === cleanId);
     let base: TenantProfile = fromReg || {
-      ...tenantService.getActiveTenant(),
       id: cleanId,
-      name: institutions.find((x) => normalizeInstitutionId(x.id) === cleanId)?.name || cleanId,
-      shortName: cleanId,
-      tagline: '',
-      logoUrl: '',
+      name: instSummary?.name || cleanId,
+      shortName: instSummary?.name?.slice(0, 30) || cleanId,
+      tagline: instSummary?.tagline || '',
+      address: '',
+      phone: '',
+      location: '',
+      logoUrl: instSummary?.logoUrl || '',
       isNeutral: cleanId === 'mediswift-flagship',
+      theme: {
+        primary: '#0B2F64',
+        accent: '#0284c7',
+        navy: '#071527',
+        bgLight: '#F1F5F9',
+        bgDark: '#060E18',
+        surfaceLight: '#FFFFFF',
+        surfaceDark: '#0B1F3A',
+        fontFamily: 'plus-jakarta',
+        mode: 'system',
+        contrast: 'standard',
+      },
+      database: { mode: 'isolated', firestorePrefix: `/institutions/${cleanId}` },
+      modules: defaultModules,
+      versionControl: { channel: 'trunk_latest', allowCoreUpdates: true },
+      hosting: instSummary?.hosting,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     };
     try {
-      const dSnap = await getDoc(doc(db, 'institutions', cleanId, 'config', 'design'));
+      const [dSnap, oSnap] = await Promise.all([
+        getDoc(doc(db, 'institutions', cleanId, 'config', 'design')),
+        getDoc(doc(db, 'institutions', cleanId, 'config', 'operations')),
+      ]);
       if (dSnap.exists()) {
         const d = dSnap.data() as Partial<TenantDesignConfig>;
         base = {
@@ -483,10 +608,32 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
             ...base.theme,
             primary: d.primary || base.theme.primary,
             accent: d.accent || base.theme.accent,
+            fontFamily: d.fontFamily || base.theme.fontFamily,
+            mode: d.mode || base.theme.mode,
           },
         };
       }
+      if (oSnap.exists()) {
+        const o = oSnap.data() as Partial<TenantOperationalConfig>;
+        base = {
+          ...base,
+          address: o.address ?? base.address,
+          phone: o.phone ?? base.phone,
+          emergencyPhone: o.emergencyPhone ?? base.emergencyPhone,
+          emailContacto: o.emailContacto ?? base.emailContacto,
+          clues: o.clues ?? base.clues,
+          licenciaSanitaria: o.licenciaSanitaria ?? base.licenciaSanitaria,
+          responsableSanitario: o.responsableSanitario ?? base.responsableSanitario,
+          cedulaResponsable: o.cedulaResponsable ?? base.cedulaResponsable,
+          rfc: o.rfc ?? base.rfc,
+          razonSocial: o.razonSocial ?? base.razonSocial,
+          folioPrefix: o.folioPrefix ?? base.folioPrefix,
+          hosting: o.hosting ?? base.hosting,
+          modules: { ...defaultModules, ...(base.modules || {}), ...(o.modules || {}) },
+        };
+      }
     } catch {}
+    setEditModalTab('identidad');
     setEditingTenant(base);
     setEditForm({
       name: base.name || '',
@@ -495,6 +642,20 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
       logoUrl: base.logoUrl || '',
       primary: base.theme?.primary || '#0B2F64',
       accent: base.theme?.accent || '#0284c7',
+      fontFamily: base.theme?.fontFamily || 'plus-jakarta',
+      mode: base.theme?.mode || 'system',
+      address: base.address || '',
+      phone: base.phone || '',
+      emergencyPhone: base.emergencyPhone || '',
+      emailContacto: base.emailContacto || '',
+      clues: base.clues || '',
+      licenciaSanitaria: base.licenciaSanitaria || '',
+      responsableSanitario: base.responsableSanitario || '',
+      cedulaResponsable: base.cedulaResponsable || '',
+      rfc: base.rfc || '',
+      razonSocial: base.razonSocial || '',
+      folioPrefix: base.folioPrefix || '',
+      modules: { ...defaultModules, ...(base.modules || {}) },
     });
   };
 
@@ -506,25 +667,38 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
     }
     setSavingEdit(true);
     try {
-      const updated: TenantProfile = {
-        ...editingTenant,
-        name: editForm.name.trim(),
-        shortName: editForm.shortName.trim() || editForm.name.trim().slice(0, 30),
-        tagline: editForm.tagline.trim(),
-        logoUrl: editForm.logoUrl.trim(),
-        theme: {
-          ...editingTenant.theme,
+      const updated = await tenantService.saveRemoteInstitution(
+        editingTenant.id,
+        {
+          displayName: editForm.name.trim(),
+          shortName: editForm.shortName.trim() || editForm.name.trim().slice(0, 30),
+          tagline: editForm.tagline.trim(),
+          logoUrl: editForm.logoUrl.trim(),
           primary: editForm.primary || editingTenant.theme.primary,
           accent: editForm.accent || editingTenant.theme.accent,
+          fontFamily: editForm.fontFamily || editingTenant.theme.fontFamily,
+          mode: editForm.mode,
         },
-        updatedAt: new Date().toISOString(),
-      };
-      await tenantService.saveTenant(updated);
-      notify(`Identidad de "${updated.name}" actualizada sin afectar a otros hospitales`);
+        {
+          address: editForm.address.trim(),
+          phone: editForm.phone.trim(),
+          emergencyPhone: editForm.emergencyPhone.trim(),
+          emailContacto: editForm.emailContacto.trim(),
+          clues: editForm.clues.trim(),
+          licenciaSanitaria: editForm.licenciaSanitaria.trim(),
+          responsableSanitario: editForm.responsableSanitario.trim(),
+          cedulaResponsable: editForm.cedulaResponsable.trim(),
+          rfc: editForm.rfc.trim().toUpperCase(),
+          razonSocial: editForm.razonSocial.trim(),
+          folioPrefix: editForm.folioPrefix.trim().toUpperCase(),
+          modules: editForm.modules,
+        },
+      );
+      notify(`Cambios enviados en tiempo real a las páginas exclusivas de "${updated.name}"`);
       setEditingTenant(null);
       await loadInstitutions();
     } catch (err: unknown) {
-      notify(err instanceof Error ? err.message : 'Error al guardar cambios del hospital', 'error');
+      notify(err instanceof Error ? err.message : 'Error al guardar cambios remotos del hospital', 'error');
     } finally {
       setSavingEdit(false);
     }
@@ -578,42 +752,21 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
         status: msHost || asHost ? (hostingForm.status === 'active' ? 'active' : 'pending_dns') : 'active',
         provisionedAt: hostingForm.provisionedAt || new Date().toISOString(),
       });
-      const updatedTenant: TenantProfile = {
-        ...hostingTenant,
-        hosting: nextHosting,
-        updatedAt: new Date().toISOString(),
-      };
-      await tenantService.saveTenant(updatedTenant);
+      const updatedTenant = await tenantService.saveRemoteInstitution(
+        hostingTenant.id,
+        {},
+        { hosting: nextHosting },
+      );
 
-      // Registrar rutas de dominio por defecto (.web.app) y dominios propios si existen
-      const msWebAppHost = `${nextHosting.siteIdMediSwift}.web.app`;
-      const asWebAppHost = `${nextHosting.siteIdAcheSwift}.web.app`;
+      // Registrar únicamente dominios propios reales en /domain_routes (sin ensuciar con subdominios .web.app no aprovisionados)
       await Promise.all([
-        setDoc(
-          doc(db, 'domain_routes', msWebAppHost),
-          buildDomainRoutePayload(msWebAppHost, updatedTenant, {
-            appTarget: 'mediswift',
-            status: 'active',
-            updatedBy: user?.uid,
-          }),
-          { merge: true },
-        ),
-        setDoc(
-          doc(db, 'domain_routes', asWebAppHost),
-          buildDomainRoutePayload(asWebAppHost, updatedTenant, {
-            appTarget: 'ache-swift',
-            status: 'active',
-            updatedBy: user?.uid,
-          }),
-          { merge: true },
-        ),
         ...(msHost
           ? [
               setDoc(
                 doc(db, 'domain_routes', msHost),
                 buildDomainRoutePayload(msHost, updatedTenant, {
                   appTarget: 'mediswift',
-                  status: 'pending_dns',
+                  status: nextHosting.status === 'active' ? 'active' : 'pending_dns',
                   updatedBy: user?.uid,
                 }),
                 { merge: true },
@@ -626,7 +779,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                 doc(db, 'domain_routes', asHost),
                 buildDomainRoutePayload(asHost, updatedTenant, {
                   appTarget: 'ache-swift',
-                  status: 'pending_dns',
+                  status: nextHosting.status === 'active' ? 'active' : 'pending_dns',
                   updatedBy: user?.uid,
                 }),
                 { merge: true },
@@ -910,6 +1063,21 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
     }
   };
 
+  // Si se abre en una URL exclusiva de institución (/c/{slug} o dominio bloqueado), el Hub Central nunca se expone
+  if (isOriginLockedToSingleTenant()) {
+    return (
+      <div className={`p-8 text-center max-w-lg mx-auto my-12 rounded-2xl border shadow-xl ${theme.panel}`}>
+        <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-sky-100 dark:bg-sky-950/60 flex items-center justify-center text-sky-600">
+          <ShieldCheck className="w-8 h-8" />
+        </div>
+        <h2 className="text-xl font-black text-slate-900 dark:text-white">URL Exclusiva de Institución</h2>
+        <p className={`text-sm mt-2 ${theme.muted}`}>
+          Esta página pertenece de forma exclusiva a una única institución. Para administrar el directorio global de hospitales en tiempo real, ingresa desde el Hub Central de MediSwift.
+        </p>
+      </div>
+    );
+  }
+
   // Si no es Super Administrador, pantalla de bloqueo
   if (!effectiveIsSuperAdmin) {
     return (
@@ -1132,46 +1300,60 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                     onChange={(e) => setNewInstIndependentSite(e.target.checked)}
                     className="rounded border-slate-300"
                   />
-                  <span>Crear Página Web Independiente (Hosting aislado)</span>
+                  <span>Activar Enlaces Exclusivos por Institución</span>
                 </label>
-                {newInstIndependentSite && (
-                  <div className="space-y-2 pt-1">
-                    <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                      <div>MediSwift: https://ms-{normalizeHostingSlug(newInstId || newInstName || 'clinica')}.web.app</div>
-                      <div>Ache-Swift: https://as-{normalizeHostingSlug(newInstId || newInstName || 'clinica')}.web.app</div>
+                {newInstIndependentSite && (() => {
+                  const previewUrls = getInstitutionExclusiveUrls(
+                    newInstId || newInstName || 'clinica',
+                    {
+                      customDomainMediSwift: newInstCustomDomainMs || undefined,
+                      customDomainAcheSwift: newInstCustomDomainAs || undefined,
+                      status: newInstCustomDomainMs || newInstCustomDomainAs ? 'pending_dns' : 'not_provisioned',
+                    },
+                    edgeDomainInput,
+                  );
+                  return (
+                    <div className="space-y-2 pt-1">
+                      <div className="p-2.5 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 text-[11px] font-mono text-slate-700 dark:text-slate-200 space-y-1">
+                        <div className="font-sans font-bold text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                          Se activan en 0 segundos al registrar (exclusivos de este hospital)
+                        </div>
+                        <div className="break-all">MediSwift: {previewUrls.mediSwiftUrl}</div>
+                        <div className="break-all">Ache-Swift: {previewUrls.acheSwiftUrl}</div>
+                      </div>
+                      <div>
+                        <span className="ms-field-hint">
+                          Dominio propio MediSwift (opcional · formato: portal.mihospital.com)
+                        </span>
+                        <input
+                          type="text"
+                          autoComplete="off"
+                          pattern="^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$"
+                          placeholder="portal.mihospital.com"
+                          value={newInstCustomDomainMs}
+                          onChange={(e) => setNewInstCustomDomainMs(e.target.value)}
+                          className={`ms-validated-input w-full px-2.5 py-1.5 border rounded-lg text-xs font-mono ${theme.input}`}
+                        />
+                        <span className="ms-field-error">Ingresa un hostname válido sin https://</span>
+                      </div>
+                      <div>
+                        <span className="ms-field-hint">
+                          Dominio propio Ache-Swift (opcional · formato: expediente.mihospital.com)
+                        </span>
+                        <input
+                          type="text"
+                          autoComplete="off"
+                          pattern="^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$"
+                          placeholder="expediente.mihospital.com"
+                          value={newInstCustomDomainAs}
+                          onChange={(e) => setNewInstCustomDomainAs(e.target.value)}
+                          className={`ms-validated-input w-full px-2.5 py-1.5 border rounded-lg text-xs font-mono ${theme.input}`}
+                        />
+                        <span className="ms-field-error">Ingresa un hostname válido sin https://</span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="ms-field-hint">
-                        Dominio propio MediSwift (opcional · formato: portal.mihospital.com)
-                      </span>
-                      <input
-                        type="text"
-                        autoComplete="off"
-                        pattern="^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$"
-                        placeholder="portal.mihospital.com"
-                        value={newInstCustomDomainMs}
-                        onChange={(e) => setNewInstCustomDomainMs(e.target.value)}
-                        className={`ms-validated-input w-full px-2.5 py-1.5 border rounded-lg text-xs font-mono ${theme.input}`}
-                      />
-                      <span className="ms-field-error">Ingresa un hostname válido sin https://</span>
-                    </div>
-                    <div>
-                      <span className="ms-field-hint">
-                        Dominio propio Ache-Swift (opcional · formato: expediente.mihospital.com)
-                      </span>
-                      <input
-                        type="text"
-                        autoComplete="off"
-                        pattern="^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$"
-                        placeholder="expediente.mihospital.com"
-                        value={newInstCustomDomainAs}
-                        onChange={(e) => setNewInstCustomDomainAs(e.target.value)}
-                        className={`ms-validated-input w-full px-2.5 py-1.5 border rounded-lg text-xs font-mono ${theme.input}`}
-                      />
-                      <span className="ms-field-error">Ingresa un hostname válido sin https://</span>
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
 
               <button
@@ -1209,55 +1391,194 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
               <div className="p-8 text-center text-xs text-slate-400">No hay instituciones registradas.</div>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {institutions.map((inst) => (
-                  <div key={inst.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="font-bold text-xs text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
-                        <span>{inst.name}</span>
-                        <span className="font-mono text-[10px] text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                          /institutions/{inst.id}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5 font-mono truncate">
-                        {inst.hosting?.customDomainMediSwift ||
-                          `https://${buildDefaultHostingConfig(inst.id, inst.hosting).siteIdMediSwift}.web.app`}
-                      </div>
-                    </div>
+                {institutions.map((inst) => {
+                  const exclusive = getInstitutionExclusiveUrls(inst.id, inst.hosting, edgeDomainInput);
+                  return (
+                    <div key={inst.id} className="py-4 flex flex-col gap-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-bold text-xs text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                            <span>{inst.name}</span>
+                            <span className="font-mono text-[10px] text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
+                              /institutions/{inst.id}
+                            </span>
+                            <span className="text-[10.5px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                              {exclusive.customDomainLabel}
+                            </span>
+                          </div>
+                        </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenEditIdentity(inst.id)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
-                        title="Editar nombre y marca exclusivamente de este hospital"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                        <span>Editar Identidad</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenHostingModal(inst.id)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-xs font-bold text-sky-700 dark:text-sky-300 cursor-pointer"
-                        title="Configurar y generar página web independiente"
-                      >
-                        <Globe className="w-3.5 h-3.5" />
-                        <span>Página Independiente</span>
-                      </button>
-                      <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-800">
-                        Activa
-                      </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenEditIdentity(inst.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                            title="Editar remotamente identidad, datos operativos y módulos en tiempo real"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Control Remoto en Vivo</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenHostingModal(inst.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-xs font-bold text-sky-700 dark:text-sky-300 cursor-pointer"
+                            title="Gestionar enlaces exclusivos y dominio propio"
+                          >
+                            <Globe className="w-3.5 h-3.5" />
+                            <span>Enlaces y Dominio</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] font-mono">
+                        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800">
+                          <div className="truncate">
+                            <span className="font-sans font-bold text-[10px] uppercase text-slate-500 mr-1.5">MediSwift:</span>
+                            <a href={exclusive.mediSwiftUrl} target="_blank" rel="noreferrer" className="text-sky-600 dark:text-sky-400 hover:underline font-semibold">
+                              {exclusive.mediSwiftUrl}
+                            </a>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void navigator.clipboard?.writeText(exclusive.mediSwiftUrl);
+                                notify(`Enlace exclusivo MediSwift copiado: ${exclusive.mediSwiftUrl}`);
+                              }}
+                              className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
+                              title="Copiar enlace exclusivo MediSwift"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                            <a
+                              href={exclusive.mediSwiftUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-sky-600"
+                              title="Abrir página exclusiva de MediSwift en pestaña nueva"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800">
+                          <div className="truncate">
+                            <span className="font-sans font-bold text-[10px] uppercase text-slate-500 mr-1.5">Ache-Swift:</span>
+                            <a href={exclusive.acheSwiftUrl} target="_blank" rel="noreferrer" className="text-sky-600 dark:text-sky-400 hover:underline font-semibold">
+                              {exclusive.acheSwiftUrl}
+                            </a>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void navigator.clipboard?.writeText(exclusive.acheSwiftUrl);
+                                notify(`Enlace exclusivo Ache-Swift copiado: ${exclusive.acheSwiftUrl}`);
+                              }}
+                              className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
+                              title="Copiar enlace exclusivo Ache-Swift"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                            <a
+                              href={exclusive.acheSwiftUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-sky-600"
+                              title="Abrir página exclusiva de Ache-Swift en pestaña nueva"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </a>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* PESTAÑA 2: RUTEO DE DOMINIOS */}
+      {/* PESTAÑA 2: RUTEO DE DOMINIOS Y CLOUDFLARE AGENTS SDK */}
       {activeTab === 'dominios' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="space-y-6">
+          <div className={`p-6 rounded-2xl border shadow-sm ${theme.panel} space-y-4`}>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Cpu className="w-4 h-4 text-sky-600" />
+                  <span>Cloudflare Agents SDK · Edge Router &amp; Durable Objects por Institución</span>
+                </h3>
+                <p className={`text-xs mt-0.5 ${theme.muted}`}>
+                  Conecta opcionalmente el Worker <code className="font-mono">cloudflare-agents</code> para activar subdominios wildcard en 0s, SQLite físico aislado (<code className="font-mono">ClinicAgent</code>) y sincronización WebSocket instantánea.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={checkingEdge}
+                  onClick={async () => {
+                    const savedHost = setAgentsEdgeHost(edgeHostInput);
+                    const savedDom = setAgentsEdgeBaseDomain(edgeDomainInput);
+                    setEdgeHostInput(savedHost);
+                    setEdgeDomainInput(savedDom);
+                    if (!savedHost) {
+                      setEdgeStatusMsg('Modo Firebase directo activo (/c/{id}). Configura una URL de Worker cuando despliegues Cloudflare Agents.');
+                      notify('Configuración guardada (modo rutas exclusivas /c/{id})');
+                      return;
+                    }
+                    setCheckingEdge(true);
+                    const health = await clinicAgentClient.checkEdgeHealth(savedHost);
+                    setCheckingEdge(false);
+                    setEdgeStatusMsg(health.message);
+                    notify(health.message, health.ok ? 'success' : 'warning');
+                  }}
+                  className="his-btn-primary text-xs px-4 min-h-[40px] flex items-center gap-1.5 cursor-pointer"
+                >
+                  {checkingEdge ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                  <span>Guardar y Verificar Edge</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                  URL del Worker Cloudflare Agents SDK (opcional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="https://mediswift-agents-edge.tu-cuenta.workers.dev"
+                  value={edgeHostInput}
+                  onChange={(e) => setEdgeHostInput(e.target.value)}
+                  className={`w-full px-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                  Dominio Base Wildcard en Cloudflare (opcional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="mediswift.app"
+                  value={edgeDomainInput}
+                  onChange={(e) => setEdgeDomainInput(e.target.value)}
+                  className={`w-full px-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
+                />
+              </div>
+            </div>
+
+            {edgeStatusMsg && (
+              <div className="text-xs font-medium text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900 rounded-xl px-3.5 py-2">
+                {edgeStatusMsg}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Formulario de Asignación */}
           <div className={`p-6 rounded-2xl border shadow-sm ${theme.panel} lg:col-span-1`}>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2 mb-3">
@@ -1369,6 +1690,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                 ))}
               </div>
             )}
+          </div>
           </div>
         </div>
       )}
@@ -1561,7 +1883,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
         </div>
       )}
 
-      {/* Modal: Editar Identidad Exclusiva de Institución */}
+      {/* Modal: Control Remoto en Tiempo Real de Institución */}
       {editingTenant && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
@@ -1569,14 +1891,14 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
           aria-modal="true"
           aria-labelledby="superadmin-edit-identity-title"
         >
-          <div className={`w-full max-w-lg rounded-2xl border shadow-2xl p-6 space-y-4 ${theme.panel}`}>
+          <div className={`w-full max-w-2xl rounded-2xl border shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto ${theme.panel}`}>
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
                 <h3 id="superadmin-edit-identity-title" className="text-sm font-black text-slate-900 dark:text-white">
-                  Editar Identidad Exclusiva
+                  Control Remoto en Tiempo Real · {editingTenant.name || editingTenant.id}
                 </h3>
                 <p className={`text-[11px] font-mono ${theme.muted}`}>
-                  /institutions/{editingTenant.id} · Solo modifica este hospital
+                  /institutions/{editingTenant.id} · Aplica en vivo en las páginas independientes abiertas sin cambiar tu sesión central
                 </p>
               </div>
               <button
@@ -1590,83 +1912,270 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
               </button>
             </div>
 
+            <div className="flex gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+              {([
+                { id: 'identidad', label: 'Identidad y Marca' },
+                { id: 'operacion', label: 'Operación y Registro Sanitario' },
+                { id: 'modulos', label: 'Módulos Habilitados' },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setEditModalTab(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                    editModalTab === tab.id
+                      ? 'bg-sky-600 text-white'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
             <form onSubmit={handleSaveEditIdentity} className="space-y-3">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
-                  Nombre Oficial del Hospital
-                </label>
-                <input
-                  required
-                  value={editForm.name}
-                  onChange={(e) => setEditForm((prev) => ({ ...prev, name: e.target.value }))}
-                  className={`w-full px-3 py-2 border rounded-lg text-xs font-semibold ${theme.input}`}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
-                    Nombre Corto
-                  </label>
-                  <input
-                    value={editForm.shortName}
-                    onChange={(e) => setEditForm((prev) => ({ ...prev, shortName: e.target.value }))}
-                    className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
-                    Lema / Subtítulo
-                  </label>
-                  <input
-                    value={editForm.tagline}
-                    onChange={(e) => setEditForm((prev) => ({ ...prev, tagline: e.target.value }))}
-                    className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
-                  URL de Logotipo (Transparente)
-                </label>
-                <input
-                  value={editForm.logoUrl}
-                  onChange={(e) => setEditForm((prev) => ({ ...prev, logoUrl: e.target.value }))}
-                  className={`w-full px-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
-                    Color Primario
-                  </label>
-                  <div className="flex items-center gap-2">
+              {editModalTab === 'identidad' && (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      Nombre Oficial del Hospital
+                    </label>
                     <input
-                      type="color"
-                      value={editForm.primary}
-                      onChange={(e) => setEditForm((prev) => ({ ...prev, primary: e.target.value }))}
-                      className="w-8 h-8 rounded border p-0 cursor-pointer"
+                      required
+                      value={editForm.name}
+                      onChange={(e) => setEditForm((prev) => ({ ...prev, name: e.target.value }))}
+                      className={`w-full px-3 py-2 border rounded-lg text-xs font-semibold ${theme.input}`}
                     />
-                    <span className="text-xs font-mono">{editForm.primary}</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        Nombre Corto
+                      </label>
+                      <input
+                        value={editForm.shortName}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, shortName: e.target.value }))}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        Lema / Subtítulo
+                      </label>
+                      <input
+                        value={editForm.tagline}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, tagline: e.target.value }))}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      URL de Logotipo (Transparente)
+                    </label>
+                    <input
+                      value={editForm.logoUrl}
+                      onChange={(e) => setEditForm((prev) => ({ ...prev, logoUrl: e.target.value }))}
+                      className={`w-full px-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        Color Primario
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={editForm.primary}
+                          onChange={(e) => setEditForm((prev) => ({ ...prev, primary: e.target.value }))}
+                          className="w-8 h-8 rounded border p-0 cursor-pointer"
+                        />
+                        <span className="text-xs font-mono">{editForm.primary}</span>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        Color Acento
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={editForm.accent}
+                          onChange={(e) => setEditForm((prev) => ({ ...prev, accent: e.target.value }))}
+                          className="w-8 h-8 rounded border p-0 cursor-pointer"
+                        />
+                        <span className="text-xs font-mono">{editForm.accent}</span>
+                      </div>
+                    </div>
+                    <div className="col-span-2">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        Modo Visual por Defecto
+                      </label>
+                      <select
+                        value={editForm.mode}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, mode: e.target.value as 'system' | 'light' | 'dark' }))}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
+                      >
+                        <option value="system">Automático del sistema</option>
+                        <option value="light">Modo Claro Clínico</option>
+                        <option value="dark">Modo Nocturno</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
-                    Color Acento
-                  </label>
-                  <div className="flex items-center gap-2">
+              )}
+
+              {editModalTab === 'operacion' && (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      Domicilio Oficial (Membrete e Impresión)
+                    </label>
                     <input
-                      type="color"
-                      value={editForm.accent}
-                      onChange={(e) => setEditForm((prev) => ({ ...prev, accent: e.target.value }))}
-                      className="w-8 h-8 rounded border p-0 cursor-pointer"
+                      value={editForm.address}
+                      onChange={(e) => setEditForm((prev) => ({ ...prev, address: e.target.value }))}
+                      className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
                     />
-                    <span className="text-xs font-mono">{editForm.accent}</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        Teléfono Principal
+                      </label>
+                      <input
+                        value={editForm.phone}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, phone: e.target.value }))}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        Teléfono Urgencias
+                      </label>
+                      <input
+                        value={editForm.emergencyPhone}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, emergencyPhone: e.target.value }))}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        Prefijo de Folio
+                      </label>
+                      <input
+                        value={editForm.folioPrefix}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, folioPrefix: e.target.value }))}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs font-mono uppercase ${theme.input}`}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        CLUES
+                      </label>
+                      <input
+                        value={editForm.clues}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, clues: e.target.value }))}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        Licencia Sanitaria
+                      </label>
+                      <input
+                        value={editForm.licenciaSanitaria}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, licenciaSanitaria: e.target.value }))}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        Responsable Sanitario
+                      </label>
+                      <input
+                        value={editForm.responsableSanitario}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, responsableSanitario: e.target.value }))}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        Cédula Responsable
+                      </label>
+                      <input
+                        value={editForm.cedulaResponsable}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, cedulaResponsable: e.target.value }))}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        Razón Social
+                      </label>
+                      <input
+                        value={editForm.razonSocial}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, razonSocial: e.target.value }))}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                        RFC
+                      </label>
+                      <input
+                        value={editForm.rfc}
+                        onChange={(e) => setEditForm((prev) => ({ ...prev, rfc: e.target.value }))}
+                        className={`w-full px-3 py-2 border rounded-lg text-xs font-mono uppercase ${theme.input}`}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
+
+              {editModalTab === 'modulos' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  {([
+                    ['urgencias', 'Urgencias y Triage'],
+                    ['hospitalizacion', 'Hospitalización y Piso'],
+                    ['farmacia', 'Farmacia e Inventario'],
+                    ['laboratorio', 'Laboratorio Clínico'],
+                    ['imagenologia', 'Imagenología y Gabinete'],
+                    ['aseguradoras', 'Aseguradoras y Cobranza'],
+                    ['censo', 'Censo Hospitalario'],
+                    ['reportes', 'Reportes Estadísticos'],
+                    ['quirofano', 'Quirófano y Cirugía'],
+                    ['portalPacientes', 'Portal de Pacientes'],
+                  ] as Array<[keyof TenantModuleMatrix, string]>).map(([modKey, modLabel]) => (
+                    <label
+                      key={modKey}
+                      className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                    >
+                      <span className="text-xs font-semibold">{modLabel}</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(editForm.modules[modKey])}
+                        onChange={(e) =>
+                          setEditForm((prev) => ({
+                            ...prev,
+                            modules: { ...prev.modules, [modKey]: e.target.checked },
+                          }))
+                        }
+                        className="rounded border-slate-300"
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button
@@ -1682,8 +2191,8 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                   disabled={savingEdit}
                   className="his-btn-primary text-xs px-4 py-2 flex items-center gap-1.5 cursor-pointer"
                 >
-                  {savingEdit ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Pencil className="w-3.5 h-3.5" />}
-                  <span>{savingEdit ? 'Guardando…' : 'Guardar Identidad'}</span>
+                  {savingEdit ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                  <span>{savingEdit ? 'Propagando en vivo…' : 'Aplicar Remotamente en Tiempo Real'}</span>
                 </button>
               </div>
             </form>
@@ -1722,38 +2231,51 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
             </div>
 
             <form onSubmit={handleSaveHostingConfig} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Sitio MediSwift Dedicado</span>
-                  <div className="font-mono font-bold break-all flex items-center gap-1.5">
-                    <span>https://{hostingForm.siteIdMediSwift}.web.app</span>
-                    <a
-                      href={`https://${hostingForm.siteIdMediSwift}.web.app`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-sky-600 hover:text-sky-500 shrink-0"
-                      title="Abrir sitio MediSwift independiente"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+              {(() => {
+                const liveUrls = getInstitutionExclusiveUrls(hostingTenant.id, hostingForm, edgeDomainInput);
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/30 space-y-1">
+                      <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400 block">
+                        Enlace MediSwift Exclusivo (Activo Ahora)
+                      </span>
+                      <div className="font-mono font-bold break-all flex items-center justify-between gap-1.5">
+                        <a href={liveUrls.mediSwiftUrl} target="_blank" rel="noreferrer" className="text-sky-700 dark:text-sky-300 hover:underline">
+                          {liveUrls.mediSwiftUrl}
+                        </a>
+                        <a
+                          href={liveUrls.mediSwiftUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sky-600 hover:text-sky-500 shrink-0"
+                          title="Abrir enlace MediSwift exclusivo"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/30 space-y-1">
+                      <span className="text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-400 block">
+                        Enlace Ache-Swift Exclusivo (Activo Ahora)
+                      </span>
+                      <div className="font-mono font-bold break-all flex items-center justify-between gap-1.5">
+                        <a href={liveUrls.acheSwiftUrl} target="_blank" rel="noreferrer" className="text-sky-700 dark:text-sky-300 hover:underline">
+                          {liveUrls.acheSwiftUrl}
+                        </a>
+                        <a
+                          href={liveUrls.acheSwiftUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-sky-600 hover:text-sky-500 shrink-0"
+                          title="Abrir enlace Ache-Swift exclusivo"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 space-y-1">
-                  <span className="text-[10px] font-bold uppercase text-slate-500 block">Sitio Ache-Swift Dedicado</span>
-                  <div className="font-mono font-bold break-all flex items-center gap-1.5">
-                    <span>https://{hostingForm.siteIdAcheSwift}.web.app</span>
-                    <a
-                      href={`https://${hostingForm.siteIdAcheSwift}.web.app`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-sky-600 hover:text-sky-500 shrink-0"
-                      title="Abrir sitio Ache-Swift independiente"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

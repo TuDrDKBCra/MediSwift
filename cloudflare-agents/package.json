@@ -1,0 +1,21 @@
+{
+  "name": "mediswift-cloudflare-agents",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Agents SDK backend for MediSwift & Ache-Swift: isolated SQLite ClinicAgent per institution, zero-second subdomain Edge Router with HTMLRewriter, and real-time remote hub control.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "cf-typegen": "wrangler types"
+  },
+  "dependencies": {
+    "agents": "^0.7.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "typescript": "^5.7.3",
+    "wrangler": "^4.6.0"
+  }
+}

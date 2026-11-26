@@ -295,8 +295,13 @@ export function normalizeClinicalTab(tab: string | null | undefined): ClinicalTa
   return known.includes(tab as ClinicalTabId) ? (tab as ClinicalTabId) : null;
 }
 
+import { isOriginLockedToSingleTenant } from '../utils/bootBrandingSync';
+
 export function getAllowedSections(role: UserRole, isSuperAdmin = false): AppSection[] {
   const sections = resolveSections(role);
+  if (isOriginLockedToSingleTenant()) {
+    return sections.filter((s) => s !== 'ceo_console');
+  }
   if (isSuperAdmin === true && !sections.includes('ceo_console')) {
     return [...sections, 'ceo_console'];
   }
@@ -310,6 +315,7 @@ export function getAllowedTabs(role: UserRole): ClinicalTabId[] {
 export function canAccessSuperAdminConsole(
   profile?: Pick<UserProfile, 'isSuperAdmin'> | null,
 ): boolean {
+  if (isOriginLockedToSingleTenant()) return false;
   return profile?.isSuperAdmin === true;
 }
 
@@ -319,6 +325,7 @@ export function canAccessSection(
   isSuperAdmin = false,
 ): boolean {
   if (section === 'ceo_console') {
+    if (isOriginLockedToSingleTenant()) return false;
     return isSuperAdmin === true;
   }
   return resolveSections(role).includes(section);

@@ -10,6 +10,7 @@ import { db } from '../lib/firebase';
 import { cleanFirestoreData, idbGetSetting, idbSetSetting } from './persistentSettingsService';
 import { createTenantStorage, normalizeInstitutionId } from './tenantStorage';
 import { tenantDatabaseBridge } from './tenantDatabaseBridge';
+import { clinicAgentClient } from './clinicAgentClient';
 import {
   cacheInstitutionForHostname,
   getCachedInstitutionForHostname,
@@ -263,6 +264,7 @@ class TenantService {
   private subscribedConfigTenantId: string | null = null;
   private configUnsubDesign: (() => void) | null = null;
   private configUnsubOps: (() => void) | null = null;
+  private configUnsubAgent: (() => void) | null = null;
 
   constructor() {
     this.ensureDefaults();
@@ -384,6 +386,21 @@ class TenantService {
     }
 
     this.upsertRegistryEntry(merged);
+    persistBootBrandingSnapshot(merged.id, {
+      displayName: merged.name,
+      shortName: merged.shortName,
+      tagline: merged.tagline,
+      address: merged.address,
+      phone: merged.phone,
+      clues: merged.clues,
+      logoUrl: merged.logoUrl,
+      primary: merged.theme.primary,
+      navy: merged.theme.navy,
+      accent: merged.theme.accent,
+      bgLight: merged.theme.bgLight,
+      bgDark: merged.theme.bgDark,
+      mode: merged.theme.mode === 'dark' ? 'dark' : 'light',
+    });
 
     if (normalizeInstitutionId(this.getActiveTenant().id) === id) {
       this.activeTenant = merged;
@@ -407,6 +424,10 @@ class TenantService {
     if (this.configUnsubOps) {
       this.configUnsubOps();
       this.configUnsubOps = null;
+    }
+    if (this.configUnsubAgent) {
+      this.configUnsubAgent();
+      this.configUnsubAgent = null;
     }
     this.subscribedConfigTenantId = id;
 
@@ -462,6 +483,25 @@ class TenantService {
     } catch {
       // ignore snapshot initialization failure
     }
+
+    // 3. Suscripción WebSocket en tiempo real al ClinicAgent (Cloudflare Agents SDK) si el Edge está activo
+    try {
+      this.configUnsubAgent = clinicAgentClient.subscribeClinicState(id, (agentState) => {
+        const nextDesign = (agentState.design as TenantDesignConfig | undefined) || null;
+        const nextOps = (agentState.operations as TenantOperationalConfig | undefined) || null;
+        if (nextDesign) {
+          storage.setJSON('config/design', nextDesign);
+          void storage.idbSet('config/design', nextDesign);
+        }
+        if (nextOps) {
+          storage.setJSON('config/operations', nextOps);
+          void storage.idbSet('config/operations', nextOps);
+        }
+        if (nextDesign || nextOps) {
+          this.applyCloudConfigUpdate(id, nextDesign, nextOps);
+        }
+      });
+    } catch {}
   }
 
   private async resolveDomainRouteFromCloud(): Promise<string | null> {
@@ -942,6 +982,9 @@ class TenantService {
       console.warn('[TenantService] Error sincronizando /institutions/{id}/config/*:', err);
     }
 
+    // Sincronizar también en tiempo real con ClinicAgent (Cloudflare Agents SDK) si está configurado
+    void clinicAgentClient.pushRemoteInstitutionConfig(normalizedId, designCfg, opsCfg);
+
     const activeIdNow = this.activeTenant ? normalizeInstitutionId(this.activeTenant.id) : undefined;
     await this.persistRegistryEverywhere(
       newRegistry,
@@ -954,6 +997,143 @@ class TenantService {
       this.notify(updated);
       this.emitTenantEvents(updated);
     }
+  }
+
+  /**
+   * Actualiza remotamente cualquier institución desde el Hub Central de MediSwift
+   * sin contaminar campos de otros hospitales ni alterar la sesión activa del SuperAdmin,
+   * propagando el cambio en tiempo real a las páginas independientes abiertas.
+   */
+  public async saveRemoteInstitution(
+    institutionId: string,
+    designPatch: Partial<TenantDesignConfig>,
+    opsPatch: Partial<TenantOperationalConfig>,
+  ): Promise<TenantProfile> {
+    const cleanId = normalizeInstitutionId(institutionId);
+    const nowIso = new Date().toISOString();
+
+    let remoteDesign: Partial<TenantDesignConfig> = {};
+    let remoteOps: Partial<TenantOperationalConfig> = {};
+    try {
+      const [dSnap, oSnap] = await Promise.all([
+        getDoc(doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('design', cleanId))),
+        getDoc(doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('operations', cleanId))),
+      ]);
+      if (dSnap.exists()) remoteDesign = dSnap.data() as Partial<TenantDesignConfig>;
+      if (oSnap.exists()) remoteOps = oSnap.data() as Partial<TenantOperationalConfig>;
+    } catch {}
+
+    const baseShell = this.createFallbackTenantShell(cleanId);
+    const hydratedCurrent = mergeConfigsIntoTenant(baseShell, remoteDesign, remoteOps);
+
+    const mergedDesign = cleanFirestoreData({
+      ...tenantToDesignConfig(hydratedCurrent),
+      ...remoteDesign,
+      ...designPatch,
+      institutionId: cleanId,
+      updatedAt: nowIso,
+    });
+
+    const mergedOps = cleanFirestoreData({
+      ...tenantToOperationalConfig(hydratedCurrent),
+      ...remoteOps,
+      ...opsPatch,
+      institutionId: cleanId,
+      modules: {
+        ...hydratedCurrent.modules,
+        ...(remoteOps.modules || {}),
+        ...(opsPatch.modules || {}),
+      },
+      updatedAt: nowIso,
+    });
+
+    const finalTenant = cleanFirestoreData({
+      ...mergeConfigsIntoTenant(hydratedCurrent, mergedDesign, mergedOps),
+      id: cleanId,
+      database: {
+        ...hydratedCurrent.database,
+        firestorePrefix: `/institutions/${cleanId}`,
+      },
+      updatedAt: nowIso,
+    });
+
+    const storage = createTenantStorage(cleanId);
+    storage.setJSON('config/design', mergedDesign);
+    storage.setJSON('config_design', mergedDesign);
+    storage.setJSON('config/operations', mergedOps);
+    void storage.idbSet('config/design', mergedDesign);
+    void storage.idbSet('config/operations', mergedOps);
+
+    await Promise.all([
+      setDoc(
+        doc(db, 'institutions', cleanId),
+        cleanFirestoreData({
+          id: cleanId,
+          name: finalTenant.name,
+          shortName: finalTenant.shortName,
+          tagline: finalTenant.tagline || '',
+          logoUrl: finalTenant.logoUrl || '',
+          hosting: finalTenant.hosting,
+          updatedAt: nowIso,
+        }),
+        { merge: true },
+      ),
+      setDoc(
+        doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('design', cleanId)),
+        mergedDesign,
+        { merge: true },
+      ),
+      setDoc(
+        doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('operations', cleanId)),
+        mergedOps,
+        { merge: true },
+      ),
+    ]);
+
+    void clinicAgentClient.pushRemoteInstitutionConfig(cleanId, mergedDesign, mergedOps);
+    void clinicAgentClient.registerInstitutionOnEdge({
+      institutionId: cleanId,
+      name: finalTenant.name,
+      shortName: finalTenant.shortName,
+      tagline: finalTenant.tagline,
+      logoUrl: finalTenant.logoUrl,
+      primary: finalTenant.theme.primary,
+      accent: finalTenant.theme.accent,
+      hosting: finalTenant.hosting,
+    });
+
+    const registry = this.getRegistry();
+    const idx = registry.findIndex((t) => normalizeInstitutionId(t.id) === cleanId);
+    const nextRegistry =
+      idx >= 0
+        ? registry.map((t, i) => (i === idx ? finalTenant : t))
+        : [...registry, finalTenant];
+
+    await this.persistRegistryEverywhere(nextRegistry, this.activeTenant?.id);
+    persistBootBrandingSnapshot(cleanId, {
+      displayName: finalTenant.name,
+      shortName: finalTenant.shortName,
+      tagline: finalTenant.tagline,
+      address: finalTenant.address,
+      phone: finalTenant.phone,
+      clues: finalTenant.clues,
+      logoUrl: finalTenant.logoUrl,
+      primary: finalTenant.theme.primary,
+      navy: finalTenant.theme.navy,
+      accent: finalTenant.theme.accent,
+      bgLight: finalTenant.theme.bgLight,
+      bgDark: finalTenant.theme.bgDark,
+      mode: finalTenant.theme.mode === 'dark' ? 'dark' : 'light',
+    });
+
+    if (this.activeTenant && normalizeInstitutionId(this.activeTenant.id) === cleanId) {
+      this.activeTenant = finalTenant;
+      this.applyThemeToDOM(finalTenant);
+      this.notify(finalTenant);
+      this.emitTenantEvents(finalTenant);
+    }
+
+    return finalTenant;
   }
 
   public deleteTenant(tenantId: string): boolean {

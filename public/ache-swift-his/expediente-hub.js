@@ -18,7 +18,11 @@
     { id: 'evol', label: 'Nota de evolución', kind: 'nota', desc: 'Seguimiento y revaloración clínica' },
     { id: 'hc_ped', label: 'Historia clínica pediátrica', kind: 'nota', desc: 'Perinatal, vacunas y percentilas' },
     { id: 'hc_rn', label: 'Historia clínica · recién nacido', kind: 'nota', desc: 'Somatometría neonatal, APGAR y tamiz' },
-    { id: 'resumen', label: 'Resumen médico', kind: 'nota', desc: 'Síntesis clínica oficial para trámite' }
+    { id: 'resumen', label: 'Resumen médico', kind: 'nota', desc: 'Síntesis clínica oficial para trámite' },
+    { id: 'nota_ingreso', label: 'Nota de ingreso', kind: 'nota', desc: 'Valoración inicial e ingreso hospitalario' },
+    { id: 'nota_egreso', label: 'Nota de egreso / alta', kind: 'nota', desc: 'Resumen de estancia y alta hospitalaria' },
+    { id: 'nota_quirurgica', label: 'Nota quirúrgica', kind: 'nota', desc: 'ASA, técnica y balance transoperatorio' },
+    { id: 'nota_triage', label: 'Evaluación de Triage', kind: 'nota', desc: 'Gravedad, signos vitales y evaluación ABCDE' }
   ];
 
   const REQUEST_TYPES = [
@@ -26,11 +30,161 @@
     { id: 'imagen', label: 'Imagenología y Rayos X', kind: 'solicitud', desc: 'Estudios de gabinete e interpretación' },
     { id: 'receta', label: 'Receta médica', kind: 'solicitud', desc: 'Prescripción de fármacos e indicaciones' },
     { id: 'interconsulta', label: 'Interconsulta médica', kind: 'solicitud', desc: 'Solicitud a otra especialidad' },
+    { id: 'sol_indicaciones', label: 'Indicaciones médicas', kind: 'solicitud', desc: 'Dieta, soluciones IV y fármacos de piso' },
+    { id: 'sol_enfermeria', label: 'Hoja de enfermería', kind: 'solicitud', desc: 'Kardex, balance hídrico y cuidados' },
     { id: 'consent_proc', label: 'Consentimiento · procedimiento', kind: 'solicitud', desc: 'Espacios de firma y autorización' },
     { id: 'consent_qx', label: 'Consentimiento · quirúrgico', kind: 'solicitud', desc: 'Cirugía mayor o menor' },
     { id: 'consent_anest', label: 'Consentimiento · anestesia', kind: 'solicitud', desc: 'Sedación y anestesia' },
-    { id: 'consent_datos', label: 'Consentimiento · uso de datos', kind: 'solicitud', desc: 'Autorización de tratamiento de datos' }
+    { id: 'consent_datos', label: 'Consentimiento · uso de datos', kind: 'solicitud', desc: 'Autorización de tratamiento de datos' },
+    { id: 'consent_transfusion', label: 'Consentimiento · transfusión', kind: 'solicitud', desc: 'Transfusión de sangre y hemoderivados' },
+    { id: 'consent_alta_voluntaria', label: 'Alta voluntaria / egreso', kind: 'solicitud', desc: 'Deslinde de responsabilidad médica' }
   ];
+
+  const HOSPITAL_FORMAT_IDS = ['sol_indicaciones', 'sol_enfermeria', 'nota_ingreso', 'nota_egreso', 'nota_quirurgica', 'nota_triage'];
+
+  function isHospitalFormatTipo(t) {
+    return HOSPITAL_FORMAT_IDS.indexOf(String(t || '')) !== -1;
+  }
+
+  const CONSENT_TEMPLATES_ACHE = {
+    consent_proc: {
+      title: 'CONSENTIMIENTO INFORMADO PARA PROCEDIMIENTO MÉDICO-TERAPÉUTICO',
+      acto: 'Realización de procedimiento médico invasivo / terapéutico (curación avanzada, colocación de accesos vasculares, sondeo, punción diagnóstica, endoscopia o infiltración local) según indicación clínica.',
+      objetivos: 'Establecer diagnóstico certero, alivio del cuadro agudo, descompresión o administración parenteral directa de medicamentos indispensables para la recuperación del paciente.',
+      riesgos: 'Dolor local tolerable, equimosis, sangrado leve autolimitado, reacción adversa local al anestésico o antiséptico, riesgo mínimo de infección en el sitio de punción o manipulación.',
+      beneficios: 'Resolución rápida de la sintomatología aguda, obtención de muestras para laboratorio/patología y facilitación de la terapia médica intensiva.',
+      alternativas: 'Tratamiento médico conservador o farmacológico oral cuando resulte viable, con conocimiento de un tiempo de respuesta más prolongado.',
+      contingencias: 'En caso de sangrado persistente, síncope vasovagal o reacción adversa, el personal médico aplicará medidas inmediatas de hemostasia, oxigenoterapia y soporte hemodinámico.',
+      declaracion: 'Declaro que he recibido información clara, suficiente y comprensible sobre el procedimiento indicado, sus beneficios esperados, riesgos inherentes y alternativas. He tenido la oportunidad de hacer preguntas y aclarar todas mis dudas. Otorgo mi consentimiento libre y consciente.'
+    },
+    consent_qx: {
+      title: 'CONSENTIMIENTO INFORMADO PARA INTERVENCIÓN QUIRÚRGICA',
+      acto: 'Intervención quirúrgica mayor o menor (abierta, laparoscópica o mínimamente invasiva) de acuerdo con el diagnóstico clínico preoperatorio y plan quirúrgico establecido.',
+      objetivos: 'Resolución anatómica y funcional de la patología quirúrgica, resección de tejido lesionado/patológico y prevención de complicaciones graves asociadas a la evolución de la enfermedad.',
+      riesgos: 'Infección de herida quirúrgica, hemorragia trans o postoperatoria con posible requerimiento transfusional, formación de hematomas o seromas, dehiscencia de suturas, adherencias peritoneales, trombosis venosa profunda y necesidad de reintervención quirúrgica no planeada.',
+      beneficios: 'Curación definitiva o control del cuadro quirúrgico agudo, preservación de la vida y reintegración progresiva a las actividades cotidianas.',
+      alternativas: 'Manejo farmacológico o expectante cuando exista indicación, asumiendo el riesgo de progresión o complicación de la patología no intervenida.',
+      contingencias: 'Si durante el acto quirúrgico surgieran hallazgos inesperados o complicaciones no previstas que comprometan la salud o la vida del paciente, el cirujano tratante y su equipo quedan plenamente autorizados para efectuar los procedimientos quirúrgicos complementarios que juzguen necesarios.',
+      declaracion: 'Habiendo sido informado ampliamente sobre la naturaleza de la cirugía, sus riesgos y secuelas posibles, así como las contingencias que pudiesen presentarse, autorizo al equipo quirúrgico a realizar la intervención programada o de urgencia.'
+    },
+    consent_anest: {
+      title: 'CONSENTIMIENTO INFORMADO DE ANESTESIOLOGÍA Y SEDACIÓN',
+      acto: 'Administración de anestesia general balanceada, bloqueo neuroaxial (epidural/raquídeo), bloqueo regional periférico y/o sedación profunda monitoreada para el procedimiento programado.',
+      objetivos: 'Garantizar analgesia completa, estabilidad fisiológica, relajación muscular adecuada y confort integral durante la totalidad del procedimiento quirúrgico.',
+      riesgos: 'Cefalea postpunción, hipotensión arterial transitoria, náuseas, vómito, dolor de garganta post-intubación, reacción alérgica o idiosincrática a fármacos anestésicos, broncoespasmo, arritmias y riesgo anestésico global estimado según escala ASA.',
+      beneficios: 'Permite la ejecución quirúrgica de forma indolora, con control hemodinámico y ventilatorio estricto por médico especialista en Anestesiología.',
+      alternativas: 'Técnicas anestésicas alternativas (general vs regional vs sedación local asistida) valoradas previamente en consulta preanestésica.',
+      contingencias: 'Manejo avanzado de vía aérea difícil, soporte farmacológico inotrópico/vasopresor, reanimación cardiopulmonar avanzada y traslado a Terapia Intensiva en caso de evento adverso mayor.',
+      declaracion: 'El médico anestesiólogo me ha explicado la técnica anestésica seleccionada, sus riesgos y cuidados pre y postoperatorios. Otorgo mi consentimiento para su aplicación y para las modificaciones técnicas requeridas ante cualquier eventualidad.'
+    },
+    consent_datos: {
+      title: 'CONSENTIMIENTO INFORMADO PARA TRATAMIENTO DE DATOS PERSONALES Y CLÍNICOS',
+      acto: 'Tratamiento, resguardo digital y transferencia controlada de datos personales sensibles del expediente clínico para fines asistenciales, interconsultas, facturación y dictamen de aseguradoras.',
+      objetivos: 'Garantizar la confidencialidad, trazabilidad y continuidad de la atención médica hospitalaria para fines de atención, seguimiento y resguardo del expediente médico.',
+      riesgos: 'Ninguno para la integridad física o biológica. La información se encuentra protegida mediante protocolos criptográficos y acceso exclusivo a personal de salud autorizado.',
+      beneficios: 'Acceso ágil y seguro de médicos especialistas a su historial clínico, expedición expedita de constancias médicas e informes para trámites de cobertura con aseguradoras.',
+      alternativas: 'Solicitar limitación en la transferencia de datos para fines no asistenciales mediante el ejercicio de derechos ARCO ante la Dirección Médica.',
+      contingencias: 'En situaciones de urgencia médica donde el paciente no se encuentre en condiciones de consentir, los datos clínicos serán tratados prioritariamente para salvaguardar su vida conforme a la legislación aplicable.',
+      declaracion: 'Conozco el Aviso de Privacidad de la institución médica y autorizo el tratamiento y resguardo de mis datos clínicos sensibles exclusivamente para mi atención integral de salud.'
+    },
+    consent_transfusion: {
+      title: 'CONSENTIMIENTO INFORMADO PARA TRANSFUSIÓN DE SANGRE Y HEMODERIVADOS',
+      acto: 'Transfusión de hemocomponentes alogénicos (paquete globular, plasma fresco congelado, concentrados plaquetarios o crioprecipitados) conforme a las Guías Clínicas de Medicina Transfusional.',
+      objetivos: 'Restablecer la capacidad de transporte de oxígeno en sangre, reponer factores de coagulación deficientes y prevenir o tratar hemorragias masivas.',
+      riesgos: 'Reacción febril no hemolítica, reacción alérgica cutánea (urticaria), sobrecarga de volumen circulatorio (TACO), lesión pulmonar aguda asociada a transfusión (TRALI) y riesgo biológico residual extremadamente bajo tras pruebas serológicas normadas.',
+      beneficios: 'Corrección oportuna de hipoxemia tisular por anemia aguda o crónica, estabilización hemodinámica y control eficaz del sangrado.',
+      alternativas: 'Uso de cristaloides, coloides sintéticos, ácido tranexámico o estimulantes de la eritropoyesis cuando la situación clínica no sea de emergencia extrema.',
+      contingencias: 'Interrupción inmediata de la infusión ante el primer signo de reacción adversa, administración de antihistamínicos/corticoides y estudio inmunohematológico urgente de la unidad implicada.',
+      declaracion: 'Comprendo la necesidad de la transfusión indicada, los controles de calidad del Banco de Sangre y los riesgos que asumo. Otorgo mi autorización para recibir los hemoderivados indicados.'
+    },
+    consent_alta_voluntaria: {
+      title: 'FORMATO DE ALTA VOLUNTARIA Y DESLINDE DE RESPONSABILIDAD MÉDICA',
+      acto: 'Egreso voluntario del establecimiento hospitalario y suspensión de la estancia médica por decisión unilateral del paciente o su representante legal, en contra de la recomendación médica.',
+      objetivos: 'Hacer constar la decisión libre y autónoma del paciente o tutor de abandonar el hospital antes de que el médico tratante considere seguro otorgar el alta médica definitiva.',
+      riesgos: 'Riesgo inminente de deterioro clínico en domicilio sin monitoreo médico continuo, reaparición de síntomas agudos, retraso en el diagnóstico/tratamiento oportuno, complicaciones graves e inclusive riesgo de muerte evitable intrahospitalariamente.',
+      beneficios: 'Traslado al entorno familiar de acuerdo a la voluntad expresa del solicitante.',
+      alternativas: 'Permanecer en el hospital hasta completar los estudios paraclínicos, estabilización clínica y alta médica programada con plan terapéutico integral.',
+      contingencias: 'Se entrega resumen de egreso y prescripción básica de egreso. El paciente/familiar asume total responsabilidad por las consecuencias que deriven del egreso prematuro, deslindando al hospital y a su personal.',
+      declaracion: 'Habiendo sido advertido detalladamente por el médico tratante de los graves riesgos que implica abandonar el hospital en mi estado actual, decido libremente solicitar mi ALTA VOLUNTARIA, deslindando de toda responsabilidad médico-legal al hospital y a su personal.'
+    }
+  };
+
+  const HOSPITAL_TEMPLATES_ACHE = {
+    sol_indicaciones: {
+      title: 'HOJA OFICIAL DE INDICACIONES MÉDICAS HOSPITALARIAS',
+      fields: [
+        { name: 'diagnostico', label: '1. Diagnóstico actual', type: 'text', def: '' },
+        { name: 'dieta', label: '2. Régimen nutricional / Dieta', type: 'text', def: 'Dieta blanda / según tolerancia, baja en sodio y grasas, con adecuada hidratación oral.' },
+        { name: 'actividad', label: 'Actividad y reposo', type: 'text', def: 'Reposo relativo en cama con cabecera elevada a 30-45 grados. Asistencia al levantarse.' },
+        { name: 'solucionesIV', label: '3. Soluciones parenterales / IV', type: 'textarea', def: 'Solución Fisiológica al 0.9% 1000 ml para pasar en 24 horas (infusión continua a 42 ml/h).' },
+        { name: 'medicamentos', label: '4. Medicamentos y prescripción hospitalaria', type: 'textarea', def: '1. Paracetamol 1g IV cada 8 horas por razón necesaria de dolor o temperatura > 38°C\n2. Omeprazol 40mg IV cada 24 horas por la mañana' },
+        { name: 'cuidadosEnfermeria', label: '5. Cuidados generales de enfermería', type: 'textarea', def: 'Signos vitales por turno. Monitoreo estricto de uresis horaria y balance de líquidos. Vigilar datos de alarma.' },
+        { name: 'otrasIndicaciones', label: '6. Otras indicaciones y eventualidades', type: 'textarea', def: 'Reportar eventualidades o cifras tensionales fuera de rango al médico tratante de guardia.' }
+      ]
+    },
+    sol_enfermeria: {
+      title: 'HOJA OFICIAL DE ENFERMERÍA Y CUIDADOS HOSPITALARIOS (KARDEX)',
+      fields: [
+        { name: 'turno', label: '1. Turno asignado', type: 'text', def: 'Matutino (07:00 - 15:00) / Vespertino (15:00 - 22:00) / Nocturno' },
+        { name: 'diagnostico', label: 'Diagnóstico clínico', type: 'text', def: '' },
+        { name: 'enfermeraNombre', label: 'Enfermera(o) responsable de turno', type: 'text', def: '' },
+        { name: 'cuidadosGenerales', label: '2. Cuidados generales y confort', type: 'textarea', def: 'Aseo bucal, baño en cama / regadera, cambios de posición cada 2 horas para prevención de UPP, cuidado de accesos vasculares.' },
+        { name: 'controlLiquidos', label: '3. Control y balance de líquidos (ingresos / egresos)', type: 'textarea', def: 'Ingresos por vía oral y soluciones parenterales cuantificados. Egresos: diuresis horaria, drenajes y evacuaciones registradas.' },
+        { name: 'notasObservacion', label: '4. Notas de observación y evolución de enfermería', type: 'textarea', def: 'Paciente consciente, orientado, hemodinámicamente estable. Se administran medicamentos según horario sin reacciones adversas.' }
+      ]
+    },
+    nota_ingreso: {
+      title: 'NOTA OFICIAL DE VALORACIÓN INICIAL / INGRESO HOSPITALARIO',
+      fields: [
+        { name: 'motivoIngreso', label: '1. Motivo de ingreso hospitalario', type: 'text', def: 'Ingreso al servicio hospitalario para estudio, estabilización hemodinámica y tratamiento integral.' },
+        { name: 'resumenPadecimiento', label: '2. Resumen del padecimiento actual', type: 'textarea', def: 'Inicia su padecimiento actual horas previas a su arribo con sintomatología aguda, motivo por el cual acude a esta unidad hospitalaria.' },
+        { name: 'exploracionFisica', label: '3. Exploración física al ingreso', type: 'textarea', def: 'Habitus exterior acorde a edad cronológica, consciente, orientado. Signos vitales estables. Tórax y abdomen sin compromiso agudo.' },
+        { name: 'diagnosticoIngreso', label: '4. Diagnóstico(s) de ingreso (CIE-10)', type: 'text', def: '' },
+        { name: 'planManejo', label: '5. Plan de manejo inicial y hospitalización', type: 'textarea', def: 'Hospitalización en cama asignada, toma de estudios de laboratorio e imagen de control, inicio de esquema parenteral y vigilancia estrecha.' },
+        { name: 'pronostico', label: '6. Pronóstico', type: 'text', def: 'Reservado a evolución' }
+      ]
+    },
+    nota_egreso: {
+      title: 'NOTA OFICIAL DE EGRESO Y ALTA HOSPITALARIA',
+      fields: [
+        { name: 'motivoEgreso', label: '1. Motivo / condición al alta', type: 'text', def: 'Máxima mejoría clínica / Alta médica por evolución satisfactoria.' },
+        { name: 'diasEstancia', label: 'Días de estancia hospitalaria', type: 'text', def: '1 día' },
+        { name: 'diagnosticoFinal', label: '2. Diagnóstico(s) final(es) de egreso', type: 'text', def: '' },
+        { name: 'resumenEstancia', label: '3. Resumen clínico de la estancia hospitalaria', type: 'textarea', def: 'Durante su internamiento el paciente recibió manejo médico hospitalario integral, presentando resolución de su cuadro y estabilidad en sus constantes vitales.' },
+        { name: 'procedimientos', label: '4. Procedimientos realizados', type: 'textarea', def: 'Manejo médico integral y estabilización hemodinámica.' },
+        { name: 'medicamentosAlta', label: '5. Medicamentos prescritos al alta', type: 'textarea', def: 'Se expide receta médica institucional adjunta con medicamentos orales por los días indicados.' },
+        { name: 'recomendacionesGenerales', label: '6. Indicaciones generales y cuidados en casa', type: 'textarea', def: 'Reposo relativo en domicilio, dieta blanda rica en líquidos y evitar esfuerzos físicos pesados.' },
+        { name: 'datosAlarma', label: '7. Datos de alarma y cita de seguimiento', type: 'textarea', def: 'Acudir de inmediato al servicio de Urgencias en caso de fiebre > 38.3°C, dolor persistente, sangrado o dificultad para respirar. Cita de control en 7 días.' }
+      ]
+    },
+    nota_quirurgica: {
+      title: 'NOTA OFICIAL QUIRÚRGICA Y DE PROCEDIMIENTOS',
+      fields: [
+        { name: 'tipoNota', label: '1. Tipo de nota quirúrgica', type: 'text', def: 'Nota Preoperatoria / Transoperatoria / Postquirúrgica Inmediata' },
+        { name: 'clasificacionAsa', label: 'Clasificación de riesgo ASA', type: 'text', def: 'ASA II — Paciente con patología sistémica leve y controlada' },
+        { name: 'tipoAnestesia', label: 'Tipo de anestesia empleada', type: 'text', def: 'Anestesia General Balanceada / Bloqueo Regional Neuroaxial' },
+        { name: 'procedimientoProgramado', label: '2. Procedimiento quirúrgico programado y realizado', type: 'text', def: '' },
+        { name: 'diagnosticoPreoperatorio', label: '3. Diagnóstico preoperatorio', type: 'text', def: '' },
+        { name: 'diagnosticoPostoperatorio', label: 'Diagnóstico postoperatorio', type: 'text', def: '' },
+        { name: 'cirujano', label: '4. Cirujano(a) principal', type: 'text', def: '' },
+        { name: 'ayudantes', label: 'Ayudante(s) / Anestesiólogo', type: 'text', def: '' },
+        { name: 'hallazgosQuirurgicos', label: '5. Hallazgos transoperatorios y técnica', type: 'textarea', def: 'Identificación de planos anatómicos, disección atraumática, hemostasia adecuada.' },
+        { name: 'sangradoAproximado', label: '6. Sangrado aproximado', type: 'text', def: '50 ml (mínimo)' },
+        { name: 'gasasCompresas', label: 'Cuenta de gasas y compresas', type: 'text', def: 'Cuenta de gasas, compresas e instrumental reportada completa.' },
+        { name: 'incidentes', label: 'Incidentes / accidentes', type: 'text', def: 'Sin incidentes ni accidentes transoperatorios.' },
+        { name: 'planPostoperatorio', label: '7. Plan de manejo postquirúrgico', type: 'textarea', def: 'Vigilancia en recuperación, analgesia IV, control de signos vitales y herida quirúrgica.' }
+      ]
+    },
+    nota_triage: {
+      title: 'EVALUACIÓN CLÍNICA INICIAL DE TRIAGE',
+      fields: [
+        { name: 'nivelUrgencia', label: '1. Nivel de urgencia / Gravedad Triage', type: 'text', def: 'Nivel III — Urgencia Relativa / Código Amarillo' },
+        { name: 'destinoAsignado', label: 'Área de atención asignada', type: 'text', def: 'Consultorio de Urgencias / Área de Observación' },
+        { name: 'motivoConsultaTriage', label: '2. Motivo de consulta en recepción', type: 'textarea', def: 'Paciente acude al servicio de urgencias por sintomatología aguda para valoración y clasificación médica.' },
+        { name: 'evaluacionPrimaria', label: '3. Evaluación primaria (ABCDE)', type: 'textarea', def: 'Vía aérea permeable, adecuada mecánica ventilatoria, pulsos simétricos, estado de alerta íntegro.' }
+      ]
+    }
+  };
 
   const STATUS = {
     borrador: { label: 'Borrador', cls: 'st-borrador' },
@@ -74,6 +228,9 @@
     if (d._doc_tipo === 'resumen_medico' || item.tipo === 'Resumen') return 'resumen';
     if (d._doc_tipo === 'consentimiento_informado' || isConsentTipo(d._consent_kind || d._doc_tipo)) {
       return d._consent_kind || 'consent_proc';
+    }
+    if (isHospitalFormatTipo(d._doc_tipo)) {
+      return d._doc_tipo;
     }
     if (d._doc_tipo === 'historia_clinica') return 'hc';
     if (item.tipo === 'HC') return 'hc';
@@ -474,11 +631,35 @@
       '</button>' +
       '<button type="button" class="exp-quick-btn qb-proc" data-quick="consent_proc">' +
       '<span class="qb-title">Consentimiento</span>' +
-      '<span class="qb-sub">Procedimientos con firma</span>' +
+      '<span class="qb-sub">6 plantillas · 4 firmas</span>' +
       '</button>' +
       '<button type="button" class="exp-quick-btn qb-full-hc" data-quick="hc">' +
       '<span class="qb-title">Expediente Completo</span>' +
       '<span class="qb-sub">Historia clínica integral</span>' +
+      '</button>' +
+      '<button type="button" class="exp-quick-btn qb-hosp" data-quick="sol_indicaciones" style="background:#1e3a8a;color:#fff;">' +
+      '<span class="qb-title">Indicaciones</span>' +
+      '<span class="qb-sub">Órdenes de piso</span>' +
+      '</button>' +
+      '<button type="button" class="exp-quick-btn qb-hosp" data-quick="sol_enfermeria" style="background:#0f766e;color:#fff;">' +
+      '<span class="qb-title">Enfermería</span>' +
+      '<span class="qb-sub">Kardex y líquidos</span>' +
+      '</button>' +
+      '<button type="button" class="exp-quick-btn qb-hosp" data-quick="nota_ingreso" style="background:#0369a1;color:#fff;">' +
+      '<span class="qb-title">Nota Ingreso</span>' +
+      '<span class="qb-sub">Valoración inicial</span>' +
+      '</button>' +
+      '<button type="button" class="exp-quick-btn qb-hosp" data-quick="nota_egreso" style="background:#334155;color:#fff;">' +
+      '<span class="qb-title">Egreso / Alta</span>' +
+      '<span class="qb-sub">Resumen de estancia</span>' +
+      '</button>' +
+      '<button type="button" class="exp-quick-btn qb-hosp" data-quick="nota_quirurgica" style="background:#4338ca;color:#fff;">' +
+      '<span class="qb-title">Nota Quirúrgica</span>' +
+      '<span class="qb-sub">ASA y balance</span>' +
+      '</button>' +
+      '<button type="button" class="exp-quick-btn qb-hosp" data-quick="nota_triage" style="background:#b45309;color:#fff;">' +
+      '<span class="qb-title">Triage</span>' +
+      '<span class="qb-sub">Gravedad y ABCDE</span>' +
       '</button>' +
       '<button type="button" class="exp-quick-btn qb-cargo" data-hub-cargo="1" style="border-color:#cbd5e1;background:#f8fafc;">' +
       '<span class="qb-title">Agregar Cargo</span>' +
@@ -638,6 +819,10 @@
         openConsentEditor(entry);
         return;
       }
+      if (entry && entry.data && isHospitalFormatTipo(entry.data._doc_tipo)) {
+        openHospitalFormatEditor(entry);
+        return;
+      }
       if (entry && entry.data && entry.data._doc_tipo === 'solicitud_laboratorio') {
         if (typeof global.setDocMode === 'function') global.setDocMode('lab', true);
         if (typeof global.setFormData === 'function') global.setFormData(entry.data);
@@ -705,6 +890,22 @@
         global.AchePrintSolicitudImagen({ patient: entry, data: entry.data });
         return;
       }
+      if (entry.data && entry.data._doc_tipo === 'consentimiento_informado' && typeof global.AchePrintConsentimiento === 'function') {
+        global.AchePrintConsentimiento({ patient: entry, data: entry.data });
+        return;
+      }
+      if (entry.data && entry.data._doc_tipo === 'interconsulta_medica' && typeof global.AchePrintInterconsulta === 'function') {
+        global.AchePrintInterconsulta({ patient: entry, data: entry.data });
+        return;
+      }
+      if (entry.data && entry.data._doc_tipo === 'receta_medica' && typeof global.AchePrintReceta === 'function') {
+        global.AchePrintReceta({ patient: entry, data: entry.data });
+        return;
+      }
+      if (entry.data && isHospitalFormatTipo(entry.data._doc_tipo) && typeof global.AchePrintHospitalFormat === 'function') {
+        global.AchePrintHospitalFormat({ formatId: entry.data._doc_tipo, patient: entry, data: entry.data });
+        return;
+      }
       if (typeof global.imprimirDocumentoConEdicion === 'function') {
         global.imprimirDocumentoConEdicion(entry);
         return;
@@ -751,6 +952,10 @@
     }
     if (isConsentTipo(tipo)) {
       await startConsent(patientKey, tipo);
+      return;
+    }
+    if (isHospitalFormatTipo(tipo)) {
+      await startHospitalFormat(patientKey, tipo);
       return;
     }
     if (tipo === 'lab' || tipo === 'imagen') {
@@ -858,15 +1063,18 @@
       '</div>' +
       '<div class="sec">IDENTIFICACIÓN DEL PACIENTE</div>' +
       '<div class="grid g2" style="margin-bottom:0;">' +
-      '<div class="field"><label>Tipo de consentimiento</label>' +
-      '<select name="ci_tipo">' +
-      '<option value="consent_proc">Procedimiento</option>' +
-      '<option value="consent_qx">Quirúrgico</option>' +
-      '<option value="consent_anest">Anestesia</option>' +
-      '<option value="consent_datos">Uso de datos clínicos</option>' +
+      '<div class="field"><label>Tipo de consentimiento (6 plantillas NOM-004)</label>' +
+      '<select name="ci_tipo" onchange="if(window.AcheExpediente&&AcheExpediente.applyConsentTemplate)AcheExpediente.applyConsentTemplate(this.value)">' +
+      '<option value="consent_proc">Procedimiento Terapéutico / Diagnóstico</option>' +
+      '<option value="consent_qx">Intervención Quirúrgica</option>' +
+      '<option value="consent_anest">Procedimiento Anestésico y Sedación</option>' +
+      '<option value="consent_datos">Uso de Datos Clínicos</option>' +
+      '<option value="consent_transfusion">Transfusión Sanguínea y Hemoderivados</option>' +
+      '<option value="consent_alta_voluntaria">Alta Voluntaria / Deslinde Médico</option>' +
       '</select></div>' +
       '<div class="field"><label>Fecha</label><input name="ci_fecha" type="datetime-local"></div>' +
       '</div>' +
+      '<input name="ci_titulo" type="hidden" value="">' +
       '<div class="field full"><label>Nombre del paciente</label><input name="nombre" type="text"></div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>Apellido paterno</label><input name="apellido_paterno" type="text"></div>' +
@@ -877,15 +1085,23 @@
       '<div class="field"><label>Edad</label><input name="edad" type="text"></div>' +
       '<div class="field"><label>Sexo</label><input name="genero" type="text"></div>' +
       '</div>' +
-      '<div class="field full"><label>Procedimiento / acto médico autorizado</label>' +
-      '<textarea name="ci_procedimiento" rows="3" class="auto-grow" placeholder=""></textarea></div>' +
-      '<div class="field full"><label>Riesgos, beneficios y alternativas explicados</label>' +
-      '<textarea name="ci_riesgos" rows="3" class="auto-grow"></textarea></div>' +
+      '<div class="field full"><label>1. Acto o procedimiento médico-quirúrgico autorizado</label>' +
+      '<textarea name="ci_procedimiento" rows="2" class="auto-grow" placeholder=""></textarea></div>' +
+      '<div class="field full"><label>2. Objetivos y alcances del procedimiento</label>' +
+      '<textarea name="ci_objetivos" rows="2" class="auto-grow" placeholder=""></textarea></div>' +
+      '<div class="field full"><label>3. Riesgos inherentes y posibles complicaciones</label>' +
+      '<textarea name="ci_riesgos" rows="2" class="auto-grow"></textarea></div>' +
+      '<div class="grid g2">' +
+      '<div class="field"><label>4a. Beneficios esperados</label><textarea name="ci_beneficios" rows="2" class="auto-grow"></textarea></div>' +
+      '<div class="field"><label>4b. Alternativas de manejo</label><textarea name="ci_alternativas" rows="2" class="auto-grow"></textarea></div>' +
+      '</div>' +
+      '<div class="field full"><label>5. Plan de atención ante contingencias o urgencias</label>' +
+      '<textarea name="ci_contingencias" rows="2" class="auto-grow"></textarea></div>' +
       '<div class="field full"><label>Declaración del paciente</label>' +
       '<textarea name="ci_declaracion" rows="3" class="auto-grow">' +
       'Declaro que he recibido explicación clara y comprensible sobre el procedimiento, sus riesgos, beneficios y alternativas; he podido formular preguntas y otorgo mi consentimiento de manera libre e informada.' +
       '</textarea></div>' +
-      '<div class="sec">FIRMAS</div>' +
+      '<div class="sec">FIRMAS OBLIGATORIAS (NOM-004 §10.1.1 — 4 FIRMANTES)</div>' +
       '<div class="firma-box consent-firma-box">' +
       '<div>' +
       '<h4>PACIENTE O REPRESENTANTE</h4>' +
@@ -906,19 +1122,37 @@
       '<input name="med_firma" type="text" placeholder="">' +
       '</div>' +
       '</div>' +
-      '<div class="field full" style="margin-top:10px;"><label>Testigo (opcional)</label>' +
-      '<input name="ci_testigo" type="text" placeholder=""></div>' +
+      '<div class="firma-box consent-firma-box" style="margin-top:10px;">' +
+      '<div>' +
+      '<h4>TESTIGO 1 (OBLIGATORIO NOM-004)</h4>' +
+      '<label style="font-size:10px;font-weight:700;">Nombre completo</label>' +
+      '<input name="ci_testigo1_nombre" type="text" placeholder="">' +
+      '<label style="font-size:10px;font-weight:700;">Parentesco / Identificación</label>' +
+      '<input name="ci_testigo1_parentesco" type="text" placeholder="">' +
+      '</div>' +
+      '<div>' +
+      '<h4>TESTIGO 2 (OBLIGATORIO NOM-004)</h4>' +
+      '<label style="font-size:10px;font-weight:700;">Nombre completo</label>' +
+      '<input name="ci_testigo2_nombre" type="text" placeholder="">' +
+      '<label style="font-size:10px;font-weight:700;">Parentesco / Identificación</label>' +
+      '<input name="ci_testigo2_parentesco" type="text" placeholder="">' +
+      '</div>' +
+      '</div>' +
+      '<div class="actions no-print" style="margin-top:18px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+      '<button type="button" class="btn-ui muted" onclick="setDocMode(\'hc\');" style="min-height:44px;font-weight:700;">Volver a Historia Clínica</button>' +
+      '<button type="button" class="btn-ui primary" onclick="if(window.AcheExpediente&&AcheExpediente.saveAndPrintConsent)AcheExpediente.saveAndPrintConsent();" style="min-height:44px;font-weight:800;padding:8px 20px;font-size:13px;">Guardar e Imprimir Consentimiento Oficial</button>' +
+      '</div>' +
       '<div class="doc-footer-static" style="margin-top:18px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;">' +
       '<div style="font-size:10.5px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;">' + esc(brandObj.name.toUpperCase()) + '</div>' +
       (brandObj.tagline ? '<div style="font-size:9.5px;font-weight:700;color:#0f172a;margin-top:1px;">' + esc(brandObj.tagline) + '</div>' : '') +
-      (contactLine ? '<div style="font-size:8.5px;color:#64748b;margin-top:3px;">' + esc(contactLine) + '</div>' : '') +
+      (contactLine ? '<div style="font-size:8.5px;color:#475569;margin-top:3px;">' + esc(contactLine) + '</div>' : '') +
       '</div>';
     printArea.appendChild(panel);
     return panel;
   }
 
   function showOnlyConsentPanel() {
-    const ids = ['doc_hc', 'doc_evol', 'doc_interconsulta', 'doc_hc_ped', 'doc_hc_rn', 'doc_receta', 'doc_lab', 'doc_imagen', 'doc_consent'];
+    const ids = ['doc_hc', 'doc_evol', 'doc_interconsulta', 'doc_hc_ped', 'doc_hc_rn', 'doc_receta', 'doc_lab', 'doc_imagen', 'doc_consent', 'doc_formato_hosp'];
     ids.forEach(function (id) {
       const el = document.getElementById(id);
       if (!el) return;
@@ -929,6 +1163,193 @@
       if (typeof global.docMode !== 'undefined') global.docMode = 'consent';
       if (typeof global.updateContextualUiForDocMode === 'function') global.updateContextualUiForDocMode('consent');
     } catch (e) {}
+  }
+
+  function applyConsentTemplate(kind) {
+    const tpl = CONSENT_TEMPLATES_ACHE[kind] || CONSENT_TEMPLATES_ACHE.consent_proc;
+    const panel = document.getElementById('doc_consent');
+    if (!panel || !tpl) return;
+    const setVal = (name, val) => {
+      const el = panel.querySelector('[name="' + name + '"]');
+      if (el) el.value = val || '';
+    };
+    setVal('ci_titulo', tpl.title);
+    setVal('ci_procedimiento', tpl.acto);
+    setVal('ci_objetivos', tpl.objetivos);
+    setVal('ci_riesgos', tpl.riesgos);
+    setVal('ci_beneficios', tpl.beneficios);
+    setVal('ci_alternativas', tpl.alternativas);
+    setVal('ci_contingencias', tpl.contingencias);
+    setVal('ci_declaracion', tpl.declaracion);
+  }
+
+  async function saveAndPrintConsent() {
+    try {
+      if (typeof global.guardarYSincronizarNube === 'function') {
+        await global.guardarYSincronizarNube({ silent: true });
+      } else if (typeof global.saveToHistorial === 'function') {
+        global.saveToHistorial();
+      }
+    } catch (e) {}
+    const data = typeof global.getFormData === 'function' ? global.getFormData() : {};
+    const panel = document.getElementById('doc_consent');
+    if (panel) {
+      panel.querySelectorAll('input, textarea, select').forEach(function (el) {
+        if (el.name) data[el.name] = el.value;
+      });
+    }
+    if (typeof global.AchePrintConsentimiento === 'function') {
+      global.AchePrintConsentimiento({
+        patient: {
+          id: global.selectedPatientKey || data.folio || '',
+          nombre: data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' '),
+          edad: data.edad,
+          genero: data.genero,
+          expediente: data.expediente
+        },
+        data: data
+      });
+    } else {
+      window.print();
+    }
+  }
+
+  function ensureHospitalFormatPanel(formatId, existingData) {
+    const tpl = HOSPITAL_TEMPLATES_ACHE[formatId] || HOSPITAL_TEMPLATES_ACHE.sol_indicaciones;
+    const printArea = document.getElementById('print-area');
+    if (!printArea || !tpl) return null;
+    let panel = document.getElementById('doc_formato_hosp');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'doc_formato_hosp';
+      panel.className = 'doc-panel';
+      panel.setAttribute('hidden', '');
+      printArea.appendChild(panel);
+    }
+    panel.dataset.formatId = formatId;
+    const cur = existingData || (typeof global.getFormData === 'function' ? global.getFormData() : {});
+    const med = typeof global.getMedicoSesion === 'function' ? global.getMedicoSesion() : {};
+    const fieldsHtml = tpl.fields.map(function (f) {
+      const val = (cur[f.name] != null && String(cur[f.name]).trim() !== '') ? cur[f.name] : f.def;
+      if (f.type === 'textarea') {
+        return '<div class="field full"><label>' + esc(f.label) + '</label><textarea name="' + esc(f.name) + '" rows="3" class="auto-grow">' + esc(val) + '</textarea></div>';
+      }
+      return '<div class="field full"><label>' + esc(f.label) + '</label><input name="' + esc(f.name) + '" type="text" value="' + esc(val) + '"></div>';
+    }).join('');
+
+    panel.innerHTML =
+      '<div class="header"><div class="header-center"><h2>' + esc(tpl.title) + '</h2><p class="header-sub">Formato Hospitalario Oficial NOM-004</p></div></div>' +
+      '<div class="sec">IDENTIFICACIÓN DEL PACIENTE</div>' +
+      '<div class="grid g3">' +
+      '<div class="field"><label>Nombre completo</label><input name="nombre" type="text" value="' + esc(cur.nombre || '') + '"></div>' +
+      '<div class="field"><label>Edad</label><input name="edad" type="text" value="' + esc(cur.edad || '') + '"></div>' +
+      '<div class="field"><label>Sexo</label><input name="genero" type="text" value="' + esc(cur.genero || '') + '"></div>' +
+      '</div>' +
+      '<input type="hidden" name="_doc_tipo" value="' + esc(formatId) + '">' +
+      '<div class="sec">CONTENIDO CLÍNICO DEL FORMATO</div>' +
+      '<div class="grid">' + fieldsHtml + '</div>' +
+      '<div class="sec">MÉDICO RESPONSABLE</div>' +
+      '<div class="grid g2">' +
+      '<div class="field"><label>Nombre del médico</label><input name="med_nombre" type="text" value="' + esc(cur.med_nombre || med.med_nombre || '') + '"></div>' +
+      '<div class="field"><label>Cédula profesional</label><input name="med_cedula" type="text" value="' + esc(cur.med_cedula || med.med_cedula || '') + '"></div>' +
+      '</div>' +
+      '<div class="actions no-print" style="margin-top:18px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+      '<button type="button" class="btn-ui muted" onclick="setDocMode(\'hc\');" style="min-height:44px;font-weight:700;">Volver a Historia Clínica</button>' +
+      '<button type="button" class="btn-ui primary" onclick="if(window.AcheExpediente&&AcheExpediente.saveAndPrintHospitalFormat)AcheExpediente.saveAndPrintHospitalFormat();" style="min-height:44px;font-weight:800;padding:8px 20px;font-size:13px;">Guardar y Emitir Formato Oficial</button>' +
+      '</div>';
+    return panel;
+  }
+
+  function showOnlyHospitalFormatPanel(formatId) {
+    const ids = ['doc_hc', 'doc_evol', 'doc_interconsulta', 'doc_hc_ped', 'doc_hc_rn', 'doc_receta', 'doc_lab', 'doc_imagen', 'doc_consent', 'doc_formato_hosp'];
+    ids.forEach(function (id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (id === 'doc_formato_hosp') el.removeAttribute('hidden');
+      else el.setAttribute('hidden', '');
+    });
+    try {
+      if (typeof global.docMode !== 'undefined') global.docMode = formatId || 'sol_indicaciones';
+    } catch (e) {}
+  }
+
+  async function startHospitalFormat(patientKey, formatId) {
+    const group = resolveGroup(patientKey);
+    if (!group) {
+      toast('Paciente no encontrado');
+      return;
+    }
+    const latest = group.items[0];
+    try {
+      if (typeof global.abrirDocumentoPaciente === 'function') global.abrirDocumentoPaciente(latest.id, false);
+    } catch (e) {}
+    const keep = typeof global.getFormData === 'function' ? global.getFormData() : (latest.data || {});
+    keep._doc_tipo = formatId;
+    ensureHospitalFormatPanel(formatId, keep);
+    showOnlyHospitalFormatPanel(formatId);
+    global.currentDocHistorialId = null;
+    global.selectedPatientKey = group.key || patientKey;
+    if (typeof global.setFormReadonly === 'function') global.setFormReadonly(false);
+    if (typeof global.setAppView === 'function') global.setAppView('documento');
+    toast('Formato hospitalario listo');
+  }
+
+  function openHospitalFormatEditor(entry) {
+    const d = entry.data || {};
+    const fmtId = d._doc_tipo || 'sol_indicaciones';
+    ensureHospitalFormatPanel(fmtId, d);
+    showOnlyHospitalFormatPanel(fmtId);
+    global.currentDocHistorialId = entry.id;
+    global.selectedPatientKey = entry.patientKey || '';
+    if (typeof global.setFormReadonly === 'function') {
+      global.setFormReadonly(!!(entry.locked || entry.estado === 'firmado'));
+    }
+    if (typeof global.setAppView === 'function') global.setAppView('documento');
+  }
+
+  async function saveAndPrintHospitalFormat() {
+    const panel = document.getElementById('doc_formato_hosp');
+    if (!panel) return;
+    const formatId = panel.dataset.formatId || 'sol_indicaciones';
+    const curData = typeof global.getFormData === 'function' ? global.getFormData() : {};
+    panel.querySelectorAll('input, textarea, select').forEach(function (el) {
+      if (el.name) curData[el.name] = el.value;
+    });
+    curData._doc_tipo = formatId;
+    const tpl = HOSPITAL_TEMPLATES_ACHE[formatId];
+    const patientNom = curData.nombre || [curData.apellido_paterno, curData.apellido_materno, curData.nombres].filter(Boolean).join(' ') || 'Paciente';
+    const pKey = global.selectedPatientKey || (typeof global.patientKeyFromNombre === 'function' ? global.patientKeyFromNombre(patientNom) : patientNom.toLowerCase());
+    const recId = Date.now();
+    const record = {
+      id: recId,
+      tipo: tpl ? tpl.title : formatId,
+      nombre: patientNom,
+      edad: curData.edad || '',
+      genero: curData.genero || '',
+      aseguradora: curData.expediente || curData.aseguradora || '',
+      patientKey: pKey,
+      dx: curData.diagnostico || curData.diagnosticoIngreso || curData.diagnosticoFinal || curData.dx || '',
+      fecha: new Date().toISOString(),
+      data: curData
+    };
+    try {
+      const hist = typeof global.getHistorial === 'function' ? global.getHistorial().slice() : [];
+      hist.unshift(record);
+      if (typeof global.setHistorialActivo === 'function') global.setHistorialActivo(hist);
+      if (typeof global.syncPatientToCloud === 'function') global.syncPatientToCloud(record, { silent: true }).catch(function () {});
+      if (typeof global.refreshPatientPanel === 'function') global.refreshPatientPanel();
+      if (global.AcheHIS && typeof global.AcheHIS.refresh === 'function') global.AcheHIS.refresh();
+    } catch (e) { console.error(e); }
+    toast('Formato hospitalario guardado');
+    if (typeof global.AchePrintHospitalFormat === 'function') {
+      global.AchePrintHospitalFormat({
+        formatId: formatId,
+        patient: { id: pKey, nombre: patientNom, edad: curData.edad, genero: curData.genero, expediente: curData.expediente },
+        data: curData
+      });
+    } else {
+      window.print();
+    }
   }
 
   async function startConsent(patientKey, consentKind) {
@@ -962,8 +1383,10 @@
 
     ensureConsentPanel();
     showOnlyConsentPanel();
+    applyConsentTemplate(consentKind || 'consent_proc');
 
     const med = typeof global.getMedicoSesion === 'function' ? global.getMedicoSesion() : {};
+    const tpl = CONSENT_TEMPLATES_ACHE[consentKind || 'consent_proc'] || CONSENT_TEMPLATES_ACHE.consent_proc;
     const restore = {
       _doc_tipo: 'consentimiento_informado',
       _consent_kind: consentKind || 'consent_proc',
@@ -978,9 +1401,19 @@
       tel: keep.tel || '',
       expediente: keep.expediente || '',
       ci_tipo: consentKind || 'consent_proc',
-      ci_procedimiento: '',
-      ci_riesgos: '',
+      ci_titulo: tpl.title,
+      ci_procedimiento: tpl.acto,
+      ci_objetivos: tpl.objetivos,
+      ci_riesgos: tpl.riesgos,
+      ci_beneficios: tpl.beneficios,
+      ci_alternativas: tpl.alternativas,
+      ci_contingencias: tpl.contingencias,
+      ci_declaracion: tpl.declaracion,
       ci_firma_paciente_nombre: keep.nombre || group.nombre || '',
+      ci_testigo1_nombre: '',
+      ci_testigo1_parentesco: '',
+      ci_testigo2_nombre: '',
+      ci_testigo2_parentesco: '',
       med_nombre: med.med_nombre || keep.med_nombre || '',
       med_cedula: med.med_cedula || keep.med_cedula || '',
       med_firma: ''
@@ -1033,16 +1466,27 @@
 
   function patchGetFormDataIfConsent(data) {
     const panel = document.getElementById('doc_consent');
-    if (!panel || panel.hasAttribute('hidden')) return data;
-    data = data || {};
-    data._doc_tipo = 'consentimiento_informado';
-    data._consent_kind = data.ci_tipo || data._consent_kind || 'consent_proc';
+    if (panel && !panel.hasAttribute('hidden')) {
+      data = data || {};
+      data._doc_tipo = 'consentimiento_informado';
+      data._consent_kind = data.ci_tipo || data._consent_kind || 'consent_proc';
+      return data;
+    }
+    const hospPanel = document.getElementById('doc_formato_hosp');
+    if (hospPanel && !hospPanel.hasAttribute('hidden')) {
+      data = data || {};
+      data._doc_tipo = hospPanel.dataset.formatId || 'sol_indicaciones';
+      return data;
+    }
     return data;
   }
 
   function tipoLabelForSave(data) {
     if (data && data._doc_tipo === 'consentimiento_informado') {
       return labelForTipo(data._consent_kind || 'consent_proc');
+    }
+    if (data && isHospitalFormatTipo(data._doc_tipo)) {
+      return labelForTipo(data._doc_tipo);
     }
     return null;
   }
@@ -1070,7 +1514,7 @@
       '.exp-actions-container{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.04);}' +
       '.exp-actions-label{font-size:11px;font-weight:800;color:#0B2F64;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;}' +
       '.exp-quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;}' +
-      '.exp-quick-btn{border:1px solid transparent;border-radius:10px;padding:8px 10px;text-align:left;cursor:pointer;transition:all .15s ease;display:flex;flex-direction:column;gap:2px;}' +
+      '.exp-quick-btn{border:1px solid transparent;border-radius:10px;padding:8px 10px;min-height:44px;text-align:left;cursor:pointer;transition:all .15s ease;display:flex;flex-direction:column;justify-content:center;gap:2px;}' +
       '.exp-quick-btn:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(0,0,0,.08);}' +
       '.qb-title{font-size:12px;font-weight:800;display:block;}' +
       '.qb-sub{font-size:10px;font-weight:600;opacity:.8;display:block;}' +
@@ -1100,7 +1544,7 @@
       '.exp-consent-tag{font-size:9.5px;font-weight:700;background:#fef3c7;color:#92400e;padding:1px 5px;border-radius:3px;}' +
       '.exp-summary-text{font-size:11.5px;color:#334155;line-height:1.45;max-height:54px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:break-word;overflow-wrap:break-word;}' +
       '.exp-td-actions{text-align:right;white-space:nowrap;}' +
-      '.btn-table-act{font-size:11px;padding:4px 8px;margin-left:4px;font-weight:700;border-radius:6px;}' +
+      '.btn-table-act{font-size:11px;padding:6px 10px;min-height:44px;margin-left:4px;font-weight:700;border-radius:6px;}' +
       '.exp-empty{padding:24px;text-align:center;color:#64748b;background:#fff;border:1px dashed #cbd5e1;border-radius:12px;}' +
       '.exp-status{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;border:1px solid transparent;}' +
       '.exp-status.st-borrador{background:#f1f5f9;color:#475569;border-color:#cbd5e1;}' +
@@ -1123,6 +1567,10 @@
     patchGetFormDataIfConsent: patchGetFormDataIfConsent,
     tipoLabelForSave: tipoLabelForSave,
     ensureConsentPanel: ensureConsentPanel,
+    applyConsentTemplate: applyConsentTemplate,
+    saveAndPrintConsent: saveAndPrintConsent,
+    ensureHospitalFormatPanel: ensureHospitalFormatPanel,
+    saveAndPrintHospitalFormat: saveAndPrintHospitalFormat,
     startNew: startNewFromHub
   };
 

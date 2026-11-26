@@ -76,7 +76,20 @@ export function getCachedInstitutionForHostname(rawHost?: string | null): string
   return null;
 }
 
-/** Retorna el ID institucional bloqueado por meta tag `<meta name="ms-locked-tenant">` o dominio dedicado. */
+/** Extrae el ID institucional si la URL corresponde a una ruta exclusiva `/c/{slug}`. */
+export function getPathLockedTenantId(rawPathname?: string | null): string | null {
+  if (typeof window === 'undefined' && !rawPathname) return null;
+  try {
+    const pathname = String(rawPathname ?? window.location.pathname ?? '');
+    const match = pathname.match(/^\/c\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+    if (match && match[1]) {
+      return normalizeSwiftTenantId(decodeURIComponent(match[1]));
+    }
+  } catch {}
+  return null;
+}
+
+/** Retorna el ID institucional bloqueado por meta tag `<meta name="ms-locked-tenant">`, ruta exclusiva `/c/{slug}` o dominio dedicado. */
 export function getLockedOriginTenantId(): string | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -84,6 +97,8 @@ export function getLockedOriginTenantId(): string | null {
     if (metaEl?.content && metaEl.content.trim()) {
       return normalizeSwiftTenantId(metaEl.content.trim());
     }
+    const fromPath = getPathLockedTenantId(window.location.pathname);
+    if (fromPath) return fromPath;
     const fromDomain = getCachedInstitutionForHostname(window.location.hostname);
     if (fromDomain) return fromDomain;
   } catch {}
@@ -198,6 +213,15 @@ function readBootBrandingMap(): BootBrandingMap {
 export function resolveBootBrandingSnapshot(rawTenantId?: string): BootBrandingEntry | null {
   if (typeof window === 'undefined') return null;
   const tenantId = normalizeSwiftTenantId(rawTenantId || resolveInitialSessionTenantId());
+
+  // 0. Snapshot inyectado en el Edge por Cloudflare HTMLRewriter (`window.__MS_EDGE_BRANDING__`)
+  try {
+    const edgeWin = window as unknown as { __MS_EDGE_BRANDING__?: BootBrandingEntry & { institutionId?: string } };
+    const edgeSnap = edgeWin.__MS_EDGE_BRANDING__;
+    if (edgeSnap && normalizeSwiftTenantId(edgeSnap.tenantId || edgeSnap.institutionId) === tenantId) {
+      return edgeSnap;
+    }
+  } catch {}
 
   // 1. Snapshot particionado canónico `ms:v2:${tenantId}:boot_branding`
   const scopedStorage = createTenantStorage(tenantId);

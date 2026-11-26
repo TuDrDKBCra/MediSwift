@@ -17,7 +17,8 @@
       "**/*.rules",
       "**/firestore.indexes.json",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "cloudflare-agents/**"
     ],
     "rewrites": [
       {
