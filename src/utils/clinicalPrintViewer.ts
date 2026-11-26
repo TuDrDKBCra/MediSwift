@@ -144,20 +144,16 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
         </div>
       </div>
 
-      ${
-        testigo1 || testigo2
-          ? `<div class="as-firma-container" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px;">
-              <div class="as-firma-box" style="width:100%;">
-                <div class="as-firma-name">${escapeHtml(testigo1 || 'Testigo 1')}</div>
-                <div class="as-firma-meta">Nombre, parentesco y firma</div>
-              </div>
-              <div class="as-firma-box" style="width:100%;">
-                <div class="as-firma-name">${escapeHtml(testigo2 || 'Testigo 2')}</div>
-                <div class="as-firma-meta">Nombre, parentesco y firma</div>
-              </div>
-            </div>`
-          : ''
-      }
+      <div class="as-firma-container" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:16px;">
+        <div class="as-firma-box" style="width:100%;">
+          <div class="as-firma-name">${escapeHtml(testigo1 || 'Testigo 1')}</div>
+          <div class="as-firma-meta">Testigo 1 · Nombre completo y firma (NOM-004 §10.1.1)</div>
+        </div>
+        <div class="as-firma-box" style="width:100%;">
+          <div class="as-firma-name">${escapeHtml(testigo2 || 'Testigo 2')}</div>
+          <div class="as-firma-meta">Testigo 2 · Nombre completo y firma (NOM-004 §10.1.1)</div>
+        </div>
+      </div>
     `;
   } else {
     footerSignatureHtml = asPhysicianSignature({

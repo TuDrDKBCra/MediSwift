@@ -472,17 +472,31 @@ export function printNotaQuirurgica(
 // ─── RECETA MÉDICA OFICIAL ─────────────────────────────────────────────────────
 export function printRecetaMedica(
   patient: Patient,
-  recetaText?: string,
+  recetaTextOrOpts?:
+    | string
+    | {
+        prescripcion?: string;
+        indicacionesGenerales?: string;
+        datosAlarma?: string;
+        alergias?: string;
+      },
   logoUrl?: string,
   physician?: PrintPhysician,
 ): void {
   void logoUrl;
-  const rx = recetaText || (typeof patient.receta === 'string' ? patient.receta : '') || '';
+  const opts = typeof recetaTextOrOpts === 'object' && recetaTextOrOpts !== null ? recetaTextOrOpts : null;
+  const rx =
+    (typeof recetaTextOrOpts === 'string' ? recetaTextOrOpts : opts?.prescripcion) ||
+    (typeof patient.receta === 'string' ? patient.receta : '') ||
+    '';
   printOfficialByTemplateId(
     patient,
     'nota_receta',
     {
       prescripcion: rx,
+      ...(opts?.indicacionesGenerales ? { indicacionesGenerales: opts.indicacionesGenerales } : {}),
+      ...(opts?.datosAlarma ? { datosAlarma: opts.datosAlarma } : {}),
+      ...(opts?.alergias ? { alergias: opts.alergias } : {}),
     },
     { profile: physician },
   );

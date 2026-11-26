@@ -15,11 +15,9 @@ import {
   Sparkles,
   Pill,
   BookOpen,
-  ExternalLink,
   Send,
   Loader2,
 } from '../constants/icons';
-import { openClinicalPrintWindow } from '../utils/clinicalPrintViewer';
 import { VademecumViewerModal } from './pharmacy/VademecumViewerModal';
 import { SectionLockActions } from './SectionLockActions';
 import { useSectionLock } from '../hooks/useSectionLock';
@@ -354,34 +352,6 @@ export const RecetaTab = ({
                     )}
                     <button
                       type="button"
-                      onClick={() => {
-                        openClinicalPrintWindow({
-                          documentTitle: 'RECETA MÉDICA Y PRESCRIPCIÓN FARMACOLÓGICA',
-                          documentSubtitle: 'Dispensación Intrahospitalaria y Ambulatoria',
-                          badge: 'RECETA MÉDICA',
-                          patient,
-                          profile,
-                          timestamp: new Date(),
-                          sections: [
-                            {
-                              title: 'INDICACIONES Y MEDICAMENTOS PRESCRITOS',
-                              content: receta || 'Sin medicamentos prescritos.',
-                              items: structuredItems.map((r, i) => ({
-                                label: `${i + 1}. ${r.medicamento}`,
-                                value: `${r.indicacion}${r.cantidad && r.cantidad > 1 ? ` (Cantidad: ${r.cantidad})` : ''}`,
-                              })),
-                            },
-                          ],
-                        });
-                      }}
-                      className="his-btn-primary flex items-center gap-1.5 min-h-[44px] bg-gradient-to-r from-teal-600 to-blue-600 font-bold text-xs shadow-xs"
-                      title="Abrir receta en nueva ventana con membrete, timestamp y firma digital"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      <span>Abrir en Nueva Ventana</span>
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setShowVademecum(true)}
                       className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-xs transition"
                       title="Consultar fichas técnicas, dosificación e interacciones"
@@ -391,7 +361,24 @@ export const RecetaTab = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => printRecetaMedica({ ...patient, receta }, receta, logoUrl, physician)}
+                      onClick={() => {
+                        const rxBody =
+                          receta.trim() ||
+                          recetaToString(structuredItems) ||
+                          'Sin medicamentos prescritos.';
+                        printRecetaMedica(
+                          { ...patient, receta: structuredItems.length ? structuredItems : rxBody },
+                          {
+                            prescripcion: rxBody,
+                            alergias:
+                              patient.historiaClinicaNom004?.alergias ||
+                              ((patient.acheSwift?.data as Record<string, unknown> | undefined)
+                                ?.alergias_lista as string | undefined),
+                          },
+                          logoUrl,
+                          physician,
+                        );
+                      }}
                       className="his-btn-print flex items-center gap-1.5 min-h-[44px]"
                       title="Imprimir receta médica membretada oficial"
                     >
@@ -480,7 +467,7 @@ export const RecetaTab = ({
             {/* Atajos de posologías frecuentes globales */}
             {!fieldsLocked && (
               <div className="mb-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-1.5">
-                <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                <div className="flex items-center gap-1 text-[11px] font-bold text-slate-600 dark:text-slate-400">
                   <Sparkles className="w-3 h-3 text-mdc-teal" />
                   <span>Insertar texto rápido al final de la receta:</span>
                 </div>

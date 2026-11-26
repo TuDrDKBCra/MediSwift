@@ -7,6 +7,7 @@ import { HisPanel } from '../ui/HisPanel';
 import type { UserProfile } from '../../types/auth';
 import { FormatoEditorModal } from './FormatoEditorModal';
 import { DiagnosticOrderConfigurator } from './DiagnosticOrderConfigurator';
+import { printSolicitudLaboratorio, physicianFromProfile } from '../../utils/clinicalPrint';
 import {
   makeClinicalEvent,
   appendClinicalEvent,
@@ -131,9 +132,40 @@ export function LaboratorioTab({ patient, onSave, theme, readOnly, profile }: Pr
     lock.lock();
   };
 
+  const QUICK_LAB_STUDIES = [
+    { label: '+ Biometría hemática', value: 'Biometría Hemática Completa' },
+    { label: '+ QS 6 elementos', value: 'Química Sanguínea (6 elementos)' },
+    { label: '+ EGO', value: 'Examen General de Orina (EGO)' },
+    { label: '+ Tiempos TP/TTPA', value: 'Tiempos de Coagulación (TP, TTPA, INR)' },
+    { label: '+ Electrólitos', value: 'Electrólitos Séricos (Na, K, Cl)' },
+    { label: '+ PFH', value: 'Pruebas de Función Hepática (PFH)' },
+    { label: '+ Grupo y Rh', value: 'Grupo Sanguíneo y Factor Rh' },
+    { label: '+ Glucosa', value: 'Glucosa Capilar / Sérica' },
+  ];
+
+  const handleQuickAddStudy = (studyName: string) => {
+    if (fieldsLocked) return;
+    const cur = (solicitudes.lab || '').trim();
+    if (cur.toLowerCase().includes(studyName.toLowerCase())) return;
+    const nextVal = cur ? `${cur}\n• ${studyName}` : `• ${studyName}`;
+    setSolicitudes((prev) => ({ ...prev, lab: nextVal }));
+  };
+
   const handleGuardarImprimir = () => {
     handleSave();
-    setShowFormatEditor(true);
+    printSolicitudLaboratorio(
+      patient,
+      {
+        estudios: solicitudes.lab || '',
+        diagnostico: patient.diagnostico || '',
+        indicacionesMuestra:
+          solicitudes.labNotas ||
+          indicacionesMuestra ||
+          'Ayuno mínimo de 8 horas si aplica.',
+      },
+      undefined,
+      physicianFromProfile(profile),
+    );
   };
 
   return (
@@ -146,18 +178,47 @@ export function LaboratorioTab({ patient, onSave, theme, readOnly, profile }: Pr
         onCancel={lock.cancelEdit}
         onSave={handleSave}
         extra={
-          <button
-            type="button"
-            onClick={handleGuardarImprimir}
-            className="text-xs bg-[#0B2F64] hover:bg-[#1F4E79] text-white px-3 py-2 rounded-lg font-bold transition flex items-center gap-2 cursor-pointer"
-          >
-            Guardar e Imprimir Formato Oficial
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleGuardarImprimir}
+              className="text-xs bg-[#0B2F64] hover:bg-[#1F4E79] text-white px-3.5 py-2 min-h-[44px] rounded-lg font-bold transition flex items-center gap-2 cursor-pointer"
+            >
+              Guardar e Imprimir Formato Oficial
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowFormatEditor(true)}
+              className="text-xs border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3 py-2 min-h-[44px] rounded-lg font-semibold transition cursor-pointer"
+            >
+              Editor Avanzado
+            </button>
+          </div>
         }
       />
 
       <HisPanel title="Solicitud de Laboratorio Clínico">
         <div className="p-4 space-y-4">
+          {!fieldsLocked && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                Estudios rápidos de alta frecuencia
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_LAB_STUDIES.map((st) => (
+                  <button
+                    key={st.value}
+                    type="button"
+                    onClick={() => handleQuickAddStudy(st.value)}
+                    className="px-3 py-2 min-h-[44px] rounded-lg text-xs font-semibold bg-slate-100 hover:bg-blue-50 text-slate-800 hover:text-blue-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 transition cursor-pointer"
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <DiagnosticOrderConfigurator
             mode="sol_lab"
             values={{

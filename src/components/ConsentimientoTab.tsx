@@ -240,7 +240,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
         subtitle="Seleccione una plantilla predefinida o capture un consentimiento personalizado."
       >
         <div className="mb-4">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2">
             Plantillas oficiales disponibles:
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -269,7 +269,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             })}
           </div>
           <div className="mt-2 flex items-center justify-between text-xs">
-            <span className="text-slate-500 dark:text-slate-400 italic">
+            <span className="text-slate-600 dark:text-slate-400 italic">
               Plantilla activa: <strong>{activeTemplate.documentTitle}</strong>
             </span>
             <button
@@ -398,7 +398,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
 
         <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
           <Input
-            label="Testigo 1 (opcional)"
+            label="Testigo 1 (Nombre completo — NOM-004)"
             name="testigo1"
             value={form.testigo1 || ''}
             onChange={(e) => patch({ testigo1: e.target.value })}
@@ -407,7 +407,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             placeholder=""
           />
           <Input
-            label="Testigo 2 (opcional)"
+            label="Testigo 2 (Nombre completo — NOM-004)"
             name="testigo2"
             value={form.testigo2 || ''}
             onChange={(e) => patch({ testigo2: e.target.value })}
@@ -472,8 +472,8 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             className="his-btn-secondary min-h-[44px] inline-flex items-center gap-1.5 font-bold"
             title="Visualizar e imprimir formato oficial membretado en nueva ventana"
           >
-            <ExternalLink className="w-4 h-4 text-blue-600" />
-            <span>Abrir en Nueva Ventana</span>
+            <Printer className="w-4 h-4 text-blue-600" />
+            <span>Imprimir Consentimiento Oficial</span>
           </button>
         </div>
       </HisPanel>

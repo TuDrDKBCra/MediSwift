@@ -293,7 +293,7 @@ export function AppSidebar({
       key={id}
       type="button"
       onClick={() => navigateAndClose(id, isMobileMode)}
-      className={`relative w-full flex items-center transition font-semibold rounded-xl text-xs min-h-[42px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
+      className={`relative w-full flex items-center transition font-semibold rounded-xl text-xs min-h-[44px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
         !isExpanded
           ? 'justify-center px-2 py-2'
           : isSubItem
@@ -369,7 +369,7 @@ export function AppSidebar({
           <button
             type="button"
             onClick={closeMobileDrawer}
-            className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition min-h-[40px] min-w-[40px] flex items-center justify-center cursor-pointer"
+            className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
             aria-label="Cerrar menú lateral"
           >
             <X className="w-5 h-5" />
@@ -378,7 +378,7 @@ export function AppSidebar({
           <button
             type="button"
             onClick={togglePin}
-            className={`p-1.5 rounded-lg hover:bg-white/10 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 min-h-[38px] min-w-[38px] flex items-center justify-center cursor-pointer ${
+            className={`p-1.5 rounded-lg hover:bg-white/10 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer ${
               isPinned ? 'text-cyan-300 bg-white/10' : 'text-slate-300 hover:text-white'
             } ${!isExpanded ? 'mx-auto' : ''}`}
             title={isPinned ? 'Desanclar menú (modo abatible al pasar el cursor)' : 'Anclar menú lateral fijo'}
@@ -434,7 +434,7 @@ export function AppSidebar({
                   }
                 }
               }}
-              className={`relative w-full flex items-center transition font-semibold rounded-xl text-xs min-h-[42px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
+              className={`relative w-full flex items-center transition font-semibold rounded-xl text-xs min-h-[44px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
                 !isExpanded ? 'justify-center px-2 py-2' : 'px-3 py-2'
               } ${
                 isDiagnosticActive
@@ -503,7 +503,7 @@ export function AppSidebar({
                   }
                 }
               }}
-              className={`relative w-full flex items-center transition font-semibold rounded-xl text-xs min-h-[42px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
+              className={`relative w-full flex items-center transition font-semibold rounded-xl text-xs min-h-[44px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
                 !isExpanded ? 'justify-center px-2 py-2' : 'px-3 py-2'
               } ${
                 isManagementActive
@@ -559,7 +559,7 @@ export function AppSidebar({
                                   navigateAndClose('aseguradoras', isMobileMode);
                                 }
                               }}
-                              className={`relative flex-1 flex items-center transition font-semibold rounded-xl text-[11px] min-h-[40px] pl-4 pr-2 py-2 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
+                              className={`relative flex-1 flex items-center transition font-semibold rounded-xl text-[11px] min-h-[44px] pl-4 pr-2 py-2 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
                                 activeSection === 'aseguradoras'
                                   ? 'bg-blue-600 text-white font-black shadow-md border-l-4 border-cyan-400 ring-1 ring-white/20'
                                   : 'text-slate-300 hover:text-white hover:bg-white/10'
@@ -573,7 +573,7 @@ export function AppSidebar({
                             <button
                               type="button"
                               onClick={() => toggleAccordion('seguros')}
-                              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 min-h-[36px] min-w-[30px] flex items-center justify-center cursor-pointer"
+                              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
                               aria-label="Subopciones de Seguros"
                               aria-expanded={isSegurosBranchOpen}
                             >
@@ -612,7 +612,7 @@ export function AppSidebar({
                                         if (isMobileMode) closeMobileDrawer();
                                       }}
                                       aria-current={subActive ? 'page' : undefined}
-                                      className={`w-full flex items-center gap-2 pl-3 pr-2 py-2 rounded-xl text-[11px] font-semibold transition min-h-[38px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
+                                      className={`w-full flex items-center gap-2 pl-3 pr-2 py-2 rounded-xl text-[11px] font-semibold transition min-h-[44px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
                                         subActive
                                           ? 'bg-cyan-500/20 text-cyan-200 font-bold ring-1 ring-cyan-400/40'
                                           : 'text-slate-300 hover:text-white hover:bg-white/10'

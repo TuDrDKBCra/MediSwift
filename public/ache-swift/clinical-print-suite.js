@@ -1141,7 +1141,7 @@
   }
 
   /**
-   * Genera el formato de impresión oficial para Solicitud de Imagenología y Gabinete
+   * Genera el formato de impresión oficial para Solicitud de Imagenología y Gabinete (Opción A: 3 secciones)
    */
   function printSolicitudImagenologiaOfficial(opts) {
     opts = opts || {};
@@ -1153,8 +1153,12 @@
     var accentColor = cfg.accentColor || '#1F4E79';
 
     var estudios = String(data.img_estudios || data.estudios || '').trim() || '—';
-    var region = String(data.img_region || data.regionAnatomica || '').trim() || '—';
-    var dx = String(data.img_dx || data.diagnosticoPresuntivo || data.dx || '').trim() || '—';
+    var region = String(data.img_region || data.regionAnatomica || '').trim();
+    var dx = String(data.img_dx || data.diagnosticoPresuntivo || data.dx || '').trim();
+    var regionDx = [
+      region ? ('Región anatómica / proyecciones: ' + region) : '',
+      dx ? ('Diagnóstico presuntivo: ' + dx) : ''
+    ].filter(Boolean).join('\n') || '—';
     var indicaciones = String(data.img_indicaciones || data.indicacionesPreparacion || '').trim() || '—';
     var prioridad = String(data.img_prioridad || data.prioridad || '').trim();
     var medNombre = String(data.med_nombre || opts.medicoNombre || '').trim();
@@ -1171,10 +1175,9 @@
 
     var sec1Title = '1. ESTUDIOS DE GABINETE SOLICITADOS' + (prioridad ? (' · PRIORIDAD: ' + prioridad.toUpperCase()) : '');
     var bodyHtml =
-      secFn(sec1Title, esc(estudios), { editableKey: 'img_estudios', sectionId: 'sol_img_estudios', style: 'min-height:60px; font-weight:600;' }) +
-      secFn('2. REGIÓN ANATÓMICA DE INTERÉS Y PROYECCIONES', esc(region), { editableKey: 'img_region', sectionId: 'sol_img_region' }) +
-      secFn('3. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA', esc(dx), { editableKey: 'img_dx', sectionId: 'sol_img_dx' }) +
-      secFn('4. INDICACIONES Y PREPARACIÓN DEL PACIENTE', esc(indicaciones), { editableKey: 'img_indicaciones', sectionId: 'sol_img_indicaciones' });
+      secFn(sec1Title, esc(estudios), { editableKey: 'img_estudios', sectionId: 'sol_img_estudios', style: 'min-height:65px; font-weight:600;' }) +
+      secFn('2. REGIÓN ANATÓMICA Y DIAGNÓSTICO PRESUNTIVO', esc(regionDx), { editableKey: 'img_region_dx', sectionId: 'sol_img_region_dx' }) +
+      secFn('3. INDICACIONES Y PREPARACIÓN DEL PACIENTE', esc(indicaciones), { editableKey: 'img_indicaciones', sectionId: 'sol_img_indicaciones' });
 
     var toolbar = buildPrintToolbarHtml('Solicitud de Imagenología y Gabinete', {
       patientId: patient.id,
@@ -1219,8 +1222,8 @@
     var accentColor = cfg.accentColor || '#1F4E79';
 
     var prescripcion = String(data.prescripcion || data.receta || '').trim() || '—';
-    var indicaciones = String(data.indicaciones || '').trim() || '—';
-    var datosAlarma = String(data.datosAlarma || '').trim() || '—';
+    var indicaciones = String(data.indicaciones || data.rx_indicaciones_generales || '').trim() || '—';
+    var datosAlarma = String(data.datosAlarma || 'Acudir a urgencias ante fiebre persistente, dificultad respiratoria, dolor intenso o reacción adversa al medicamento.').trim();
     var alergias = String(data.alergias || data.alergias_lista || patient.alergias || patient.alergias_lista || '').trim();
     var medNombre = String(data.med_nombre || opts.medicoNombre || '').trim();
     var medCedula = String(data.med_cedula || opts.medicoCedula || '').trim();
@@ -1268,6 +1271,302 @@
       : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Receta Médica</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
     return openHtmlInPrintWindow(fullHtml, 'Receta Médica');
+  }
+
+  /**
+   * Genera el formato oficial de Consentimiento Informado (Opción B: 4 firmas NOM-004 §10.1.1)
+   */
+  function printConsentimientoOfficial(opts) {
+    opts = opts || {};
+    var patient = opts.patient || {};
+    var data = opts.data || {};
+    var cfg = getHospitalConfig();
+    var fmt = getFmtHelper();
+    var brand = buildBrandForFormat(cfg);
+    var accentColor = cfg.accentColor || '#1F4E79';
+
+    var title = String(data.ci_titulo || opts.title || 'CONSENTIMIENTO INFORMADO').trim();
+    var acto = String(data.ci_procedimiento || data.actoAutorizado || '—').trim();
+    var objetivos = String(data.ci_objetivos || data.descripcion || '—').trim();
+    var riesgos = String(data.ci_riesgos || data.riesgos || '—').trim();
+    var beneficios = String(data.ci_beneficios || data.beneficios || '—').trim();
+    var alternativas = String(data.ci_alternativas || data.alternativas || '—').trim();
+    var contingencias = String(data.ci_contingencias || data.contingencias || '').trim();
+    var declaracion = String(data.ci_declaracion || data.declaracion || 'Declaro que he recibido explicación clara, suficiente y comprensible sobre la naturaleza del procedimiento propuesto, sus objetivos, riesgos y beneficios. Otorgo mi consentimiento de forma libre e informada.').trim();
+    var respNombre = String(data.ci_firma_paciente_nombre || data.nombreResponsable || patient.nombre || 'Paciente o Representante Legal').trim();
+    var parentesco = String(data.ci_parentesco || data.parentesco || '').trim();
+    var medNombre = String(data.med_nombre || opts.medicoNombre || '').trim();
+    var medCedula = String(data.med_cedula || opts.medicoCedula || '').trim();
+    var t1 = String(data.ci_testigo1_nombre || data.ci_testigo || data.testigo1 || 'Testigo 1').trim();
+    var t1Par = String(data.ci_testigo1_parentesco || '').trim();
+    var t2 = String(data.ci_testigo2_nombre || data.testigo2 || 'Testigo 2').trim();
+    var t2Par = String(data.ci_testigo2_parentesco || '').trim();
+
+    var secFn = fmt
+      ? fmt.buildSectionBoxHtml
+      : function (t, c, o) {
+        o = o || {};
+        var bId = o.sectionId || o.editableKey || 'seccion';
+        return '<div class="as-sec" data-block="' + esc(bId) + '">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) + '" data-fk="' + esc(o.editableKey) + '"' : '"') + ' data-block="' + esc(bId) + '">' + c + '</div>';
+      };
+
+    var bodyHtml =
+      secFn('1. ACTO O PROCEDIMIENTO MÉDICO-QUIRÚRGICO AUTORIZADO', esc(acto), { editableKey: 'ci_procedimiento', sectionId: 'ci_acto', style: 'font-weight:700;' }) +
+      secFn('2. OBJETIVOS Y ALCANCES DEL PROCEDIMIENTO', esc(objetivos), { editableKey: 'ci_objetivos', sectionId: 'ci_obj' }) +
+      secFn('3. RIESGOS INHERENTES Y POSIBLES COMPLICACIONES', esc(riesgos), { editableKey: 'ci_riesgos', sectionId: 'ci_riesgos' }) +
+      '<div class="as-sec" data-block="ci_ben_alt">4. BENEFICIOS ESPERADOS Y ALTERNATIVAS</div>' +
+      '<div class="as-grid g2" data-block="ci_ben_alt">' +
+      '  <div class="as-field"><label>Beneficios esperados</label><div class="val editable-clinical-data" data-fk="ci_beneficios">' + esc(beneficios) + '</div></div>' +
+      '  <div class="as-field row-end"><label>Alternativas de manejo</label><div class="val editable-clinical-data" data-fk="ci_alternativas">' + esc(alternativas) + '</div></div>' +
+      '</div>' +
+      (contingencias ? secFn('5. PLAN DE ATENCIÓN ANTE CONTINGENCIAS O URGENCIAS', esc(contingencias), { editableKey: 'ci_contingencias', sectionId: 'ci_cont' }) : '') +
+      '<div class="as-sec" data-block="ci_declaracion">DECLARACIÓN DE OTORGAMIENTO LIBRE E INFORMADO</div>' +
+      '<div class="as-block-body editable-clinical-data" data-block="ci_declaracion" data-fk="ci_declaracion" style="font-size:9.5px;line-height:1.45;background:#f8fafc;padding:8px 10px;">' +
+      esc(declaracion) +
+      '<div style="font-size:8.5px;color:' + esc(accentColor) + ';font-weight:800;margin-top:6px;">AUTORIZO EXPRESAMENTE LA ATENCIÓN DE CONTINGENCIAS Y URGENCIAS DERIVADAS DEL ACTO AUTORIZADO.</div>' +
+      '</div>' +
+      '<div class="as-firma-container" style="margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:18px;">' +
+      '  <div class="as-firma-box" style="width:100%;"><div class="as-firma-name">' + esc(respNombre) + '</div><div class="as-firma-meta">Paciente o Representante Legal' + (parentesco ? (' · ' + esc(parentesco)) : '') + '</div><div class="as-firma-meta" style="font-size:8px;color:#475569;">Firma de Conformidad</div></div>' +
+      '  <div class="as-firma-box" style="width:100%;"><div class="as-firma-name">' + esc(medNombre || 'Médico Tratante') + '</div>' + (medCedula ? '<div class="as-firma-meta">Cédula: ' + esc(medCedula) + '</div>' : '') + '<div class="as-firma-meta" style="font-size:8px;color:#475569;">Firma y Sello del Médico</div></div>' +
+      '</div>' +
+      '<div class="as-firma-container" style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:18px;">' +
+      '  <div class="as-firma-box" style="width:100%;"><div class="as-firma-name">' + esc(t1) + '</div><div class="as-firma-meta">Testigo 1' + (t1Par ? (' · ' + esc(t1Par)) : '') + ' (Nombre y firma — NOM-004 §10.1.1)</div></div>' +
+      '  <div class="as-firma-box" style="width:100%;"><div class="as-firma-name">' + esc(t2) + '</div><div class="as-firma-meta">Testigo 2' + (t2Par ? (' · ' + esc(t2Par)) : '') + ' (Nombre y firma — NOM-004 §10.1.1)</div></div>' +
+      '</div>';
+
+    var toolbar = buildPrintToolbarHtml(title, {
+      patientId: patient.id,
+      patientNombre: patient.nombre,
+      docType: 'consentimiento_informado',
+      createdAt: data.createdAt || Date.now()
+    });
+
+    var fullHtml = fmt
+      ? fmt.renderOfficialDocumentHtml({
+        title: title,
+        pageTitle: title + ' · ' + (patient.nombre || 'Paciente'),
+        brand: brand,
+        logoUrl: cfg.logoUrl,
+        accentColor: accentColor,
+        patient: Object.assign({}, patient, data),
+        patientMeta: { fecha: data.ci_fecha || data.fecha || patient.fecha, hora: data.hora || patient.hora },
+        bodyHtml: bodyHtml,
+        doctors: [],
+        toolbarHtml: toolbar
+      })
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(title) + '</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
+
+    return openHtmlInPrintWindow(fullHtml, title);
+  }
+
+  /**
+   * Genera el formato oficial de Interconsulta Médica (Opción A: Solicitud simple en 3 secciones)
+   */
+  function printInterconsultaOfficial(opts) {
+    opts = opts || {};
+    var patient = opts.patient || {};
+    var data = opts.data || {};
+    var cfg = getHospitalConfig();
+    var fmt = getFmtHelper();
+    var brand = buildBrandForFormat(cfg);
+    var accentColor = cfg.accentColor || '#1F4E79';
+
+    var servicio = String(data.ic_servicio_interconsultado || data.servicioConsultado || '—').trim();
+    var prio = String(data.ic_prioridad || data.prioridadConsulta || 'URGENTE').toUpperCase();
+    var isUrg = prio.indexOf('PROGRAM') === -1;
+    var dx = String(data.ic_diagnostico || data.diagnosticoPresuntivo || data.dx || '—').trim();
+    var motivo = String(data.ic_resumen_clinico || data.resumenClinico || '—').trim();
+    var medNombre = String(data.med_nombre || opts.medicoNombre || '').trim();
+    var medCedula = String(data.med_cedula || opts.medicoCedula || '').trim();
+    var medCargo = String(data.med_caracter || opts.medicoCargo || '').trim();
+
+    var secFn = fmt
+      ? fmt.buildSectionBoxHtml
+      : function (t, c, o) {
+        o = o || {};
+        var bId = o.sectionId || o.editableKey || 'seccion';
+        return '<div class="as-sec" data-block="' + esc(bId) + '">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) + '" data-fk="' + esc(o.editableKey) + '"' : '"') + ' data-block="' + esc(bId) + '">' + c + '</div>';
+      };
+
+    var bodyHtml =
+      '<div class="as-sec" data-block="ic_datos">1. DATOS DE LA SOLICITUD Y SERVICIO CONSULTADO</div>' +
+      '<div class="as-grid g2" data-block="ic_datos">' +
+      '  <div class="as-field"><label>Servicio al que solicita interconsulta</label><div class="val editable-clinical-data" data-fk="ic_servicio_interconsultado">' + esc(servicio) + '</div></div>' +
+      '  <div class="as-field row-end"><label>Prioridad de la consulta</label><div class="val" style="font-weight:800;color:' + (isUrg ? '#b91c1c' : '#0284c7') + ';">' + (isUrg ? 'URGENTE' : 'PROGRAMADA') + '</div></div>' +
+      '  <div class="as-field row-last"><label>Diagnóstico presuntivo / CIE-10</label><div class="val editable-clinical-data" data-fk="ic_diagnostico">' + esc(dx) + '</div></div>' +
+      '  <div class="as-field row-last row-end"><label>Fecha de solicitud</label><div class="val">' + esc(String(data.ic_fecha_hora || data.fecha || new Date().toISOString().slice(0, 10)).replace('T', ' ')) + '</div></div>' +
+      '</div>' +
+      secFn('2. MOTIVO POR EL QUE EL PACIENTE REQUIERE LA INTERCONSULTA', esc(motivo), { editableKey: 'ic_resumen_clinico', sectionId: 'ic_motivo', style: 'min-height:90px;' });
+
+    var toolbar = buildPrintToolbarHtml('Interconsulta Médica', {
+      patientId: patient.id,
+      patientNombre: patient.nombre,
+      docType: 'interconsulta_medica',
+      createdAt: data.createdAt || Date.now()
+    });
+
+    var fullHtml = fmt
+      ? fmt.renderOfficialDocumentHtml({
+        title: 'INTERCONSULTA MÉDICA',
+        pageTitle: 'Interconsulta · ' + (patient.nombre || 'Paciente'),
+        brand: brand,
+        logoUrl: cfg.logoUrl,
+        accentColor: accentColor,
+        patient: Object.assign({}, patient, data),
+        patientMeta: { fecha: data.ic_fecha_hora || data.fecha || patient.fecha, hora: data.hora || patient.hora },
+        bodyHtml: bodyHtml,
+        doctors: medNombre ? [{ nombre: medNombre, cedula: medCedula, especialidad: medCargo, rol: 'Médico Solicitante' }] : [],
+        toolbarHtml: toolbar
+      })
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Interconsulta Médica</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
+
+    return openHtmlInPrintWindow(fullHtml, 'Interconsulta Médica');
+  }
+
+  /**
+   * Genera los 6 formatos hospitalarios canónicos (paridad 1:1 con MediSwift)
+   */
+  function printCanonicalHospitalFormat(opts) {
+    opts = opts || {};
+    var formatId = opts.formatId || 'sol_indicaciones';
+    var patient = opts.patient || {};
+    var data = opts.data || {};
+    var cfg = getHospitalConfig();
+    var fmt = getFmtHelper();
+    var brand = buildBrandForFormat(cfg);
+    var accentColor = cfg.accentColor || '#1F4E79';
+    var medNombre = String(data.med_nombre || opts.medicoNombre || '').trim();
+    var medCedula = String(data.med_cedula || opts.medicoCedula || '').trim();
+    var medCargo = String(data.med_caracter || opts.medicoCargo || '').trim();
+
+    var secFn = fmt
+      ? fmt.buildSectionBoxHtml
+      : function (t, c, o) {
+        o = o || {};
+        var bId = o.sectionId || o.editableKey || 'seccion';
+        return '<div class="as-sec" data-block="' + esc(bId) + '">' + esc(t) + '</div><div class="as-block-body' + (o.editableKey ? ' editable-clinical-data" data-field-key="' + esc(o.editableKey) + '" data-fk="' + esc(o.editableKey) + '"' : '"') + ' data-block="' + esc(bId) + '">' + c + '</div>';
+      };
+
+    var docTitle = 'DOCUMENTO CLÍNICO HOSPITALARIO';
+    var bodyHtml = '';
+    var doctors = medNombre ? [{ nombre: medNombre, cedula: medCedula, especialidad: medCargo, rol: 'Médico Responsable' }] : [];
+
+    if (formatId === 'sol_indicaciones') {
+      docTitle = 'HOJA OFICIAL DE INDICACIONES MÉDICAS';
+      bodyHtml =
+        secFn('1. DIAGNÓSTICO ACTUAL', esc(data.diagnostico || data.dx || '—'), { editableKey: 'diagnostico', sectionId: 'ind_dx' }) +
+        '<div class="as-sec" data-block="ind_regimen">2. RÉGIMEN NUTRICIONAL Y ACTIVIDAD</div>' +
+        '<div class="as-grid g2" data-block="ind_regimen">' +
+        '  <div class="as-field"><label>Dieta / vía oral</label><div class="val editable-clinical-data" data-fk="dieta">' + esc(data.dieta || '—') + '</div></div>' +
+        '  <div class="as-field row-end"><label>Actividad / reposo</label><div class="val editable-clinical-data" data-fk="actividad">' + esc(data.actividad || '—') + '</div></div>' +
+        '</div>' +
+        secFn('3. SOLUCIONES PARENTERALES E INFUSIÓN', esc(data.solucionesIV || '—'), { editableKey: 'solucionesIV', sectionId: 'ind_sol' }) +
+        secFn('4. MEDICAMENTOS Y PRESCRIPCIÓN HOSPITALARIA', esc(data.medicamentos || '—'), { editableKey: 'medicamentos', sectionId: 'ind_meds', style: 'min-height:60px;font-weight:700;' }) +
+        secFn('5. CUIDADOS GENERALES DE ENFERMERÍA Y MONITORIZACIÓN', esc(data.cuidadosEnfermeria || '—'), { editableKey: 'cuidadosEnfermeria', sectionId: 'ind_enf' }) +
+        secFn('6. OTRAS INDICACIONES Y EVENTUALIDADES', esc(data.otrasIndicaciones || '—'), { editableKey: 'otrasIndicaciones', sectionId: 'ind_otras' });
+    } else if (formatId === 'sol_enfermeria') {
+      docTitle = 'HOJA OFICIAL DE ENFERMERÍA Y CUIDADOS HOSPITALARIOS';
+      bodyHtml =
+        '<div class="as-sec" data-block="enf_turno">1. DATOS DEL TURNO Y DIAGNÓSTICO</div>' +
+        '<div class="as-grid g2" data-block="enf_turno">' +
+        '  <div class="as-field"><label>Turno asignado</label><div class="val editable-clinical-data" data-fk="turno">' + esc(data.turno || '—') + '</div></div>' +
+        '  <div class="as-field row-end"><label>Diagnóstico clínico</label><div class="val editable-clinical-data" data-fk="diagnostico">' + esc(data.diagnostico || data.dx || '—') + '</div></div>' +
+        '</div>' +
+        secFn('2. CUIDADOS GENERALES Y MONITORIZACIÓN', esc(data.cuidadosGenerales || '—'), { editableKey: 'cuidadosGenerales', sectionId: 'enf_cuidados' }) +
+        secFn('3. CONTROL Y BALANCE DE LÍQUIDOS (INGRESOS / EGRESOS)', esc(data.controlLiquidos || '—'), { editableKey: 'controlLiquidos', sectionId: 'enf_liq' }) +
+        secFn('4. NOTAS DE OBSERVACIÓN Y EVOLUCIÓN DE ENFERMERÍA', esc(data.notasObservacion || '—'), { editableKey: 'notasObservacion', sectionId: 'enf_obs', style: 'min-height:60px;' }) +
+        '<div class="as-firma-container" style="margin-top:18px;display:grid;grid-template-columns:1fr 1fr;gap:18px;">' +
+        '  <div class="as-firma-box" style="width:100%;"><div class="as-firma-name">' + esc(data.enfermeraNombre || 'Enfermera(o) Responsable de Turno') + '</div><div class="as-firma-meta">Personal de Enfermería</div></div>' +
+        '  <div class="as-firma-box" style="width:100%;"><div class="as-firma-name">' + esc(medNombre || 'Médico Supervisor') + '</div>' + (medCedula ? '<div class="as-firma-meta">Cédula: ' + esc(medCedula) + '</div>' : '') + '<div class="as-firma-meta">Firma de Revisión</div></div>' +
+        '</div>';
+      doctors = [];
+    } else if (formatId === 'nota_ingreso') {
+      docTitle = 'NOTA OFICIAL DE VALORACIÓN INICIAL / INGRESO';
+      bodyHtml =
+        secFn('1. MOTIVO DE CONSULTA / INGRESO', esc(data.motivoIngreso || data.motivo || '—'), { editableKey: 'motivoIngreso', sectionId: 'ing_motivo' }) +
+        secFn('2. PADECIMIENTO ACTUAL', esc(data.resumenPadecimiento || data.padecimiento || '—'), { editableKey: 'resumenPadecimiento', sectionId: 'ing_pa' }) +
+        secFn('3. EXPLORACIÓN FÍSICA AL INGRESO', esc(data.exploracionFisica || '—'), { editableKey: 'exploracionFisica', sectionId: 'ing_ef' }) +
+        secFn('4. DIAGNÓSTICO DE INGRESO', esc(data.diagnosticoIngreso || data.dx || '—'), { editableKey: 'diagnosticoIngreso', sectionId: 'ing_dx' }) +
+        secFn('5. PLAN DE MANEJO INICIAL', esc(data.planManejo || data.plan || '—'), { editableKey: 'planManejo', sectionId: 'ing_plan' }) +
+        secFn('6. PRONÓSTICO', esc(data.pronostico || '—'), { editableKey: 'pronostico', sectionId: 'ing_pron' });
+    } else if (formatId === 'nota_egreso') {
+      docTitle = 'NOTA OFICIAL DE EGRESO Y ALTA HOSPITALARIA';
+      bodyHtml =
+        '<div class="as-sec" data-block="egr_datos">1. DATOS DEL EGRESO</div>' +
+        '<div class="as-grid g2" data-block="egr_datos">' +
+        '  <div class="as-field"><label>Motivo / condición al alta</label><div class="val editable-clinical-data" data-fk="motivoEgreso">' + esc(data.motivoEgreso || '—') + '</div></div>' +
+        '  <div class="as-field row-end"><label>Días de estancia hospitalaria</label><div class="val editable-clinical-data" data-fk="diasEstancia">' + esc(data.diasEstancia || '—') + '</div></div>' +
+        '</div>' +
+        secFn('2. DIAGNÓSTICO(S) FINAL(ES) DE EGRESO', esc(data.diagnosticoFinal || data.dx || '—'), { editableKey: 'diagnosticoFinal', sectionId: 'egr_dx' }) +
+        secFn('3. RESUMEN CLÍNICO DE LA ESTANCIA HOSPITALARIA', esc(data.resumenEstancia || '—'), { editableKey: 'resumenEstancia', sectionId: 'egr_res' }) +
+        secFn('4. PROCEDIMIENTOS REALIZADOS', esc(data.procedimientos || '—'), { editableKey: 'procedimientos', sectionId: 'egr_proc' }) +
+        secFn('5. MEDICAMENTOS PRESCRITOS AL ALTA', esc(data.medicamentosAlta || '—'), { editableKey: 'medicamentosAlta', sectionId: 'egr_meds', style: 'font-weight:700;' }) +
+        secFn('6. INDICACIONES GENERALES Y CUIDADOS EN CASA', esc(data.recomendacionesGenerales || '—'), { editableKey: 'recomendacionesGenerales', sectionId: 'egr_ind' }) +
+        secFn('7. DATOS DE ALARMA Y CITA DE SEGUIMIENTO', esc(data.datosAlarma || '—'), { editableKey: 'datosAlarma', sectionId: 'egr_alarma' });
+    } else if (formatId === 'nota_quirurgica') {
+      docTitle = 'NOTA OFICIAL QUIRÚRGICA Y DE PROCEDIMIENTOS';
+      bodyHtml =
+        '<div class="as-sec" data-block="qx_datos">1. DATOS DEL PROCEDIMIENTO QUIRÚRGICO</div>' +
+        '<div class="as-grid g3" data-block="qx_datos">' +
+        '  <div class="as-field"><label>Tipo de nota</label><div class="val editable-clinical-data" data-fk="tipoNota">' + esc(data.tipoNota || '—') + '</div></div>' +
+        '  <div class="as-field"><label>Clasificación ASA</label><div class="val editable-clinical-data" data-fk="clasificacionAsa">' + esc(data.clasificacionAsa || '—') + '</div></div>' +
+        '  <div class="as-field row-end"><label>Tipo de anestesia</label><div class="val editable-clinical-data" data-fk="tipoAnestesia">' + esc(data.tipoAnestesia || '—') + '</div></div>' +
+        '</div>' +
+        secFn('2. PROCEDIMIENTO QUIRÚRGICO PROGRAMADO Y REALIZADO', esc(data.procedimientoProgramado || '—'), { editableKey: 'procedimientoProgramado', sectionId: 'qx_proc', style: 'font-weight:700;' }) +
+        '<div class="as-sec" data-block="qx_dx">3. DIAGNÓSTICOS PRE Y POST-OPERATORIOS</div>' +
+        '<div class="as-grid g2" data-block="qx_dx">' +
+        '  <div class="as-field"><label>Diagnóstico preoperatorio</label><div class="val editable-clinical-data" data-fk="diagnosticoPreoperatorio">' + esc(data.diagnosticoPreoperatorio || data.dx || '—') + '</div></div>' +
+        '  <div class="as-field row-end"><label>Diagnóstico postoperatorio</label><div class="val editable-clinical-data" data-fk="diagnosticoPostoperatorio">' + esc(data.diagnosticoPostoperatorio || data.diagnosticoPreoperatorio || data.dx || '—') + '</div></div>' +
+        '</div>' +
+        '<div class="as-sec" data-block="qx_eq">4. EQUIPO QUIRÚRGICO PARTICIPANTE</div>' +
+        '<div class="as-grid g2" data-block="qx_eq">' +
+        '  <div class="as-field"><label>Cirujano(a) principal</label><div class="val editable-clinical-data" data-fk="cirujano">' + esc(data.cirujano || medNombre || '—') + '</div></div>' +
+        '  <div class="as-field row-end"><label>Ayudante(s) / Anestesiólogo</label><div class="val editable-clinical-data" data-fk="ayudantes">' + esc(data.ayudantes || '—') + '</div></div>' +
+        '</div>' +
+        secFn('5. HALLAZGOS TRANSOPERATORIOS Y TÉCNICA', esc(data.hallazgosQuirurgicos || '—'), { editableKey: 'hallazgosQuirurgicos', sectionId: 'qx_hall' }) +
+        '<div class="as-sec" data-block="qx_bal">6. BALANCE TRANSOPERATORIO</div>' +
+        '<div class="as-grid g3" data-block="qx_bal">' +
+        '  <div class="as-field"><label>Sangrado aproximado</label><div class="val editable-clinical-data" data-fk="sangradoAproximado">' + esc(data.sangradoAproximado || '—') + '</div></div>' +
+        '  <div class="as-field"><label>Gasas y compresas</label><div class="val editable-clinical-data" data-fk="gasasCompresas">' + esc(data.gasasCompresas || '—') + '</div></div>' +
+        '  <div class="as-field row-end"><label>Incidentes / accidentes</label><div class="val editable-clinical-data" data-fk="incidentes">' + esc(data.incidentes || '—') + '</div></div>' +
+        '</div>' +
+        secFn('7. PLAN DE MANEJO POSTQUIRÚRGICO', esc(data.planPostoperatorio || '—'), { editableKey: 'planPostoperatorio', sectionId: 'qx_plan' });
+    } else if (formatId === 'nota_triage') {
+      docTitle = 'EVALUACIÓN CLÍNICA INICIAL DE TRIAGE';
+      bodyHtml =
+        '<div class="as-sec" data-block="tri_clasif">1. CLASIFICACIÓN DE GRAVEDAD DE TRIAGE</div>' +
+        '<div class="as-grid g3" data-block="tri_clasif">' +
+        '  <div class="as-field"><label>Nivel de urgencia</label><div class="val editable-clinical-data" data-fk="nivelUrgencia">' + esc(data.nivelUrgencia || '—') + '</div></div>' +
+        '  <div class="as-field"><label>Prioridad HIS</label><div class="val">' + esc(data.prioridad || data.nivelUrgencia || '—') + '</div></div>' +
+        '  <div class="as-field row-end"><label>Área de atención asignada</label><div class="val editable-clinical-data" data-fk="destinoAsignado">' + esc(data.destinoAsignado || '—') + '</div></div>' +
+        '</div>' +
+        secFn('2. MOTIVO DE CONSULTA EN RECEPCIÓN', esc(data.motivoConsultaTriage || data.motivo || '—'), { editableKey: 'motivoConsultaTriage', sectionId: 'tri_motivo' }) +
+        secFn('3. EVALUACIÓN PRIMARIA (ABCDE)', esc(data.evaluacionPrimaria || '—'), { editableKey: 'evaluacionPrimaria', sectionId: 'tri_abcde' });
+    }
+
+    var toolbar = buildPrintToolbarHtml(docTitle, {
+      patientId: patient.id,
+      patientNombre: patient.nombre,
+      docType: formatId,
+      createdAt: data.createdAt || Date.now()
+    });
+
+    var fullHtml = fmt
+      ? fmt.renderOfficialDocumentHtml({
+        title: docTitle,
+        pageTitle: docTitle + ' · ' + (patient.nombre || 'Paciente'),
+        brand: brand,
+        logoUrl: cfg.logoUrl,
+        accentColor: accentColor,
+        patient: Object.assign({}, patient, data),
+        patientMeta: { fecha: data.fecha || patient.fecha, hora: data.hora || patient.hora },
+        bodyHtml: bodyHtml,
+        doctors: doctors,
+        toolbarHtml: toolbar
+      })
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(docTitle) + '</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
+
+    return openHtmlInPrintWindow(fullHtml, docTitle);
   }
 
   /**
@@ -1323,6 +1622,9 @@
   global.AchePrintSolicitudLab = printSolicitudLaboratorioOfficial;
   global.AchePrintSolicitudImagen = printSolicitudImagenologiaOfficial;
   global.AchePrintReceta = printRecetaOfficial;
+  global.AchePrintConsentimiento = printConsentimientoOfficial;
+  global.AchePrintInterconsulta = printInterconsultaOfficial;
+  global.AchePrintHospitalFormat = printCanonicalHospitalFormat;
   global.buildPrintToolbarHtml = buildPrintToolbarHtml;
 
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -258,7 +258,14 @@
       '<div class="field"><label>Sueño / conducta</label><input name="ped_sueno" type="text"></div>' +
       '</div>' +
       '<div class="sec" id="as_ped_sec_vacunas">6. ESQUEMA DE VACUNACIÓN</div>' +
-      '<div class="sub">Cartilla Nacional de Salud / esquema vigente</div>' +
+      '<div class="sub">Cartilla Nacional de Salud / esquema vigente (selección estructurada)</div>' +
+      '<div class="no-print" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">' +
+      ['BCG', 'Hepatitis B', 'Hexavalente (1ª, 2ª, 3ª, Ref)', 'Rotavirus', 'Neumococo', 'Influenza', 'SRP (1ª, 2ª)', 'DPT'].map(function (vac) {
+        return '<label style="display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;font-size:11.5px;font-weight:600;cursor:pointer;min-height:36px;">' +
+          '<input type="checkbox" class="ped-vac-check" value="' + vac + '" onchange="if(window.AchePedRN&&AchePedRN.syncVacunasCheck)AchePedRN.syncVacunasCheck(this)">' +
+          '<span>' + vac + '</span></label>';
+      }).join('') +
+      '</div>' +
       '<div class="grid">' +
       '<div class="field full"><label>Vacunas (completas / incompletas / pendientes)</label><textarea name="ped_vacunas" rows="2" placeholder=""></textarea></div>' +
       '</div>' +
@@ -339,16 +346,28 @@
       '<div class="field"><label>Clasificación peso/EG</label><select name="rn_clasif"><option value="">—</option><option>Adecuado para EG (AEG)</option><option>Pequeño para EG (PEG)</option><option>Grande para EG (GEG)</option><option>Prematuro</option><option>Postérmino</option></select></div>' +
       '</div>' +
       '<div class="sec" id="as_rn_sec_apgar">3. VALORACIÓN INMEDIATA DEL RN</div>' +
-      '<div class="sub">APGAR y valoración respiratoria (Silverman-Andersen)</div>' +
+      '<div class="sub">APGAR y calculadora semaforizada Silverman-Andersen</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>APGAR 1 min</label><input name="rn_apgar1" type="text" placeholder=""></div>' +
       '<div class="field"><label>APGAR 5 min</label><input name="rn_apgar5" type="text" placeholder=""></div>' +
       '<div class="field"><label>APGAR 10 min (si aplica)</label><input name="rn_apgar10" type="text"></div>' +
-      '<div class="field"><label>Silverman-Andersen</label><input name="rn_silverman" type="text" placeholder=""></div>' +
+      '<div class="field"><label>Silverman-Andersen (total)</label><input name="rn_silverman" type="text" placeholder=""></div>' +
       '<div class="field"><label>Reanimación</label><select name="rn_reanim"><option value="">No</option><option>Estímulos</option><option>VPP</option><option>Intubación</option><option>Masaje / fármacos</option></select></div>' +
       '<div class="field"><label>Método EG clínica</label><select name="rn_metodo_eg"><option value="">—</option><option>Capurro</option><option>Ballard</option><option>USG obstétrico</option><option>FUM</option></select></div>' +
-      '<div class="field full"><label>Observaciones de la reanimación / transición</label><textarea name="rn_reanim_obs" rows="1"></textarea></div>' +
       '</div>' +
+      '<div class="no-print" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin:8px 0;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+      '<span style="font-size:11px;font-weight:800;color:#1e3a8a;text-transform:uppercase;">Calculadora Silverman-Andersen (0-10 pts)</span>' +
+      '<span id="rn_silverman_badge" style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;">0 pts · Sin dificultad</span>' +
+      '</div>' +
+      '<div class="grid g3" style="gap:6px;">' +
+      '<div class="field"><label>Mov. toracoabdominal</label><select class="rn-silv-sel" onchange="AchePedRN.calcSilverman()"><option value="0">0 · Rítmicos</option><option value="1">1 · Tórax inmóvil</option><option value="2">2 · Disociación</option></select></div>' +
+      '<div class="field"><label>Tiraje intercostal</label><select class="rn-silv-sel" onchange="AchePedRN.calcSilverman()"><option value="0">0 · Ausente</option><option value="1">1 · Leve</option><option value="2">2 · Intenso</option></select></div>' +
+      '<div class="field"><label>Retracción xifoidea</label><select class="rn-silv-sel" onchange="AchePedRN.calcSilverman()"><option value="0">0 · Ausente</option><option value="1">1 · Discreta</option><option value="2">2 · Intensa</option></select></div>' +
+      '<div class="field"><label>Aleteo nasal</label><select class="rn-silv-sel" onchange="AchePedRN.calcSilverman()"><option value="0">0 · Ausente</option><option value="1">1 · Discreto</option><option value="2">2 · Intenso</option></select></div>' +
+      '<div class="field"><label>Quejido espiratorio</label><select class="rn-silv-sel" onchange="AchePedRN.calcSilverman()"><option value="0">0 · Ausente</option><option value="1">1 · Audible c/estetoscopio</option><option value="2">2 · Audible a distancia</option></select></div>' +
+      '</div></div>' +
+      '<div class="grid"><div class="field full"><label>Observaciones de la reanimación / transición</label><textarea name="rn_reanim_obs" rows="1"></textarea></div></div>' +
       '<div class="sec" id="as_rn_sec_tamiz">4. TAMIZAJES Y PROFILAXIS</div>' +
       '<div class="grid g3">' +
       '<div class="field"><label>Vitamina K</label><select name="rn_vitk"><option value="">—</option><option>Aplicada</option><option>No</option><option>Pendiente</option></select></div>' +
@@ -418,13 +437,54 @@
     } catch (e) {}
   }
 
-  function ensurePanels() {
+  function syncVacunasCheck(chk) {
+    try {
+      const panel = chk ? chk.closest('#doc_hc_ped') : document.getElementById('doc_hc_ped');
+      if (!panel) return;
+      const ta = panel.querySelector('[name="ped_vacunas"]');
+      if (!ta) return;
+      const checked = Array.from(panel.querySelectorAll('.ped-vac-check:checked')).map(function (c) { return c.value; });
+      const prevManual = String(ta.value || '').split(',').map(function (s) { return s.trim(); }).filter(function (s) {
+        return s && !panel.querySelector('.ped-vac-check[value="' + s.replace(/"/g, '\\"') + '"]');
+      });
+      ta.value = checked.concat(prevManual).join(', ');
+    } catch (e) {}
+  }
+
+  function calcSilverman() {
+    try {
+      const panel = document.getElementById('doc_hc_rn');
+      if (!panel) return;
+      const sels = panel.querySelectorAll('.rn-silv-sel');
+      let total = 0;
+      sels.forEach(function (s) { total += parseInt(s.value || '0', 10) || 0; });
+      let label = 'Sin dificultad';
+      let bg = '#dcfce7';
+      let fg = '#166534';
+      if (total >= 7) { label = 'Dificultad severa'; bg = '#fee2e2'; fg = '#991b1b'; }
+      else if (total >= 4) { label = 'Dificultad moderada'; bg = '#ffedd5'; fg = '#9a3412'; }
+      else if (total >= 1) { label = 'Dificultad leve'; bg = '#fef9c3'; fg = '#854d0e'; }
+      const inp = panel.querySelector('[name="rn_silverman"]');
+      if (inp) inp.value = total + ' pts (' + label + ')';
+      const badge = document.getElementById('rn_silverman_badge');
+      if (badge) {
+        badge.textContent = total + ' pts · ' + label;
+        badge.style.background = bg;
+        badge.style.color = fg;
+      }
+    } catch (e) {}
+  }
+
+  function ensurePanels(targetMode) {
     const area = document.getElementById('print-area');
     if (!area) return false;
-    if (!document.getElementById('doc_hc_ped')) {
+    const needPed = !targetMode || targetMode === 'hc_ped' || targetMode === 'all';
+    const needRn = !targetMode || targetMode === 'hc_rn' || targetMode === 'all';
+    if (!needPed && !needRn) return true;
+    if (needPed && !document.getElementById('doc_hc_ped')) {
       area.insertAdjacentHTML('beforeend', buildPedHtml());
     }
-    if (!document.getElementById('doc_hc_rn')) {
+    if (needRn && !document.getElementById('doc_hc_rn')) {
       area.insertAdjacentHTML('beforeend', buildRnHtml());
     }
     syncAsegSelects();
@@ -519,6 +579,8 @@
 
   global.AchePedRN = {
     ensurePanels: ensurePanels,
+    syncVacunasCheck: syncVacunasCheck,
+    calcSilverman: calcSilverman,
     syncAsegSelects: syncAsegSelects,
     isPedMode: isPedMode,
     panelIdForMode: panelIdForMode,
@@ -527,12 +589,4 @@
     docTipoFromMode: docTipoFromMode,
     modeFromDocTipo: modeFromDocTipo
   };
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', function () {
-      try { ensurePanels(); } catch (e) { console.warn('[HC ped/RN]', e); }
-    });
-  } else {
-    try { ensurePanels(); } catch (e) { console.warn('[HC ped/RN]', e); }
-  }
 })(typeof window !== 'undefined' ? window : globalThis);

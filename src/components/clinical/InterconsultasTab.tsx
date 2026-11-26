@@ -8,6 +8,7 @@ import { getActiveEspecialidades } from '../../constants/catalogs';
 import type { UserProfile } from '../../types/auth';
 import { Stethoscope } from '../../constants/icons';
 import { FormatoEditorModal } from './FormatoEditorModal';
+import { printNotaInterconsulta, physicianFromProfile } from '../../utils/clinicalPrint';
 
 interface Props {
   patient: Patient;
@@ -50,7 +51,17 @@ export function InterconsultasTab({ patient, onSave, theme, readOnly, profile }:
 
   const handleGuardarImprimir = () => {
     handleSave();
-    setShowFormatEditor(true);
+    printNotaInterconsulta(
+      patient,
+      {
+        servicioConsultado: solicitudes.especialidad || '',
+        resumenClinico: solicitudes.motivoInterconsulta || '',
+        diagnosticoPresuntivo: patient.diagnostico || '',
+        prioridadConsulta: patient.prioridad === 'Rojo' ? 'URGENTE' : 'PROGRAMADA',
+      },
+      undefined,
+      physicianFromProfile(profile),
+    );
   };
 
   return (
@@ -64,13 +75,22 @@ export function InterconsultasTab({ patient, onSave, theme, readOnly, profile }:
         onSave={handleSave}
         extra={
           solicitudes.especialidad ? (
-            <button
-              type="button"
-              onClick={handleGuardarImprimir}
-              className="text-xs bg-[#0B2F64] hover:bg-[#1F4E79] text-white px-3 py-2 rounded-lg font-bold transition flex items-center gap-2"
-            >
-              Guardar e Imprimir
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleGuardarImprimir}
+                className="text-xs bg-[#0B2F64] hover:bg-[#1F4E79] text-white px-3.5 py-2 min-h-[44px] rounded-lg font-bold transition flex items-center gap-2 cursor-pointer"
+              >
+                Guardar e Imprimir
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowFormatEditor(true)}
+                className="text-xs border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3 py-2 min-h-[44px] rounded-lg font-semibold transition cursor-pointer"
+              >
+                Editor Avanzado
+              </button>
+            </div>
           ) : undefined
         }
       />

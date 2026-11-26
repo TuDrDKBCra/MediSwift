@@ -1483,25 +1483,28 @@ export function printAcheMirror(
   const med = asPhysicianSignature(profile);
   const winOpts = { patientId: patient.id, docType: templateId };
 
-  // 1. SOLICITUD DE LABORATORIO CLÍNICO
+  // 1. SOLICITUD DE LABORATORIO CLÍNICO (Opción A: 3 secciones condensadas con prioridad en título)
   if (templateId === 'sol_lab') {
-    const prio = (vals.prioridad || 'Rutina / Ordinaria').toUpperCase();
+    const prio = (vals.prioridad || 'Ordinaria / Rutina').toUpperCase();
+    const estudios = vals.estudios || patient.solicitudes?.lab || '—';
+    const diagnostico = vals.diagnostico || dx(patient) || '—';
+    const indicaciones =
+      [vals.indicacionesMuestra, vals.notas, patient.solicitudes?.labNotas]
+        .map((s) => (s || '').trim())
+        .filter(Boolean)
+        .filter((v, i, a) => a.indexOf(v) === i)
+        .join(' · ') || '—';
     openAsDocWin(
       'Solicitud de Laboratorio Clínico',
-      `${asHeader('Solicitud Oficial de Laboratorio Clínico')}
+      `${asHeader('SOLICITUD DE LABORATORIO CLÍNICO')}
        ${asPatientId(patient)}
        ${asVitals(patient)}
-       <div class="as-sec">1. Prioridad e indicaciones de muestra</div>
-       <div class="as-grid g2">
-         ${asField('Prioridad de atención', prio)}
-         ${asField('Indicaciones para la toma', vals.indicacionesMuestra || '—')}
-       </div>
-       <div class="as-sec">2. Estudios de laboratorio solicitados</div>
-       <div class="as-block-body" style="min-height:75px;font-size:11px;font-weight:700;color:#0f172a;">${escapeHtml(vals.estudios || patient.solicitudes?.lab || '—')}</div>
-       <div class="as-sec">3. Diagnóstico presuntivo / justificación clínica</div>
-       <div class="as-block-body">${escapeHtml(vals.diagnostico || dx(patient) || '—')}</div>
-       <div class="as-sec">4. Observaciones y notas clínicas</div>
-       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.notas || patient.solicitudes?.labNotas || '—')}</div>
+       <div class="as-sec" data-block="sol_lab_estudios">1. ESTUDIOS DE LABORATORIO SOLICITADOS · PRIORIDAD: ${escapeHtml(prio)}</div>
+       <div class="as-block-body editable-clinical-data" data-block="sol_lab_estudios" data-fk="lab_estudios" style="min-height:70px;font-size:11px;font-weight:700;color:#0f172a;">${escapeHtml(estudios)}</div>
+       <div class="as-sec" data-block="sol_lab_dx">2. DIAGNÓSTICO PRESUNTIVO / JUSTIFICACIÓN CLÍNICA</div>
+       <div class="as-block-body editable-clinical-data" data-block="sol_lab_dx" data-fk="lab_dx">${escapeHtml(diagnostico)}</div>
+       <div class="as-sec" data-block="sol_lab_indicaciones">3. INDICACIONES DE TOMA DE MUESTRA Y PREPARACIÓN</div>
+       <div class="as-block-body editable-clinical-data" data-block="sol_lab_indicaciones" data-fk="lab_indicaciones" style="min-height:30px;">${escapeHtml(indicaciones)}</div>
        ${med}
        ${asFooter()}`,
       winOpts,
@@ -1509,27 +1512,36 @@ export function printAcheMirror(
     return true;
   }
 
-  // 2. SOLICITUD DE IMAGENOLOGÍA Y GABINETE
+  // 2. SOLICITUD DE IMAGENOLOGÍA Y GABINETE (Opción A: 3 secciones condensadas)
   if (templateId === 'sol_imagen') {
-    const prio = (vals.prioridad || 'Rutina / Ordinaria').toUpperCase();
+    const prio = (vals.prioridad || 'Ordinaria / Rutina').toUpperCase();
+    const estudios = vals.estudios || patient.solicitudes?.imaging || '—';
+    const region = (vals.regionAnatomica || '').trim();
+    const diag = (vals.diagnosticoPresuntivo || dx(patient) || '').trim();
+    const regionDx =
+      [
+        region ? `Región anatómica / proyecciones: ${region}` : '',
+        diag ? `Diagnóstico presuntivo: ${diag}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n') || '—';
+    const indicaciones =
+      [vals.indicacionesPreparacion, vals.notas, patient.solicitudes?.imagingNotas]
+        .map((s) => (s || '').trim())
+        .filter(Boolean)
+        .filter((v, i, a) => a.indexOf(v) === i)
+        .join(' · ') || '—';
     openAsDocWin(
       'Solicitud de Imagenología y Gabinete',
-      `${asHeader('Solicitud Oficial de Imagenología y Gabinete')}
+      `${asHeader('SOLICITUD DE IMAGENOLOGÍA Y GABINETE')}
        ${asPatientId(patient)}
        ${asVitals(patient)}
-       <div class="as-sec">1. Prioridad y preparación requerida</div>
-       <div class="as-grid g2">
-         ${asField('Prioridad de atención', prio)}
-         ${asField('Preparación del paciente', vals.indicacionesPreparacion || '—')}
-       </div>
-       <div class="as-sec">2. Estudios de gabinete solicitados</div>
-       <div class="as-block-body" style="min-height:70px;font-size:11px;font-weight:700;color:#0f172a;">${escapeHtml(vals.estudios || patient.solicitudes?.imaging || '—')}</div>
-       <div class="as-sec">3. Región anatómica de interés y proyecciones</div>
-       <div class="as-block-body">${escapeHtml(vals.regionAnatomica || '—')}</div>
-       <div class="as-sec">4. Diagnóstico presuntivo / justificación clínica</div>
-       <div class="as-block-body">${escapeHtml(vals.diagnosticoPresuntivo || dx(patient) || '—')}</div>
-       <div class="as-sec">5. Observaciones clínicas</div>
-       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.notas || patient.solicitudes?.imagingNotas || '—')}</div>
+       <div class="as-sec" data-block="sol_img_estudios">1. ESTUDIOS DE GABINETE SOLICITADOS · PRIORIDAD: ${escapeHtml(prio)}</div>
+       <div class="as-block-body editable-clinical-data" data-block="sol_img_estudios" data-fk="img_estudios" style="min-height:65px;font-size:11px;font-weight:700;color:#0f172a;">${escapeHtml(estudios)}</div>
+       <div class="as-sec" data-block="sol_img_region_dx">2. REGIÓN ANATÓMICA Y DIAGNÓSTICO PRESUNTIVO</div>
+       <div class="as-block-body editable-clinical-data" data-block="sol_img_region_dx" data-fk="img_region_dx">${escapeHtml(regionDx)}</div>
+       <div class="as-sec" data-block="sol_img_indicaciones">3. INDICACIONES Y PREPARACIÓN DEL PACIENTE</div>
+       <div class="as-block-body editable-clinical-data" data-block="sol_img_indicaciones" data-fk="img_indicaciones" style="min-height:30px;">${escapeHtml(indicaciones)}</div>
        ${med}
        ${asFooter()}`,
       winOpts,
@@ -1567,40 +1579,28 @@ export function printAcheMirror(
     return true;
   }
 
-  // 4. SOLICITUD DE INTERCONSULTA
+  // 4. SOLICITUD DE INTERCONSULTA (Opción A: Solicitud médica simple en 3 secciones)
   if (templateId === 'sol_interconsulta') {
-    const prio = (vals.prioridadConsulta || 'ORDINARIA').toUpperCase();
+    const prio = (vals.prioridadConsulta || 'URGENTE').toUpperCase();
+    const isUrg = prio.includes('URG');
+    const pregunta = (vals.preguntaConsulta || vals.preguntaEspecifica || '').trim();
     openAsDocWin(
-      'Solicitud formal de interconsulta',
-      `${asHeader('Solicitud Oficial de Interconsulta Médica')}
+      'Solicitud de Interconsulta Médica',
+      `${asHeader('INTERCONSULTA MÉDICA')}
        ${asPatientId(patient)}
-       <div class="as-sec">1. Datos generales de la solicitud</div>
-       <div class="as-grid g2">
-         ${asField('Servicio solicitante', vals.servicioSolicitante || '—')}
-         ${asField('Servicio consultado', vals.servicioConsultado || patient.solicitudes?.especialidad || '—')}
+       ${asVitals(patient)}
+       <div class="as-sec" data-block="ic_datos">1. DATOS DE LA SOLICITUD Y SERVICIO CONSULTADO</div>
+       <div class="as-grid g2" data-block="ic_datos">
+         ${asField('Servicio al que solicita interconsulta', vals.servicioConsultado || patient.solicitudes?.especialidad || '—')}
+         ${asField('Prioridad de la consulta', isUrg ? 'URGENTE' : 'PROGRAMADA')}
        </div>
-       <div class="as-grid g2">
-         ${asField('Fecha de solicitud', vals.fechaSolicitud || new Date().toISOString().slice(0, 10))}
+       <div class="as-grid g2" data-block="ic_datos_2">
          ${asField('Diagnóstico presuntivo / CIE-10', vals.diagnosticoPresuntivo || vals.motivoInterconsulta || dx(patient) || '—')}
+         ${asField('Fecha de solicitud', vals.fechaSolicitud || new Date().toISOString().slice(0, 10))}
        </div>
-       <div class="as-sec">2. Motivo por el que el paciente requiere la interconsulta</div>
-       <div class="as-block-body">${escapeHtml(vals.resumenClinico || nota.padecimientoActual || '—')}</div>
-       <div class="as-sec">3. Prioridad de la consulta</div>
-       <div class="as-prio">Tipo de consulta requerida: <span style="color:${prio.includes('URG') ? '#b91c1c' : '#0284c7'}; font-weight:800;">${prio.includes('URG') ? 'Urgente' : 'Programada'}</span></div>
-       <div class="as-sec">4. Pregunta o conducta específica solicitada</div>
-       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.preguntaConsulta || '—')}</div>
-       <div class="as-sec">5. Médico solicitante</div>
-       <div class="as-grid g2">
-         ${asField('Médico', profile?.nombre || vals.servicioSolicitante || '—')}
-         ${asField('Cédula', profile?.cedulaProfesional || '—')}
-       </div>
-       <div class="as-sec">6. Reservado para programación y atención de interconsulta</div>
-       <div class="as-grid g2">
-         ${asField('Se programa para el día', vals.progDia || '—')}
-         ${asField('Hora', vals.progHora || '—')}
-         ${asField('Médico que atenderá', vals.medicoAtiende || '—')}
-         ${asField('Programó', vals.personaProgramo || '—')}
-       </div>
+       <div class="as-sec" data-block="ic_motivo">2. MOTIVO POR EL QUE EL PACIENTE REQUIERE LA INTERCONSULTA</div>
+       <div class="as-block-body editable-clinical-data" data-block="ic_motivo" data-fk="ic_resumen_clinico" style="min-height:90px;">${escapeHtml(vals.resumenClinico || vals.motivoInterconsulta || nota.padecimientoActual || '—')}</div>
+       ${pregunta ? `<div class="as-sec" data-block="ic_pregunta">3. CONDUCTA O VALORACIÓN ESPECÍFICA SOLICITADA</div><div class="as-block-body">${escapeHtml(pregunta)}</div>` : ''}
        ${med}
        ${asFooter()}`,
       winOpts,
@@ -1608,7 +1608,7 @@ export function printAcheMirror(
     return true;
   }
 
-  // 5. CONSENTIMIENTO INFORMADO
+  // 5. CONSENTIMIENTO INFORMADO (Opción B: 4 firmas segregadas NOM-004 §10.1.1)
   if (templateId === 'sol_consentimiento') {
     const procedimiento = vals.procedimiento || '—';
     const respNombre = vals.nombreResponsable || patient.nombre;
@@ -1629,18 +1629,28 @@ export function printAcheMirror(
        </div>
        <div class="as-sec">5. Declaración de otorgamiento libre e informado</div>
        <div class="as-block-body" style="font-size:9.5px;line-height:1.45;background:#f8fafc;padding:8px 10px;">
-         Declaro que he recibido explicación clara, suficiente y comprensible sobre la naturaleza del procedimiento propuesto, sus objetivos, riesgos y beneficios. He formulado las preguntas necesarias y mis dudas han sido aclaradas a entera satisfacción. En pleno uso de mis facultades y en forma libre, otorgo mi pleno consentimiento. Autorizo expresamente la atención de contingencias o urgencias derivadas.
+         ${escapeHtml(vals.declaracion || 'Declaro que he recibido explicación clara, suficiente y comprensible sobre la naturaleza del procedimiento propuesto, sus objetivos, riesgos y beneficios. He formulado las preguntas necesarias y mis dudas han sido aclaradas a entera satisfacción. En pleno uso de mis facultades y en forma libre, otorgo mi pleno consentimiento. Autorizo expresamente la atención de contingencias o urgencias derivadas.')}
        </div>
        <div class="as-firma-container" style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px;">
          <div class="as-firma-box" style="width:100%;">
            <div class="as-firma-name">${escapeHtml(respNombre)}</div>
            <div class="as-firma-meta">Paciente o Representante Legal</div>
-           <div class="as-firma-meta" style="font-size:8px;color:#94a3b8;">Firma de Conformidad</div>
+           <div class="as-firma-meta" style="font-size:8px;color:#475569;">Firma de Conformidad</div>
          </div>
          <div class="as-firma-box" style="width:100%;">
            <div class="as-firma-name">${escapeHtml(profile?.nombre || '')}</div>
            ${profile?.cedulaProfesional ? `<div class="as-firma-meta">Cédula: ${escapeHtml(profile.cedulaProfesional)}</div>` : ''}
-           <div class="as-firma-meta" style="font-size:8px;color:#94a3b8;">Firma y Sello del Médico</div>
+           <div class="as-firma-meta" style="font-size:8px;color:#475569;">Firma y Sello del Médico</div>
+         </div>
+       </div>
+       <div class="as-firma-container" style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+         <div class="as-firma-box" style="width:100%;">
+           <div class="as-firma-name">${escapeHtml(vals.testigo1 || 'Testigo 1')}</div>
+           <div class="as-firma-meta">Testigo 1 (Nombre completo y firma — NOM-004)</div>
+         </div>
+         <div class="as-firma-box" style="width:100%;">
+           <div class="as-firma-name">${escapeHtml(vals.testigo2 || 'Testigo 2')}</div>
+           <div class="as-firma-meta">Testigo 2 (Nombre completo y firma — NOM-004)</div>
          </div>
        </div>
        ${asFooter()}`,
@@ -1825,21 +1835,32 @@ export function printAcheMirror(
     return true;
   }
 
-  // 11. RECETA MÉDICA OFICIAL
+  // 11. RECETA MÉDICA OFICIAL (Opción B: Rp. + Alergias conocidas + Indicaciones + Datos de alarma)
   if (templateId === 'nota_receta') {
     const rxText = vals.prescripcion || recetaText(patient, nota.tratamientoPlan) || '—';
     const indicaciones = vals.indicacionesGenerales || vals.indicaciones || '—';
+    const acheDataRec = (patient.acheSwift?.data as Record<string, unknown> | undefined) || {};
+    const alergias = (vals.alergias || nota.alergias || String(acheDataRec.alergias_lista || '')).trim();
+    const datosAlarma =
+      vals.datosAlarma ||
+      'Acudir a urgencias ante fiebre persistente, dificultad respiratoria, dolor intenso o reacción adversa al medicamento.';
     openAsDocWin(
       'Receta Médica Oficial',
       `${asHeader('Receta Médica Oficial')}
        ${asPatientId(patient)}
        ${asVitals(patient)}
-       <div class="as-sec">Prescripción médica (Rp.)</div>
-       <div class="as-block-body" style="min-height:90px;font-size:11.5px;font-weight:700;line-height:1.6;color:#0f172a;">${escapeHtml(rxText)}</div>
-       <div class="as-sec">Indicaciones generales y medidas higiénico-dietéticas</div>
-       <div class="as-block-body">${escapeHtml(indicaciones)}</div>
-       <div class="as-sec">Datos de alarma y próxima cita</div>
-       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.datosAlarma || '—')}</div>
+       ${
+         alergias
+           ? `<div class="as-sec" data-block="alergias">Alergias conocidas</div>
+              <div class="as-block-body editable-clinical-data" data-block="alergias" data-fk="alergias" style="color:#b91c1c;font-weight:700;background:#fff5f5;border-color:#fca5a5;">${escapeHtml(alergias)}</div>`
+           : ''
+       }
+       <div class="as-sec" data-block="receta_prescripcion">Prescripción médica (Rp.)</div>
+       <div class="as-block-body editable-clinical-data" data-block="receta_prescripcion" data-fk="prescripcion" style="min-height:90px;font-size:11.5px;font-weight:700;line-height:1.6;color:#0f172a;">${escapeHtml(rxText)}</div>
+       <div class="as-sec" data-block="receta_indicaciones">Indicaciones generales y medidas higiénico-dietéticas</div>
+       <div class="as-block-body editable-clinical-data" data-block="receta_indicaciones" data-fk="indicaciones">${escapeHtml(indicaciones)}</div>
+       <div class="as-sec" data-block="receta_alarma">Datos de alarma y próxima cita</div>
+       <div class="as-block-body editable-clinical-data" data-block="receta_alarma" data-fk="datosAlarma" style="min-height:30px;">${escapeHtml(datosAlarma)}</div>
        ${med}
        ${asFooter()}`,
       winOpts,
@@ -1847,26 +1868,19 @@ export function printAcheMirror(
     return true;
   }
 
-  // 12. RESUMEN CLÍNICO OFICIAL / CONSTANCIA
+  // 12. RESUMEN CLÍNICO OFICIAL (Opción A: 2 secciones condensadas de AcheSwift)
   if (templateId === 'nota_resumen') {
+    const cuerpo = vals.cuerpoResumen || vals.resumenClinico || nota.padecimientoActual || '—';
+    const diag = vals.diagnostico || dx(patient) || '—';
     openAsDocWin(
-      'Resumen Clínico Oficial',
-      `${asHeader('Resumen Clínico Oficial')}
+      'Resumen Médico',
+      `${asHeader('RESUMEN MÉDICO DE ATENCIÓN')}
        ${asPatientId(patient)}
        ${asVitals(patient)}
-       <div class="as-sec">Destinatario</div>
-       <div class="as-block-body" style="min-height:26px;font-weight:700;">${escapeHtml(vals.destinatario || 'A QUIEN CORRESPONDA')}</div>
-       <div class="as-sec">Resumen del cuadro clínico y evolución</div>
-       <div class="as-block-body" style="min-height:70px;">${escapeHtml(vals.cuerpoResumen || vals.resumenClinico || nota.padecimientoActual || '—')}</div>
-       <div class="as-sec">Diagnóstico(s) clínico(s)</div>
-       <div class="as-block-body">${escapeHtml(vals.diagnostico || dx(patient) || '—')}</div>
-       <div class="as-sec">Terapéutica empleada y días de reposo sugeridos</div>
-       <div class="as-grid g2">
-         ${asField('Días de reposo sugeridos', vals.diasReposo || '—')}
-         ${asField('Periodo de validez', vals.validez || '—')}
-       </div>
-       <div class="as-sec">Observaciones adicionales</div>
-       <div class="as-block-body" style="min-height:30px;">${escapeHtml(vals.observaciones || '—')}</div>
+       <div class="as-sec" data-block="resumen_clinico">RESUMEN DEL CUADRO CLÍNICO Y EVOLUCIÓN</div>
+       <div class="as-block-body editable-clinical-data" data-block="resumen_clinico" data-fk="rm_texto" style="min-height:110px;text-align:justify;line-height:1.6;">${escapeHtml(cuerpo)}</div>
+       <div class="as-sec" data-block="diagnostico">DIAGNÓSTICO(S) CLÍNICO(S)</div>
+       <div class="as-block-body editable-clinical-data" data-block="diagnostico" data-fk="dx" style="font-weight:700;">${escapeHtml(diag)}</div>
        ${med}
        ${asFooter()}`,
       winOpts,

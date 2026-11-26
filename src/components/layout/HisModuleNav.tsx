@@ -112,7 +112,7 @@ export function HisModuleNav({
                 aria-controls={`panel-${mod.id}`}
                 tabIndex={active ? 0 : -1}
                 onClick={() => onTabChange(mod.id)}
-                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all font-bold min-h-[40px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${
+                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all font-bold min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${
                   active
                     ? 'bg-mdc-blue text-white shadow-md ring-1 ring-white/30 border-b-2 border-mdc-teal'
                     : warn

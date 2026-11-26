@@ -17,6 +17,7 @@ export {
   physicianFromProfile,
   printTriageSheet,
   printRecetaMedica,
+  printNotaInterconsulta,
   printSolicitudLaboratorio,
   printSolicitudImagenologia,
   printResumenDerechohabiencia,
