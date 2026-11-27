@@ -1,4 +1,5 @@
 import { Agent, callable } from 'agents';
+import type { Connection, ConnectionContext } from 'agents';
 import type {
   ClinicalNoteRecord,
   ClinicState,
@@ -106,6 +107,47 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
     const hasBackupJob = existingSchedules.some((s) => s.callback === 'runDailyR2Backup');
     if (!hasBackupJob) {
       await this.scheduleEvery(86_400, 'runDailyR2Backup');
+    }
+
+    // Barrido legal NOM-004: si existen notas 'open' que superaron los 30 minutos mientras el DO estuvo inactivo, sellarlas de inmediato
+    const now = Date.now();
+    const openNotes = [
+      ...this.sql<{ id: string; created_at: number }>`SELECT id, created_at FROM clinical_notes WHERE status = 'open'`,
+    ];
+    for (const n of openNotes) {
+      if (now - n.created_at >= 1800 * 1000) {
+        await this.sealClinicalNote({ noteId: n.id });
+      } else {
+        const remainingSec = Math.max(1, Math.floor((n.created_at + 1800 * 1000 - now) / 1000));
+        const hasSchedule = existingSchedules.some(
+          (s) => s.callback === 'sealClinicalNote' && (s.payload as { noteId?: string })?.noteId === n.id,
+        );
+        if (!hasSchedule) {
+          await this.schedule(remainingSec, 'sealClinicalNote', { noteId: n.id });
+        }
+      }
+    }
+  }
+
+  override shouldConnectionBeReadonly(_connection: Connection, ctx: ConnectionContext): boolean {
+    const isSuperAdmin = ctx.request.headers.get('X-Verified-SuperAdmin') === 'true';
+    const tenantClaim = ctx.request.headers.get('X-Verified-TenantId');
+    const instId = normalizeTenantSlug(this.state.institutionId || this.name || '');
+    if (isSuperAdmin || (tenantClaim && normalizeTenantSlug(tenantClaim) === instId)) {
+      return false;
+    }
+    return true;
+  }
+
+  override async onConnect(connection: Connection, ctx: ConnectionContext): Promise<void> {
+    const isSuperAdmin = ctx.request.headers.get('X-Verified-SuperAdmin') === 'true';
+    const tenantClaim = ctx.request.headers.get('X-Verified-TenantId');
+    const instId = normalizeTenantSlug(this.state.institutionId || this.name || '');
+
+    // Doble canal de autorización: requiere o SuperAdmin o institución coincidente
+    if (!isSuperAdmin && (!tenantClaim || normalizeTenantSlug(tenantClaim) !== instId)) {
+      connection.close(4403, 'Aislamiento institucional: acceso denegado');
+      return;
     }
   }
 
@@ -245,7 +287,7 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
   ): Promise<{ ok: boolean; sealScheduledInSeconds: number; sealed: boolean; error?: string }> {
     // 1. Verificación legal NOM-004: si la nota ya existe y está sellada, es estrictamente inmutable
     const existing = [
-      ...this.sql<{ status: string; sealed_at: number }>`SELECT status, sealed_at FROM clinical_notes WHERE id = ${noteId} LIMIT 1`,
+      ...this.sql<{ status: string; sealed_at: number; created_at: number }>`SELECT status, sealed_at, created_at FROM clinical_notes WHERE id = ${noteId} LIMIT 1`,
     ];
     if (existing[0]?.status === 'sealed') {
       return {
@@ -256,7 +298,22 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
       };
     }
 
-    const createdAt = Date.now();
+    const now = Date.now();
+    if (existing[0]) {
+      const elapsedMs = now - existing[0].created_at;
+      if (elapsedMs >= 1800 * 1000) {
+        // La ventana de 30 minutos expiró: sellar inmediatamente
+        await this.sealClinicalNote({ noteId });
+        return {
+          ok: false,
+          sealScheduledInSeconds: 0,
+          sealed: true,
+          error: 'La ventana de gracia de 30 minutos para edición bajo NOM-004 ha expirado. La nota ha sido sellada permanentemente.',
+        };
+      }
+    }
+
+    const createdAt = existing[0] ? existing[0].created_at : now;
     this.sql`
       INSERT INTO clinical_notes (id, patient_id, doc_type, payload, status, author, created_at)
       VALUES (${noteId}, ${patientId}, ${docType}, ${JSON.stringify(payload)}, 'open', ${author}, ${createdAt})
@@ -269,10 +326,20 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
       docType,
     });
 
-    // Sello inmutable a los 30 minutos exactos ejecutado con autoridad de servidor (incluso con pestañas cerradas)
-    await this.schedule(1800, 'sealClinicalNote', { noteId });
+    // Calcular segundos restantes exactos desde createdAt inicial
+    const remainingSec = Math.max(1, Math.floor((createdAt + 1800 * 1000 - Date.now()) / 1000));
 
-    return { ok: true, sealScheduledInSeconds: 1800, sealed: false };
+    // Solo programar si no existe ya un schedule pendiente para este noteId (evita posponer el sello de 30m)
+    const existingSchedules = this.getSchedules();
+    const hasScheduledSeal = existingSchedules.some(
+      (s) => s.callback === 'sealClinicalNote' && (s.payload as { noteId?: string })?.noteId === noteId,
+    );
+
+    if (!hasScheduledSeal) {
+      await this.schedule(remainingSec, 'sealClinicalNote', { noteId });
+    }
+
+    return { ok: true, sealScheduledInSeconds: remainingSec, sealed: false };
   }
 
   async sealClinicalNote(data: { noteId: string }): Promise<void> {
@@ -460,9 +527,21 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
 
   override async onRequest(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    const actor = request.headers.get('X-Verified-Uid') || 'superadmin';
+    const actor = request.headers.get('X-Verified-Uid') || 'anonymous';
+    const isSuperAdmin = request.headers.get('X-Verified-SuperAdmin') === 'true';
+    const tenantClaim = request.headers.get('X-Verified-TenantId');
+    const instId = normalizeTenantSlug(this.state.institutionId || this.name || '');
+
+    // Doble canal de autorización para operaciones de escritura, RPC o consulta PHI
+    const isAuthorized = isSuperAdmin || (Boolean(tenantClaim) && normalizeTenantSlug(tenantClaim) === instId);
 
     if (request.method === 'POST' && url.pathname.endsWith('/remote-config')) {
+      if (!isAuthorized) {
+        return Response.json(
+          { ok: false, error: 'Aislamiento institucional estricto: acceso denegado a configuración remota' },
+          { status: 403 },
+        );
+      }
       const body = (await request.json()) as {
         institutionId?: string;
         design?: Record<string, unknown>;
@@ -487,6 +566,12 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
     }
 
     if (request.method === 'POST' && url.pathname.endsWith('/rpc')) {
+      if (!isAuthorized) {
+        return Response.json(
+          { ok: false, error: 'Aislamiento institucional estricto: acceso denegado para invocar métodos remotos' },
+          { status: 403 },
+        );
+      }
       const body = (await request.json()) as { method: string; args?: unknown[] };
       const args = Array.isArray(body.args) ? body.args : [];
 
@@ -548,6 +633,12 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
     }
 
     if (request.method === 'GET' && url.pathname.includes('/notes/')) {
+      if (!isAuthorized) {
+        return Response.json(
+          { ok: false, error: 'Aislamiento institucional estricto: acceso denegado a notas clínicas' },
+          { status: 403 },
+        );
+      }
       const noteId = url.pathname.split('/notes/')[1]?.split('/')[0];
       if (noteId) {
         const note = this.getClinicalNote(noteId);

@@ -237,6 +237,13 @@ export class RegistryAgent extends Agent<Env, RegistryState> {
   override async onRequest(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'POST' && url.pathname.endsWith('/upsert')) {
+      const isSuperAdmin = request.headers.get('X-Verified-SuperAdmin') === 'true';
+      if (!isSuperAdmin) {
+        return Response.json(
+          { ok: false, error: 'Requiere privilegios SuperAdmin para modificar el registro central' },
+          { status: 403 },
+        );
+      }
       const body = (await request.json()) as Partial<RegistryInstitutionRecord> & { institutionId: string };
       const saved = this.upsertInstitution(body);
       return Response.json({ ok: true, institution: saved });

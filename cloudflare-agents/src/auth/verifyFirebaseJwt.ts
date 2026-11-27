@@ -1,5 +1,5 @@
-import type { VerifiedAuthClaims } from '../types';
-import { normalizeTenantSlug } from '../types';
+import type { VerifiedAuthClaims } from '../types.ts';
+import { normalizeTenantSlug } from '../types.ts';
 
 const GOOGLE_JWK_URL =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
@@ -10,6 +10,11 @@ interface CachedJwks {
 }
 
 let cachedJwks: CachedJwks | null = null;
+let customJwksProvider: (() => Promise<JsonWebKey[]>) | null = null;
+
+export function setCustomJwksProvider(provider: (() => Promise<JsonWebKey[]>) | null): void {
+  customJwksProvider = provider;
+}
 
 function base64UrlToUint8Array(base64Url: string): Uint8Array {
   const padded = base64Url.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(base64Url.length / 4) * 4, '=');
@@ -27,6 +32,9 @@ function decodeJwtSegment<T>(segment: string): T {
 }
 
 async function getGooglePublicJwks(): Promise<JsonWebKey[]> {
+  if (customJwksProvider) {
+    return await customJwksProvider();
+  }
   const now = Date.now();
   if (cachedJwks && cachedJwks.expiresAt > now) {
     return cachedJwks.keys;
@@ -42,6 +50,28 @@ async function getGooglePublicJwks(): Promise<JsonWebKey[]> {
   const keys = Array.isArray(body.keys) ? body.keys : [];
   cachedJwks = { keys, expiresAt: now + ttlMs };
   return keys;
+}
+
+export function extractClaimsFromJwtPayload(payload: Record<string, unknown>): VerifiedAuthClaims | null {
+  const sub = String(payload.sub || payload.user_id || '');
+  const exp = Number(payload.exp || 0);
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  if (!sub || exp <= nowSec) return null;
+
+  const isSuperAdmin =
+    (payload.superadmin === true ||
+      payload.isSuperAdmin === true ||
+      payload.role === 'superadmin') &&
+    payload.active !== false;
+  const rawClaimInst = String(payload.institutionId || payload.tenantId || payload.clinicId || '').trim();
+
+  return {
+    uid: sub,
+    email: typeof payload.email === 'string' ? payload.email : undefined,
+    isSuperAdmin,
+    institutionId: rawClaimInst ? normalizeTenantSlug(rawClaimInst) : undefined,
+  };
 }
 
 export function extractBearerOrQueryToken(req: Request): string {
@@ -74,13 +104,12 @@ export async function verifyFirebaseIdToken(
 
     const aud = String(payload.aud || '');
     const iss = String(payload.iss || '');
-    const sub = String(payload.sub || payload.user_id || '');
-    const exp = Number(payload.exp || 0);
-    const nowSec = Math.floor(Date.now() / 1000);
 
-    if (!sub || exp <= nowSec) return null;
     if (!allowedProjects.includes(aud)) return null;
     if (iss !== `https://securetoken.google.com/${aud}`) return null;
+
+    const claims = extractClaimsFromJwtPayload(payload);
+    if (!claims) return null;
 
     const jwks = await getGooglePublicJwks();
     const matchingJwk = jwks.find((k) => (k as JsonWebKey & { kid?: string }).kid === header.kid);
@@ -104,15 +133,7 @@ export async function verifyFirebaseIdToken(
     );
     if (!valid) return null;
 
-    const isSuperAdmin = payload.superadmin === true && payload.active !== false;
-    const rawClaimInst = String(payload.institutionId || payload.tenantId || '').trim();
-
-    return {
-      uid: sub,
-      email: typeof payload.email === 'string' ? payload.email : undefined,
-      isSuperAdmin,
-      institutionId: rawClaimInst ? normalizeTenantSlug(rawClaimInst) : undefined,
-    };
+    return claims;
   } catch {
     return null;
   }

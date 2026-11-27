@@ -63,8 +63,8 @@ export function parseSubdomainTenant(
   slug?: string;
   appTarget?: 'mediswift' | 'ache-swift';
 } {
-  const host = hostname.toLowerCase();
-  const base = baseDomain.toLowerCase();
+  const host = hostname.toLowerCase().split(':')[0].trim();
+  const base = baseDomain.toLowerCase().split(':')[0].trim();
 
   // Host maestro SuperAdmin: NO inyectar jamás ms-locked-tenant
   if (
