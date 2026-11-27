@@ -28,6 +28,23 @@ import {
 import { ALL_CLINICAL_TEMPLATES } from '../constants/clinicalTemplates';
 import { displayFolio } from './patientFolio';
 import { ageLabel } from './patientAge';
+import {
+  buildClinicalDocTitle,
+  buildClinicalFileName,
+  formatDDMMAAAA,
+  sanitizeFileNamePart,
+  resolveDocTypePrefix,
+  type ClinicalFileNameOptions,
+} from './clinicalFileName';
+
+export {
+  buildClinicalDocTitle,
+  buildClinicalFileName,
+  formatDDMMAAAA,
+  sanitizeFileNamePart,
+  resolveDocTypePrefix,
+};
+export type { ClinicalFileNameOptions };
 
 export interface PrintPhysician {
   nombre: string;
@@ -968,21 +985,29 @@ export function asEntitySignatureBox(opts: {
   </div>`;
 }
 
+export interface OpenAsDocWinOptions {
+  patientId?: string;
+  patientNombre?: string;
+  patient?: Patient | null;
+  aseguradora?: string;
+  fecha?: string | number | Date | null;
+  subType?: string | null;
+  exportDocName?: string;
+  docType?: string;
+  institutionId?: string;
+  createdAt?: number;
+  extraCss?: string;
+  autoPrint?: boolean;
+  enableInlineEdit?: boolean;
+  rehydrateFormControls?: boolean;
+  width?: number;
+  height?: number;
+}
+
 export function openAsDocWin(
   title: string,
   body: string,
-  options?: {
-    patientId?: string;
-    docType?: string;
-    institutionId?: string;
-    createdAt?: number;
-    extraCss?: string;
-    autoPrint?: boolean;
-    enableInlineEdit?: boolean;
-    rehydrateFormControls?: boolean;
-    width?: number;
-    height?: number;
-  },
+  options?: OpenAsDocWinOptions,
 ): Window | null {
   const b = resolveActivePrintBranding(options?.institutionId);
   const inst = clinicalInstitutionService.getActiveInstitution();
@@ -1001,12 +1026,33 @@ export function openAsDocWin(
     }
   }
 
+  // Extraer nombre de paciente si viene en el título tipo "Documento — Juan Pérez"
+  let fallbackPatientName = '';
+  if (title && (title.includes('—') || title.includes('-'))) {
+    const parts = title.split(/[—\-]/);
+    if (parts.length > 1) {
+      fallbackPatientName = parts[parts.length - 1].trim();
+    }
+  }
+
+  const resolvedExportName = options?.exportDocName || buildClinicalDocTitle({
+    docType: dt,
+    subType: options?.subType,
+    aseguradora: options?.aseguradora || (options?.patient as any)?.aseguradora || (options?.patient as any)?.expediente,
+    patientNombre: options?.patientNombre || (options?.patient as any)?.nombre || fallbackPatientName,
+    patient: options?.patient as any,
+    fecha: options?.fecha || createdAtMs,
+    createdAt: createdAtMs,
+  });
+
+  const docWindowTitle = resolvedExportName || title;
+
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escapeHtml(title)}</title>
+  <title>${escapeHtml(docWindowTitle)}</title>
   <style>
     ${buildAsPrintCss(b, options?.extraCss)}
     .editing-active [data-fk],
@@ -1467,7 +1513,7 @@ export function openAsDocWin(
 </body>
 </html>`;
   return openHtmlInPrintWindow(html, {
-    title,
+    title: docWindowTitle,
     width: options?.width ?? 900,
     height: options?.height ?? 1100,
   });
@@ -1481,7 +1527,15 @@ export function printAcheMirror(
 ): boolean {
   const nota = notaFromPatient(patient);
   const med = asPhysicianSignature(profile);
-  const winOpts = { patientId: patient.id, docType: templateId };
+  const winOpts = {
+    patientId: patient.id,
+    patientNombre: patient.nombre,
+    patient: patient,
+    aseguradora: patient.aseguradora || patient.expediente,
+    fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
+    subType: vals.servicio || vals.especialidad || vals.servicioSolicitado,
+    docType: templateId,
+  };
 
   // 1. SOLICITUD DE LABORATORIO CLÍNICO (Opción A: 3 secciones condensadas con prioridad en título)
   if (templateId === 'sol_lab') {
