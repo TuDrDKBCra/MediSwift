@@ -136,7 +136,7 @@ export function openFilePreview(opts: OpenFilePreviewOptions): Window | null {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=2" />
-  <title>Vista previa — ${escapeHtml(displayTitle)}</title>
+  <title>${escapeHtml(filename.replace(/\.[a-zA-Z0-9]+$/, '') || displayTitle)}</title>
   <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #0f172a; color: #e2e8f0; }

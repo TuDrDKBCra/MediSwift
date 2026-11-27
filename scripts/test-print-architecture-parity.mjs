@@ -82,6 +82,13 @@ const {
   formatPrintVital,
   sanitizePrintFolio,
 } = await import('../src/utils/printOfficialClinical.ts');
+const {
+  buildClinicalFileName: mswBuildFileName,
+  buildClinicalDocTitle: mswBuildDocTitle,
+  formatDDMMAAAA: mswFormatDate,
+  sanitizeFileNamePart: mswSanitize,
+  resolveDocTypePrefix: mswPrefix,
+} = await import('../src/utils/clinicalFileName.ts');
 
 let passed = 0;
 function test(name, fn) {
@@ -343,6 +350,121 @@ test('Preservation guard: Native insurer PDF fillers (Quálitas / Chubb) remain 
     path.join(ACHESWIFT_ROOT, 'assets/chubb_informe.pdf'),
   ]) {
     assert.ok(fs.existsSync(p), `Missing insurer asset/module: ${p}`);
+  }
+});
+
+test('File Autonaming Parity: MediSwift & AcheSwift match 1:1 on [tipo]_[aseguradora]_[nombre]_[fecha]', () => {
+  const cases = [
+    {
+      opts: {
+        docType: 'interconsulta',
+        subType: 'Traumatología y Ortopedia',
+        aseguradora: 'Quálitas',
+        patientNombre: 'Juan Carlos Pérez Rodríguez',
+        fecha: '2026-11-26',
+        extension: 'pdf'
+      },
+      expected: 'IC-TyO_Quálitas_Juan_Carlos_Pérez_Rodríguez_26112026.pdf',
+      expectedTitle: 'IC-TyO_Quálitas_Juan_Carlos_Pérez_Rodríguez_26112026'
+    },
+    {
+      opts: {
+        docType: 'historia_clinica',
+        aseguradora: '',
+        patientNombre: 'María José Nuñez Peña',
+        fecha: '26/11/2026',
+        extension: 'pdf'
+      },
+      expected: 'HC_Particular_María_José_Nuñez_Peña_26112026.pdf',
+      expectedTitle: 'HC_Particular_María_José_Nuñez_Peña_26112026'
+    },
+    {
+      opts: {
+        docType: 'nota_evolucion',
+        aseguradora: 'GNP Seguros',
+        patientNombre: 'Pedro Gómez',
+        fecha: '2026-11-27T09:00:00Z',
+        extension: 'pdf'
+      },
+      expected: 'NE_GNP_Seguros_Pedro_Gómez_27112026.pdf',
+      expectedTitle: 'NE_GNP_Seguros_Pedro_Gómez_27112026'
+    },
+    {
+      opts: {
+        docType: 'receta',
+        aseguradora: 'particular',
+        patientNombre: 'Ana Victoria Rangel',
+        fecha: 1795773600000,
+        extension: 'pdf'
+      },
+      expectedRegex: /^Rx_Particular_Ana_Victoria_Rangel_\d{8}\.pdf$/,
+    },
+    {
+      opts: {
+        docType: 'sol_lab',
+        aseguradora: 'AXA',
+        patientNombre: 'Roberto Sánchez',
+        fecha: '2026-11-26',
+        extension: 'pdf'
+      },
+      expected: 'Sol-Lab_AXA_Roberto_Sánchez_26112026.pdf',
+      expectedTitle: 'Sol-Lab_AXA_Roberto_Sánchez_26112026'
+    },
+    {
+      opts: {
+        docType: 'sol_imagen',
+        aseguradora: 'Particular',
+        patientNombre: 'Laura Hernández',
+        fecha: '2026-11-26',
+        extension: 'pdf'
+      },
+      expected: 'Sol-Img_Particular_Laura_Hernández_26112026.pdf',
+      expectedTitle: 'Sol-Img_Particular_Laura_Hernández_26112026'
+    },
+    {
+      opts: {
+        docType: 'resumen_medico',
+        aseguradora: 'Chubb',
+        patientNombre: 'Carlos Alberto Díaz',
+        fecha: '2026-11-26',
+        extension: 'pdf'
+      },
+      expected: 'RM_Chubb_Carlos_Alberto_Díaz_26112026.pdf',
+      expectedTitle: 'RM_Chubb_Carlos_Alberto_Díaz_26112026'
+    },
+    {
+      opts: {
+        docType: 'paquete',
+        aseguradora: 'Quálitas',
+        patientNombre: 'Esteban Morales',
+        fecha: '2026-11-26',
+        extension: 'pdf'
+      },
+      expected: 'Paquete_Quálitas_Esteban_Morales_26112026.pdf',
+      expectedTitle: 'Paquete_Quálitas_Esteban_Morales_26112026'
+    }
+  ];
+
+  for (const c of cases) {
+    const mswName = mswBuildFileName(c.opts);
+    const acheName = AcheClinicalFormat.buildClinicalFileName(c.opts);
+    assert.equal(mswName, acheName, `Discrepancy between MediSwift and AcheSwift: ${mswName} !== ${acheName}`);
+
+    if (c.expected) {
+      assert.equal(mswName, c.expected, `MediSwift output ${mswName} != expected ${c.expected}`);
+      assert.equal(acheName, c.expected, `AcheSwift output ${acheName} != expected ${c.expected}`);
+    }
+    if (c.expectedRegex) {
+      assert.ok(c.expectedRegex.test(mswName), `${mswName} does not match ${c.expectedRegex}`);
+      assert.ok(c.expectedRegex.test(acheName), `${acheName} does not match ${c.expectedRegex}`);
+    }
+    if (c.expectedTitle) {
+      const mswTitle = mswBuildDocTitle(c.opts);
+      const acheTitle = AcheClinicalFormat.buildClinicalDocTitle(c.opts);
+      assert.equal(mswTitle, c.expectedTitle);
+      assert.equal(acheTitle, c.expectedTitle);
+      assert.equal(mswTitle, acheTitle);
+    }
   }
 });
 

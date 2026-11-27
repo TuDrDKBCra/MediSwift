@@ -989,8 +989,8 @@ export interface OpenAsDocWinOptions {
   patientId?: string;
   patientNombre?: string;
   patient?: Patient | null;
-  aseguradora?: string;
-  fecha?: string | number | Date | null;
+  aseguradora?: any;
+  fecha?: any;
   subType?: string | null;
   exportDocName?: string;
   docType?: string;

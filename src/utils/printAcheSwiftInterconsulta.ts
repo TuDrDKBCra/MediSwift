@@ -72,6 +72,11 @@ export function printAcheSwiftNotaInterconsulta(
 
   openAsDocWin(`Solicitud de Interconsulta — ${patient.nombre || 'Paciente'}`, body, {
     patientId: patient.id,
+    patientNombre: patient.nombre,
+    patient,
+    aseguradora: patient.aseguradora || patient.expediente,
+    fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
+    subType: (acheData.servicio_solicitado || acheData.especialidad) as string,
     docType: 'sol_interconsulta',
     width: 940,
     height: 1100,

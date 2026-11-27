@@ -128,7 +128,14 @@ export function printInterpretacionImagenologia(opts: PrintImagingOptions): bool
   const opened = openAsDocWin(
     `Interpretación Radiológica — ${studyName} — ${patient.nombre || 'Paciente'}`,
     body,
-    { patientId: patient.id, docType: 'interpretacion_imagenologia' },
+    {
+      patientId: patient.id,
+      patientNombre: patient.nombre,
+      patient,
+      aseguradora: patient.aseguradora || patient.expediente,
+      fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
+      docType: 'interpretacion_imagenologia',
+    },
   );
   return Boolean(opened);
 }

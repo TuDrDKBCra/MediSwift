@@ -236,6 +236,10 @@ export function printAcheSwiftHcPed(
 
   openAsDocWin(`Historia Clínica Pediátrica — ${patient.nombre || 'Paciente'}`, body, {
     patientId: patient.id,
+    patientNombre: patient.nombre,
+    patient,
+    aseguradora: patient.aseguradora || patient.expediente,
+    fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
     docType: 'nota_hc_ped',
     width: 940,
     height: 1100,

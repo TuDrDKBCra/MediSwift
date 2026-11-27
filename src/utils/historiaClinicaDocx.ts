@@ -16,6 +16,7 @@ import {
 import { ageLabel } from './patientAge.ts';
 import { formatBirthDate } from './datetime.ts';
 import { openFilePreview } from './filePreview.ts';
+import { buildClinicalFileName } from './clinicalFileName.ts';
 
 /** Plantilla en blanco del hospital (≈3.4 MB, con logo). Cache-bust en fetch. */
 export const HISTORIA_CLINICA_TEMPLATE_URL =
@@ -336,9 +337,18 @@ export async function downloadHistoriaClinicaDocx(
     .replace(/\s+/g, '_')
     .slice(0, 80);
 
+  const docxFilename = buildClinicalFileName({
+    docType: 'historia_clinica',
+    aseguradora: patient.aseguradora || patient.expediente,
+    patientNombre: patient.nombre,
+    patient,
+    fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
+    extension: 'docx',
+  });
+
   openFilePreview({
     blob: out,
-    filename: `Historia_Clinica_${safe || patient.id}.docx`,
+    filename: docxFilename,
     title: `Historia clínica — ${patient.nombre}`,
   });
 }

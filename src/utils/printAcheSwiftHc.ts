@@ -532,6 +532,10 @@ export function printAcheSwiftHistoriaClinica(
 
   openAsDocWin(`Historia Clínica — ${patient.nombre || 'Paciente'}`, docBody, {
     patientId: patient.id,
+    patientNombre: patient.nombre,
+    patient,
+    aseguradora: patient.aseguradora || patient.expediente,
+    fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
     docType: 'historia_clinica',
     width: 940,
     height: 1100,

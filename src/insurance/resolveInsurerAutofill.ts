@@ -25,6 +25,7 @@ import type { PdfFieldBinding } from '../utils/informeHcMap';
 import { QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
 import { findInsurerForPatient } from '../utils/insurerMatch';
 import { openFilePreview } from '../utils/filePreview';
+import { buildClinicalFileName } from '../utils/clinicalFileName';
 import { printMappedInsuranceSheet } from '../utils/printInsuranceSheet';
 import { logClinicalEvent } from '../services/clinicalAuditService';
 import { fillMappedPdf } from '../utils/fillMappedPdf';
@@ -458,9 +459,16 @@ export async function generateInsurerAutofillPdf(
   }
 
   const finalBytes = await stampSignatureOnPdfBytes(filledBytes, signatureDataUrl);
-  const safeInsurer = insurerLabel.replace(/[^a-zA-Z0-9\u00C0-\u024F_-]+/g, '_').replace(/^_|_$/g, '') || 'Aseguradora';
+  const safeInsurer = insurerLabel.replace(/[^a-zA-Z0-9\u00C0-\u024F_-]+/g, '_').replace(/^_|_$/g, '') || 'Particular';
   const safePatient = (effectivePatient.nombre || 'Paciente').trim();
-  const filename = `${safePatient} - Informe_${safeInsurer}.pdf`;
+  const filename = buildClinicalFileName({
+    docType: 'informe',
+    aseguradora: insurerLabel || 'Particular',
+    patientNombre: safePatient,
+    patient: effectivePatient,
+    fecha: effectivePatient.fechaAtencion || effectivePatient.fechaIngreso || effectivePatient.fecha,
+    extension: 'pdf',
+  });
 
   try {
     void logClinicalEvent(

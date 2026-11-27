@@ -301,7 +301,7 @@
     var cleanAseg = sanitizeFileNamePart(rawAseg, 'Particular');
 
     var p = opts.patient || {};
-    var rawNom = opts.patientName || opts.nombre || opts.paciente || p.nombre || [p.apellido_paterno || p.apellidoPaterno, p.apellido_materno || p.apellidoMaterno, p.nombres || p.nombre].filter(Boolean).join(' ') || 'Paciente';
+    var rawNom = opts.patientNombre || opts.patientName || opts.nombre || opts.paciente || p.nombre || [p.apellido_paterno || p.apellidoPaterno, p.apellido_materno || p.apellidoMaterno, p.nombres || p.nombre].filter(Boolean).join(' ') || 'Paciente';
     var cleanNom = sanitizeFileNamePart(rawNom, 'Paciente');
 
     var rawFecha = opts.fecha || opts.fechaAtencion || (opts.patientMeta && opts.patientMeta.fecha) || p.fecha || p.fechaIngreso || opts.createdAt || '';

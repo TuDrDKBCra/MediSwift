@@ -59,6 +59,10 @@ export function printAcheSwiftNotaEvolucion(
 
   openAsDocWin(`Nota de Evolución — ${patient.nombre || 'Paciente'}`, docBody, {
     patientId: patient.id,
+    patientNombre: patient.nombre,
+    patient,
+    aseguradora: patient.aseguradora || patient.expediente,
+    fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
     docType: 'nota_evolucion',
     width: 940,
     height: 1100,
