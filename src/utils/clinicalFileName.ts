@@ -13,31 +13,18 @@ export interface ClinicalFileNameOptions {
   subType?: string | null;
   service?: string | null;
   servicio?: string | null;
-  aseguradora?: string | null;
-  expediente?: string | null;
-  insurer?: string | null;
-  patientName?: string | null;
-  nombre?: string | null;
-  paciente?: string | null;
-  patient?: {
-    nombre?: string | null;
-    apellido_paterno?: string | null;
-    apellido_materno?: string | null;
-    apellidoPaterno?: string | null;
-    apellidoMaterno?: string | null;
-    nombres?: string | null;
-    aseguradora?: string | null;
-    expediente?: string | null;
-    fecha?: string | null;
-    fechaIngreso?: string | null;
-  } | null;
-  patientMeta?: {
-    fecha?: string | null;
-    hora?: string | null;
-  } | null;
-  fecha?: string | number | Date | null;
-  fechaAtencion?: string | number | Date | null;
-  createdAt?: string | number | Date | null;
+  aseguradora?: any;
+  expediente?: any;
+  insurer?: any;
+  patientName?: any;
+  patientNombre?: any;
+  nombre?: any;
+  paciente?: any;
+  patient?: any;
+  patientMeta?: any;
+  fecha?: any;
+  fechaAtencion?: any;
+  createdAt?: any;
   extension?: string | null;
   withExtension?: boolean;
 }
@@ -188,7 +175,7 @@ export function buildClinicalFileName(opts: ClinicalFileNameOptions = {}): strin
   const cleanAseg = sanitizeFileNamePart(rawAseg, 'Particular');
 
   const p = opts.patient || {};
-  const rawNom = opts.patientName || opts.nombre || opts.paciente || p.nombre || [p.apellido_paterno || p.apellidoPaterno, p.apellido_materno || p.apellidoMaterno, p.nombres || p.nombre].filter(Boolean).join(' ') || 'Paciente';
+  const rawNom = opts.patientNombre || opts.patientName || opts.nombre || opts.paciente || p.nombre || [p.apellido_paterno || p.apellidoPaterno, p.apellido_materno || p.apellidoMaterno, p.nombres || p.nombre].filter(Boolean).join(' ') || 'Paciente';
   const cleanNom = sanitizeFileNamePart(rawNom, 'Paciente');
 
   const rawFecha = opts.fecha || opts.fechaAtencion || (opts.patientMeta && opts.patientMeta.fecha) || p.fecha || p.fechaIngreso || opts.createdAt || '';

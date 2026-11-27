@@ -45,5 +45,12 @@ export function printMappedInsuranceSheet(
     ${asFooter()}
   `;
 
-  openAsDocWin(`${docTitle} — ${patient.nombre || 'Paciente'}`, body);
+  openAsDocWin(`${docTitle} — ${patient.nombre || 'Paciente'}`, body, {
+    patientId: patient.id,
+    patientNombre: patient.nombre,
+    patient,
+    aseguradora: template.name || patient.aseguradora || patient.expediente,
+    fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
+    docType: 'informe',
+  });
 }
