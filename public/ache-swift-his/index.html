@@ -14,7 +14,7 @@
   })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-<title>Ache-Swift HIS · Expediente Clínico</title>
+<title>Ache-Swift · Historia Clínica</title>
 <!-- ACHE-SWIFT PWA -->
 <meta name="application-name" content="Ache-Swift">
 <meta name="theme-color" content="#0B1F3A">
@@ -5499,7 +5499,6 @@
 <link rel="stylesheet" href="./mobile-portrait.css" media="(max-width: 1024px)">
 
 
-  <script src="./his-bridge.js"></script>
 </head>
 <body>
 <script>
@@ -12346,54 +12345,84 @@ function rellenarVacios(silent) {
 }
 
 /* ===== Export Clone Host & Prefill Isolation ===== */
-function obtenerNombreArchivoFormato() {
+function obtenerNombreArchivoFormato(opts = {}) {
   const data = typeof getFormData === 'function' ? getFormData() : {};
   let rawNom = (syncNombreCompleto() || nombreCompletoDesdeForm() || data.nombre || 'Paciente');
-  const cleanNom = rawNom.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 45) || 'Paciente';
-
   let rawAseg = (data.expediente || document.getElementById('sel_aseg')?.value || 'Particular');
-  if (rawAseg === 'consulta_privada') rawAseg = 'Particular';
-  const cleanAseg = rawAseg.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 25) || 'Particular';
-
   let rawFecha = (docMode === 'evol'
     ? (document.querySelector('[name="ne_fecha"]')?.value || '')
     : (docMode === 'interconsulta'
       ? (document.querySelector('[name="ic_fecha_hora"]')?.value || '').slice(0, 10)
       : (document.querySelector('[name="fecha_hc"]')?.value || '')))
     || localISODate();
-  const cleanFecha = rawFecha.slice(0, 10) || localISODate();
+
+  let serv = '';
+  if (docMode === 'interconsulta') {
+    serv = document.getElementById('sel_servicio_ic')?.value || data.ic_servicio_interconsultado || '';
+  }
+
+  if (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.buildClinicalFileName === 'function') {
+    return window.AcheClinicalFormat.buildClinicalFileName({
+      docType: docMode || 'hc',
+      subType: serv,
+      aseguradora: rawAseg,
+      patientName: rawNom,
+      fecha: rawFecha,
+      extension: opts.withExtension === false ? '' : 'pdf'
+    });
+  }
+
+  const cleanNom = rawNom.trim().replace(/\s+/g, '_').replace(/[/\\?%*:|"<>]/g, '').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑüÜ-]/g, '').replace(/_+/g, '_').replace(/^_|_$/g, '') || 'Paciente';
+  if (!rawAseg || /^(consulta[_\s-]*(privada|externa)|particular|privad[ao]|sin[_\s-]*aseguradora|ningun[ao]?|n\/?a|[-—]+)$/i.test(rawAseg)) {
+    rawAseg = 'Particular';
+  }
+  const cleanAseg = rawAseg.trim().replace(/\s+/g, '_').replace(/[/\\?%*:|"<>]/g, '').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑüÜ-]/g, '').replace(/_+/g, '_').replace(/^_|_$/g, '') || 'Particular';
+
+  let cleanFecha = '';
+  if (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.formatDDMMAAAA === 'function') {
+    cleanFecha = window.AcheClinicalFormat.formatDDMMAAAA(rawFecha);
+  } else {
+    const ymd = String(rawFecha || '').match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+    if (ymd) cleanFecha = String(ymd[3]).padStart(2, '0') + String(ymd[2]).padStart(2, '0') + ymd[1];
+    else {
+      const now = new Date();
+      cleanFecha = String(now.getDate()).padStart(2, '0') + String(now.getMonth() + 1).padStart(2, '0') + String(now.getFullYear());
+    }
+  }
 
   let prefix = 'HC';
   if (docMode === 'evol') {
-    prefix = 'NotaEvol';
+    prefix = 'NE';
+  } else if (docMode === 'receta') {
+    prefix = 'Rx';
   } else if (docMode === 'interconsulta') {
-    const serv = document.getElementById('sel_servicio_ic')?.value || data.ic_servicio_interconsultado || '';
-    if (/trauma|ortop/i.test(serv)) prefix = 'IC_TyO';
-    else if (/cirug/i.test(serv)) prefix = 'IC_Cirugia';
-    else if (/radio|imagen/i.test(serv)) prefix = 'IC_Radiologia';
-    else if (/uro/i.test(serv)) prefix = 'IC_Urologia';
-    else if (/gine|obst/i.test(serv)) prefix = 'IC_Gineco';
-    else if (/oftal/i.test(serv)) prefix = 'IC_Oftalmologia';
-    else if (/interna/i.test(serv)) prefix = 'IC_MedInterna';
-    else if (/cardio/i.test(serv)) prefix = 'IC_Cardiologia';
-    else if (/pediat/i.test(serv)) prefix = 'IC_Pediatria';
-    else if (/neuro/i.test(serv)) prefix = 'IC_Neurologia';
-    else if (/urgenc|intensiv/i.test(serv)) prefix = 'IC_Urgencias';
-    else if (/otorrino/i.test(serv)) prefix = 'IC_ORL';
-    else if (/anest/i.test(serv)) prefix = 'IC_Anestesia';
+    if (/trauma|ortop|t[ye]o/i.test(serv)) prefix = 'IC-TyO';
+    else if (/cirug/i.test(serv)) prefix = 'IC-Cirugia';
+    else if (/radio|imagen/i.test(serv)) prefix = 'IC-Radiologia';
+    else if (/uro/i.test(serv)) prefix = 'IC-Urologia';
+    else if (/gine|obst/i.test(serv)) prefix = 'IC-Gineco';
+    else if (/oftal/i.test(serv)) prefix = 'IC-Oftalmologia';
+    else if (/interna/i.test(serv)) prefix = 'IC-MedInterna';
+    else if (/cardio/i.test(serv)) prefix = 'IC-Cardiologia';
+    else if (/pediat/i.test(serv)) prefix = 'IC-Pediatria';
+    else if (/neuro/i.test(serv)) prefix = 'IC-Neurologia';
+    else if (/urgenc|intensiv/i.test(serv)) prefix = 'IC-Urgencias';
+    else if (/otorrino|orl/i.test(serv)) prefix = 'IC-ORL';
+    else if (/anest/i.test(serv)) prefix = 'IC-Anestesia';
     else {
-      const servTag = serv ? serv.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 15) : 'General';
-      prefix = `IC_${servTag}`;
+      const servTag = serv ? serv.trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 15) : '';
+      prefix = servTag ? `IC-${servTag}` : 'IC';
     }
   } else if (docMode === 'hc_ped') {
-    prefix = 'HC_Pediatrica';
+    prefix = 'HC-Ped';
   } else if (docMode === 'hc_rn') {
-    prefix = 'HC_RecienNacido';
+    prefix = 'HC-RN';
   } else if (docMode === 'consent') {
-    prefix = 'Consentimiento';
+    prefix = 'CI';
   }
 
-  return `${prefix}_${cleanNom}_${cleanAseg}_${cleanFecha}.pdf`;
+  const base = `${prefix}_${cleanAseg}_${cleanNom}_${cleanFecha}`;
+  return opts.withExtension === false ? base : `${base}.pdf`;
 }
 window.obtenerNombreArchivoFormato = obtenerNombreArchivoFormato;
 
@@ -12723,9 +12752,19 @@ async function generarPaqueteEntrega() {
     }
 
     const mergedBytes = await mergePdfBytes(parts);
-    const nombreSafe = (nombreCompletoDesdeForm() || 'Paciente').replace(/\s+/g, '_').slice(0, 30);
-    const fecha = localISODate();
-    const filename = `Paquete_Entrega_${nombreSafe}_${fecha}.pdf`;
+    const formCurData = typeof getFormData === 'function' ? getFormData() : {};
+    const pkgAseg = document.getElementById('sel_aseg')?.value || formCurData.aseguradora || '';
+    const pkgNomPac = typeof nombreCompletoDesdeForm === 'function' ? nombreCompletoDesdeForm() : (formCurData.nombre || 'Paciente');
+    const pkgFecha = formCurData.fecha_hc || formCurData.ne_fecha || localISODate();
+    const filename = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.buildClinicalFileName === 'function')
+      ? window.AcheClinicalFormat.buildClinicalFileName({
+          docType: 'paquete',
+          aseguradora: pkgAseg,
+          patientNombre: pkgNomPac,
+          fecha: pkgFecha,
+          extension: 'pdf'
+        })
+      : `Paquete_${(pkgAseg || 'Particular').replace(/\s+/g, '_')}_${pkgNomPac.replace(/\s+/g, '_')}_${pkgFecha}.pdf`;
 
     downloadBytes(mergedBytes, filename);
     saveToHistorial();
@@ -15830,9 +15869,17 @@ async function generarInformeAseg(opts = {}) {
         </div>
       `;
 
-      const cleanNomAseg = (nomAseg || 'Aseguradora').replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 25);
+      const cleanNomAseg = (nomAseg || 'Particular').replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 25);
       const cleanNomPac = (data.paciente.nombre || 'Paciente').trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ-]/g, '').slice(0, 45);
-      const fname = `Informe_${cleanNomAseg}_${cleanNomPac}_${fecha}.pdf`;
+      const fname = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.buildClinicalFileName === 'function')
+        ? window.AcheClinicalFormat.buildClinicalFileName({
+            docType: 'informe',
+            aseguradora: nomAseg || data.aseguradora?.nombre || 'Particular',
+            patientNombre: data.paciente?.nombre || 'Paciente',
+            fecha: data.clinica?.fecha_hc || fecha,
+            extension: 'pdf'
+          })
+        : `Inf_${cleanNomAseg}_${cleanNomPac}_${fecha}.pdf`;
 
       document.body.appendChild(target);
       const opt = {
@@ -18302,9 +18349,17 @@ function generarResumenMedico(mode) {
     const sections =
       fmt.buildSectionBoxHtml('RESUMEN DEL CUADRO CLÍNICO Y EVOLUCIÓN', bodyHtml, { editableKey: 'rm_texto', sectionId: 'resumen_clinico', justify: true }) +
       fmt.buildSectionBoxHtml('DIAGNÓSTICO(S) CLÍNICO(S)', escapeHtml(dxStr), { editableKey: 'dx', sectionId: 'diagnostico' });
+    const rmDocTitle = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.buildClinicalDocTitle === 'function')
+      ? window.AcheClinicalFormat.buildClinicalDocTitle({
+          docType: 'nota_resumen',
+          aseguradora: g('aseguradora') || g('seguro') || '',
+          patientNombre: nombre,
+          fecha: g('fecha_hc') || g('ne_fecha') || ''
+        })
+      : ('Resumen médico — ' + nombre);
     const fullDoc = fmt.renderOfficialDocumentHtml({
       title: 'RESUMEN MÉDICO DE ATENCIÓN',
-      pageTitle: 'Resumen médico — ' + nombre,
+      pageTitle: rmDocTitle,
       brand: {
         hospitalName: hospitalNombre,
         hospitalSubtitle: (instActiva && instActiva.tagline) || (bootBrand && bootBrand.tagline) || '',
@@ -18344,16 +18399,25 @@ function generarResumenMedico(mode) {
     w.document.open();
     w.document.write(fullDoc);
     w.document.close();
+    try { w.document.title = rmDocTitle; } catch (e) {}
     toast('Resumen listo');
     return;
   }
 
   if (typeof window.openAsDocWin === 'function') {
+    const rmDocTitle = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.buildClinicalDocTitle === 'function')
+      ? window.AcheClinicalFormat.buildClinicalDocTitle({
+          docType: 'nota_resumen',
+          aseguradora: g('aseguradora') || g('seguro') || '',
+          patientNombre: nombre,
+          fecha: g('fecha_hc') || g('ne_fecha') || ''
+        })
+      : ('Resumen Médico — ' + nombre);
     window.openAsDocWin(
-      'Resumen Médico — ' + nombre,
+      rmDocTitle,
       '<div class="as-sec">RESUMEN DEL CUADRO CLÍNICO Y EVOLUCIÓN</div><div class="as-block-body prose-justify">' + bodyHtml + '</div>' +
       '<div class="as-sec">DIAGNÓSTICO(S) CLÍNICO(S)</div><div class="as-block-body">' + escapeHtml(dxStr) + '</div>',
-      { docType: 'nota_resumen', patientNombre: nombre }
+      { docType: 'nota_resumen', patientNombre: nombre, aseguradora: g('aseguradora') || g('seguro') || '', fecha: g('fecha_hc') || g('ne_fecha') || '' }
     );
     toast('Resumen listo');
   }
@@ -22209,7 +22273,19 @@ function vistaPreviaHC(opts) {
     });
   }
   const bgBar = soloLectura ? '#1a4570' : '#1F4E79';
-  const docTitle = docMode === 'receta' ? 'Receta Médica' : (docMode === 'evol' ? 'Nota de evolución' : (docMode === 'interconsulta' ? 'Interconsulta Médica' : (opts.title || 'Historia Clínica')));
+  const curFormData = typeof getFormData === 'function' ? getFormData() : {};
+  const formPacNom = (typeof nombreCompletoDesdeForm === 'function' ? nombreCompletoDesdeForm() : '') || curFormData.nombre || 'Paciente';
+  const formAseg = curFormData.aseguradora || curFormData.seguro || '';
+  const formFecha = curFormData.fecha_hc || curFormData.ne_fecha || curFormData.fecha || '';
+  const standardDocTitle = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.buildClinicalDocTitle === 'function')
+    ? window.AcheClinicalFormat.buildClinicalDocTitle({
+        docType: docMode || 'historia_clinica',
+        aseguradora: formAseg,
+        patientNombre: formPacNom,
+        fecha: formFecha
+      })
+    : (docMode === 'receta' ? 'Receta Médica' : (docMode === 'evol' ? 'Nota de evolución' : (docMode === 'interconsulta' ? 'Interconsulta Médica' : (opts.title || 'Historia Clínica'))));
+  const docTitle = standardDocTitle;
   // Incluir encabezado/pie de impresión del print-area
   const runH = document.querySelector('#print-area .print-running-header');
   const runF = document.querySelector('#print-area .print-running-footer');
@@ -22450,6 +22526,7 @@ function vistaPreviaHC(opts) {
     ` : ''}
     </body></html>`);
   w.document.close();
+  try { w.document.title = docTitle; } catch (e) {}
 }
 
 window.recibirEdicionImpresion = function (data) {
@@ -23082,9 +23159,16 @@ async function buildInformePdfForItem(item) {
     outBytes = await window.fillUniversalInsurerPdf(exportData, tpl, asegObj);
   }
 
-  const nombreSafe = (item.paciente || 'Paciente').replace(/\s+/g, '_').replace(/[^\w\-]/g, '').slice(0, 30);
-  const fecha = localISODate();
-  const fname = `Informe_${nomAsegFile}_${nombreSafe}_${fecha}.pdf`;
+  const fechaItem = exportData?.clinica?.fecha_hc || item.fecha || localISODate();
+  const fname = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.buildClinicalFileName === 'function')
+    ? window.AcheClinicalFormat.buildClinicalFileName({
+        docType: 'informe',
+        aseguradora: asegObj.alias || asegObj.nombre || tipo || 'Particular',
+        patientNombre: item.paciente || exportData?.paciente?.nombre || 'Paciente',
+        fecha: fechaItem,
+        extension: 'pdf'
+      })
+    : `Inf_${nomAsegFile}_${(item.paciente || 'Paciente').replace(/\s+/g, '_')}_${localISODate()}.pdf`;
   return { bytes: outBytes, filename: fname, tipo };
 }
 
