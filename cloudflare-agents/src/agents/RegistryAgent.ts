@@ -39,6 +39,52 @@ export class RegistryAgent extends Agent<Env, RegistryState> {
         updated_at TEXT NOT NULL
       )
     `;
+
+    // Auto-semillado de base inicial si está vacía para arranque inmediato (0.00ms)
+    const existingCount = [
+      ...this.sql<{ total: number }>`SELECT COUNT(*) AS total FROM institutions_index`,
+    ];
+    if (!existingCount[0]?.total || existingCount[0].total === 0) {
+      const now = new Date().toISOString();
+      this.sql`
+        INSERT INTO institutions_index (
+          institution_id, name, short_name, tagline, logo_url, primary_color, accent_color, status, updated_at
+        ) VALUES (
+          'mediswift-flagship', 'MediSwift Central Hospital', 'MediSwift', 'Plataforma Clínica de Alta Especialidad',
+          '/mediswift-logo.png', '#0B2F64', '#0284c7', 'active', ${now}
+        ), (
+          'medicaciudad', 'Hospital Médica de la Ciudad', 'Médica de la Ciudad', 'Cuidado y Salud Integral',
+          '', '#0B2F64', '#0284c7', 'active', ${now}
+        )
+        ON CONFLICT(institution_id) DO NOTHING
+      `;
+      this.setState({
+        totalInstitutions: 2,
+        updatedAt: now,
+      });
+    }
+  }
+
+  @callable()
+  listInstitutions(): RegistryInstitutionRecord[] {
+    const rows = [
+      ...this.sql<Record<string, string>>`
+        SELECT * FROM institutions_index ORDER BY institution_id ASC
+      `,
+    ];
+    return rows.map((r) => ({
+      institutionId: r.institution_id,
+      name: r.name,
+      shortName: r.short_name,
+      tagline: r.tagline || '',
+      logoUrl: r.logo_url || '',
+      primary: r.primary_color || '#0B2F64',
+      accent: r.accent_color || '#0284c7',
+      customDomainMediSwift: r.custom_domain_ms || undefined,
+      customDomainAcheSwift: r.custom_domain_as || undefined,
+      status: (r.status as 'active' | 'disabled') || 'active',
+      updatedAt: r.updated_at,
+    }));
   }
 
   @callable()
@@ -199,6 +245,9 @@ export class RegistryAgent extends Agent<Env, RegistryState> {
       const hostname = url.searchParams.get('hostname') || undefined;
       const slug = url.searchParams.get('slug') || undefined;
       return Response.json(this.resolveHostOrSlug({ hostname, slug }));
+    }
+    if (request.method === 'GET' && url.pathname.endsWith('/list')) {
+      return Response.json({ ok: true, institutions: this.listInstitutions() });
     }
     return new Response('Not found', { status: 404 });
   }

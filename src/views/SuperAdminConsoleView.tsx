@@ -236,6 +236,9 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
   const [newHostname, setNewHostname] = useState('');
   const [newRouteInstId, setNewRouteInstId] = useState('');
   const [savingRoute, setSavingRoute] = useState(false);
+  const [triggeringBackup, setTriggeringBackup] = useState(false);
+  const [backupInstId, setBackupInstId] = useState('');
+  const [lastBackupResult, setLastBackupResult] = useState<string>('');
 
   // Estado Pestaña 3: Formatos Madre
   const [masterSchemas, setMasterSchemas] = useState<FormatMasterSchemaItem[]>([]);
@@ -848,6 +851,30 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error al eliminar la ruta';
       notify(msg, 'error');
+    }
+  };
+
+  // Disparar Respaldo Aislado en Cloudflare R2 Vault
+  const handleTriggerManualBackup = async () => {
+    const cleanInst = normalizeInstitutionId(backupInstId);
+    if (!cleanInst) {
+      notify('Seleccione una institución para generar el respaldo R2', 'error');
+      return;
+    }
+    setTriggeringBackup(true);
+    setLastBackupResult('');
+    try {
+      const res = await clinicAgentClient.triggerManualR2Backup(cleanInst);
+      if (res.ok && res.key) {
+        setLastBackupResult(`Respaldo generado en R2: ${res.key}`);
+        notify(`Respaldo R2 generado con éxito (${cleanInst})`, 'success');
+      } else {
+        notify(res.error || 'No se pudo generar el respaldo en R2', 'error');
+      }
+    } catch (e: unknown) {
+      notify(e instanceof Error ? e.message : 'Error al respaldar en R2', 'error');
+    } finally {
+      setTriggeringBackup(false);
     }
   };
 
@@ -1574,6 +1601,48 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
             {edgeStatusMsg && (
               <div className="text-xs font-medium text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900 rounded-xl px-3.5 py-2">
                 {edgeStatusMsg}
+              </div>
+            )}
+
+            {/* Control de Respaldo Aislado en Cloudflare R2 Vault */}
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <Database className="w-3.5 h-3.5 text-sky-600" />
+                  <span>Cloudflare R2 Vault · Respaldo Aislado por Institución</span>
+                </h4>
+                <p className={`text-[11px] ${theme.muted}`}>
+                  Exporta un snapshot inmutable de SQLite físico (<code className="font-mono">institutions/:id/backups/</code>) directamente al bucket R2.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={backupInstId}
+                  onChange={(e) => setBackupInstId(e.target.value)}
+                  className={`px-3 py-1.5 border rounded-lg text-xs font-bold ${theme.input}`}
+                >
+                  <option value="">Seleccionar institución...</option>
+                  {institutions.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.id})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={triggeringBackup || !backupInstId}
+                  onClick={handleTriggerManualBackup}
+                  className="his-btn-secondary text-xs px-3 py-1.5 min-h-[36px] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {triggeringBackup ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Database className="w-3.5 h-3.5" />}
+                  <span>Disparar Respaldo R2</span>
+                </button>
+              </div>
+            </div>
+
+            {lastBackupResult && (
+              <div className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-lg px-3 py-1.5">
+                {lastBackupResult}
               </div>
             )}
           </div>

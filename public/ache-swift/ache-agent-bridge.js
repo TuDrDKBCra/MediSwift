@@ -65,7 +65,7 @@
       var msg = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
       if (!msg || typeof msg !== 'object') return;
 
-      // Cloudflare Agents SDK state sync frame (`cf_agent_state`) o evento directo `REMOTE_CONFIG_PUSH`
+      // 1. Cloudflare Agents SDK state sync frame (`cf_agent_state`) o evento directo `REMOTE_CONFIG_PUSH`
       var state = null;
       if (msg.type === 'cf_agent_state' && msg.state) {
         state = msg.state;
@@ -94,10 +94,29 @@
         }
       }
 
+      // 2. Sincronización 1:1 de paciente (PATIENT_SYNC_PUSH)
       if (msg.type === 'PATIENT_SYNC_PUSH' && msg.patient) {
         if (window.AcheExpedienteHub && typeof window.AcheExpedienteHub.savePatientLocal === 'function') {
           window.AcheExpedienteHub.savePatientLocal(msg.patient);
         }
+      }
+
+      // 3. Sello NOM-004 de 30 minutos ejecutado por servidor (CLINICAL_NOTE_SEALED)
+      if (msg.type === 'CLINICAL_NOTE_SEALED' && msg.noteId) {
+        try {
+          var sealEv = new CustomEvent('ache:note_sealed', {
+            detail: {
+              institutionId: msg.institutionId || connectedCid || getActiveCid(),
+              noteId: msg.noteId,
+              sealedAt: msg.sealedAt || Date.now()
+            }
+          });
+          window.dispatchEvent(sealEv);
+
+          if (window.AcheExpedienteHub && typeof window.AcheExpedienteHub.markNoteSealed === 'function') {
+            window.AcheExpedienteHub.markNoteSealed(msg.noteId);
+          }
+        } catch (eSeal) {}
       }
     } catch (e) {}
   }
@@ -195,6 +214,18 @@
     },
     registerNoteForSeal: function (cid, noteId, patientId, docType, payload, author) {
       return callAgentRpc(cid, 'registerClinicalNote', [noteId, patientId, docType, payload, author]);
+    },
+    getNoteStatus: function (cid, noteId) {
+      return callAgentRpc(cid, 'getClinicalNote', [noteId]);
+    },
+    triggerManualBackup: function (cid) {
+      return callAgentRpc(cid || getActiveCid(), 'triggerManualR2Backup', []);
+    },
+    getStorageUrl: function (cid, folder, filename) {
+      var edgeHost = resolveEdgeHost();
+      if (!edgeHost) return '';
+      var targetCid = cid || getActiveCid();
+      return edgeHost + '/api/institutions/' + encodeURIComponent(targetCid) + '/storage/' + encodeURIComponent(folder) + '/' + encodeURIComponent(filename);
     }
   };
 

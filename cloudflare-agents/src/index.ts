@@ -2,15 +2,21 @@ import { getAgentByName, routeAgentRequest } from 'agents';
 import { ClinicAgent } from './agents/ClinicAgent';
 import { RegistryAgent } from './agents/RegistryAgent';
 import { extractBearerOrQueryToken, verifyFirebaseIdToken } from './auth/verifyFirebaseJwt';
-import type { BootBrandingPayload, Env } from './types';
-import { normalizeTenantSlug } from './types';
+import { AdminHubHeadInjector, LockedTenantHeadInjector, parseSubdomainTenant } from './router';
+import type { BootBrandingPayload, Env, StorageFolder } from './types';
+import {
+  getMimeTypeForFilename,
+  isAllowedStorageFolder,
+  normalizeTenantSlug,
+  sanitizeStorageFilename,
+} from './types';
 
-export { ClinicAgent, RegistryAgent };
+export { AdminHubHeadInjector, ClinicAgent, LockedTenantHeadInjector, RegistryAgent, parseSubdomainTenant };
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Verified-Uid, X-Forwarded-Host',
 };
 
 function withCors(res: Response): Response {
@@ -25,54 +31,7 @@ function withCors(res: Response): Response {
   });
 }
 
-function escapeAttr(val: string): string {
-  return val.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
 
-class LockedTenantHeadInjector implements HTMLRewriterElementContentHandlers {
-  constructor(
-    private readonly institutionId: string,
-    private readonly branding?: BootBrandingPayload,
-    private readonly edgeHost?: string,
-  ) {}
-
-  element(el: Element): void {
-    const safeId = escapeAttr(this.institutionId);
-    const jsonBranding = this.branding ? JSON.stringify(this.branding).replace(/</g, '\\u003c') : 'null';
-    const jsonEdgeHost = this.edgeHost ? JSON.stringify(this.edgeHost).replace(/</g, '\\u003c') : '""';
-    el.prepend(
-      `<meta name="ms-locked-tenant" content="${safeId}" />` +
-        `<script>window.__MS_AGENTS_HOST__=${jsonEdgeHost};${
-          this.branding ? `window.__MS_EDGE_BRANDING__=${jsonBranding};` : ''
-        }</script>`,
-      { html: true },
-    );
-  }
-}
-
-function parseSubdomainTenant(
-  hostname: string,
-  baseDomain: string,
-  adminSubdomain: string,
-): { mode: 'admin_hub' | 'clinic_subdomain' | 'custom_or_root'; slug?: string; appTarget?: 'mediswift' | 'ache-swift' } {
-  const host = hostname.toLowerCase();
-  const base = baseDomain.toLowerCase();
-  if (!base || host === base || host === `www.${base}` || host === `${adminSubdomain}.${base}`) {
-    return { mode: 'admin_hub' };
-  }
-  if (host.endsWith(`.${base}`)) {
-    const sub = host.slice(0, -(base.length + 1));
-    if (!sub || sub.includes('.')) return { mode: 'custom_or_root' };
-    if (sub === 'as') {
-      return { mode: 'clinic_subdomain', slug: 'mediswift-flagship', appTarget: 'ache-swift' };
-    }
-    if (sub.startsWith('as-')) {
-      return { mode: 'clinic_subdomain', slug: normalizeTenantSlug(sub.slice(3)), appTarget: 'ache-swift' };
-    }
-    return { mode: 'clinic_subdomain', slug: normalizeTenantSlug(sub), appTarget: 'mediswift' };
-  }
-  return { mode: 'custom_or_root' };
-}
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -83,7 +42,7 @@ export default {
     const url = new URL(request.url);
     const edgeOrigin = `${url.protocol}//${url.host}`;
 
-    // 1. Endpoint de diagnóstico de salud del Worker
+    // 1. Diagnóstico de salud del Worker
     if (url.pathname === '/api/health') {
       return withCors(
         Response.json({
@@ -91,24 +50,227 @@ export default {
           service: 'mediswift-cloudflare-agents',
           baseDomain: env.BASE_DOMAIN,
           durableObjects: ['ClinicAgent', 'RegistryAgent'],
+          r2StorageConfigured: Boolean(env.CLINIC_STORAGE),
           timestamp: new Date().toISOString(),
         }),
       );
     }
 
-    // 2. Registro instantáneo (0s) de nuevas instituciones o dominios desde el Hub Central SuperAdmin
-    if (url.pathname === '/api/registry/institutions' && request.method === 'POST') {
+    // 2. Registro y consulta de instituciones desde el Hub Central SuperAdmin
+    if (url.pathname === '/api/registry/institutions') {
       const token = extractBearerOrQueryToken(request);
       const claims = await verifyFirebaseIdToken(token, env.FIREBASE_PROJECT_IDS);
       if (!claims?.isSuperAdmin) {
-        return withCors(Response.json({ ok: false, error: 'Requiere privilegios SuperAdmin' }, { status: 403 }));
+        return withCors(
+          Response.json({ ok: false, error: 'Requiere privilegios SuperAdmin para gestionar el registro central' }, { status: 403 }),
+        );
       }
       const registry = await getAgentByName(env.RegistryAgent, 'global');
-      const res = await registry.fetch(new Request('https://internal/upsert', { method: 'POST', body: request.body }));
+
+      if (request.method === 'POST') {
+        const res = await registry.fetch(new Request('https://internal/upsert', { method: 'POST', body: request.body }));
+        return withCors(res);
+      }
+      if (request.method === 'GET') {
+        const res = await registry.fetch('https://internal/list');
+        return withCors(res);
+      }
+    }
+
+    // 3. R2 Vault Storage: Archivos y respaldos aislados en R2 (`institutions/{institutionId}/{logos,pdfs,attachments,backups}/`)
+    const storageMatch = url.pathname.match(
+      /^\/api\/institutions\/([a-zA-Z0-9_-]+)\/storage\/([a-zA-Z0-9_-]+)(?:\/([^/]+))?$/,
+    );
+    if (storageMatch) {
+      if (!env.CLINIC_STORAGE) {
+        return withCors(
+          Response.json({ ok: false, error: 'R2 Bucket CLINIC_STORAGE no configurado en este entorno' }, { status: 503 }),
+        );
+      }
+
+      const targetId = normalizeTenantSlug(storageMatch[1]);
+      const rawFolder = storageMatch[2];
+      const rawFilename = storageMatch[3] ? decodeURIComponent(storageMatch[3]) : undefined;
+
+      if (!isAllowedStorageFolder(rawFolder)) {
+        return withCors(
+          Response.json({ ok: false, error: `Carpeta no permitida. Carpetas válidas: logos, pdfs, attachments, backups` }, { status: 400 }),
+        );
+      }
+      const folder: StorageFolder = rawFolder;
+
+      // Seguridad PHI: Para logos la lectura pública es permitida (branding rápido); para PDFs, adjuntos y respaldos se exige JWT con tenant verificado
+      const isPublicRead = request.method === 'GET' && rawFilename && folder === 'logos';
+      let verifiedUid = 'anonymous';
+
+      if (!isPublicRead) {
+        const token = extractBearerOrQueryToken(request);
+        const claims = await verifyFirebaseIdToken(token, env.FIREBASE_PROJECT_IDS);
+        if (!claims) {
+          return withCors(
+            Response.json({ ok: false, error: 'Sesión no autorizada o token ausente' }, { status: 401 }),
+          );
+        }
+        if (!claims.isSuperAdmin && claims.institutionId && claims.institutionId !== targetId) {
+          return withCors(
+            Response.json(
+              { ok: false, error: 'Aislamiento institucional estricto: no autorizado para acceder al almacenamiento de otra institución' },
+              { status: 403 },
+            ),
+          );
+        }
+        verifiedUid = claims.uid;
+      }
+
+      // GET: Descargar archivo o listar carpeta
+      if (request.method === 'GET') {
+        if (rawFilename) {
+          const cleanFilename = sanitizeStorageFilename(rawFilename);
+          const r2Key = `institutions/${targetId}/${folder}/${cleanFilename}`;
+          const object = await env.CLINIC_STORAGE.get(r2Key);
+          if (!object) {
+            return withCors(Response.json({ ok: false, error: 'Archivo no encontrado en R2' }, { status: 404 }));
+          }
+
+          const headers = new Headers();
+          object.writeHttpMetadata(headers);
+          headers.set('etag', object.httpEtag);
+          if (!headers.has('content-type')) {
+            headers.set('content-type', getMimeTypeForFilename(cleanFilename));
+          }
+          headers.set(
+            'cache-control',
+            folder === 'logos' ? 'public, max-age=86400, stale-while-revalidate=604800' : 'private, no-cache',
+          );
+          for (const [k, v] of Object.entries(CORS_HEADERS)) {
+            headers.set(k, v);
+          }
+          return new Response(object.body, { headers });
+        } else {
+          // Listar archivos en la carpeta
+          const listPrefix = `institutions/${targetId}/${folder}/`;
+          const listing = await env.CLINIC_STORAGE.list({ prefix: listPrefix, limit: 100 });
+          const files = listing.objects.map((o) => ({
+            key: o.key,
+            filename: o.key.slice(listPrefix.length),
+            size: o.size,
+            uploadedAt: o.uploaded.toISOString(),
+            httpEtag: o.httpEtag,
+          }));
+          return withCors(Response.json({ ok: true, institutionId: targetId, folder, files }));
+        }
+      }
+
+      // POST / PUT: Subir archivo a R2 y registrarlo en SQLite físico
+      if (request.method === 'POST' || request.method === 'PUT') {
+        if (!rawFilename) {
+          return withCors(Response.json({ ok: false, error: 'Falta nombre de archivo en la ruta' }, { status: 400 }));
+        }
+        const cleanFilename = sanitizeStorageFilename(rawFilename);
+        const r2Key = `institutions/${targetId}/${folder}/${cleanFilename}`;
+        const contentType = request.headers.get('content-type') || getMimeTypeForFilename(cleanFilename);
+
+        const savedObj = await env.CLINIC_STORAGE.put(r2Key, request.body, {
+          httpMetadata: { contentType },
+          customMetadata: {
+            institutionId: targetId,
+            uploadedBy: verifiedUid,
+            folder,
+            uploadedAt: new Date().toISOString(),
+          },
+        });
+
+        // Indexar en SQLite físico de ClinicAgent
+        const clinicAgent = await getAgentByName(env.ClinicAgent, targetId);
+        await clinicAgent.fetch(
+          new Request('https://internal/rpc', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Verified-Uid': verifiedUid },
+            body: JSON.stringify({
+              method: 'indexAttachment',
+              args: [
+                {
+                  key: r2Key,
+                  folder,
+                  filename: cleanFilename,
+                  contentType,
+                  sizeBytes: savedObj.size,
+                  uploadedBy: verifiedUid,
+                  createdAt: Date.now(),
+                },
+              ],
+            }),
+          }),
+        );
+
+        return withCors(
+          Response.json({
+            ok: true,
+            key: r2Key,
+            filename: cleanFilename,
+            folder,
+            size: savedObj.size,
+            contentType,
+            url: `/api/institutions/${targetId}/storage/${folder}/${encodeURIComponent(cleanFilename)}`,
+          }),
+        );
+      }
+
+      // DELETE: Eliminar archivo de R2
+      if (request.method === 'DELETE') {
+        if (!rawFilename) {
+          return withCors(Response.json({ ok: false, error: 'Falta nombre de archivo en la ruta' }, { status: 400 }));
+        }
+        const cleanFilename = sanitizeStorageFilename(rawFilename);
+        const r2Key = `institutions/${targetId}/${folder}/${cleanFilename}`;
+        await env.CLINIC_STORAGE.delete(r2Key);
+
+        const clinicAgent = await getAgentByName(env.ClinicAgent, targetId);
+        await clinicAgent.fetch(
+          new Request('https://internal/rpc', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Verified-Uid': verifiedUid },
+            body: JSON.stringify({
+              method: 'removeAttachmentIndex',
+              args: [r2Key, verifiedUid],
+            }),
+          }),
+        );
+
+        return withCors(Response.json({ ok: true, deletedKey: r2Key }));
+      }
+    }
+
+    // 4. Disparar Respaldo Manual a R2 (/api/institutions/:id/backup)
+    const backupMatch = url.pathname.match(/^\/api\/institutions\/([a-zA-Z0-9_-]+)\/backup$/);
+    if (backupMatch && request.method === 'POST') {
+      const targetId = normalizeTenantSlug(backupMatch[1]);
+      const token = extractBearerOrQueryToken(request);
+      const claims = await verifyFirebaseIdToken(token, env.FIREBASE_PROJECT_IDS);
+      if (!claims) {
+        return withCors(Response.json({ ok: false, error: 'Sesión no autorizada o token ausente' }, { status: 401 }));
+      }
+      if (!claims.isSuperAdmin && claims.institutionId && claims.institutionId !== targetId) {
+        return withCors(
+          Response.json(
+            { ok: false, error: 'Aislamiento institucional estricto: no autorizado para respaldar otra institución' },
+            { status: 403 },
+          ),
+        );
+      }
+
+      const clinicAgent = await getAgentByName(env.ClinicAgent, targetId);
+      const res = await clinicAgent.fetch(
+        new Request('https://internal/rpc', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Verified-Uid': claims.uid },
+          body: JSON.stringify({ method: 'triggerManualR2Backup', args: [claims.uid] }),
+        }),
+      );
       return withCors(res);
     }
 
-    // 3. Control remoto en tiempo real (/api/institutions/:id/remote-config y /rpc)
+    // 5. Control remoto en tiempo real (/api/institutions/:id/remote-config y /rpc)
     const instApiMatch = url.pathname.match(/^\/api\/institutions\/([a-zA-Z0-9_-]+)\/(remote-config|rpc)$/);
     if (instApiMatch && request.method === 'POST') {
       const targetId = normalizeTenantSlug(instApiMatch[1]);
@@ -124,13 +286,13 @@ export default {
           Response.json({ ok: false, error: 'Aislamiento estricto: no autorizado para otra institución' }, { status: 403 }),
         );
       }
-      if (action === 'remote-config' && !claims.isSuperAdmin && claims.institutionId !== targetId) {
-        return withCors(Response.json({ ok: false, error: 'No autorizado' }, { status: 403 }));
-      }
 
       const clinicAgent = await getAgentByName(env.ClinicAgent, targetId);
       const forwardHeaders = new Headers(request.headers);
       forwardHeaders.set('X-Verified-Uid', claims.uid);
+      forwardHeaders.set('X-Verified-SuperAdmin', claims.isSuperAdmin ? 'true' : 'false');
+      forwardHeaders.set('X-Verified-TenantId', claims.institutionId || '');
+
       const agentRes = await clinicAgent.fetch(
         new Request(`https://internal/${action}`, {
           method: 'POST',
@@ -141,7 +303,33 @@ export default {
       return withCors(agentRes);
     }
 
-    // 4. WebSocket y ruteo nativo de Cloudflare Agents SDK (`/agents/clinic-agent/{institutionId}`)
+    // 6. Consulta de notas clínicas bajo NOM-004 (/api/institutions/:id/notes/:noteId)
+    const noteMatch = url.pathname.match(/^\/api\/institutions\/([a-zA-Z0-9_-]+)\/notes\/([^/]+)$/);
+    if (noteMatch && request.method === 'GET') {
+      const targetId = normalizeTenantSlug(noteMatch[1]);
+      const noteId = noteMatch[2];
+      const token = extractBearerOrQueryToken(request);
+      const claims = await verifyFirebaseIdToken(token, env.FIREBASE_PROJECT_IDS);
+
+      if (!claims) {
+        return withCors(Response.json({ ok: false, error: 'Token de sesión requerido' }, { status: 401 }));
+      }
+      if (!claims.isSuperAdmin && claims.institutionId && claims.institutionId !== targetId) {
+        return withCors(Response.json({ ok: false, error: 'Aislamiento estricto' }, { status: 403 }));
+      }
+
+      const clinicAgent = await getAgentByName(env.ClinicAgent, targetId);
+      const res = await clinicAgent.fetch(
+        new Request('https://internal/rpc', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Verified-Uid': claims.uid },
+          body: JSON.stringify({ method: 'getClinicalNote', args: [noteId] }),
+        }),
+      );
+      return withCors(res);
+    }
+
+    // 7. WebSocket y ruteo nativo de Cloudflare Agents SDK (`/agents/clinic-agent/{institutionId}`)
     if (url.pathname.startsWith('/agents/')) {
       const routed = await routeAgentRequest(request, env, {
         cors: true,
@@ -149,7 +337,7 @@ export default {
           const targetCid = normalizeTenantSlug(name);
           const token = extractBearerOrQueryToken(req);
           if (!token) {
-            // Permitir lectura de branding público en WebSocket; las mutaciones RPC exigen JWT verificado
+            // Permitir conexión básica de lectura de branding público; mutaciones RPC exigen JWT verificado
             return undefined;
           }
           const claims = await verifyFirebaseIdToken(token, env.FIREBASE_PROJECT_IDS);
@@ -165,8 +353,14 @@ export default {
       if (routed) return routed;
     }
 
-    // 5. Edge Router Multi-Hospital con inyección en 0ms vía HTMLRewriter
-    const parsedHost = parseSubdomainTenant(url.hostname, env.BASE_DOMAIN, env.ADMIN_SUBDOMAIN || 'admin');
+    // 8. Edge Router Multi-Hospital con inyección en 0ms vía HTMLRewriter
+    // Admite cabecera de prueba 'x-test-hostname' o query '?cf_test_host=' para tests emulados
+    const effectiveHost =
+      request.headers.get('x-test-hostname') ||
+      url.searchParams.get('cf_test_host') ||
+      url.hostname;
+
+    const parsedHost = parseSubdomainTenant(effectiveHost, env.BASE_DOMAIN, env.ADMIN_SUBDOMAIN || 'admin');
     const pathLockMatch = url.pathname.match(/^\/c\/([a-zA-Z0-9_-]+)(?:\/|$)/);
 
     let lockedTenantId = '';
@@ -190,9 +384,9 @@ export default {
         const info = (await regRes.json()) as { branding?: BootBrandingPayload };
         branding = info.branding;
       }
-    } else if (parsedHost.mode === 'custom_or_root' && !url.hostname.endsWith('.workers.dev')) {
+    } else if (parsedHost.mode === 'custom_or_root' && !effectiveHost.endsWith('.workers.dev')) {
       const registry = await getAgentByName(env.RegistryAgent, 'global');
-      const regRes = await registry.fetch(`https://internal/resolve?hostname=${encodeURIComponent(url.hostname)}`);
+      const regRes = await registry.fetch(`https://internal/resolve?hostname=${encodeURIComponent(effectiveHost)}`);
       if (regRes.ok) {
         const info = (await regRes.json()) as {
           found: boolean;
@@ -208,18 +402,61 @@ export default {
       }
     }
 
+    // Si RegistryAgent no tenía el branding aún pero hay un tenant bloqueado, consultar al snapshot de ClinicAgent
+    if (lockedTenantId && !branding) {
+      try {
+        const clinicAgent = await getAgentByName(env.ClinicAgent, lockedTenantId);
+        const snapshotRes = await clinicAgent.fetch('https://internal/');
+        if (snapshotRes.ok) {
+          const snapData = (await snapshotRes.json()) as { state?: { design?: Record<string, unknown> } };
+          const design = snapData.state?.design;
+          if (design && (design.name || design.displayName)) {
+            branding = {
+              tenantId: lockedTenantId,
+              institutionId: lockedTenantId,
+              displayName: String(design.name || design.displayName || lockedTenantId),
+              shortName: String(design.shortName || design.name || lockedTenantId),
+              tagline: String(design.tagline || ''),
+              logoUrl: String(design.logoUrl || ''),
+              isCustomLogo: Boolean(design.logoUrl && !String(design.logoUrl).includes('mediswift-logo')),
+              primary: String(design.primary || '#0B2F64'),
+              navy: '#071527',
+              accent: String(design.accent || '#0284c7'),
+              hydrated: true,
+              updatedAt: Date.now(),
+            };
+          }
+        }
+      } catch {}
+    }
+
+    // Proxy hacia el upstream (Firebase Hosting), saneando la cabecera Host para evitar error 404 Site Not Found
     const upstreamBase = appTarget === 'ache-swift' ? env.ACHESWIFT_ORIGIN : env.MEDISWIFT_ORIGIN;
     const upstreamUrl = new URL(url.pathname + url.search, upstreamBase);
+    const upstreamHeaders = new Headers(request.headers);
+    const targetHost = new URL(upstreamBase).host;
+    upstreamHeaders.set('host', targetHost);
+    upstreamHeaders.set('x-forwarded-host', url.host);
+    upstreamHeaders.set('x-forwarded-proto', url.protocol.replace(':', ''));
+
     const upstreamRes = await fetch(upstreamUrl.toString(), {
       method: request.method,
-      headers: request.headers,
+      headers: upstreamHeaders,
     });
 
     const contentType = upstreamRes.headers.get('content-type') || '';
-    if (lockedTenantId && contentType.includes('text/html')) {
-      return new HTMLRewriter()
-        .on('head', new LockedTenantHeadInjector(lockedTenantId, branding, edgeOrigin))
-        .transform(upstreamRes);
+    if (contentType.includes('text/html')) {
+      if (lockedTenantId) {
+        // En subdominios o rutas exclusivas institucionales: inyectar ms-locked-tenant + snapshot de branding (0.00ms parpadeo)
+        return new HTMLRewriter()
+          .on('head', new LockedTenantHeadInjector(lockedTenantId, branding, edgeOrigin))
+          .transform(upstreamRes);
+      } else if (parsedHost.mode === 'admin_hub') {
+        // En host maestro SuperAdmin: NO inyectar ms-locked-tenant; inyectar únicamente edgeHost para consola
+        return new HTMLRewriter()
+          .on('head', new AdminHubHeadInjector(edgeOrigin))
+          .transform(upstreamRes);
+      }
     }
 
     return upstreamRes;

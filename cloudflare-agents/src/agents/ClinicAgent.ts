@@ -1,5 +1,11 @@
 import { Agent, callable } from 'agents';
-import type { ClinicState, Env } from '../types';
+import type {
+  ClinicalNoteRecord,
+  ClinicState,
+  Env,
+  R2BackupResult,
+  StorageFileRecord,
+} from '../types';
 import { normalizeTenantSlug } from '../types';
 
 export class ClinicAgent extends Agent<Env, ClinicState> {
@@ -45,6 +51,18 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
         author TEXT NOT NULL,
         created_at INTEGER NOT NULL,
         sealed_at INTEGER
+      )
+    `;
+
+    this.sql`
+      CREATE TABLE IF NOT EXISTS attachments_index (
+        key TEXT PRIMARY KEY,
+        folder TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        content_type TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        uploaded_by TEXT NOT NULL,
+        created_at INTEGER NOT NULL
       )
     `;
 
@@ -224,7 +242,20 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
     docType: string,
     payload: unknown,
     author: string,
-  ): Promise<{ ok: boolean; sealScheduledInSeconds: number }> {
+  ): Promise<{ ok: boolean; sealScheduledInSeconds: number; sealed: boolean; error?: string }> {
+    // 1. Verificación legal NOM-004: si la nota ya existe y está sellada, es estrictamente inmutable
+    const existing = [
+      ...this.sql<{ status: string; sealed_at: number }>`SELECT status, sealed_at FROM clinical_notes WHERE id = ${noteId} LIMIT 1`,
+    ];
+    if (existing[0]?.status === 'sealed') {
+      return {
+        ok: false,
+        sealScheduledInSeconds: 0,
+        sealed: true,
+        error: 'Nota médica sellada bajo NOM-004. Las notas selladas son estrictamente inmutables.',
+      };
+    }
+
     const createdAt = Date.now();
     this.sql`
       INSERT INTO clinical_notes (id, patient_id, doc_type, payload, status, author, created_at)
@@ -233,12 +264,15 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
         payload = CASE WHEN clinical_notes.status = 'open' THEN excluded.payload ELSE clinical_notes.payload END
     `;
 
-    this.writeAudit('CREATE_OR_EDIT_NOTE', 'clinical_note', noteId, author, { patientId, docType });
+    this.writeAudit(existing[0] ? 'EDIT_OPEN_NOTE' : 'CREATE_NOTE', 'clinical_note', noteId, author, {
+      patientId,
+      docType,
+    });
 
     // Sello inmutable a los 30 minutos exactos ejecutado con autoridad de servidor (incluso con pestañas cerradas)
     await this.schedule(1800, 'sealClinicalNote', { noteId });
 
-    return { ok: true, sealScheduledInSeconds: 1800 };
+    return { ok: true, sealScheduledInSeconds: 1800, sealed: false };
   }
 
   async sealClinicalNote(data: { noteId: string }): Promise<void> {
@@ -248,7 +282,152 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
       SET status = 'sealed', sealed_at = ${sealedAt}
       WHERE id = ${data.noteId} AND status = 'open'
     `;
-    this.writeAudit('SEAL_CLINICAL_NOTE_30M', 'clinical_note', data.noteId, 'server_scheduler');
+    this.writeAudit('SEAL_CLINICAL_NOTE_30M_NOM004', 'clinical_note', data.noteId, 'server_scheduler');
+
+    // Propagación instantánea a todas las terminales y sesiones conectadas para bloquear edición
+    this.broadcast(
+      JSON.stringify({
+        type: 'CLINICAL_NOTE_SEALED',
+        institutionId: this.state.institutionId || this.name,
+        noteId: data.noteId,
+        sealedAt,
+      }),
+    );
+  }
+
+  @callable()
+  getClinicalNote(noteId: string): (ClinicalNoteRecord & { isSealed: boolean }) | null {
+    const rows = [
+      ...this.sql<{
+        id: string;
+        patient_id: string;
+        doc_type: string;
+        payload: string;
+        status: 'open' | 'sealed';
+        author: string;
+        created_at: number;
+        sealed_at?: number;
+      }>`SELECT * FROM clinical_notes WHERE id = ${noteId} LIMIT 1`,
+    ];
+    const row = rows[0];
+    if (!row) return null;
+    let parsedPayload: unknown = row.payload;
+    try {
+      parsedPayload = JSON.parse(row.payload);
+    } catch {}
+    return {
+      id: row.id,
+      patientId: row.patient_id,
+      docType: row.doc_type,
+      payload: parsedPayload,
+      status: row.status,
+      author: row.author,
+      createdAt: row.created_at,
+      sealedAt: row.sealed_at,
+      isSealed: row.status === 'sealed',
+    };
+  }
+
+  @callable()
+  indexAttachment(fileRecord: StorageFileRecord): { ok: boolean } {
+    this.sql`
+      INSERT INTO attachments_index (key, folder, filename, content_type, size_bytes, uploaded_by, created_at)
+      VALUES (${fileRecord.key}, ${fileRecord.folder}, ${fileRecord.filename}, ${fileRecord.contentType}, ${fileRecord.sizeBytes}, ${fileRecord.uploadedBy}, ${fileRecord.createdAt})
+      ON CONFLICT(key) DO UPDATE SET
+        content_type = excluded.content_type,
+        size_bytes = excluded.size_bytes,
+        created_at = excluded.created_at
+    `;
+    this.writeAudit('UPLOAD_ATTACHMENT_R2', 'storage', fileRecord.key, fileRecord.uploadedBy, {
+      folder: fileRecord.folder,
+      size: fileRecord.sizeBytes,
+    });
+    return { ok: true };
+  }
+
+  @callable()
+  removeAttachmentIndex(key: string, actor = 'superadmin'): { ok: boolean } {
+    this.sql`DELETE FROM attachments_index WHERE key = ${key}`;
+    this.writeAudit('DELETE_ATTACHMENT_R2', 'storage', key, actor);
+    return { ok: true };
+  }
+
+  @callable()
+  listStorageIndex(folder?: string): StorageFileRecord[] {
+    if (folder) {
+      return [
+        ...this.sql<StorageFileRecord>`
+          SELECT key, folder, filename, content_type as contentType, size_bytes as sizeBytes, uploaded_by as uploadedBy, created_at as createdAt
+          FROM attachments_index WHERE folder = ${folder} ORDER BY created_at DESC
+        `,
+      ];
+    }
+    return [
+      ...this.sql<StorageFileRecord>`
+        SELECT key, folder, filename, content_type as contentType, size_bytes as sizeBytes, uploaded_by as uploadedBy, created_at as createdAt
+        FROM attachments_index ORDER BY created_at DESC
+      `,
+    ];
+  }
+
+  @callable()
+  async triggerManualR2Backup(actor = 'superadmin'): Promise<R2BackupResult> {
+    const instId = normalizeTenantSlug(this.state.institutionId || this.name || 'unknown');
+    const nowIso = new Date().toISOString();
+    const timestamp = Date.now();
+    const backupKey = `institutions/${instId}/backups/manual_${timestamp}.json`;
+
+    const configs = [...this.sql`SELECT * FROM config_sections`];
+    const patients = [...this.sql`SELECT * FROM patients_mirror`];
+    const notes = [...this.sql`SELECT * FROM clinical_notes`];
+    const attachments = [...this.sql`SELECT * FROM attachments_index`];
+    const audit = [...this.sql`SELECT * FROM audit_log ORDER BY id DESC LIMIT 500`];
+
+    const snapshot = JSON.stringify({
+      institutionId: instId,
+      type: 'manual_backup',
+      exportedAt: nowIso,
+      actor,
+      summary: {
+        configsCount: configs.length,
+        patientsCount: patients.length,
+        notesCount: notes.length,
+        attachmentsCount: attachments.length,
+      },
+      data: {
+        configs,
+        patients,
+        notes,
+        attachments,
+        audit,
+      },
+    });
+
+    if (this.env.CLINIC_STORAGE) {
+      await this.env.CLINIC_STORAGE.put(backupKey, snapshot, {
+        httpMetadata: { contentType: 'application/json' },
+        customMetadata: {
+          institutionId: instId,
+          actor,
+          exportedAt: nowIso,
+        },
+      });
+    }
+
+    this.writeAudit('MANUAL_R2_BACKUP', 'institution', instId, actor, { backupKey });
+
+    return {
+      ok: true,
+      key: backupKey,
+      exportedAt: nowIso,
+      institutionId: instId,
+      recordsCount: {
+        configs: configs.length,
+        patients: patients.length,
+        notes: notes.length,
+        attachments: attachments.length,
+      },
+    };
   }
 
   async runDailyR2Backup(): Promise<void> {
@@ -258,15 +437,19 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
     const configs = [...this.sql`SELECT * FROM config_sections`];
     const patients = [...this.sql`SELECT * FROM patients_mirror`];
     const notes = [...this.sql`SELECT * FROM clinical_notes`];
+    const attachments = [...this.sql`SELECT * FROM attachments_index`];
 
     const snapshot = JSON.stringify({
       institutionId: instId,
+      type: 'daily_scheduled_backup',
       exportedAt: new Date().toISOString(),
       configs,
       patientsCount: patients.length,
       notesCount: notes.length,
+      attachmentsCount: attachments.length,
       patients,
       notes,
+      attachments,
     });
 
     await this.env.CLINIC_STORAGE.put(`institutions/${instId}/backups/${dateKey}.json`, snapshot, {
@@ -306,6 +489,7 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
     if (request.method === 'POST' && url.pathname.endsWith('/rpc')) {
       const body = (await request.json()) as { method: string; args?: unknown[] };
       const args = Array.isArray(body.args) ? body.args : [];
+
       if (body.method === 'updateInstitutionConfig') {
         const res = this.updateInstitutionConfig(
           args[0] as 'design' | 'operations' | 'service_prices' | 'catalogs',
@@ -314,6 +498,7 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
         );
         return Response.json({ ok: true, result: res });
       }
+
       if (body.method === 'registerClinicalNote') {
         const res = await this.registerClinicalNote(
           String(args[0] || ''),
@@ -322,8 +507,14 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
           args[3],
           String(args[4] || actor),
         );
-        return Response.json({ ok: true, result: res });
+        return Response.json({ ok: res.ok, result: res });
       }
+
+      if (body.method === 'getClinicalNote') {
+        const res = this.getClinicalNote(String(args[0] || ''));
+        return Response.json({ ok: true, note: res });
+      }
+
       if (body.method === 'upsertPatientSync') {
         const res = this.upsertPatientSync(
           String(args[0] || ''),
@@ -332,7 +523,37 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
         );
         return Response.json({ ok: true, result: res });
       }
+
+      if (body.method === 'triggerManualR2Backup') {
+        const res = await this.triggerManualR2Backup(actor);
+        return Response.json({ ok: true, result: res });
+      }
+
+      if (body.method === 'indexAttachment') {
+        const res = this.indexAttachment(args[0] as StorageFileRecord);
+        return Response.json({ ok: true, result: res });
+      }
+
+      if (body.method === 'removeAttachmentIndex') {
+        const res = this.removeAttachmentIndex(String(args[0] || ''), actor);
+        return Response.json({ ok: true, result: res });
+      }
+
+      if (body.method === 'listStorageIndex') {
+        const res = this.listStorageIndex(args[0] ? String(args[0]) : undefined);
+        return Response.json({ ok: true, result: res });
+      }
+
       return Response.json({ ok: false, error: `Método RPC no soportado: ${body.method}` }, { status: 400 });
+    }
+
+    if (request.method === 'GET' && url.pathname.includes('/notes/')) {
+      const noteId = url.pathname.split('/notes/')[1]?.split('/')[0];
+      if (noteId) {
+        const note = this.getClinicalNote(noteId);
+        if (!note) return Response.json({ ok: false, error: 'Nota no encontrada' }, { status: 404 });
+        return Response.json({ ok: true, note });
+      }
     }
 
     if (request.method === 'GET') {

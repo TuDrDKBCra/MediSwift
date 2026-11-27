@@ -7,11 +7,13 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "cf-typegen": "wrangler types"
   },
   "dependencies": {
-    "agents": "^0.7.0"
+    "agents": "^0.7.0",
+    "ai": "^7.0.183"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",
