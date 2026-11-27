@@ -157,7 +157,7 @@
       }
     }
 
-    function getPathLockedTenantId() {
+    function extractPathLockedTenantId() {
       try {
         var p = String(location.pathname || '');
         var m = p.match(/^\/c\/([a-zA-Z0-9_-]+)(?:\/|$)/);
@@ -166,6 +166,31 @@
         }
       } catch (e) {}
       return '';
+    }
+
+    var INITIAL_PATH_LOCKED_TENANT = extractPathLockedTenantId();
+
+    if (INITIAL_PATH_LOCKED_TENANT) {
+      document.addEventListener('click', function (ev) {
+        try {
+          var a = ev.target && ev.target.closest ? ev.target.closest('a[href^="#"]') : null;
+          if (!a) return;
+          var hashHref = a.getAttribute('href') || '';
+          if (!hashHref || hashHref.charAt(0) !== '#') return;
+          ev.preventDefault();
+          if (hashHref.length > 1) {
+            var targetEl = document.getElementById(hashHref.slice(1));
+            if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }
+          history.replaceState(null, '', window.location.pathname + window.location.search + hashHref);
+        } catch (eClick) {}
+      }, true);
+    }
+
+    function getPathLockedTenantId() {
+      return extractPathLockedTenantId() || INITIAL_PATH_LOCKED_TENANT;
     }
 
     function getCachedInstitutionForHostname(rawHost) {
@@ -6185,14 +6210,14 @@
     <!-- PESTAÑA 1: Clínica y Membrete Oficial -->
     <div class="as-cfg-tab-pane" id="as_cfg_pane_identidad" style="display:block;">
       <div class="as-cfg-section-grid">
-        <article class="as-cfg-card">
+        <article class="as-cfg-card" id="as_cfg_card_clinic_switcher">
           <div class="as-cfg-card-title">Clínica o Sede Activa en esta Sesión</div>
           <p class="as-cfg-card-desc">Cada clínica mantiene sus pacientes, médicos firmantes, membrete y preferencias de forma independiente por pestaña y sesión.</p>
           <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;margin:4px 0 8px;">
             <label for="cfg_inst_select" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:4px;">Clínica activa:</label>
             <select id="cfg_inst_select" onchange="if(this.value==='__new__'){window.crearNuevaClinicaAche&&window.crearNuevaClinicaAche();}else if(window.AcheInstituciones){window.AcheInstituciones.setActiveInstitutionById(this.value,true);}" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;font-size:12.5px;background:#fff;"></select>
           </div>
-          <div class="as-cfg-btn-grid">
+          <div class="as-cfg-btn-grid" id="as_cfg_btn_new_clinic_wrap">
             <button type="button" class="as-cfg-btn primary" onclick="window.crearNuevaClinicaAche&&window.crearNuevaClinicaAche()">Registrar nueva clínica</button>
           </div>
         </article>
@@ -8543,7 +8568,7 @@ function setAppView(view, opts) {
     const targetHash = '#/' + (next === 'menu' ? 'pacientes' : (next === 'documento' ? 'expediente' : next));
     if (window.location.hash !== targetHash) {
       try {
-        history.replaceState(null, '', targetHash);
+        history.replaceState(null, '', window.location.pathname + window.location.search + targetHash);
       } catch (e) {
         try { window.location.hash = targetHash; } catch (e2) {}
       }
@@ -23254,6 +23279,15 @@ function volverAMediSwift() {
       return;
     }
   } catch (e) {}
+  try {
+    if (typeof window.getAcheLockedTenantId === 'function') {
+      var lockedCid = window.getAcheLockedTenantId();
+      if (lockedCid && lockedCid !== 'mediswift-flagship') {
+        window.location.href = 'https://mediswift-hospital.web.app/c/' + encodeURIComponent(lockedCid);
+        return;
+      }
+    }
+  } catch (e2) {}
   window.location.href = '/';
 }
 

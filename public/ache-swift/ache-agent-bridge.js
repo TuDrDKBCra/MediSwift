@@ -75,7 +75,23 @@
 
       if (state && window.AcheInstituciones && typeof window.AcheInstituciones.applyRemotePush === 'function') {
         var targetCid = state.institutionId || connectedCid || getActiveCid();
-        window.AcheInstituciones.applyRemotePush(targetCid, state.design || null, state.operations || null);
+        window.AcheInstituciones.applyRemotePush(
+          targetCid,
+          state.design || null,
+          state.operations || null,
+          state.rootDoc || (state.status ? { status: state.status } : null)
+        );
+        if (state.servicePrices && Array.isArray(state.servicePrices)) {
+          try {
+            localStorage.setItem('ms:v2:' + targetCid + ':service_prices', JSON.stringify(state.servicePrices));
+          } catch (eSp) {}
+        }
+        if (state.catalogs && (Array.isArray(state.catalogs.doctors) || Array.isArray(state.catalogs.medicos) || Array.isArray(state.catalogs.list))) {
+          var docsList = state.catalogs.doctors || state.catalogs.medicos || state.catalogs.list;
+          if (window.AcheMedicos && typeof window.AcheMedicos.applyCloudList === 'function') {
+            window.AcheMedicos.applyCloudList(docsList);
+          }
+        }
       }
 
       if (msg.type === 'PATIENT_SYNC_PUSH' && msg.patient) {

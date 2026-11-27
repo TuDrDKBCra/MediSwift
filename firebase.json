@@ -22,6 +22,18 @@
     ],
     "rewrites": [
       {
+        "source": "/c/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/ache-swift/c/**",
+        "destination": "/ache-swift/index.html"
+      },
+      {
+        "source": "/ache-swift-his/c/**",
+        "destination": "/ache-swift-his/index.html"
+      },
+      {
         "source": "**/!(*.*)",
         "destination": "/index.html"
       }

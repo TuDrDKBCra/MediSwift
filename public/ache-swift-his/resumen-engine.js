@@ -1021,10 +1021,19 @@
       '</script>'
     ].join('\n');
 
+    const rmDocTitle = fmt && typeof fmt.buildClinicalDocTitle === 'function'
+      ? fmt.buildClinicalDocTitle({
+        docType: 'resumen',
+        aseguradora: meta.aseguradora,
+        patientName: meta.nombre,
+        fecha: meta.fecha
+      })
+      : ('RM_' + (meta.aseguradora || 'Particular') + '_' + (meta.nombre || 'Paciente'));
+
     const html = fmt
       ? fmt.renderOfficialDocumentHtml({
         title: 'RESUMEN MÉDICO',
-        pageTitle: 'Resumen médico — ' + meta.nombre,
+        pageTitle: rmDocTitle,
         brand: {
           hospitalName: brand.name,
           hospitalSubtitle: brand.tagline,
@@ -1065,11 +1074,12 @@
         toolbarHtml: toolbarHtml,
         scriptsHtml: previewScripts
       })
-      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Resumen médico</title></head><body>' + toolbarHtml + '<div class="doc-container">' + resumenSections + '</div>' + previewScripts + '</body></html>');
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + rmDocTitle + '</title></head><body>' + toolbarHtml + '<div class="doc-container">' + resumenSections + '</div>' + previewScripts + '</body></html>');
 
     w.document.open();
     w.document.write(html);
     w.document.close();
+    try { w.document.title = rmDocTitle; } catch (eT) {}
     return w;
   }
 
@@ -1133,8 +1143,16 @@
     const medCed = meta.medCed;
     const medEsp = meta.medEsp;
     const fecha = new Date().toISOString().slice(0, 10);
-    const aseg = (meta.aseguradora || (typeof global.getFormData === 'function' ? global.getFormData().expediente : '') || 'Particular').replace(/\s+/g, '_').slice(0, 20);
-    const filename = 'ResumenMedico_' + nombre.replace(/\s+/g, '_').slice(0, 40) + '_' + aseg + '_' + fecha + '.pdf';
+    const aseg = meta.aseguradora || (typeof global.getFormData === 'function' ? global.getFormData().expediente : '') || 'Particular';
+    const filename = fmt && typeof fmt.buildClinicalFileName === 'function'
+      ? fmt.buildClinicalFileName({
+        docType: 'resumen',
+        aseguradora: aseg,
+        patientName: nombre,
+        fecha: meta.fecha || fecha,
+        extension: 'pdf'
+      })
+      : ('RM_' + (aseg.replace(/\s+/g, '_') || 'Particular') + '_' + (nombre.replace(/\s+/g, '_') || 'Paciente') + '.pdf');
 
     toast('Generando resumen…');
     const target = document.getElementById('print-area-resumen');

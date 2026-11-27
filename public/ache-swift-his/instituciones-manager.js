@@ -599,16 +599,39 @@
       }
       var designDoc = scopedStorage.getJSON('config/design');
       var opsDoc = scopedStorage.getJSON('config/operations');
-      if (designDoc || opsDoc) {
+      var bootSnap = scopedStorage.getJSON('boot_branding');
+      if (!bootSnap && window.__MS_EDGE_BRANDING__ && normalizeInstitutionId(window.__MS_EDGE_BRANDING__.institutionId || window.__MS_EDGE_BRANDING__.tenantId) === targetCid) {
+        bootSnap = window.__MS_EDGE_BRANDING__;
+      }
+      if (designDoc || opsDoc || bootSnap) {
         return mergeCloudConfigsIntoInst({
           id: targetCid,
-          name: (designDoc && designDoc.displayName) || targetCid,
-          logoUrl: '',
+          name: (designDoc && designDoc.displayName) || (bootSnap && bootSnap.displayName) || '',
+          logoUrl: (bootSnap && bootSnap.logoUrl) || '',
           templateId: 'hc',
-          accentColor: '#0B2F64',
+          address: (bootSnap && bootSnap.address) || '',
+          phone: (bootSnap && bootSnap.phone) || '',
+          tagline: (bootSnap && bootSnap.tagline) || '',
+          clues: (bootSnap && bootSnap.clues) || '',
+          accentColor: (bootSnap && (bootSnap.primary || bootSnap.accent)) || '#0B2F64',
           paperMargin: 'normal',
           topMarginMm: 0
         }, designDoc, opsDoc);
+      }
+      if (!isFlagshipClinicId(targetCid)) {
+        return {
+          id: targetCid,
+          name: '',
+          logoUrl: '',
+          templateId: 'hc',
+          address: '',
+          phone: '',
+          tagline: '',
+          clues: '',
+          accentColor: '#0B2F64',
+          paperMargin: 'normal',
+          topMarginMm: 0
+        };
       }
     }
     return list[0];
@@ -991,6 +1014,12 @@
   }
 
   function startNewInstitutionFlow() {
+    if (typeof window.isAcheOriginLocked === 'function' && window.isAcheOriginLocked()) {
+      if (typeof window.toast === 'function') {
+        window.toast('Esta URL es exclusiva de esta institución. El alta de clínicas se realiza desde el Hub Central.');
+      }
+      return;
+    }
     isCreatingNewInstitution = true;
     openFormatModal('logo');
     var delBtn = document.getElementById('ache_hub_btn_del_inst');
@@ -1928,22 +1957,29 @@
     } catch (eEd) {}
     var activeCustomAs = (hCfg.status === 'active' && hCfg.customDomainAcheSwift) ? ('https://' + hCfg.customDomainAcheSwift) : '';
     var activeCustomMs = (hCfg.status === 'active' && hCfg.customDomainMediSwift) ? ('https://' + hCfg.customDomainMediSwift) : '';
+    var asPathUrl = isFlagship ? 'https://ache-swift.web.app' : ('https://ache-swift.web.app/c/' + encodeURIComponent(cidClean));
+    var msPathUrl = isFlagship ? 'https://mediswift-hospital.web.app' : ('https://mediswift-hospital.web.app/c/' + encodeURIComponent(cidClean));
     var asUrl = activeCustomAs ||
       (edgeBaseDomain ? (isFlagship ? ('https://as.' + edgeBaseDomain) : ('https://as-' + cidClean + '.' + edgeBaseDomain)) : '') ||
-      (isFlagship ? 'https://ache-swift.web.app' : ('https://ache-swift.web.app/c/' + encodeURIComponent(cidClean)));
+      asPathUrl;
     var msUrl = activeCustomMs ||
       (edgeBaseDomain ? (isFlagship ? ('https://' + edgeBaseDomain) : ('https://' + cidClean + '.' + edgeBaseDomain)) : '') ||
-      (isFlagship ? 'https://mediswift-hospital.web.app' : ('https://mediswift-hospital.web.app/c/' + encodeURIComponent(cidClean)));
-    var pendingDomainNote = '';
-    if ((hCfg.customDomainAcheSwift || hCfg.customDomainMediSwift) && hCfg.status !== 'active') {
-      pendingDomainNote = '<div style="margin-top:4px;font-size:10px;color:#b45309;font-family:Inter,sans-serif;">Dominio propio registrado (' + escapeHtml(hCfg.customDomainAcheSwift || hCfg.customDomainMediSwift) + '): pendiente de DNS/activación. El enlace exclusivo superior ya está activo.</div>';
-    }
+      msPathUrl;
+    var hasCustomDomain = Boolean(hCfg.customDomainAcheSwift || hCfg.customDomainMediSwift);
+    var domainStatusBadge = !hasCustomDomain
+      ? '<span style="padding:1px 6px;border-radius:999px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;font-size:9.5px;font-weight:700;">No aprovisionado</span>'
+      : (hCfg.status === 'active'
+          ? '<span style="padding:1px 6px;border-radius:999px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:9.5px;font-weight:700;">Activo</span>'
+          : '<span style="padding:1px 6px;border-radius:999px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:9.5px;font-weight:700;">DNS pendiente</span>');
+    var customDomainDetail = hasCustomDomain
+      ? ('<div style="margin-top:3px;font-size:10px;color:#475569;font-family:Inter,sans-serif;">Dominio propio / subdominio independiente (' + escapeHtml(hCfg.customDomainAcheSwift || hCfg.customDomainMediSwift) + '): ' + domainStatusBadge + '</div>')
+      : ('<div style="margin-top:3px;font-size:10px;color:#64748b;font-family:Inter,sans-serif;">Dominio propio / subdominio independiente: ' + domainStatusBadge + '</div>');
     if (hostBox) {
       hostBox.setAttribute('data-primary-url', asUrl);
       hostBox.innerHTML =
-        '<div><strong>Ache-Swift (Exclusivo Activo):</strong> <a href="' + escapeHtml(asUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0284c7;text-decoration:underline;">' + escapeHtml(asUrl) + '</a></div>' +
-        '<div style="margin-top:2px;"><strong>MediSwift (Exclusivo Activo):</strong> <a href="' + escapeHtml(msUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0284c7;text-decoration:underline;">' + escapeHtml(msUrl) + '</a></div>' +
-        pendingDomainNote;
+        '<div><strong>Link Exclusivo Activo (Ache-Swift):</strong> <a href="' + escapeHtml(asUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0284c7;text-decoration:underline;">' + escapeHtml(asUrl) + '</a></div>' +
+        '<div style="margin-top:2px;"><strong>Link Exclusivo Activo (MediSwift):</strong> <a href="' + escapeHtml(msUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#0284c7;text-decoration:underline;">' + escapeHtml(msUrl) + '</a></div>' +
+        customDomainDetail;
     }
     if (domainInp) {
       domainInp.value = hCfg.customDomainAcheSwift || hCfg.customDomainMediSwift || '';
@@ -2228,6 +2264,28 @@
     }
   }
 
+  function renderSuspendedBanner(isSuspended, instName) {
+    var existing = document.getElementById('ache_suspended_institution_banner');
+    if (!isSuspended) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      return;
+    }
+    if (!existing) {
+      existing = document.createElement('div');
+      existing.id = 'ache_suspended_institution_banner';
+      existing.className = 'no-print';
+      existing.style.cssText =
+        'max-width:210mm;margin:0 auto 10px;padding:10px 14px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;color:#991b1b;font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:700;text-align:center;';
+      var bar = document.getElementById('ache_inst_bar');
+      if (bar && bar.parentNode) {
+        bar.parentNode.insertBefore(existing, bar.nextSibling);
+      } else if (document.body) {
+        document.body.insertBefore(existing, document.body.firstChild);
+      }
+    }
+    existing.textContent = 'Servicio temporalmente suspendido para ' + (instName || 'esta institución') + '. Contacte al administrador central de MediSwift.';
+  }
+
   function refreshUI(applyTemplate) {
     injectBarAndModal();
     var originLocked = typeof window.isAcheOriginLocked === 'function' && window.isAcheOriginLocked();
@@ -2239,8 +2297,18 @@
       lockedBadge.textContent = active.name || (isFlagshipClinicId(active.id) ? 'MediSwift Clinical Platform' : active.id);
     }
 
+    var cfgSwitcherCard = document.getElementById('as_cfg_card_clinic_switcher');
+    if (cfgSwitcherCard) {
+      cfgSwitcherCard.style.display = originLocked ? 'none' : '';
+    }
+    var cfgNewWrap = document.getElementById('as_cfg_btn_new_clinic_wrap');
+    if (cfgNewWrap) {
+      cfgNewWrap.style.display = originLocked ? 'none' : '';
+    }
+
+    var visibleList = originLocked ? (active ? [active] : []) : list;
     var optionsHtml = '';
-    list.forEach(function (inst) {
+    visibleList.forEach(function (inst) {
       var selAttr = (inst.id === active.id || normalizeInstitutionId(inst.id) === normalizeInstitutionId(active.id)) ? ' selected' : '';
       optionsHtml +=
         '<option value="' +
@@ -2248,7 +2316,7 @@
         '"' +
         selAttr +
         '>' +
-        escapeHtml(inst.name) +
+        escapeHtml(inst.name || inst.id) +
         (inst.templateId ? ' [' + escapeHtml(inst.templateId) + ']' : '') +
         '</option>';
     });
@@ -2260,15 +2328,19 @@
       var el = document.getElementById(selId);
       if (el) {
         el.innerHTML = optionsHtml;
-        if (originLocked) el.disabled = true;
+        if (originLocked) {
+          el.disabled = true;
+          if (selId !== 'ache_inst_select') el.style.display = 'none';
+        }
       }
     });
 
     var badge = document.getElementById('ache_inst_tpl_badge');
     if (badge) {
-      badge.textContent = (active.templateId || 'hc').toUpperCase();
+      badge.textContent = ((active && active.templateId) || 'hc').toUpperCase();
     }
 
+    renderSuspendedBanner(Boolean(active && active.status === 'suspended'), active && active.name);
     applyInstitutionToDOM(active, !!applyTemplate);
   }
 
@@ -2299,45 +2371,115 @@
     }
   }
 
-  function attachCloudSyncForInstitution(targetCid) {
+  function attachCloudSyncForInstitution(targetCid, forceRebind) {
     var cid = normalizeInstitutionId(targetCid || getActiveClinicCid());
-    if (_subscribedConfigCid === cid && _cloudUnsubs.length > 0) return;
+    if (!forceRebind && _subscribedConfigCid === cid && _cloudUnsubs.length > 0) return;
     _subscribedConfigCid = cid;
     clearCloudConfigListeners();
 
     var subscribeInstitutionDocsOnDb = function (fb) {
       if (!fb || !fb.db || !fb.mods) return;
+
+      var bindAllFiveDocs = function () {
+        // 1. Documento raíz /institutions/{cid}
+        try {
+          var rootRef = fb.mods.doc(fb.db, 'institutions', cid);
+          var uRoot = fb.mods.onSnapshot(rootRef, function (snap) {
+            if (snap && snap.exists()) {
+              applyCloudInstitutionConfig(cid, null, null, false, snap.data());
+            }
+          }, function () {});
+          if (typeof uRoot === 'function') _cloudUnsubs.push(uRoot);
+        } catch (eR) {}
+
+        // 2. Diseño e identidad /institutions/{cid}/config/design (lectura pública pre-auth habilitada)
+        try {
+          var designRef = fb.mods.doc(fb.db, 'institutions', cid, 'config', 'design');
+          fb.mods.getDoc(designRef).then(function (snap) {
+            if (snap && snap.exists()) {
+              applyCloudInstitutionConfig(cid, snap.data(), null);
+            }
+          }).catch(function () {});
+
+          var uDesign = fb.mods.onSnapshot(designRef, function (snap) {
+            if (snap && snap.exists()) {
+              applyCloudInstitutionConfig(cid, snap.data(), null);
+            }
+          }, function () {});
+          if (typeof uDesign === 'function') _cloudUnsubs.push(uDesign);
+        } catch (eD) {}
+
+        // 3. Operación y registro sanitario /institutions/{cid}/config/operations
+        try {
+          var opsRef = fb.mods.doc(fb.db, 'institutions', cid, 'config', 'operations');
+          fb.mods.getDoc(opsRef).then(function (snap) {
+            if (snap && snap.exists()) {
+              applyCloudInstitutionConfig(cid, null, snap.data());
+            }
+          }).catch(function () {});
+
+          var uOps = fb.mods.onSnapshot(opsRef, function (snap) {
+            if (snap && snap.exists()) {
+              applyCloudInstitutionConfig(cid, null, snap.data());
+            }
+          }, function () {});
+          if (typeof uOps === 'function') _cloudUnsubs.push(uOps);
+        } catch (eO) {}
+
+        // 4. Tarifario de servicios /institutions/{cid}/config/service_prices
+        try {
+          var pricesRef = fb.mods.doc(fb.db, 'institutions', cid, 'config', 'service_prices');
+          var uPrices = fb.mods.onSnapshot(pricesRef, function (snap) {
+            if (snap && snap.exists()) {
+              var pData = snap.data() || {};
+              if (Array.isArray(pData.items)) {
+                var st = getTenantStorage(cid);
+                st.setJSON('service_prices', pData.items);
+                idbSet('ms:v2:' + cid + ':service_prices', pData.items);
+              }
+            }
+          }, function () {});
+          if (typeof uPrices === 'function') _cloudUnsubs.push(uPrices);
+        } catch (eP) {}
+
+        // 5. Catálogos institucionales (médicos firmantes) /institutions/{cid}/config/catalogs
+        try {
+          var catalogsRef = fb.mods.doc(fb.db, 'institutions', cid, 'config', 'catalogs');
+          var uCatalogs = fb.mods.onSnapshot(catalogsRef, function (snap) {
+            if (snap && snap.exists()) {
+              var cData = snap.data() || {};
+              var docsArr = Array.isArray(cData.doctors)
+                ? cData.doctors
+                : (Array.isArray(cData.medicos) ? cData.medicos : (Array.isArray(cData.list) ? cData.list : null));
+              if (Array.isArray(docsArr)) {
+                var st = getTenantStorage(cid);
+                st.setJSON('doctors_catalog', docsArr);
+                if (cid === getActiveClinicCid() && window.AcheMedicos && typeof window.AcheMedicos.applyCloudList === 'function') {
+                  window.AcheMedicos.applyCloudList(docsArr);
+                }
+              }
+            }
+          }, function () {});
+          if (typeof uCatalogs === 'function') _cloudUnsubs.push(uCatalogs);
+        } catch (eC) {}
+      };
+
+      bindAllFiveDocs();
+
+      // Si la autenticación se completa después del arranque, re-suscribir documentos protegidos
       try {
-        var designRef = fb.mods.doc(fb.db, 'institutions', cid, 'config', 'design');
-        fb.mods.getDoc(designRef).then(function (snap) {
-          if (snap && snap.exists()) {
-            applyCloudInstitutionConfig(cid, snap.data(), null);
-          }
-        }).catch(function () {});
-
-        var uDesign = fb.mods.onSnapshot(designRef, function (snap) {
-          if (snap && snap.exists()) {
-            applyCloudInstitutionConfig(cid, snap.data(), null);
-          }
-        }, function () {});
-        if (typeof uDesign === 'function') _cloudUnsubs.push(uDesign);
-      } catch (e) {}
-
-      try {
-        var opsRef = fb.mods.doc(fb.db, 'institutions', cid, 'config', 'operations');
-        fb.mods.getDoc(opsRef).then(function (snap) {
-          if (snap && snap.exists()) {
-            applyCloudInstitutionConfig(cid, null, snap.data());
-          }
-        }).catch(function () {});
-
-        var uOps = fb.mods.onSnapshot(opsRef, function (snap) {
-          if (snap && snap.exists()) {
-            applyCloudInstitutionConfig(cid, null, snap.data());
-          }
-        }, function () {});
-        if (typeof uOps === 'function') _cloudUnsubs.push(uOps);
-      } catch (e) {}
+        if (fb.auth && typeof fb.auth.onAuthStateChanged === 'function') {
+          var prevUid = fb.auth.currentUser ? fb.auth.currentUser.uid : null;
+          var uAuth = fb.auth.onAuthStateChanged(function (user) {
+            var nextUid = user ? user.uid : null;
+            if (nextUid && nextUid !== prevUid && _subscribedConfigCid === cid) {
+              prevUid = nextUid;
+              bindAllFiveDocs();
+            }
+          });
+          if (typeof uAuth === 'function') _cloudUnsubs.push(uAuth);
+        }
+      } catch (eAuth) {}
     };
 
     if (typeof window.ensureFirebase === 'function') {
@@ -2436,6 +2578,9 @@
   }
 
   function deleteInstitution(id) {
+    if (typeof window.isAcheOriginLocked === 'function' && window.isAcheOriginLocked()) {
+      return false;
+    }
     if (!id || id === 'mediswift-general' || id === 'mediswift-flagship') {
       if (typeof window.toast === 'function') {
         window.toast('No se puede eliminar la institución principal del sistema.');
@@ -2473,7 +2618,19 @@
     return true;
   }
 
-  function mergeCloudConfigsIntoInst(baseInst, designDoc, opsDoc) {
+  function mapMediSwiftFontToAche(rawFont) {
+    var f = String(rawFont || '').trim();
+    if (!f) return '';
+    var lower = f.toLowerCase();
+    if (lower === 'inter' || lower === 'plus-jakarta' || lower === 'dm-sans' || lower === 'manrope') return 'Inter';
+    if (lower === 'outfit' || lower === 'poppins' || lower === 'montserrat' || lower === 'nunito') return 'Outfit';
+    if (lower === 'segoe ui' || lower === 'system-ui' || lower === 'roboto') return 'Segoe UI';
+    if (lower === 'arial' || lower === 'lato' || lower === 'open-sans') return 'Arial';
+    if (lower === 'times new roman' || lower === 'merriweather' || lower === 'playfair-display') return 'Times New Roman';
+    return f;
+  }
+
+  function mergeCloudConfigsIntoInst(baseInst, designDoc, opsDoc, rootDoc) {
     var base = baseInst ? sanitizeInstFields(baseInst) : {
       id: 'mediswift-flagship',
       name: 'MediSwift Clinical Platform',
@@ -2489,25 +2646,89 @@
     };
     var merged = Object.assign({}, base);
 
+    if (rootDoc && typeof rootDoc === 'object') {
+      if (rootDoc.name) merged.name = rootDoc.name;
+      if (rootDoc.tagline !== undefined) merged.tagline = rootDoc.tagline;
+      if (rootDoc.logoUrl !== undefined && (rootDoc.logoUrl || !merged.logoUrl)) merged.logoUrl = rootDoc.logoUrl;
+      if (rootDoc.status) merged.status = rootDoc.status;
+      if (rootDoc.hosting && typeof rootDoc.hosting === 'object') {
+        merged.hosting = Object.assign({}, merged.hosting || {}, rootDoc.hosting);
+      }
+    }
+
     if (designDoc && typeof designDoc === 'object') {
       if (designDoc.displayName !== undefined) merged.name = designDoc.displayName || merged.name;
       if (designDoc.tagline !== undefined) merged.tagline = designDoc.tagline;
-      if (designDoc.logoUrl !== undefined && (designDoc.logoUrl || !merged.logoUrl)) merged.logoUrl = designDoc.logoUrl;
+      if (designDoc.logoUrl !== undefined) merged.logoUrl = designDoc.logoUrl;
       if (designDoc.primary || designDoc.accent) merged.accentColor = designDoc.primary || designDoc.accent;
-      if (designDoc.fontFamily) merged.fontFamily = designDoc.fontFamily;
+      var mappedFont = mapMediSwiftFontToAche(designDoc.sheetFontFamily || designDoc.fontFamily);
+      if (mappedFont) merged.fontFamily = mappedFont;
       if (designDoc.mode) merged.mode = designDoc.mode;
       if (designDoc.contrast) merged.contrast = designDoc.contrast;
       if (designDoc.templateId) merged.templateId = designDoc.templateId;
-      if (designDoc.paperMargin) merged.paperMargin = designDoc.paperMargin;
+      if (designDoc.paperMargin) {
+        merged.paperMargin = designDoc.paperMargin === 'compacto' ? 'compact' : designDoc.paperMargin;
+      }
       if (designDoc.topMarginMm !== undefined) merged.topMarginMm = Number(designDoc.topMarginMm) || 0;
-      if (designDoc.logoHeight !== undefined) merged.logoHeight = Number(designDoc.logoHeight);
-      if (designDoc.secTitleSize !== undefined) merged.secTitleSize = Number(designDoc.secTitleSize);
-      if (designDoc.lblSize !== undefined) merged.lblSize = Number(designDoc.lblSize);
-      if (designDoc.valSize !== undefined) merged.valSize = Number(designDoc.valSize);
-      if (designDoc.boxDensity) merged.boxDensity = designDoc.boxDensity;
+      if (designDoc.logoHeight !== undefined || designDoc.logoHeightPx !== undefined) {
+        merged.logoHeight = Number(designDoc.logoHeight !== undefined ? designDoc.logoHeight : designDoc.logoHeightPx);
+      }
+      if (designDoc.secTitleSize !== undefined || designDoc.sheetSecTitleSize !== undefined) {
+        merged.secTitleSize = Number(designDoc.secTitleSize !== undefined ? designDoc.secTitleSize : designDoc.sheetSecTitleSize);
+      }
+      if (designDoc.lblSize !== undefined || designDoc.sheetLblSize !== undefined) {
+        merged.lblSize = Number(designDoc.lblSize !== undefined ? designDoc.lblSize : designDoc.sheetLblSize);
+      }
+      if (designDoc.valSize !== undefined || designDoc.sheetValSize !== undefined) {
+        merged.valSize = Number(designDoc.valSize !== undefined ? designDoc.valSize : designDoc.sheetValSize);
+      }
+      if (designDoc.boxDensity || designDoc.sheetBoxDensity) {
+        merged.boxDensity = designDoc.boxDensity || designDoc.sheetBoxDensity;
+      }
       if (designDoc.boxPaddingY !== undefined) merged.boxPaddingY = Number(designDoc.boxPaddingY);
       if (designDoc.boxPaddingX !== undefined) merged.boxPaddingX = Number(designDoc.boxPaddingX);
       if (designDoc.boxMinHeight !== undefined) merged.boxMinHeight = Number(designDoc.boxMinHeight);
+      // Espejo público pre-auth de membrete y estado desde designDoc
+      if (designDoc.address !== undefined && (!opsDoc || opsDoc.address === undefined)) merged.address = designDoc.address;
+      if (designDoc.phone !== undefined && (!opsDoc || opsDoc.phone === undefined)) merged.phone = designDoc.phone;
+      if (designDoc.emergencyPhone !== undefined && (!opsDoc || opsDoc.emergencyPhone === undefined)) {
+        merged.emergencyPhone = designDoc.emergencyPhone;
+        merged.hospitalEmergencyPhone = designDoc.emergencyPhone;
+      }
+      if (designDoc.emailContacto !== undefined && (!opsDoc || opsDoc.emailContacto === undefined)) {
+        merged.emailContacto = designDoc.emailContacto;
+        merged.email = designDoc.emailContacto;
+        merged.hospitalEmail = designDoc.emailContacto;
+      }
+      if (designDoc.clues !== undefined && (!opsDoc || opsDoc.clues === undefined)) merged.clues = designDoc.clues;
+      if (designDoc.licenciaSanitaria !== undefined && (!opsDoc || opsDoc.licenciaSanitaria === undefined)) {
+        merged.licenciaSanitaria = designDoc.licenciaSanitaria;
+        merged.hospitalLicenciaSanitaria = designDoc.licenciaSanitaria;
+      }
+      if (designDoc.responsableSanitario !== undefined && (!opsDoc || opsDoc.responsableSanitario === undefined)) {
+        merged.responsableSanitario = designDoc.responsableSanitario;
+        merged.hospitalResponsableSanitario = designDoc.responsableSanitario;
+      }
+      if (designDoc.cedulaResponsable !== undefined && (!opsDoc || opsDoc.cedulaResponsable === undefined)) {
+        merged.cedulaResponsable = designDoc.cedulaResponsable;
+        merged.hospitalCedulaResponsable = designDoc.cedulaResponsable;
+      }
+      if (designDoc.razonSocial !== undefined && (!opsDoc || opsDoc.razonSocial === undefined)) {
+        merged.razonSocial = designDoc.razonSocial;
+        merged.hospitalRazonSocial = designDoc.razonSocial;
+      }
+      if (designDoc.rfc !== undefined && (!opsDoc || opsDoc.rfc === undefined)) {
+        merged.rfc = designDoc.rfc;
+        merged.hospitalRfc = designDoc.rfc;
+      }
+      if (designDoc.folioPrefix !== undefined && (!opsDoc || opsDoc.folioPrefix === undefined)) {
+        merged.recipeFolioPrefix = designDoc.folioPrefix;
+        merged.folioPrefix = designDoc.folioPrefix;
+      }
+      if (designDoc.status !== undefined) merged.status = designDoc.status;
+      if (designDoc.hosting && typeof designDoc.hosting === 'object' && (!opsDoc || !opsDoc.hosting)) {
+        merged.hosting = Object.assign({}, merged.hosting || {}, designDoc.hosting);
+      }
     }
 
     if (opsDoc && typeof opsDoc === 'object') {
@@ -2552,17 +2773,28 @@
         merged.rentNotice = opsDoc.rentNotice;
         merged.hospitalRentNotice = opsDoc.rentNotice;
       }
+      if (opsDoc.status !== undefined) merged.status = opsDoc.status;
+      if (opsDoc.subscription && opsDoc.subscription.estado === 'suspendida') merged.status = 'suspended';
       if (opsDoc.hosting && typeof opsDoc.hosting === 'object') {
         merged.hosting = Object.assign({}, merged.hosting || {}, opsDoc.hosting);
       }
     }
 
     merged = sanitizeInstFields(merged);
+    if (rootDoc && rootDoc.status) merged.status = rootDoc.status;
+    else if (designDoc && designDoc.status) merged.status = designDoc.status;
+    else if (opsDoc && opsDoc.status) merged.status = opsDoc.status;
+
     if (!merged.logoUrl && isFlagshipClinicId(merged.id)) {
       merged.logoUrl = './logo-mediswift.png';
     }
 
-    var times = [base.updatedAt, designDoc && designDoc.updatedAt, opsDoc && opsDoc.updatedAt]
+    var times = [
+      base.updatedAt,
+      designDoc && designDoc.updatedAt,
+      opsDoc && opsDoc.updatedAt,
+      rootDoc && rootDoc.updatedAt
+    ]
       .filter(Boolean)
       .map(function (v) { return new Date(v).getTime(); })
       .filter(function (n) { return !isNaN(n); });
@@ -2583,7 +2815,7 @@
     return isFinite(ms) ? ms : 0;
   }
 
-  function applyCloudInstitutionConfig(cid, designData, opsData, forceAccept) {
+  function applyCloudInstitutionConfig(cid, designData, opsData, forceAccept, rootData) {
     var targetCid = normalizeInstitutionId(cid);
     if (targetCid !== getActiveClinicCid()) return;
 
@@ -2612,7 +2844,7 @@
       }
     }
 
-    if (designData && !acceptDesign && opsData && !acceptOps) return;
+    if (!rootData && designData && !acceptDesign && opsData && !acceptOps) return;
 
     var mergedDesign = acceptDesign ? Object.assign({}, existingDesign || {}, acceptDesign) : existingDesign;
     var mergedOps = acceptOps ? Object.assign({}, existingOps || {}, acceptOps) : existingOps;
@@ -2626,8 +2858,6 @@
       idbSet('ms:v2:' + targetCid + ':config/operations', mergedOps);
     }
 
-    if (isModalOpen) return;
-
     var currentList = getInstitutions();
     var idx = currentList.findIndex(function (x) {
       return x && normalizeInstitutionId(x.id) === targetCid;
@@ -2637,7 +2867,7 @@
       ? currentList[idx]
       : (scopedStorage.getJSON('institution_profile') || {
           id: targetCid,
-          name: (mergedDesign && (mergedDesign.displayName || mergedDesign.hospitalName)) || (isFlagship ? 'MediSwift Clinical Platform' : ''),
+          name: (mergedDesign && (mergedDesign.displayName || mergedDesign.hospitalName)) || (rootData && rootData.name) || (isFlagship ? 'MediSwift Clinical Platform' : ''),
           logoUrl: isFlagship ? './logo-mediswift.png' : '',
           templateId: 'hc',
           accentColor: '#0B2F64',
@@ -2645,14 +2875,14 @@
           topMarginMm: 0
         });
 
-    var mergedInst = mergeCloudConfigsIntoInst(baseInst, mergedDesign, mergedOps);
+    var mergedInst = mergeCloudConfigsIntoInst(baseInst, mergedDesign, mergedOps, rootData);
 
     // Preservar campos clave locales si el documento remoto parcial no los incluía
     if (!mergedInst.name && baseInst.name) mergedInst.name = baseInst.name;
-    if (!mergedInst.logoUrl && baseInst.logoUrl) mergedInst.logoUrl = baseInst.logoUrl;
-    if (!mergedInst.address && baseInst.address) mergedInst.address = baseInst.address;
-    if (!mergedInst.phone && baseInst.phone) mergedInst.phone = baseInst.phone;
-    if (!mergedInst.tagline && baseInst.tagline) mergedInst.tagline = baseInst.tagline;
+    if (!mergedInst.logoUrl && baseInst.logoUrl && (!mergedDesign || mergedDesign.logoUrl === undefined)) mergedInst.logoUrl = baseInst.logoUrl;
+    if (!mergedInst.address && baseInst.address && (!mergedOps || mergedOps.address === undefined)) mergedInst.address = baseInst.address;
+    if (!mergedInst.phone && baseInst.phone && (!mergedOps || mergedOps.phone === undefined)) mergedInst.phone = baseInst.phone;
+    if (!mergedInst.tagline && baseInst.tagline && (!mergedDesign || mergedDesign.tagline === undefined)) mergedInst.tagline = baseInst.tagline;
 
     var nextFormat = cleanCloudObject({
       logoHeight: mergedInst.logoHeight,
@@ -2685,7 +2915,12 @@
 
     try { document.documentElement.classList.remove('ache-boot-pending-logo'); } catch (e) {}
     applyFormatSettingsToDOM(mergedFormat);
-    refreshUI(false);
+    if (!isModalOpen) {
+      refreshUI(false);
+    } else {
+      applyInstitutionToDOM(mergedInst, false);
+      renderSuspendedBanner(Boolean(mergedInst && mergedInst.status === 'suspended'), mergedInst && mergedInst.name);
+    }
   }
 
   window.AcheInstituciones = {
@@ -2705,8 +2940,8 @@
     instToDesignConfig: instToDesignConfig,
     instToOperationsConfig: instToOperationsConfig,
     mergeCloudConfigsIntoInst: mergeCloudConfigsIntoInst,
-    applyRemotePush: function (cid, designData, opsData) {
-      applyCloudInstitutionConfig(cid, designData, opsData, true);
+    applyRemotePush: function (cid, designData, opsData, rootData) {
+      applyCloudInstitutionConfig(cid, designData, opsData, true, rootData);
     },
   };
 

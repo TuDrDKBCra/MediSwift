@@ -160,6 +160,168 @@
   }
 
   /**
+   * Formatea la fecha estrictamente en 8 dígitos DDMMAAAA para autonombrado de archivos.
+   * Ej. 2026-11-26 -> 26112026
+   */
+  function formatDDMMAAAA(rawDate) {
+    if (rawDate == null || rawDate === '') {
+      var now = new Date();
+      return String(now.getDate()).padStart(2, '0') + String(now.getMonth() + 1).padStart(2, '0') + String(now.getFullYear());
+    }
+    if (typeof rawDate === 'number' && isFinite(rawDate) && rawDate > 100000000000) {
+      var dt = new Date(rawDate);
+      if (!isNaN(dt.getTime())) {
+        return String(dt.getDate()).padStart(2, '0') + String(dt.getMonth() + 1).padStart(2, '0') + String(dt.getFullYear());
+      }
+    }
+    var s = trimOrEmpty(rawDate);
+    if (!s || /^[-—]+$/.test(s)) {
+      var now2 = new Date();
+      return String(now2.getDate()).padStart(2, '0') + String(now2.getMonth() + 1).padStart(2, '0') + String(now2.getFullYear());
+    }
+    if (/^\d{8}$/.test(s)) return s;
+    var ymd = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+    if (ymd) {
+      return String(ymd[3]).padStart(2, '0') + String(ymd[2]).padStart(2, '0') + ymd[1];
+    }
+    var dmy = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
+    if (dmy) {
+      return String(dmy[1]).padStart(2, '0') + String(dmy[2]).padStart(2, '0') + dmy[3];
+    }
+    var parsed = new Date(s);
+    if (!isNaN(parsed.getTime())) {
+      return String(parsed.getDate()).padStart(2, '0') + String(parsed.getMonth() + 1).padStart(2, '0') + String(parsed.getFullYear());
+    }
+    var nowDef = new Date();
+    return String(nowDef.getDate()).padStart(2, '0') + String(nowDef.getMonth() + 1).padStart(2, '0') + String(nowDef.getFullYear());
+  }
+
+  /**
+   * Sanitiza un fragmento de nombre de archivo conservando acentos y ñ (NOM / Windows seguro).
+   * Elimina caracteres inválidos en sistemas de archivos: \ / : * ? " < > |
+   */
+  function sanitizeFileNamePart(str, fallback) {
+    if (str == null) return fallback || '';
+    var s = String(str).trim().replace(/\s+/g, '_');
+    s = s.replace(/[/\\?%*:|"<>]/g, '');
+    s = s.replace(/[^a-zA-Z0-9_áéíóúÁÉÍÓÚñÑüÜ-]/g, '');
+    s = s.replace(/_+/g, '_').replace(/^_|_$/g, '');
+    return s || fallback || '';
+  }
+
+  /**
+   * Resuelve el prefijo abreviado normativo según el tipo de documento y subespecialidad.
+   */
+  function resolveDocTypePrefix(docType, subType) {
+    var dt = String(docType || '').toLowerCase().trim();
+    var sub = String(subType || '').toLowerCase().trim();
+
+    // Interconsulta
+    if (dt === 'interconsulta' || dt === 'sol_interconsulta' || dt === 'interconsulta_medica' || dt.indexOf('interconsulta') !== -1) {
+      if (/trauma|ortop|t[ye]o/i.test(sub)) return 'IC-TyO';
+      if (/cirug|qu[ií]r/i.test(sub)) return 'IC-Cirugia';
+      if (/radio|imagen|gabinete/i.test(sub)) return 'IC-Radiologia';
+      if (/uro/i.test(sub)) return 'IC-Urologia';
+      if (/gine|obst/i.test(sub)) return 'IC-Gineco';
+      if (/oftal/i.test(sub)) return 'IC-Oftalmologia';
+      if (/interna/i.test(sub)) return 'IC-MedInterna';
+      if (/cardio/i.test(sub)) return 'IC-Cardiologia';
+      if (/pediat/i.test(sub)) return 'IC-Pediatria';
+      if (/neuro/i.test(sub)) return 'IC-Neurologia';
+      if (/urgenc|intensiv|uci|uti/i.test(sub)) return 'IC-Urgencias';
+      if (/otorrino|orl/i.test(sub)) return 'IC-ORL';
+      if (/anest/i.test(sub)) return 'IC-Anestesia';
+      if (sub) {
+        var cleanSub = sanitizeFileNamePart(sub).slice(0, 15);
+        if (cleanSub) return 'IC-' + cleanSub;
+      }
+      return 'IC';
+    }
+
+    // Historia Clínica
+    if (dt === 'hc_ped' || dt === 'nota_hc_ped' || dt === 'historia_clinica_pediatrica' || dt.indexOf('pediat') !== -1) return 'HC-Ped';
+    if (dt === 'hc_rn' || dt === 'nota_hc_rn' || dt === 'historia_clinica_rn' || dt.indexOf('recien_nacido') !== -1 || dt === 'rn') return 'HC-RN';
+    if (dt === 'hc' || dt === 'nota_hc' || dt === 'historia_clinica' || dt === 'historia_clinica_general' || dt.indexOf('historia') !== -1) return 'HC';
+
+    // Nota de Evolución
+    if (dt === 'evol' || dt === 'ne' || dt === 'nota_evolucion' || dt === 'nota_evol' || dt.indexOf('evol') !== -1) return 'NE';
+
+    // Receta Médica
+    if (dt === 'receta' || dt === 'rx' || dt === 'nota_receta' || dt === 'receta_medica' || dt.indexOf('receta') !== -1) return 'Rx';
+
+    // Resumen Médico
+    if (dt === 'resumen' || dt === 'rm' || dt === 'nota_resumen' || dt === 'resumen_medico' || dt === 'resumen_clinico' || dt.indexOf('resumen') !== -1) return 'RM';
+
+    // Laboratorio
+    if (dt === 'sol_lab' || dt === 'solicitud_laboratorio') return 'Sol-Lab';
+    if (dt === 'lab' || dt === 'resultado_laboratorio' || dt === 'reporte_laboratorio' || dt.indexOf('laboratorio') !== -1) return 'Lab';
+
+    // Imagenología
+    if (dt === 'sol_imagen' || dt === 'sol_img' || dt === 'solicitud_imagenologia') return 'Sol-Img';
+    if (dt === 'imagen' || dt === 'img' || dt === 'interpretacion_imagenologia' || dt.indexOf('imagen') !== -1) return 'Img';
+
+    // Consentimiento Informado
+    if (dt === 'consent' || dt === 'ci' || dt === 'consentimiento' || dt === 'sol_consentimiento' || dt === 'consentimiento_informado' || dt.indexOf('consent') !== -1) return 'CI';
+
+    // Formatos Hospitalarios Canónicos
+    if (dt === 'nota_ingreso' || dt === 'ingreso' || dt.indexOf('ingreso') !== -1) return 'Ing';
+    if (dt === 'nota_egreso' || dt === 'egreso' || dt.indexOf('egreso') !== -1 || dt.indexOf('alta') !== -1) return 'Egr';
+    if (dt === 'nota_quirurgica' || dt === 'quirurgica' || dt.indexOf('quirurg') !== -1 || dt === 'qx') return 'Qx';
+    if (dt === 'sol_indicaciones' || dt === 'indicaciones' || dt.indexOf('indicaciones') !== -1) return 'Ind';
+    if (dt === 'sol_enfermeria' || dt === 'enfermeria' || dt.indexOf('enfermer') !== -1) return 'Enf';
+    if (dt === 'nota_triage' || dt === 'triage') return 'Triage';
+
+    // Finanzas
+    if (dt === 'estado_cuenta' || dt.indexOf('cuenta') !== -1) return 'EdoCuenta';
+    if (dt === 'recibo_cobro' || dt === 'recibo' || dt.indexOf('recibo') !== -1) return 'Recibo';
+
+    // Informes de Aseguradora
+    if (dt === 'informe' || dt === 'inf' || dt === 'informe_aseguradora' || dt.indexOf('informe') !== -1) return 'Inf';
+
+    // Paquete
+    if (dt === 'paquete' || dt.indexOf('paquete') !== -1) return 'Paquete';
+
+    var cleanFallback = sanitizeFileNamePart(docType).slice(0, 10);
+    return cleanFallback || 'Doc';
+  }
+
+  /**
+   * Construye el nombre estandarizado para guardado y exportación de documentos:
+   * [tipo]_[aseguradora]_[nombre_completo]_[fecha_atencion]
+   * Ej. IC-TyO_Qualitas_Juan_Carlos_Pérez_Rodríguez_26112026.pdf
+   */
+  function buildClinicalFileName(opts) {
+    opts = opts || {};
+    var prefix = resolveDocTypePrefix(opts.docType, opts.subType || opts.service || opts.servicio);
+
+    var rawAseg = opts.aseguradora || opts.expediente || opts.insurer || (opts.patient && (opts.patient.aseguradora || opts.patient.expediente)) || '';
+    if (!rawAseg || /^(consulta[_\s-]*(privada|externa)|particular|privad[ao]|sin[_\s-]*aseguradora|ningun[ao]?|n\/?a|[-—]+)$/i.test(rawAseg)) {
+      rawAseg = 'Particular';
+    }
+    var cleanAseg = sanitizeFileNamePart(rawAseg, 'Particular');
+
+    var p = opts.patient || {};
+    var rawNom = opts.patientName || opts.nombre || opts.paciente || p.nombre || [p.apellido_paterno || p.apellidoPaterno, p.apellido_materno || p.apellidoMaterno, p.nombres || p.nombre].filter(Boolean).join(' ') || 'Paciente';
+    var cleanNom = sanitizeFileNamePart(rawNom, 'Paciente');
+
+    var rawFecha = opts.fecha || opts.fechaAtencion || (opts.patientMeta && opts.patientMeta.fecha) || p.fecha || p.fechaIngreso || opts.createdAt || '';
+    var cleanFecha = formatDDMMAAAA(rawFecha);
+
+    var base = prefix + '_' + cleanAseg + '_' + cleanNom + '_' + cleanFecha;
+    if (opts.extension) {
+      return base + '.' + String(opts.extension).replace(/^\./, '');
+    }
+    return base;
+  }
+
+  function buildClinicalDocTitle(opts) {
+    opts = opts || {};
+    var copy = Object.assign({}, opts);
+    copy.extension = '';
+    return buildClinicalFileName(copy);
+  }
+
+  /**
    * Formatea la hora estrictamente en formato 24 horas "HH:mm" [00:00 - 23:59].
    */
   function formatHour24(rawTime, rawIsoFallback) {
@@ -667,7 +829,20 @@
     var footer = buildFooterHtml(brand);
     var toolbar = String(spec.toolbarHtml || '');
     var extraScripts = String(spec.scriptsHtml || '');
-    var docTitle = trimOrEmpty(spec.pageTitle || spec.title || 'Documento Clínico');
+    var docTitle = trimOrEmpty(spec.pageTitle || spec.exportFileName || '');
+    if (!docTitle && (spec.patient || spec.docType)) {
+      docTitle = buildClinicalDocTitle({
+        docType: spec.docType,
+        subType: spec.subType || spec.servicio,
+        aseguradora: (spec.patient && (spec.patient.aseguradora || spec.patient.expediente)) || spec.aseguradora,
+        patientName: (spec.patient && (spec.patient.nombre || [spec.patient.apellido_paterno || spec.patient.apellidoPaterno, spec.patient.apellido_materno || spec.patient.apellidoMaterno, spec.patient.nombres || spec.patient.nombre].filter(Boolean).join(' '))) || spec.patientNombre,
+        fecha: (spec.patientMeta && spec.patientMeta.fecha) || (spec.patient && (spec.patient.fecha || spec.patient.fechaIngreso)) || spec.fecha,
+        fallbackTitle: spec.title || 'Documento Clínico'
+      });
+    }
+    if (!docTitle) {
+      docTitle = trimOrEmpty(spec.title || 'Documento Clínico');
+    }
     var topMarginMm = Number(spec.topMarginMm != null ? spec.topMarginMm : (brand.topMarginMm || 0));
     var topSpacer = topMarginMm > 0
       ? '<div class="msw-print-top-spacer" style="height:' + topMarginMm + 'mm;width:100%;flex-shrink:0;"></div>'
@@ -709,6 +884,11 @@
     resolveCleanFolio: resolveCleanFolio,
     splitPatientName: splitPatientName,
     formatDateYYYYMMDD: formatDateYYYYMMDD,
+    formatDDMMAAAA: formatDDMMAAAA,
+    sanitizeFileNamePart: sanitizeFileNamePart,
+    resolveDocTypePrefix: resolveDocTypePrefix,
+    buildClinicalFileName: buildClinicalFileName,
+    buildClinicalDocTitle: buildClinicalDocTitle,
     formatHour24: formatHour24,
     formatHourAmPm: formatHourAmPm,
     formatAgeYears: formatAgeYears,

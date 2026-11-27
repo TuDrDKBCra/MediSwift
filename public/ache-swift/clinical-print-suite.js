@@ -888,6 +888,9 @@
     win.document.open();
     win.document.write(htmlContent);
     win.document.close();
+    if (title) {
+      try { win.document.title = title; } catch (e) {}
+    }
     return true;
   }
 
@@ -982,10 +985,19 @@
     if (physicianName) doctors.push({ nombre: physicianName, rol: 'Médico Solicitante / Tratante' });
     if (chemicalSigner) doctors.push({ nombre: chemicalSigner, rol: 'Responsable de Laboratorio Clínico' });
 
+    var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
+      ? fmt.buildClinicalDocTitle({
+        docType: 'lab',
+        aseguradora: patient.expediente || patient.aseguradora,
+        patientName: patient.nombre,
+        fecha: refTimestamp || patient.fecha
+      })
+      : ('Lab_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
         title: 'REPORTE DE RESULTADOS DE LABORATORIO CLÍNICO',
-        pageTitle: 'Reporte de Laboratorio · ' + (patient.nombre || 'Paciente'),
+        pageTitle: exportDocName,
         brand: brand,
         logoUrl: cfg.logoUrl,
         accentColor: accentColor,
@@ -1000,9 +1012,9 @@
         doctors: doctors,
         toolbarHtml: toolbar
       })
-      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Reporte de Laboratorio</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(exportDocName) + '</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
-    return openHtmlInPrintWindow(fullHtml, 'Laboratorio');
+    return openHtmlInPrintWindow(fullHtml, exportDocName);
   }
 
   /**
@@ -1053,10 +1065,19 @@
     if (physicianName) doctors.push({ nombre: physicianName, rol: 'Médico Solicitante / Tratante' });
     if (radiologistName) doctors.push({ nombre: radiologistName, cedula: cedula, especialidad: 'Médico Radiólogo', rol: 'Interpretación Radiológica' });
 
+    var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
+      ? fmt.buildClinicalDocTitle({
+        docType: 'imagen',
+        aseguradora: patient.expediente || patient.aseguradora,
+        patientName: patient.nombre,
+        fecha: refTimestamp || patient.fecha
+      })
+      : ('Img_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
         title: 'INTERPRETACIÓN DE IMAGENOLOGÍA Y GABINETE',
-        pageTitle: 'Interpretación Radiológica · ' + (patient.nombre || 'Paciente'),
+        pageTitle: exportDocName,
         brand: brand,
         logoUrl: cfg.logoUrl,
         accentColor: accentColor,
@@ -1071,9 +1092,9 @@
         doctors: doctors,
         toolbarHtml: toolbar
       })
-      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Interpretación Radiológica</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(exportDocName) + '</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
-    return openHtmlInPrintWindow(fullHtml, 'Interpretación');
+    return openHtmlInPrintWindow(fullHtml, exportDocName);
   }
 
   /**
@@ -1117,10 +1138,19 @@
       createdAt: data.createdAt || Date.now()
     });
 
+    var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
+      ? fmt.buildClinicalDocTitle({
+        docType: 'sol_lab',
+        aseguradora: data.expediente || patient.expediente || patient.aseguradora,
+        patientName: patient.nombre,
+        fecha: data.fecha || data.lab_fecha || patient.fecha
+      })
+      : ('Sol-Lab_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
         title: 'SOLICITUD DE LABORATORIO CLÍNICO',
-        pageTitle: 'Solicitud de Laboratorio · ' + (patient.nombre || 'Paciente'),
+        pageTitle: exportDocName,
         brand: brand,
         logoUrl: cfg.logoUrl,
         accentColor: accentColor,
@@ -1135,9 +1165,9 @@
         doctors: medNombre ? [{ nombre: medNombre, cedula: medCedula, especialidad: medCargo, rol: 'Médico Solicitante / Tratante' }] : [],
         toolbarHtml: toolbar
       })
-      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Solicitud de Laboratorio</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(exportDocName) + '</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
-    return openHtmlInPrintWindow(fullHtml, 'Solicitud de Laboratorio');
+    return openHtmlInPrintWindow(fullHtml, exportDocName);
   }
 
   /**
@@ -1186,10 +1216,19 @@
       createdAt: data.createdAt || Date.now()
     });
 
+    var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
+      ? fmt.buildClinicalDocTitle({
+        docType: 'sol_imagen',
+        aseguradora: data.expediente || patient.expediente || patient.aseguradora,
+        patientName: patient.nombre,
+        fecha: data.fecha || data.img_fecha || patient.fecha
+      })
+      : ('Sol-Img_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
         title: 'SOLICITUD DE IMAGENOLOGÍA Y GABINETE',
-        pageTitle: 'Solicitud de Imagenología · ' + (patient.nombre || 'Paciente'),
+        pageTitle: exportDocName,
         brand: brand,
         logoUrl: cfg.logoUrl,
         accentColor: accentColor,
@@ -1204,9 +1243,9 @@
         doctors: medNombre ? [{ nombre: medNombre, cedula: medCedula, especialidad: medCargo, rol: 'Médico Solicitante / Tratante' }] : [],
         toolbarHtml: toolbar
       })
-      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Solicitud de Imagenología</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(exportDocName) + '</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
-    return openHtmlInPrintWindow(fullHtml, 'Solicitud de Imagenología');
+    return openHtmlInPrintWindow(fullHtml, exportDocName);
   }
 
   /**
@@ -1250,10 +1289,19 @@
       createdAt: data.createdAt || Date.now()
     });
 
+    var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
+      ? fmt.buildClinicalDocTitle({
+        docType: 'receta',
+        aseguradora: data.expediente || patient.expediente || patient.aseguradora,
+        patientName: patient.nombre,
+        fecha: data.fecha || data.rx_fecha || patient.fecha
+      })
+      : ('Rx_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
         title: 'RECETA MÉDICA Y PRESCRIPCIÓN FARMACOLÓGICA',
-        pageTitle: 'Receta Médica · ' + (patient.nombre || 'Paciente'),
+        pageTitle: exportDocName,
         brand: brand,
         logoUrl: cfg.logoUrl,
         accentColor: accentColor,
@@ -1268,9 +1316,9 @@
         doctors: medNombre ? [{ nombre: medNombre, cedula: medCedula, especialidad: medCargo, rol: 'Médico Solicitante / Tratante' }] : [],
         toolbarHtml: toolbar
       })
-      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Receta Médica</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(exportDocName) + '</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
-    return openHtmlInPrintWindow(fullHtml, 'Receta Médica');
+    return openHtmlInPrintWindow(fullHtml, exportDocName);
   }
 
   /**
@@ -1341,10 +1389,19 @@
       createdAt: data.createdAt || Date.now()
     });
 
+    var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
+      ? fmt.buildClinicalDocTitle({
+        docType: 'consent',
+        aseguradora: data.expediente || patient.expediente || patient.aseguradora,
+        patientName: respNombre || patient.nombre,
+        fecha: data.ci_fecha || data.fecha || patient.fecha
+      })
+      : ('CI_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
         title: title,
-        pageTitle: title + ' · ' + (patient.nombre || 'Paciente'),
+        pageTitle: exportDocName,
         brand: brand,
         logoUrl: cfg.logoUrl,
         accentColor: accentColor,
@@ -1354,9 +1411,9 @@
         doctors: [],
         toolbarHtml: toolbar
       })
-      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(title) + '</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(exportDocName) + '</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
-    return openHtmlInPrintWindow(fullHtml, title);
+    return openHtmlInPrintWindow(fullHtml, exportDocName);
   }
 
   /**
@@ -1405,10 +1462,20 @@
       createdAt: data.createdAt || Date.now()
     });
 
+    var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
+      ? fmt.buildClinicalDocTitle({
+        docType: 'interconsulta',
+        subType: servicio,
+        aseguradora: data.expediente || patient.expediente || patient.aseguradora,
+        patientName: patient.nombre,
+        fecha: data.ic_fecha_hora || data.fecha || patient.fecha
+      })
+      : ('IC_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
         title: 'INTERCONSULTA MÉDICA',
-        pageTitle: 'Interconsulta · ' + (patient.nombre || 'Paciente'),
+        pageTitle: exportDocName,
         brand: brand,
         logoUrl: cfg.logoUrl,
         accentColor: accentColor,
@@ -1418,9 +1485,9 @@
         doctors: medNombre ? [{ nombre: medNombre, cedula: medCedula, especialidad: medCargo, rol: 'Médico Solicitante' }] : [],
         toolbarHtml: toolbar
       })
-      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Interconsulta Médica</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(exportDocName) + '</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
-    return openHtmlInPrintWindow(fullHtml, 'Interconsulta Médica');
+    return openHtmlInPrintWindow(fullHtml, exportDocName);
   }
 
   /**
@@ -1551,10 +1618,19 @@
       createdAt: data.createdAt || Date.now()
     });
 
+    var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
+      ? fmt.buildClinicalDocTitle({
+        docType: formatId,
+        aseguradora: data.expediente || patient.expediente || patient.aseguradora,
+        patientName: patient.nombre,
+        fecha: data.fecha || patient.fecha
+      })
+      : (formatId + '_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
         title: docTitle,
-        pageTitle: docTitle + ' · ' + (patient.nombre || 'Paciente'),
+        pageTitle: exportDocName,
         brand: brand,
         logoUrl: cfg.logoUrl,
         accentColor: accentColor,
@@ -1564,9 +1640,9 @@
         doctors: doctors,
         toolbarHtml: toolbar
       })
-      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(docTitle) + '</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(exportDocName) + '</title></head><body>' + toolbar + '<div class="doc-container">' + bodyHtml + '</div></body></html>');
 
-    return openHtmlInPrintWindow(fullHtml, docTitle);
+    return openHtmlInPrintWindow(fullHtml, exportDocName);
   }
 
   /**
@@ -1582,19 +1658,32 @@
     var toolbar = buildPrintToolbarHtml(title, options);
     var docTitle = title || 'Documento Clínico Oficial';
 
+    var exportDocName = (options && (options.exportFileName || options.pageTitle)) || '';
+    if (!exportDocName && fmt && typeof fmt.buildClinicalDocTitle === 'function') {
+      exportDocName = fmt.buildClinicalDocTitle({
+        docType: options && options.docType,
+        subType: options && (options.subType || options.servicio),
+        aseguradora: options && (options.aseguradora || options.expediente || (options.patient && (options.patient.aseguradora || options.patient.expediente))),
+        patientName: options && (options.patientNombre || (options.patient && options.patient.nombre)),
+        fecha: options && (options.fecha || options.createdAt || (options.patient && options.patient.fecha)),
+        fallbackTitle: docTitle
+      });
+    }
+    if (!exportDocName) exportDocName = docTitle;
+
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
         title: docTitle,
-        pageTitle: docTitle,
+        pageTitle: exportDocName,
         brand: brand,
         logoUrl: cfg.logoUrl,
-        accentColor: cfg.accentColor,
+        accentColor: accentColor,
         bodyHtml: body,
         toolbarHtml: toolbar,
         extraCss: options.extraCss || '',
         omitPatientId: true
       })
-      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(docTitle) + '</title>' +
+      : ('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>' + esc(exportDocName) + '</title>' +
          '<style>' + (fmt ? fmt.buildCss(cfg.accentColor, options.extraCss || '', brand) : '') + '</style>' +
          '</head><body>' + toolbar + '<div class="doc-container">' + body + '</div></body></html>');
 
@@ -1607,7 +1696,7 @@
       }
     }
 
-    return openHtmlInPrintWindow(fullHtml, docTitle);
+    return openHtmlInPrintWindow(fullHtml, exportDocName);
   }
 
   // Exportar al ámbito global

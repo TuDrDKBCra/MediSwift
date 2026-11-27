@@ -193,6 +193,7 @@ export function mergeConfigsIntoTenant(
   base: TenantProfile,
   design?: Partial<TenantDesignConfig> | null,
   ops?: Partial<TenantOperationalConfig> | null,
+  root?: Partial<TenantProfile> | null,
 ): TenantProfile {
   const next: TenantProfile = {
     ...base,
@@ -204,6 +205,18 @@ export function mergeConfigsIntoTenant(
     modules: { ...base.modules },
     versionControl: { ...base.versionControl },
   };
+
+  if (root) {
+    if (root.name !== undefined) next.name = root.name;
+    if (root.shortName !== undefined) next.shortName = root.shortName;
+    if (root.tagline !== undefined) next.tagline = root.tagline;
+    if (root.logoUrl !== undefined) next.logoUrl = root.logoUrl;
+    if ((root as any).status !== undefined) (next as any).status = (root as any).status;
+    if (root.hosting !== undefined) next.hosting = root.hosting;
+    if (root.modules !== undefined) next.modules = { ...next.modules, ...root.modules };
+    if (root.subscription !== undefined) next.subscription = root.subscription;
+    if (root.theme !== undefined) next.theme = { ...next.theme, ...root.theme };
+  }
 
   if (design) {
     if (design.displayName !== undefined) next.name = design.displayName;
@@ -262,6 +275,7 @@ class TenantService {
   private hydrated = false;
   private cloudInitStarted = false;
   private subscribedConfigTenantId: string | null = null;
+  private configUnsubRoot: (() => void) | null = null;
   private configUnsubDesign: (() => void) | null = null;
   private configUnsubOps: (() => void) | null = null;
   private configUnsubAgent: (() => void) | null = null;
@@ -373,6 +387,7 @@ class TenantService {
     institutionId: string,
     design?: Partial<TenantDesignConfig> | null,
     ops?: Partial<TenantOperationalConfig> | null,
+    root?: Partial<TenantProfile> | null,
   ): void {
     const id = normalizeInstitutionId(institutionId);
     const base =
@@ -380,7 +395,7 @@ class TenantService {
         ? this.activeTenant
         : this.createFallbackTenantShell(id);
 
-    const merged = mergeConfigsIntoTenant(base, design, ops);
+    const merged = mergeConfigsIntoTenant(base, design, ops, root);
     if (JSON.stringify(base) === JSON.stringify(merged)) {
       return;
     }
@@ -413,10 +428,14 @@ class TenantService {
   private subscribeToActiveInstitutionConfig(institutionId: string): void {
     if (typeof window === 'undefined') return;
     const id = normalizeInstitutionId(institutionId);
-    if (this.subscribedConfigTenantId === id && (this.configUnsubDesign || this.configUnsubOps)) {
+    if (this.subscribedConfigTenantId === id && (this.configUnsubRoot || this.configUnsubDesign || this.configUnsubOps)) {
       return;
     }
 
+    if (this.configUnsubRoot) {
+      this.configUnsubRoot();
+      this.configUnsubRoot = null;
+    }
     if (this.configUnsubDesign) {
       this.configUnsubDesign();
       this.configUnsubDesign = null;
@@ -449,8 +468,21 @@ class TenantService {
       }
     });
 
-    // 2. Suscripción en tiempo real a `/institutions/{institutionId}/config/design` y `operations`
+    // 2. Suscripción en tiempo real a `/institutions/{institutionId}` (documento raíz), `config/design` y `operations`
     try {
+      const rootRef = doc(db, 'institutions', id);
+      this.configUnsubRoot = onSnapshot(
+        rootRef,
+        (snap) => {
+          if (!snap.exists()) return;
+          const rootData = snap.data() as Partial<TenantProfile>;
+          this.applyCloudConfigUpdate(id, null, null, rootData);
+        },
+        () => {
+          // Mantener caché local particionado si aún no hay permisos o red
+        },
+      );
+
       const designRef = doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('design', id));
       this.configUnsubDesign = onSnapshot(
         designRef,
