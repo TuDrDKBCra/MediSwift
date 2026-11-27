@@ -81,7 +81,7 @@ export function getPathLockedTenantId(rawPathname?: string | null): string | nul
   if (typeof window === 'undefined' && !rawPathname) return null;
   try {
     const pathname = String(rawPathname ?? window.location.pathname ?? '');
-    const match = pathname.match(/^\/c\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+    const match = pathname.match(/(?:^|\/)c\/([a-zA-Z0-9_-]+)(?:\/|$)/);
     if (match && match[1]) {
       return normalizeSwiftTenantId(decodeURIComponent(match[1]));
     }

@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { tenantService } from '../../services/tenantService';
 import { normalizeInstitutionId } from '../../services/tenantStorage';
 import { isOriginLockedToSingleTenant } from '../../utils/bootBrandingSync';
-import { ShieldCheck, Building2, ChevronDown, Check } from 'lucide-react';
+import { ShieldCheck, Building2, ChevronDown, Check, AlertTriangle } from 'lucide-react';
 
 interface TenantWorkspaceBoundaryProps {
   institutionId: string;
@@ -96,6 +96,14 @@ export function TenantWorkspaceBoundary({
           <div className="text-[10px] text-slate-400 font-mono hidden md:inline">
             /institutions/{normalizedId}
           </div>
+        </div>
+      )}
+
+      {/* Banner reactivo de suspensión si la institución está suspendida */}
+      {Boolean((activeTenant as any).status === 'suspended' || activeTenant.subscription?.estado === 'suspendida') && (
+        <div className="bg-red-500/15 border-b border-red-500/30 text-red-700 dark:text-red-300 px-4 py-2 text-xs font-bold text-center flex items-center justify-center gap-2 z-30">
+          <AlertTriangle className="w-4 h-4 text-red-500 shrink-0" />
+          <span>Servicio temporalmente suspendido para {activeTenant.name || normalizedId}. Contacte al administrador central de MediSwift.</span>
         </div>
       )}
 

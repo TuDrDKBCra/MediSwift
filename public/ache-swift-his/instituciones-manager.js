@@ -86,6 +86,9 @@
   }
 
   function getActiveClinicCid() {
+    if (typeof window.getAcheLockedTenantId === 'function' && window.getAcheLockedTenantId()) {
+      return normalizeInstitutionId(window.getAcheLockedTenantId());
+    }
     if (typeof window.getAcheClinicContext === 'function') {
       var ctx = window.getAcheClinicContext();
       if (ctx && (ctx.institutionId || ctx.clinicId)) {
@@ -220,6 +223,7 @@
       boxPaddingY: Number(fmt.boxPaddingY) || 3.5,
       boxPaddingX: Number(fmt.boxPaddingX) || 6,
       boxMinHeight: Number(fmt.boxMinHeight) || 28,
+      status: (inst && inst.status) || 'active',
       updatedAt: (inst && inst.updatedAt) || new Date().toISOString(),
       clientApp: 'ache-swift'
     });
@@ -242,6 +246,7 @@
       emailContacto: (inst && (inst.emailContacto || inst.email || inst.hospitalEmail)) || '',
       folioPrefix: (inst && (inst.recipeFolioPrefix || inst.folioPrefix)) || '',
       rentNotice: (inst && (inst.rentNotice || inst.hospitalRentNotice)) || '',
+      status: (inst && inst.status) || 'active',
       hosting: (inst && inst.hosting && typeof inst.hosting === 'object') ? inst.hosting : undefined,
       updatedAt: (inst && inst.updatedAt) || new Date().toISOString(),
       clientApp: 'ache-swift'
@@ -279,6 +284,7 @@
       displayName: (inst && inst.name) || cid,
       tagline: (inst && inst.tagline) || '',
       logoUrl: (inst && inst.logoUrl) || '',
+      status: (inst && inst.status) || 'active',
       hosting: (inst && inst.hosting && typeof inst.hosting === 'object') ? inst.hosting : undefined,
       updatedAt: (inst && inst.updatedAt) || new Date().toISOString()
     });
@@ -577,14 +583,17 @@
 
   function getActiveInstitution() {
     var list = getInstitutions();
-    var activeId = null;
-    try {
-      activeId = (typeof window.getAcheClinicContext === 'function' && window.getAcheClinicContext().institutionId) ||
-        sessionStorage.getItem('ache_swift_session_clinic_id') ||
-        sessionStorage.getItem('mediswift_session_tenant_id') ||
-        localStorage.getItem(STORAGE_KEY_ACTIVE) ||
-        localStorage.getItem('mediswift_active_tenant_id');
-    } catch (e) {}
+    var lockedCid = (typeof window.getAcheLockedTenantId === 'function' && window.getAcheLockedTenantId()) ||
+      (typeof window.getAcheClinicContext === 'function' && window.getAcheClinicContext().institutionId);
+    var activeId = lockedCid ? normalizeInstitutionId(lockedCid) : null;
+    if (!activeId) {
+      try {
+        activeId = sessionStorage.getItem('ache_swift_session_clinic_id') ||
+          sessionStorage.getItem('mediswift_session_tenant_id') ||
+          localStorage.getItem(STORAGE_KEY_ACTIVE) ||
+          localStorage.getItem('mediswift_active_tenant_id');
+      } catch (e) {}
+    }
     if (activeId) {
       var targetCid = normalizeInstitutionId(activeId);
       var found = list.find(function (x) {

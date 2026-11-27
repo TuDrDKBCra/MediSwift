@@ -5,9 +5,11 @@
 <script>
   (function () {
     try {
-      if (location.pathname && /^\/c\/[a-zA-Z0-9_-]+/.test(location.pathname)) {
+      var p = location.pathname || '';
+      var m = p.match(/^(.*\/)?c\/[a-zA-Z0-9_-]+/);
+      if (m) {
         var baseEl = document.createElement('base');
-        baseEl.href = '/';
+        baseEl.href = m[1] || '/';
         document.head.appendChild(baseEl);
       }
     } catch (e) {}
@@ -160,7 +162,7 @@
     function extractPathLockedTenantId() {
       try {
         var p = String(location.pathname || '');
-        var m = p.match(/^\/c\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+        var m = p.match(/(?:^|\/)c\/([a-zA-Z0-9_-]+)(?:\/|$)/);
         if (m && m[1]) {
           return normalizeClinicId(decodeURIComponent(m[1]));
         }

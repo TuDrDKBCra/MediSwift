@@ -257,7 +257,7 @@ export function mergeConfigsIntoTenant(
     if (ops.versionControl) next.versionControl = { ...next.versionControl, ...ops.versionControl };
   }
 
-  const timestamps = [base.updatedAt, design?.updatedAt, ops?.updatedAt]
+  const timestamps = [base.updatedAt, design?.updatedAt, ops?.updatedAt, root?.updatedAt]
     .filter((v): v is string => Boolean(v))
     .map((v) => new Date(v).getTime())
     .filter((n) => !Number.isNaN(n));
@@ -1106,6 +1106,7 @@ class TenantService {
           tagline: finalTenant.tagline || '',
           logoUrl: finalTenant.logoUrl || '',
           hosting: finalTenant.hosting,
+          status: (finalTenant as any).status || 'active',
           updatedAt: nowIso,
         }),
         { merge: true },
