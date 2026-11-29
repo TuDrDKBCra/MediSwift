@@ -214,11 +214,12 @@ export function aiAvailability(args: {
   enabled: boolean;
   hasProvider: boolean;
   role: string | undefined;
+  isSuperAdmin?: boolean;
   remainingQuota?: number;
 }): AiAvailability {
   if (!args.enabled) return { available: false, reason: 'La IA está desactivada (la activa la coordinadora de seguros).' };
   if (!args.hasProvider) return { available: false, reason: 'No hay proveedor de IA configurado.' };
-  if (args.role !== 'coordinadora_seguros' && args.role !== 'administradora') {
+  if (!args.isSuperAdmin && args.role !== 'coordinadora_seguros' && args.role !== 'administradora') {
     return { available: false, reason: 'Tu rol no puede usar la IA.' };
   }
   if (args.remainingQuota !== undefined && args.remainingQuota <= 0) {

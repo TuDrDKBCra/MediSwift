@@ -4,9 +4,9 @@
  * NO se despliega nada: las reglas correspondientes están en docs/insurer-engine/*.draft.
  */
 import {
-  collection, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, setDoc, type Firestore,
+  collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, setDoc, type Firestore,
 } from 'firebase/firestore';
-import { getBytes, ref as storageRef, uploadBytes, type FirebaseStorage } from 'firebase/storage';
+import { deleteObject, getBytes, ref as storageRef, uploadBytes, type FirebaseStorage } from 'firebase/storage';
 import { db, storage } from '../lib/firebase';
 import * as E from '../engine/insurance';
 import { tenantService } from '../services/tenantService';
@@ -143,20 +143,23 @@ async function writeHistory(path: string, entry: E.HistoryEntry, d: Firestore) {
   await setDoc(doc(d, path, 'history', id), clean(entry));
 }
 
-/** Alta de aseguradora fuera del catálogo base (queda 'por_agregar'; la coordinadora la activa). */
+/** Alta de aseguradora fuera del catálogo base (si es SuperAdmin/coordinadora queda activa). */
 export async function createInsurer(
-  args: { id: string; nombre: string; tipo?: E.InsurerDoc['tipo']; actor: string; role: string; isSuperAdmin?: boolean; institutionId?: string },
+  args: { id?: string; nombre: string; tipo?: E.InsurerDoc['tipo']; actor: string; role: string; isSuperAdmin?: boolean; institutionId?: string; activa?: boolean },
   d: Firestore = db,
 ) {
   E.assertCan(args.role, 'createInsurer', args.isSuperAdmin);
   const instId = resolveInstitutionId(args.institutionId);
   const now = Date.now();
-  const cat = E.findCatalogInsurer(args.id) ?? E.findCatalogInsurer(args.nombre);
-  const base: E.InsurerDoc = cat
+  const cat = E.findCatalogInsurer(args.id || args.nombre) ?? E.findCatalogInsurer(args.nombre);
+  const canActivate = E.can(args.role, 'toggleActive', args.isSuperAdmin);
+  const id = (args.id && args.id.trim()) ? args.id.trim() : (cat ? cat.id : E.slugify(args.nombre));
+  const base: E.InsurerDoc = cat && (!args.id || args.id === cat.id)
     ? E.insurerFromCatalog(cat, now)
     : {
-        id: E.slugify(args.nombre), nombre: args.nombre.trim(), aliases: [], tipo: args.tipo ?? 'aseguradora', activa: false,
-        priority: 'baja', sortOrder: 200, integrationStatus: 'por_agregar', products: ['mediswift', 'acheswift'],
+        id, nombre: args.nombre.trim(), aliases: [], tipo: args.tipo ?? 'aseguradora',
+        activa: args.activa ?? canActivate,
+        priority: 'normal', sortOrder: 50, integrationStatus: 'por_agregar', products: ['mediswift', 'acheswift'],
         camposExtra: [], rev: 1, createdAt: now, updatedAt: now,
       };
   const r = doc(d, getInsPath(base.id, instId));
@@ -184,11 +187,89 @@ export async function updateInsurer(
   const hist = await runTransaction(d, async (tx) => {
     const cur = (await tx.get(r)).data() as E.InsurerDoc | undefined;
     if (!cur) throw new Error('La aseguradora no existe.');
-    const { doc: next, history } = E.updateInsurerDoc(cur, patch, actor, role, now, expectedRev);
+    const { doc: next, history } = E.updateInsurerDoc(cur, patch, actor, role, now, expectedRev, isSuperAdmin);
     tx.set(r, clean(next));
     return history;
   });
   await writeHistory(getInsPath(insurerId, instId), hist, d);
+}
+
+/** Elimina un formato (plantilla) y todas sus versiones, historial y PDFs en Storage. */
+export async function deleteFormat(
+  args: { insurerId: string; formatId: string; actor: string; role: string; isSuperAdmin?: boolean; institutionId?: string },
+  d: Firestore = db,
+  st: FirebaseStorage = storage,
+): Promise<void> {
+  E.assertCan(args.role, 'deleteFormat', args.isSuperAdmin);
+  const instId = resolveInstitutionId(args.institutionId);
+  const fmtPath = getFmtPath(args.insurerId, args.formatId, instId);
+
+  const versionsSnap = await getDocs(collection(d, fmtPath, 'versions'));
+  for (const vDoc of versionsSnap.docs) {
+    const vData = vDoc.data() as E.FormatVersion;
+    if (vData.storagePath) {
+      try {
+        await deleteObject(storageRef(st, vData.storagePath));
+      } catch {
+        /* archivo ya ausente en Storage */
+      }
+    }
+    await deleteDoc(vDoc.ref);
+  }
+
+  const fmtHistSnap = await getDocs(collection(d, fmtPath, 'history'));
+  for (const hDoc of fmtHistSnap.docs) {
+    await deleteDoc(hDoc.ref);
+  }
+
+  // Limpiar borrador residual en Storage si existía
+  try {
+    await deleteObject(storageRef(st, `institutions/${instId}/insurers/${args.insurerId}/formats/${args.formatId}/draft/plantilla.pdf`));
+  } catch {
+    /* sin borrador en Storage */
+  }
+
+  await deleteDoc(doc(d, fmtPath));
+  try {
+    await writeHistory(getInsPath(args.insurerId, instId), {
+      action: 'update',
+      by: args.actor,
+      at: Date.now(),
+      note: `Plantilla eliminada: ${args.formatId}`,
+    }, d);
+  } catch {
+    /* aseguradora pudo haberse eliminado simultáneamente */
+  }
+}
+
+/** Elimina una aseguradora completa del motor institucional (formatos, versiones, historial y PDFs). */
+export async function deleteInsurer(
+  args: { insurerId: string; actor: string; role: string; isSuperAdmin?: boolean; institutionId?: string },
+  d: Firestore = db,
+  st: FirebaseStorage = storage,
+): Promise<void> {
+  E.assertCan(args.role, 'deleteInsurer', args.isSuperAdmin);
+  const instId = resolveInstitutionId(args.institutionId);
+  const insPath = getInsPath(args.insurerId, instId);
+
+  const fmtsSnap = await getDocs(collection(d, insPath, 'formats'));
+  for (const fDoc of fmtsSnap.docs) {
+    await deleteFormat({
+      insurerId: args.insurerId,
+      formatId: fDoc.id,
+      actor: args.actor,
+      role: args.role,
+      isSuperAdmin: args.isSuperAdmin,
+      institutionId: instId,
+    }, d, st);
+  }
+
+  const histSnap = await getDocs(collection(d, insPath, 'history'));
+  for (const hDoc of histSnap.docs) {
+    await deleteDoc(hDoc.ref);
+  }
+
+  await deleteDoc(doc(d, insPath));
 }
 
 /** Crea el documento del formato y su versión 1 en borrador. */
@@ -247,7 +328,7 @@ export async function saveDraftFields(
   const base = all.find((v) => v.version === args.baseVersion) || all[0];
   let target: E.FormatVersion;
   if (base && (base.status === 'draft' || base.status === 'proposed' || base.status === 'rejected')) {
-    target = E.editDraftFields(base, args.fields, args.role, args.note);
+    target = E.editDraftFields(base, args.fields, args.role, args.note, args.isSuperAdmin);
   } else {
     E.assertCan(args.role, 'versionize', args.isSuperAdmin);
     target = E.newDraftVersion({
@@ -340,11 +421,11 @@ async function transitionVersion(
 }
 
 export const proposeFormatVersion = (a: Parameters<typeof transitionVersion>[0], d: Firestore = db) =>
-  transitionVersion(a, (v, _f, now) => E.proposeVersion(v, a.actor, a.role, now, a.note), d);
+  transitionVersion(a, (v, _f, now) => E.proposeVersion(v, a.actor, a.role, now, a.note, a.isSuperAdmin), d);
 export const rejectFormatVersion = (a: Parameters<typeof transitionVersion>[0] & { comment: string }, d: Firestore = db) =>
-  transitionVersion(a, (v, _f, now) => E.rejectVersion(v, a.actor, a.role, now, a.comment), d);
+  transitionVersion(a, (v, _f, now) => E.rejectVersion(v, a.actor, a.role, now, a.comment, a.isSuperAdmin), d);
 export const archiveFormatVersion = (a: Parameters<typeof transitionVersion>[0], d: Firestore = db) =>
-  transitionVersion(a, (v, f, now) => E.archiveVersion(v, f, a.actor, a.role, now, a.note), d);
+  transitionVersion(a, (v, f, now) => E.archiveVersion(v, f, a.actor, a.role, now, a.note, a.isSuperAdmin), d);
 
 /**
  * Publicar: solo coordinadora o SuperAdmin (§5.2). Copia el PDF de borradores a versión pública.
@@ -363,7 +444,7 @@ export async function publishFormatVersion(
     await uploadBytes(storageRef(st, storagePath), bytes, { contentType: 'application/pdf' });
   }
   await transitionVersion(a, (ver, f, now) => {
-    const res = E.publishVersion({ ...ver, storagePath }, f, a.actor, a.role, now, a.note);
+    const res = E.publishVersion({ ...ver, storagePath }, f, a.actor, a.role, now, a.note, a.isSuperAdmin);
     return res;
   }, d);
 }
@@ -391,7 +472,7 @@ export async function rollbackFormatVersion(
     const fs = await tx.get(fr);
     const f = fs.data() as E.FormatDoc;
     E.assertRev(a.expectedFormatRev, f.rev);
-    const res = E.rollbackFormat({ format: f, versions, toVersion: a.toVersion, mode: a.mode, actor: a.actor, role: a.role, now, note: a.note });
+    const res = E.rollbackFormat({ format: f, versions, toVersion: a.toVersion, mode: a.mode, actor: a.actor, role: a.role, now, note: a.note, isSuperAdmin: a.isSuperAdmin });
     tx.set(fr, clean(res.format));
     if (res.newVersion) tx.set(doc(d, getVerPath(a.insurerId, a.formatId, res.newVersion.version, instId)), clean(res.newVersion));
     return res.history;

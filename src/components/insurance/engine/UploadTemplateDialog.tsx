@@ -13,6 +13,7 @@ interface Props {
   theme: Theme;
   insurerName: string;
   role: string | undefined;
+  isSuperAdmin?: boolean;
   file: File;
   onCancel: () => void;
   /** Campos sin asignar + sugerencias PENDIENTES (nada aplicado). */
@@ -20,7 +21,7 @@ interface Props {
 }
 
 /** Diálogo obligatorio al subir una plantilla nueva: «¿Cómo quieres mapear los campos?». */
-export function UploadTemplateDialog({ theme, insurerName, role, file, onCancel, onReady }: Props) {
+export function UploadTemplateDialog({ theme, insurerName, role, isSuperAdmin, file, onCancel, onReady }: Props) {
   const [mode, setMode] = useState<MappingMode>('manual');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +46,7 @@ export function UploadTemplateDialog({ theme, insurerName, role, file, onCancel,
     void file.arrayBuffer().then((b) => describeAcroFormFields(new Uint8Array(b))).then((d) => { if (alive) setPrefilled(d.filter((x) => x.hasValue).length); }).catch(() => undefined);
     return () => { alive = false; };
   }, [file]);
-  const avail = aiAvailability({ enabled: AI_MAPPING_ENABLED, hasProvider: Boolean(ai), role });
+  const avail = aiAvailability({ enabled: AI_MAPPING_ENABLED, hasProvider: Boolean(ai), role, isSuperAdmin });
   const preview = useMemo(
     () => (mode === 'ai' ? summarizeAiRequest(buildAiRequest({ insurerName, formatName: file.name, fields: [] })) : ''),
     [mode, insurerName, file.name],

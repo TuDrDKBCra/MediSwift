@@ -99,6 +99,7 @@ export function toEngineRole(role: string | undefined | null): EngineRole {
 export type TemplateAction =
   | 'view' | 'createInsurer' | 'createFormat' | 'editDraft' | 'propose' | 'versionize'
   | 'approve' | 'reject' | 'publish' | 'archive' | 'rollback'
+  | 'deleteInsurer' | 'deleteFormat'
   | 'changeStatus' | 'changePriority' | 'changeOrder' | 'toggleActive'
   | 'editInsurerBasics' | 'useAi' | 'configureAi' | 'exportPackage' | 'importPackage';
 
@@ -108,6 +109,7 @@ const BOTH: TemplateAction[] = [
 ];
 const COORD_ONLY: TemplateAction[] = [
   'approve', 'reject', 'publish', 'archive', 'rollback',
+  'deleteInsurer', 'deleteFormat',
   'changeStatus', 'changePriority', 'changeOrder', 'toggleActive', 'configureAi',
 ];
 
@@ -225,8 +227,8 @@ export function nextVersionNumber(versions: Array<Pick<FormatVersion, 'version'>
 
 // ───────────────────────── Edición de borradores ─────────────────────────
 
-export function editDraftFields(v: FormatVersion, fields: FormatField[], role: string, note?: string): FormatVersion {
-  assertCan(role, 'editDraft');
+export function editDraftFields(v: FormatVersion, fields: FormatField[], role: string, note?: string, isSuperAdmin?: boolean): FormatVersion {
+  assertCan(role, 'editDraft', isSuperAdmin);
   if (v.status !== 'draft' && v.status !== 'proposed' && v.status !== 'rejected') throw new ImmutableVersionError(v.status);
   // editar una propuesta o rechazada la regresa a borrador
   return { ...v, fields, status: 'draft', changeNote: note ?? v.changeNote };
@@ -240,8 +242,8 @@ export interface TransitionResult {
   history: HistoryEntry;
 }
 
-export function proposeVersion(v: FormatVersion, actor: string, role: string, now: number, note?: string): TransitionResult {
-  assertCan(role, 'propose');
+export function proposeVersion(v: FormatVersion, actor: string, role: string, now: number, note?: string, isSuperAdmin?: boolean): TransitionResult {
+  assertCan(role, 'propose', isSuperAdmin);
   if (v.status !== 'draft') throw new ImmutableVersionError(v.status);
   return {
     version: { ...v, status: 'proposed', proposedBy: actor, proposedAt: now },
@@ -249,8 +251,8 @@ export function proposeVersion(v: FormatVersion, actor: string, role: string, no
   };
 }
 
-export function rejectVersion(v: FormatVersion, actor: string, role: string, now: number, comment: string): TransitionResult {
-  assertCan(role, 'reject');
+export function rejectVersion(v: FormatVersion, actor: string, role: string, now: number, comment: string, isSuperAdmin?: boolean): TransitionResult {
+  assertCan(role, 'reject', isSuperAdmin);
   if (v.status !== 'proposed') throw new ImmutableVersionError(v.status);
   if (!comment.trim()) throw new Error('Rechazar exige un comentario.');
   return {
@@ -259,9 +261,9 @@ export function rejectVersion(v: FormatVersion, actor: string, role: string, now
   };
 }
 
-/** Publica (aprueba) una versión borrador/propuesta y mueve currentVersion. Solo coordinadora. */
-export function publishVersion(v: FormatVersion, format: FormatDoc, actor: string, role: string, now: number, note?: string): TransitionResult {
-  assertCan(role, 'publish');
+/** Publica (aprueba) una versión borrador/propuesta y mueve currentVersion. Solo coordinadora o SuperAdmin. */
+export function publishVersion(v: FormatVersion, format: FormatDoc, actor: string, role: string, now: number, note?: string, isSuperAdmin?: boolean): TransitionResult {
+  assertCan(role, 'publish', isSuperAdmin);
   if (v.status !== 'draft' && v.status !== 'proposed') throw new ImmutableVersionError(v.status);
   const wasProposed = v.status === 'proposed';
   return {
@@ -271,8 +273,8 @@ export function publishVersion(v: FormatVersion, format: FormatDoc, actor: strin
   };
 }
 
-export function archiveVersion(v: FormatVersion, format: FormatDoc, actor: string, role: string, now: number, note?: string): TransitionResult {
-  assertCan(role, 'archive');
+export function archiveVersion(v: FormatVersion, format: FormatDoc, actor: string, role: string, now: number, note?: string, isSuperAdmin?: boolean): TransitionResult {
+  assertCan(role, 'archive', isSuperAdmin);
   const wasCurrent = format.currentVersion === v.version;
   return {
     version: { ...v, status: 'archived', archivedBy: actor, archivedAt: now },
@@ -281,8 +283,8 @@ export function archiveVersion(v: FormatVersion, format: FormatDoc, actor: strin
   };
 }
 
-export function archiveFormat(format: FormatDoc, actor: string, role: string, now: number, note?: string): { format: FormatDoc; history: HistoryEntry } {
-  assertCan(role, 'archive');
+export function archiveFormat(format: FormatDoc, actor: string, role: string, now: number, note?: string, isSuperAdmin?: boolean): { format: FormatDoc; history: HistoryEntry } {
+  assertCan(role, 'archive', isSuperAdmin);
   return {
     format: bumpRev({ ...format, archived: true, active: false }, now),
     history: { action: 'archive', by: actor, at: now, fromVersion: format.currentVersion, note },
@@ -296,9 +298,9 @@ export function archiveFormat(format: FormatDoc, actor: string, role: string, no
  */
 export function rollbackFormat(args: {
   format: FormatDoc; versions: FormatVersion[]; toVersion: number; mode: 'pointer' | 'copy';
-  actor: string; role: string; now: number; note?: string;
+  actor: string; role: string; now: number; note?: string; isSuperAdmin?: boolean;
 }): { format: FormatDoc; newVersion?: FormatVersion; history: HistoryEntry } {
-  assertCan(args.role, 'rollback');
+  assertCan(args.role, 'rollback', args.isSuperAdmin);
   const target = args.versions.find((v) => v.version === args.toVersion);
   if (!target) throw new Error(`No existe la versión ${args.toVersion}.`);
   if (target.status !== 'published' && target.status !== 'archived') {
@@ -339,14 +341,14 @@ export function rollbackFormat(args: {
 export function updateInsurerDoc(
   doc: InsurerDoc,
   patch: Partial<Pick<InsurerDoc, 'nombre' | 'aliases' | 'camposExtra' | 'integrationStatus' | 'priority' | 'sortOrder' | 'activa'>>,
-  actor: string, role: string, now: number, expectedRev: number,
+  actor: string, role: string, now: number, expectedRev: number, isSuperAdmin?: boolean,
 ): { doc: InsurerDoc; history: HistoryEntry } {
   assertRev(expectedRev, doc.rev);
-  if (patch.nombre !== undefined || patch.aliases !== undefined || patch.camposExtra !== undefined) assertCan(role, 'editInsurerBasics');
-  if (patch.integrationStatus !== undefined) assertCan(role, 'changeStatus');
-  if (patch.priority !== undefined) assertCan(role, 'changePriority');
-  if (patch.sortOrder !== undefined) assertCan(role, 'changeOrder');
-  if (patch.activa !== undefined) assertCan(role, 'toggleActive');
+  if (patch.nombre !== undefined || patch.aliases !== undefined || patch.camposExtra !== undefined) assertCan(role, 'editInsurerBasics', isSuperAdmin);
+  if (patch.integrationStatus !== undefined) assertCan(role, 'changeStatus', isSuperAdmin);
+  if (patch.priority !== undefined) assertCan(role, 'changePriority', isSuperAdmin);
+  if (patch.sortOrder !== undefined) assertCan(role, 'changeOrder', isSuperAdmin);
+  if (patch.activa !== undefined) assertCan(role, 'toggleActive', isSuperAdmin);
   const before: Record<string, unknown> = {};
   for (const k of Object.keys(patch)) before[k] = (doc as unknown as Record<string, unknown>)[k];
   const next = bumpRev({ ...doc, ...patch }, now);

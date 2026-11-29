@@ -124,13 +124,32 @@ service firebase.storage {
       allow update, delete: if isInstitutionAdmin(institutionId);
     }
 
+    match /institutions/{institutionId}/insurers/{allPaths=**} {
+      allow read: if isInstitutionEmployee(institutionId);
+      allow create, update: if (
+        isSuperAdmin()
+        || (isInstitutionEmployee(institutionId)
+          && institutionRole(institutionId) in ['coordinadora_seguros', 'administradora', 'director'])
+      )
+        && request.resource.size < 25 * 1024 * 1024
+        && request.resource.contentType.matches('application/pdf|application/vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document|application/json|image/.*');
+      allow delete: if isSuperAdmin()
+        || (isInstitutionEmployee(institutionId)
+          && institutionRole(institutionId) in ['coordinadora_seguros', 'administradora', 'director']);
+    }
+
     // ===============================================================
     // Legacy Paths (Transitional compatibility until data migration)
     // ===============================================================
 
+    match /insurers/{allPaths=**} {
+      allow read: if isSuperAdmin() || isActiveUser();
+      allow write: if isSuperAdmin() || isActiveAdmin() || canWritePatientDocs();
+    }
+
     match /aseguradoras/{allPaths=**} {
-      allow read: if isActiveUser();
-      allow write: if isActiveAdmin() || canWritePatientDocs();
+      allow read: if isSuperAdmin() || isActiveUser();
+      allow write: if isSuperAdmin() || isActiveAdmin() || canWritePatientDocs();
     }
 
     match /plantillas_hc/{allPaths=**} {

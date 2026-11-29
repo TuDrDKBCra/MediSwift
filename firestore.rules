@@ -571,31 +571,34 @@ service cloud.firestore {
       match /insurers/{id} {
         allow read: if isInstitutionEmployee(institutionId);
         allow create: if canInstitutionEditTemplates(institutionId);
-        allow update: if revBumped() && (
-          isInstitutionCoordSeguros(institutionId)
-          || (isInstitutionAdminA(institutionId)
-            && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['integrationStatus', 'priority', 'sortOrder', 'activa']))
-        );
-        allow delete: if false;
+        allow update: if isSuperAdmin()
+          || (revBumped() && (
+            isInstitutionCoordSeguros(institutionId)
+            || (isInstitutionAdminA(institutionId)
+              && !request.resource.data.diff(resource.data).affectedKeys()
+                .hasAny(['integrationStatus', 'priority', 'sortOrder', 'activa']))
+          ));
+        allow delete: if isSuperAdmin() || isInstitutionCoordSeguros(institutionId);
 
         match /formats/{fid} {
           allow read: if isInstitutionEmployee(institutionId);
           allow create: if canInstitutionEditTemplates(institutionId);
-          allow update: if revBumped() && (
-            isInstitutionCoordSeguros(institutionId)
-            || (isInstitutionAdminA(institutionId)
-              && !request.resource.data.diff(resource.data).affectedKeys()
-                .hasAny(['currentVersion', 'active', 'archived']))
-          );
-          allow delete: if false;
+          allow update: if isSuperAdmin()
+            || (revBumped() && (
+              isInstitutionCoordSeguros(institutionId)
+              || (isInstitutionAdminA(institutionId)
+                && !request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['currentVersion', 'active', 'archived']))
+            ));
+          allow delete: if isSuperAdmin() || isInstitutionCoordSeguros(institutionId);
 
           match /versions/{v} {
             allow read: if isInstitutionEmployee(institutionId);
             allow create: if isInstitutionCoordSeguros(institutionId)
               || (isInstitutionAdminA(institutionId)
                 && request.resource.data.status in ['draft', 'proposed']);
-            allow update: if (isInstitutionCoordSeguros(institutionId)
+            allow update: if isSuperAdmin()
+              || (isInstitutionCoordSeguros(institutionId)
                 && (resource.data.status != 'published'
                   || (request.resource.data.status == 'archived'
                     && request.resource.data.diff(resource.data).affectedKeys()
@@ -603,18 +606,20 @@ service cloud.firestore {
               || (isInstitutionAdminA(institutionId)
                 && resource.data.status in ['draft', 'proposed']
                 && request.resource.data.status in ['draft', 'proposed']);
-            allow delete: if false;
+            allow delete: if isSuperAdmin() || isInstitutionCoordSeguros(institutionId);
           }
 
           match /history/{h} {
             allow read, create: if canInstitutionEditTemplates(institutionId);
-            allow update, delete: if false;
+            allow update: if false;
+            allow delete: if isSuperAdmin() || isInstitutionCoordSeguros(institutionId);
           }
         }
 
         match /history/{h} {
           allow read, create: if canInstitutionEditTemplates(institutionId);
-          allow update, delete: if false;
+          allow update: if false;
+          allow delete: if isSuperAdmin() || isInstitutionCoordSeguros(institutionId);
         }
       }
 
@@ -1019,48 +1024,59 @@ service cloud.firestore {
     // ───────────────────────────────────────────────────────────────────────────────────────
     // Motor de aseguradoras (Hito A). Fuente: docs/insurer-engine/firestore.rules.draft + cierres de DE.
     // ───────────────────────────────────────────────────────────────────────────────────────
-    function isCoordSeguros() { return isActiveUser() && userData().role == 'coordinadora_seguros'; }
-    function isAdminA() { return isActiveUser() && userData().role == 'administradora'; }
+    function isCoordSeguros() { return isSuperAdmin() || (isActiveUser() && userData().role == 'coordinadora_seguros'); }
+    function isAdminA() { return isSuperAdmin() || (isActiveUser() && userData().role == 'administradora'); }
     function canEditTemplates() { return isCoordSeguros() || isAdminA(); }
     // Quien ve el panel de Plantillas (coordinadora, administradora y director) puede leer la configuración del motor.
-    function canReadEngineConfig() { return canEditTemplates() || isAdmin(); }
+    function canReadEngineConfig() { return isSuperAdmin() || canEditTemplates() || isAdmin(); }
 
     match /insurers/{id} {
-      allow read: if isActiveUser();
+      allow read: if isSuperAdmin() || isActiveUser();
       allow create: if canEditTemplates();
-      allow update: if revBumped() && (
-           isCoordSeguros()
-        || (isAdminA() && !request.resource.data.diff(resource.data).affectedKeys()
-              .hasAny(['integrationStatus', 'priority', 'sortOrder', 'activa'])));
-      allow delete: if false;   // las aseguradoras se desactivan (coordinadora), no se borran
-
-      match /formats/{fid} {
-        allow read: if isActiveUser();
-        allow create: if canEditTemplates();
-        allow update: if revBumped() && (
+      allow update: if isSuperAdmin()
+        || (revBumped() && (
              isCoordSeguros()
           || (isAdminA() && !request.resource.data.diff(resource.data).affectedKeys()
-                .hasAny(['currentVersion', 'active', 'archived'])));   // publicar / archivar / activar = coordinadora
-        allow delete: if false;
+                .hasAny(['integrationStatus', 'priority', 'sortOrder', 'activa']))));
+      allow delete: if isSuperAdmin() || isCoordSeguros();
+
+      match /formats/{fid} {
+        allow read: if isSuperAdmin() || isActiveUser();
+        allow create: if canEditTemplates();
+        allow update: if isSuperAdmin()
+          || (revBumped() && (
+               isCoordSeguros()
+            || (isAdminA() && !request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['currentVersion', 'active', 'archived']))));   // publicar / archivar / activar = coordinadora
+        allow delete: if isSuperAdmin() || isCoordSeguros();
 
         match /versions/{v} {
-          allow read: if isActiveUser();
+          allow read: if isSuperAdmin() || isActiveUser();
           allow create: if isCoordSeguros()
             || (isAdminA() && request.resource.data.status in ['draft', 'proposed']);
-          // Una versión publicada es inmutable: solo puede pasar a 'archived' (solo la coordinadora) y, al archivar,
-          // únicamente cambian status/archivedBy/archivedAt (no se puede reescribir el contenido de paso).
-          allow update: if (isCoordSeguros()
-              && (resource.data.status != 'published'
-                  || (request.resource.data.status == 'archived'
-                       && request.resource.data.diff(resource.data).affectedKeys()
-                            .hasOnly(['status', 'archivedBy', 'archivedAt']))))
+          // Una versión publicada es inmutable para roles regulares: solo puede pasar a 'archived' (solo la coordinadora) y, al archivar,
+          // únicamente cambian status/archivedBy/archivedAt (no se puede reescribir el contenido de paso). SuperAdmin puede editar libremente.
+          allow update: if isSuperAdmin()
+            || (isCoordSeguros()
+                && (resource.data.status != 'published'
+                    || (request.resource.data.status == 'archived'
+                         && request.resource.data.diff(resource.data).affectedKeys()
+                              .hasOnly(['status', 'archivedBy', 'archivedAt']))))
             || (isAdminA() && resource.data.status in ['draft', 'proposed']
                 && request.resource.data.status in ['draft', 'proposed']);   // la administradora edita y propone; nunca publica
-          allow delete: if false;                                            // las versiones son append-only
+          allow delete: if isSuperAdmin() || isCoordSeguros();
         }
-        match /history/{h} { allow read: if canEditTemplates(); allow create: if canEditTemplates(); allow update, delete: if false; }
+        match /history/{h} {
+          allow read, create: if canEditTemplates();
+          allow update: if false;
+          allow delete: if isSuperAdmin() || isCoordSeguros();
+        }
       }
-      match /history/{h} { allow read: if canEditTemplates(); allow create: if canEditTemplates(); allow update, delete: if false; }
+      match /history/{h} {
+        allow read, create: if canEditTemplates();
+        allow update: if false;
+        allow delete: if isSuperAdmin() || isCoordSeguros();
+      }
     }
 
     // Migración: la escribe el script (Admin SDK). Lectura solo para quien ve el panel (ver `canReadEngineConfig`).

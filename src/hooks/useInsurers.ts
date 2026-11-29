@@ -18,7 +18,7 @@ export function useInsurers(enabled = true, institutionId?: string) {
   useEffect(() => {
     if (!enabled) return;
     const u1 = subscribeInsurers(
-      (l) => { setInsurers(l); setLoading(false); },
+      (l) => { setInsurers(l); setError(null); setLoading(false); },
       (e) => { setError(e.message); setLoading(false); },
       db,
       instId,
