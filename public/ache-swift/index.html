@@ -70,6 +70,7 @@
   html.embed-hc .doc-context-bar,
   html.embed-hc .doc-sidebar,
   html.embed-hc #doc_sidebar,
+  html.embed-hc #btn_tools_floating_toggle,
   html.embed-hc #his_work_panel,
   html.embed-hc .his-work-panel,
   html.embed-hc [data-menu-section="pendientes"],
@@ -810,8 +811,48 @@
     border-color: #0B1F3A;
     color: #ffffff;
   }
-  @media (max-width: 900px) {
+  #btn_tools_floating_toggle.as-tools-edge-trigger {
+    display: none;
+  }
+  @media screen and (min-width: 901px) {
+    body.app-view-documento.tools-collapsed:not(.tools-hover-open):not(.modo-resumen-dual):not(.rol-recepcion):not(.pdf-export):not(.ache-zen-mode) #btn_tools_floating_toggle.as-tools-edge-trigger {
+      display: inline-flex;
+      position: fixed;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 985;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      padding: 12px 7px;
+      border-radius: 10px 0 0 10px;
+      background: #0B1F3A;
+      color: #ffffff;
+      border: 1px solid rgba(255,255,255,.16);
+      border-right: none;
+      box-shadow: -4px 4px 16px rgba(11,31,58,.22);
+      font-size: 11px;
+      font-weight: 700;
+      gap: 6px;
+      align-items: center;
+      cursor: pointer;
+      transition: background .15s ease, padding-right .15s ease;
+    }
+    body.app-view-documento.tools-collapsed:not(.tools-hover-open):not(.modo-resumen-dual):not(.rol-recepcion):not(.pdf-export):not(.ache-zen-mode) #btn_tools_floating_toggle.as-tools-edge-trigger:hover {
+      background: #1F4E79;
+      padding-right: 10px;
+    }
+    body.app-view-documento.tools-collapsed:not(.tools-hover-open):not(.modo-resumen-dual):not(.rol-recepcion):not(.pdf-export):not(.ache-zen-mode) #btn_tools_floating_toggle.as-tools-edge-trigger:focus-visible {
+      outline: 2px solid #38bdf8;
+      outline-offset: 2px;
+    }
+  }
+  @media screen and (max-width: 900px), screen and (orientation: portrait) and (max-width: 1024px) {
     .dcb-tools-btn { display: none !important; }
+    #btn_tools_floating_toggle { display: none !important; }
+  }
+  @media print {
+    #btn_tools_floating_toggle { display: none !important; }
   }
   .toolbar-status.saving { background: rgba(255,193,7,.35); color: #fff8e1; }
   .toolbar-status.saved { background: rgba(56, 142, 60, .45); color: #e8f5e9; }
@@ -2739,6 +2780,7 @@
   }
   body.app-view-documento.tools-collapsed .doc-sidebar.hover-open,
   body.app-view-documento.tools-collapsed.tools-hover-open .doc-sidebar {
+    display: flex !important;
     transform: translateX(0) !important;
     opacity: 1 !important;
     pointer-events: auto !important;
@@ -2917,7 +2959,7 @@
   body.ache-zen-mode .his-patient-bar,
   body.ache-zen-mode .toolbar,
   body.ache-zen-mode .tools-rail-open,
-  body.ache-zen-mode .doc-sidebar:not(.hover-open) {
+  body.ache-zen-mode:not(.tools-hover-open) .doc-sidebar:not(.hover-open) {
     display: none !important;
   }
   body.ache-zen-mode .app-shell {
@@ -3117,7 +3159,7 @@
       pointer-events: auto;
       grid-column: auto;
     }
-    body.app-view-documento.tools-collapsed .doc-sidebar {
+    body.app-view-documento.tools-collapsed:not(.tools-hover-open) .doc-sidebar {
       display: none;
     }
     .app-shell { flex-direction: column; }
@@ -4602,7 +4644,7 @@
     body.app-view-documento .app-main {
       transition: padding-right 0.2s ease;
     }
-    body.app-view-documento.tools-collapsed.tools-hover-open .app-main {
+    body.app-view-documento.tools-collapsed.tools-hover-open:not(.modo-resumen-dual):not(.rol-recepcion):not(.pdf-export) .app-main {
       padding-right: 304px !important;
     }
   }
@@ -4815,6 +4857,32 @@
   }
   body.app-view-documento .doc-sidebar .sb-tools-pin {
     display: block !important;
+  }
+  @media screen and (min-width: 901px) {
+    body.app-view-documento.tools-collapsed.tools-hover-open:not(.pdf-export):not(.modo-resumen-dual):not(.rol-recepcion) #doc_sidebar.doc-sidebar {
+      display: flex !important;
+      position: fixed !important;
+      right: 0 !important;
+      left: auto !important;
+      top: 0 !important;
+      bottom: 0 !important;
+      width: 296px !important;
+      max-width: 92vw !important;
+      height: 100dvh !important;
+      max-height: 100dvh !important;
+      transform: translateX(0) !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      z-index: 9999 !important;
+    }
+    body.app-view-documento:not(.tools-collapsed):not(.pdf-export):not(.modo-resumen-dual):not(.rol-recepcion) #doc_sidebar.doc-sidebar {
+      display: flex !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      transform: none !important;
+    }
   }
 
 /* ===== Perfil Recepción (cola publicada) ===== */
@@ -7765,6 +7833,7 @@
 </div><!-- /wrap -->
 </div><!-- /app-main -->
 
+<button type="button" class="as-tools-edge-trigger no-print" id="btn_tools_floating_toggle" onclick="toggleToolsDrawerDesktop()" title="Abrir panel de herramientas clínicas" aria-label="Abrir panel de herramientas clínicas" aria-expanded="false" aria-controls="doc_sidebar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg><span>Herramientas</span></button>
 <aside class="doc-sidebar no-print" id="doc_sidebar" aria-label="Panel del médico">
   <div class="sb-panel-head">
     <strong><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg> Herramientas</strong>
@@ -8202,11 +8271,27 @@ function isToolsPanelCollapsed() {
   return document.body.classList.contains('tools-collapsed');
 }
 
+function sanitizeToolsSidebarInlineStyles(side) {
+  if (!side) return;
+  try {
+    ['display', 'visibility', 'opacity', 'transform', 'pointer-events', 'width', 'height'].forEach((prop) => {
+      side.style.removeProperty(prop);
+    });
+    side.removeAttribute('hidden');
+    side.removeAttribute('data-print-was-display');
+    const sbBody = document.getElementById('sb_body');
+    if (sbBody && sbBody.style.display === 'none') sbBody.style.removeProperty('display');
+    const sbPin = document.getElementById('sb_tools_pin');
+    if (sbPin && sbPin.style.display === 'none') sbPin.style.removeProperty('display');
+  } catch (e) {}
+}
+
 function syncToolsTriggerState() {
-  const btn = document.getElementById('btn_tools_bar_toggle');
-  if (!btn) return;
   const open = !isToolsPanelCollapsed() || document.body.classList.contains('tools-hover-open');
-  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  ['btn_tools_bar_toggle', 'btn_tools_floating_toggle'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
 }
 
 function setToolsPanelCollapsed(collapsed, opts) {
@@ -8223,7 +8308,10 @@ function setToolsPanelCollapsed(collapsed, opts) {
     btn.title = on ? 'Mostrar panel de herramientas' : 'Ocultar panel de herramientas';
   }
   const side = document.getElementById('doc_sidebar');
-  if (side) side.setAttribute('aria-hidden', on && !document.body.classList.contains('tools-hover-open') ? 'true' : 'false');
+  if (side) {
+    sanitizeToolsSidebarInlineStyles(side);
+    side.setAttribute('aria-hidden', on && !document.body.classList.contains('tools-hover-open') ? 'true' : 'false');
+  }
   try { updateWorkspaceChromeHeight(); } catch (e) {}
   try { syncToolsPinButton(); } catch (e) {}
   try { syncToolsTriggerState(); } catch (e) {}
@@ -8241,7 +8329,10 @@ function toggleMobileToolsDrawer(open) {
   document.body.classList.toggle('tools-drawer-open', shouldOpen);
   document.body.style.overflow = shouldOpen ? 'hidden' : '';
   const side = document.getElementById('doc_sidebar');
-  if (side) side.setAttribute('aria-hidden', shouldOpen ? 'false' : (isToolsPanelCollapsed() ? 'true' : 'false'));
+  if (side) {
+    if (shouldOpen) sanitizeToolsSidebarInlineStyles(side);
+    side.setAttribute('aria-hidden', shouldOpen ? 'false' : (isToolsPanelCollapsed() ? 'true' : 'false'));
+  }
 }
 window.toggleMobileToolsDrawer = toggleMobileToolsDrawer;
 
@@ -8251,8 +8342,19 @@ function setDesktopToolsDrawerOpen(open) {
     return;
   }
   const next = !!open;
-  document.body.classList.toggle('tools-hover-open', next);
+  if (next && (document.body.classList.contains('modo-resumen-dual') || document.body.classList.contains('rol-recepcion'))) {
+    document.body.classList.remove('tools-hover-open');
+    syncToolsTriggerState();
+    return;
+  }
   const side = document.getElementById('doc_sidebar');
+  if (next) {
+    if (!document.body.hasAttribute('data-printing')) {
+      document.body.classList.remove('pdf-export');
+    }
+    sanitizeToolsSidebarInlineStyles(side);
+  }
+  document.body.classList.toggle('tools-hover-open', next);
   if (side && isToolsPanelCollapsed()) {
     side.setAttribute('aria-hidden', next ? 'false' : 'true');
   }
@@ -8415,7 +8517,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!isToolsPanelCollapsed()) return;
     const t = ev.target;
     if (!t || typeof t.closest !== 'function') return;
-    if (t.closest('#doc_sidebar, #btn_tools_bar_toggle, .modal, .cmd-palette, #cmd_palette')) return;
+    if (t.closest('#doc_sidebar, #btn_tools_bar_toggle, #btn_tools_floating_toggle, .modal, .cmd-palette, #cmd_palette')) return;
     setDesktopToolsDrawerOpen(false);
   });
   document.addEventListener('keydown', (ev) => {
@@ -8438,11 +8540,7 @@ function ensureToolsPanelVisible() {
     if (typeof setToolsPanelCollapsed === 'function') setToolsPanelCollapsed(false, { skipStore: true });
     const side = document.getElementById('doc_sidebar');
     if (side) {
-      side.style.display = '';
-      side.style.opacity = '1';
-      side.style.pointerEvents = 'auto';
-      side.style.visibility = 'visible';
-      side.removeAttribute('hidden');
+      sanitizeToolsSidebarInlineStyles(side);
       side.setAttribute('aria-hidden', 'false');
     }
   } catch (e) { console.warn('ensureToolsPanelVisible', e); }
@@ -17117,7 +17215,27 @@ try {
   });
 } catch (e) {}
 
-function saveToHistorial() {
+function hasMinimumIdentityForCloudSave(data, existingDocId) {
+  if (!data || typeof data !== 'object') return false;
+  const ap = String(data.apellido_paterno || '').trim();
+  const am = String(data.apellido_materno || '').trim();
+  const nom = String(data.nombres || '').trim();
+  const full = String(data.nombre || [ap, am, nom].filter(Boolean).join(' ')).trim();
+  if (existingDocId != null && String(existingDocId).trim() !== '') {
+    return full.length >= 2;
+  }
+  if (!full || full.length < 4) return false;
+  const root = (typeof getActiveDocPanel === 'function' && getActiveDocPanel()) || document;
+  const hasSplitFields = !!(root.querySelector('[name="apellido_paterno"]') && root.querySelector('[name="nombres"]'));
+  if (hasSplitFields) {
+    return Boolean((ap || am) && nom);
+  }
+  return full.split(/\s+/).filter(Boolean).length >= 2;
+}
+window.hasMinimumIdentityForCloudSave = hasMinimumIdentityForCloudSave;
+
+function saveToHistorial(opts) {
+  opts = (opts && typeof opts === 'object') ? opts : {};
   try {
     syncNombreCompleto();
     const data = getFormData();
@@ -17153,20 +17271,6 @@ function saveToHistorial() {
         id = null;
         isNew = true;
         prev = null;
-      } else if (prev && prev.nombre) {
-        // Si había otro paciente abierto y el médico capturó un paciente distinto sin pulsar "Reiniciar",
-        // crear un expediente NUEVO para no pisar ni mezclar los apellidos/datos del paciente anterior.
-        const prevKey = prev.patientKey || patientKeyFromNombre(prev.nombre);
-        const curKey = patientKeyFromNombre(nombre);
-        const prevPat = String((prev.data && prev.data.apellido_paterno) || '').trim().toUpperCase();
-        const curPat = String(data.apellido_paterno || '').trim().toUpperCase();
-        const prevNom = String((prev.data && prev.data.nombres) || '').trim().toUpperCase();
-        const curNom = String(data.nombres || '').trim().toUpperCase();
-        if (prevKey && curKey && prevKey !== curKey && ((prevPat && curPat && prevPat !== curPat) || (prevNom && curNom && prevNom !== curNom))) {
-          id = null;
-          isNew = true;
-          prev = null;
-        }
       }
     }
 
@@ -17187,6 +17291,10 @@ function saveToHistorial() {
       currentDocHistorialId = id;
     }
 
+    const prevKey = prev ? (prev.patientKey || patientKeyFromNombre(prev.nombre)) : '';
+    const newKey = patientKeyFromNombre(nombre);
+    const patientUid = (prev && prev.patientUid) ? prev.patientUid : ('pat_' + String(id));
+
     const rev = Date.now();
     const entry = {
       id: id,
@@ -17197,7 +17305,8 @@ function saveToHistorial() {
       aseguradora: data.expediente || data.aseguradora || 'Particular',
       dx: ((data._doc_tipo === 'nota_evolucion' ? data.ne_dx : data.dx) || data.rm_dx || data.ic_diagnostico || data.ci_procedimiento || '').slice(0, 120),
       tipo: tipoDoc,
-      patientKey: patientKeyFromNombre(nombre),
+      patientKey: newKey,
+      patientUid: patientUid,
       data: data,
       estado: 'borrador',
       es_nuevo: isNew,
@@ -17217,6 +17326,19 @@ function saveToHistorial() {
     } catch (e) {}
     try { _lastAppliedRemoteRev[String(id)] = rev; } catch (e) {}
     let hist = getHistorial();
+    if (!isNew && prevKey && newKey && prevKey !== newKey) {
+      hist = hist.map(h => {
+        if (h && h.patientUid && h.patientUid === patientUid && String(h.id) !== String(entry.id)) {
+          return Object.assign({}, h, { patientKey: newKey });
+        }
+        return h;
+      });
+      if (typeof selectedPatientKey !== 'undefined' && (selectedPatientKey === prevKey || !selectedPatientKey)) {
+        selectedPatientKey = newKey;
+      }
+    } else if (isNew && typeof selectedPatientKey !== 'undefined' && !selectedPatientKey) {
+      selectedPatientKey = newKey;
+    }
     hist = hist.filter(h => String(h.id) !== String(entry.id));
     hist.unshift(entry);
     if (hist.length > 200) hist = hist.slice(0, 200);
@@ -17227,8 +17349,8 @@ function saveToHistorial() {
     }
     try { refreshPatientPanel(); } catch (e2) {}
 
-    // Siempre subir a Firebase (nuevo o actualización)
-    if (typeof syncPatientToCloud === 'function') {
+    // Subir a Firebase solo si no lo gestiona explícitamente el llamador
+    if (!opts.skipCloudSync && typeof syncPatientToCloud === 'function') {
       Promise.resolve(syncPatientToCloud(entry)).then((res) => {
         if (res && res.ok) {
           try { setCloudStatus('conectado'); } catch (e) {}
@@ -17249,7 +17371,7 @@ function saveToHistorial() {
 async function guardarYSincronizarNube(opts) {
   opts = opts || {};
   const silent = !!opts.silent;
-  const entry = saveToHistorial();
+  const entry = saveToHistorial({ skipCloudSync: true });
   if (!entry) {
     if (!silent) toast('Escriba el nombre del paciente para guardar');
     return { ok: false, reason: 'sin_nombre' };
@@ -17259,7 +17381,6 @@ async function guardarYSincronizarNube(opts) {
   } catch (e) {}
 
   if (!silent) toast('Guardando paciente en la nube…');
-  // saveToHistorial ya disparó sync; reintentamos y esperamos resultado limpio
   const res = await syncPatientToCloud(entry);
 
   // Sincronizar instantáneamente hacia Medi-Swift
@@ -17289,36 +17410,9 @@ let _nuevoPacienteCloudTimer = null;
 let _ultimoPacienteSubidoKey = '';
 function programarAltaPacienteEnNube() {
   clearTimeout(_nuevoPacienteCloudTimer);
-  _nuevoPacienteCloudTimer = setTimeout(() => {
-    try {
-      if (typeof esPcRecepcion === 'function' && esPcRecepcion()) return;
-      if (typeof viewReadonly !== 'undefined' && viewReadonly) return;
-      syncNombreCompleto();
-      const nombre = (nombreCompletoDesdeForm() || '').trim();
-      // Nombre mínimo: al menos 2 palabras o 6 caracteres con apellido
-      if (!nombre || nombre.length < 4) return;
-      const parts = nombre.split(/\s+/).filter(Boolean);
-      if (parts.length < 2) return;
-      const key = (currentDocHistorialId || 'new') + '|' + patientKeyFromNombre(nombre);
-      // Evitar spam: si ya subimos este mismo key hace poco, solo merge silencioso
-      const entry = saveToHistorial();
-      if (!entry) return;
-      if (_ultimoPacienteSubidoKey === key) {
-        // re-sync silencioso de actualización
-        syncPatientToCloud(entry).catch(() => {});
-        return;
-      }
-      _ultimoPacienteSubidoKey = key;
-      syncPatientToCloud(entry).then((res) => {
-        if (res && res.ok) {
-          toast('Paciente nuevo en la nube: ' + nombre.slice(0, 40));
-          try { setAutosaveStatus('Nube · paciente nuevo', 'saved'); } catch (e) {}
-        }
-      }).catch(() => {});
-    } catch (e) {
-      console.warn('programarAltaPacienteEnNube', e);
-    }
-  }, 900);
+  if (typeof programarAutoguardado === 'function') {
+    programarAutoguardado({ delayMs: 450, fromIdentityField: true });
+  }
 }
 window.programarAltaPacienteEnNube = programarAltaPacienteEnNube;
 
@@ -19429,35 +19523,68 @@ function markLocalEdit() {
   _lastLocalEditAt = Date.now();
 }
 
-function programarAutoguardado() {
+function programarAutoguardado(opts) {
   if (_autosavePaused || _applyingRemoteForm) return;
+  const cfg = (opts && typeof opts === 'object' && !('target' in opts)) ? opts : {};
   markLocalEdit();
   setAutosaveStatus('Sincronizando…', 'saving');
   clearTimeout(_autosaveTimer);
+  const activeEl = document.activeElement;
+  const activeName = activeEl && activeEl.getAttribute ? (activeEl.getAttribute('name') || '') : '';
+  const typingIdentityNew = currentDocHistorialId == null && !cfg.fromIdentityField && (activeName === 'apellido_paterno' || activeName === 'apellido_materno' || activeName === 'nombres');
+  const delayMs = typeof cfg.delayMs === 'number' ? cfg.delayMs : (typingIdentityNew ? 1500 : 900);
   _autosaveTimer = setTimeout(() => {
     _autosaveTimer = null; // dirty-guard: only truthy while debounce pending
     try {
       syncNombreCompleto();
       const data = getFormData();
       storageSet(getUltimoFormKey(), JSON.stringify(data));
-      // Multi-PC: cada cambio del formulario sube a la nube (si hay nombre)
-      const nombre = (data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' ')).trim();
-      if (nombre && nombre.length >= 3) {
-        const entry = (typeof saveToHistorial === 'function') ? saveToHistorial() : null;
-        if (entry && typeof syncPatientToCloud === 'function') {
-          // saveToHistorial ya dispara sync; reforzar estado
-          Promise.resolve(syncPatientToCloud(entry)).then((res) => {
-            const now = new Date();
-            const hh = String(now.getHours()).padStart(2, '0');
-            const mm = String(now.getMinutes()).padStart(2, '0');
-            const ss = String(now.getSeconds()).padStart(2, '0');
-            if (res && res.ok) {
-              setAutosaveStatus('En vivo ' + hh + ':' + mm + ':' + ss + ' · multi-PC', 'saved');
-              try { if (window.AcheHIS && AcheHIS.setSyncBadge) AcheHIS.setSyncBadge('ok'); } catch (e) {}
-            } else {
-              setAutosaveStatus('Local ' + hh + ':' + mm + ' · nube pendiente', 'saving');
+      // Multi-PC: solo subir a historial y nube cuando exista identidad mínima (o doc ya creado)
+      const canPersistPatient = typeof hasMinimumIdentityForCloudSave === 'function'
+        ? hasMinimumIdentityForCloudSave(data, currentDocHistorialId)
+        : false;
+      if (canPersistPatient) {
+        const entry = (typeof saveToHistorial === 'function') ? saveToHistorial({ skipCloudSync: true }) : null;
+        if (entry) {
+          try {
+            if (typeof emitirSincronizacionMediSwift === 'function') {
+              emitirSincronizacionMediSwift({ silent: true });
             }
-          }).catch(() => setAutosaveStatus('Local · reintento nube', 'saving'));
+          } catch (eSyncMs) {}
+          if (typeof syncPatientToCloud === 'function') {
+            Promise.resolve(syncPatientToCloud(entry)).then((res) => {
+              const now = new Date();
+              const hh = String(now.getHours()).padStart(2, '0');
+              const mm = String(now.getMinutes()).padStart(2, '0');
+              const ss = String(now.getSeconds()).padStart(2, '0');
+              if (res && res.ok) {
+                if (entry.es_nuevo) {
+                  try {
+                    const syncKey = String(entry.id) + '|' + String(entry.patientKey || '');
+                    if (_ultimoPacienteSubidoKey !== syncKey) {
+                      _ultimoPacienteSubidoKey = syncKey;
+                      toast('Paciente nuevo en la nube: ' + (entry.nombre || '').slice(0, 40));
+                    }
+                  } catch (eToast) {}
+                }
+                setAutosaveStatus('En vivo ' + hh + ':' + mm + ':' + ss + ' · multi-PC', 'saved');
+                try { if (window.AcheHIS && AcheHIS.setSyncBadge) AcheHIS.setSyncBadge('ok'); } catch (e) {}
+              } else {
+                setAutosaveStatus('Local ' + hh + ':' + mm + ' · nube pendiente', 'saving');
+              }
+            }).catch(() => setAutosaveStatus('Local · reintento nube', 'saving'));
+            return;
+          }
+        }
+      } else {
+        const hasAnyNamePart = Boolean(
+          String(data.apellido_paterno || '').trim() ||
+          String(data.apellido_materno || '').trim() ||
+          String(data.nombres || '').trim() ||
+          String(data.nombre || '').trim()
+        );
+        if (hasAnyNamePart) {
+          setAutosaveStatus('Borrador local · complete nombre y apellido para nube', 'saved');
           return;
         }
       }
@@ -19469,7 +19596,7 @@ function programarAutoguardado() {
     } catch (e) {
       setAutosaveStatus('Error al autoguardar', '');
     }
-  }, 900);
+  }, delayMs);
 }
 
 function flushAutoguardado() {
@@ -19484,11 +19611,20 @@ function flushAutoguardado() {
     syncNombreCompleto();
     const data = getFormData();
     storageSet(getUltimoFormKey(), JSON.stringify(data));
-    const nombre = (data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' ')).trim();
-    if (nombre && nombre.length >= 3 && typeof saveToHistorial === 'function') {
-      const entry = saveToHistorial();
-      if (entry && typeof syncPatientToCloud === 'function') {
-        try { syncPatientToCloud(entry); } catch (e) {}
+    const canPersistPatient = typeof hasMinimumIdentityForCloudSave === 'function'
+      ? hasMinimumIdentityForCloudSave(data, currentDocHistorialId)
+      : false;
+    if (canPersistPatient && typeof saveToHistorial === 'function') {
+      const entry = saveToHistorial({ skipCloudSync: true });
+      if (entry) {
+        try {
+          if (typeof emitirSincronizacionMediSwift === 'function') {
+            emitirSincronizacionMediSwift({ silent: true });
+          }
+        } catch (eSyncMs) {}
+        if (typeof syncPatientToCloud === 'function') {
+          try { syncPatientToCloud(entry); } catch (e) {}
+        }
       }
     }
     const now = new Date();
@@ -19756,43 +19892,46 @@ function initAutoGrow() {
       ta.setAttribute('rows', '1');
     }
     autoGrowTextarea(ta, true);
-    ta.addEventListener('input', () => autoGrowTextarea(ta, false));
-  });
-  // Antes de imprimir: expandir todo el texto visible
-  window.addEventListener('beforeprint', expandAllTextareasForPrint);
-
-/* ACHE_SWIFT_BEFOREPRINT: force clinical clean print */
-window.addEventListener('beforeprint', () => {
-  try {
-    document.body.classList.add('pdf-export');
-    document.body.setAttribute('data-printing', '1');
-    if (typeof expandAllTextareasForPrint === 'function') expandAllTextareasForPrint();
-    // hide any floating UI
-    document.querySelectorAll('.his-patient-bar, .doc-sidebar, .fab-quick, header.toolbar').forEach(el => {
-      el.setAttribute('data-print-was-display', el.style.display || '');
-      el.style.setProperty('display', 'none', 'important');
-    });
-  } catch (e) {}
-});
-window.addEventListener('afterprint', () => {
-  try {
-    document.body.classList.remove('pdf-export');
-    document.body.removeAttribute('data-printing');
-    document.querySelectorAll('[data-print-was-display]').forEach(el => {
-      el.style.display = el.getAttribute('data-print-was-display') || '';
-      el.removeAttribute('data-print-was-display');
-    });
-    if (typeof initAutoGrow === 'function') {
-      document.querySelectorAll('#print-area textarea').forEach(ta => {
-        try { if (typeof autoGrowTextarea === 'function') autoGrowTextarea(ta); } catch (e) {}
-      });
+    if (ta.dataset.autoGrowBound !== '1') {
+      ta.dataset.autoGrowBound = '1';
+      ta.addEventListener('input', () => autoGrowTextarea(ta, false));
     }
-  } catch (e) {}
-});
-
-  window.addEventListener('afterprint', () => {
-    document.querySelectorAll('#print-area textarea').forEach(autoGrowTextarea);
   });
+
+  if (!window.__achePrintHooksBound) {
+    window.__achePrintHooksBound = true;
+    /* ACHE_SWIFT_BEFOREPRINT: force clinical clean print */
+    window.addEventListener('beforeprint', () => {
+      try {
+        document.body.classList.add('pdf-export');
+        document.body.setAttribute('data-printing', '1');
+        if (typeof expandAllTextareasForPrint === 'function') expandAllTextareasForPrint();
+        // hide any floating UI sin sobreescribir el valor original si ya fue capturado
+        document.querySelectorAll('.his-patient-bar, .doc-sidebar, .fab-quick, header.toolbar').forEach(el => {
+          if (!el.hasAttribute('data-print-was-display')) {
+            el.setAttribute('data-print-was-display', el.style.display || '');
+          }
+          el.style.setProperty('display', 'none', 'important');
+        });
+      } catch (e) {}
+    });
+    window.addEventListener('afterprint', () => {
+      try {
+        document.body.classList.remove('pdf-export');
+        document.body.removeAttribute('data-printing');
+        document.querySelectorAll('[data-print-was-display]').forEach(el => {
+          const was = el.getAttribute('data-print-was-display');
+          if (was && was !== 'none') el.style.display = was;
+          else el.style.removeProperty('display');
+          el.removeAttribute('data-print-was-display');
+        });
+        document.querySelectorAll('#print-area textarea').forEach(ta => {
+          try { if (typeof autoGrowTextarea === 'function') autoGrowTextarea(ta); } catch (e) {}
+        });
+        if (typeof syncToolsTriggerState === 'function') syncToolsTriggerState();
+      } catch (e) {}
+    });
+  }
 }
 
 
@@ -21596,6 +21735,8 @@ async function syncPatientToCloud(entry, opts) {
     const { db, mods } = ctx;
     const docId = String(entry.id);
     const rev = Number(entry.rev) || Date.now();
+    window._swiftsLatestPendingRev = window._swiftsLatestPendingRev || {};
+    window._swiftsLatestPendingRev[docId] = Math.max(window._swiftsLatestPendingRev[docId] || 0, rev);
     const _isPurged = !!(entry.purgado === true);
     const _isPapelera = _isPurged || !!(entry.papelera || entry.anulado || entry.deleted);
     const _delIso = _isPapelera ? (entry.deletedAt || entry.anuladoAt || entry.guardado_local || new Date().toISOString()) : null;
@@ -21612,6 +21753,7 @@ async function syncPatientToCloud(entry, opts) {
       dx: entry.dx || '',
       tipo: entry.tipo || 'HC',
       patientKey: entry.patientKey || patientKeyFromNombre(entry.nombre),
+      patientUid: entry.patientUid || ('pat_' + docId),
       data: entry.data || null,
       rev: rev,
       deviceId: entry.deviceId || (typeof getDeviceId === 'function' ? getDeviceId() : ''),
@@ -21762,15 +21904,17 @@ async function syncPatientToCloud(entry, opts) {
         tipoModalidad: _tipoModalidad
       });
 
+      const _nameTokens = d.nombres ? String(d.nombres).trim().split(/\s+/).filter(Boolean) : [];
       const mediDoc = {
         id: docId,
+        patientUid: entry.patientUid || ('pat_' + docId),
         institutionId: instIdSync,
         tenantId: instIdSync,
         nombre: entry.nombre || (d.nombres ? `${d.nombres} ${d.apellido_paterno || ''} ${d.apellido_materno || ''}`.trim() : 'Paciente'),
-        primerNombre: (d.nombres ? String(d.nombres).trim().split(/\s+/)[0] : undefined) || undefined,
-        segundoNombre: (d.nombres && String(d.nombres).trim().split(/\s+/).length > 1 ? String(d.nombres).trim().split(/\s+/).slice(1).join(' ') : undefined) || undefined,
-        apellidoPaterno: d.apellido_paterno || undefined,
-        apellidoMaterno: d.apellido_materno || '',
+        primerNombre: _nameTokens[0] || '',
+        segundoNombre: _nameTokens.length > 1 ? _nameTokens.slice(1).join(' ') : '',
+        apellidoPaterno: String(d.apellido_paterno || '').trim(),
+        apellidoMaterno: String(d.apellido_materno || '').trim(),
         edad: edadNum,
         sexo: sexoClean,
         fechaNacimiento: d.fnac || d.fechaNacimiento || '',
@@ -21935,6 +22079,9 @@ async function syncPatientToCloud(entry, opts) {
       const primaryTargetDoc = isUnifiedPatientsCol
         ? Object.assign({}, cleanMediDoc, payload)
         : cleanMediDoc;
+      if (rev < (window._swiftsLatestPendingRev[docId] || 0)) {
+        return { ok: true, id: docId, rev: rev, superseded: true };
+      }
       await mods.setDoc(mods.doc(db, clinicCtxSync.patientsCol, docId), primaryTargetDoc, { merge: true });
 
       let bridgeSynced = false;
@@ -21942,6 +22089,9 @@ async function syncPatientToCloud(entry, opts) {
         try {
           const ms = await window.ensureMediSwiftBridge();
           if (ms && ms.db && ms.mods) {
+            if (rev < (window._swiftsLatestPendingRev[docId] || 0)) {
+              return { ok: true, id: docId, rev: rev, superseded: true };
+            }
             const msPayload = Object.assign({}, payload, { actualizado_server: ms.mods.serverTimestamp(), updatedAt: ms.mods.serverTimestamp() });
             const msMediDoc = Object.assign({}, cleanMediDoc, { updatedAt: ms.mods.serverTimestamp() });
             if (isUnifiedPatientsCol) {
@@ -24009,7 +24159,7 @@ function emitirSincronizacionMediSwift(opts) {
     const ctx = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
     const tenantId = (ctx && (ctx.institutionId || ctx.clinicId)) || 'mediswift-flagship';
     const scopedKey = getMediSwiftPayloadStorageKey();
-    let folio = formData.folio || formData.id || (typeof currentDocHistorialId !== 'undefined' && currentDocHistorialId) || '';
+    let folio = String((typeof currentDocHistorialId !== 'undefined' && currentDocHistorialId != null && currentDocHistorialId !== '' ? currentDocHistorialId : '') || formData.folio || formData.id || '').trim();
     if (!folio) {
       try {
         const stored = sessionStorage.getItem(scopedKey) || localStorage.getItem(scopedKey) || sessionStorage.getItem('ache_swift_patient_payload') || localStorage.getItem('ache_swift_patient_payload');
