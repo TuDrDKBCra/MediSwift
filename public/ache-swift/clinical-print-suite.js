@@ -546,7 +546,11 @@
         return true;
       }
 
-      setInterval(updateGraceTimer, 1000);
+      var _graceInterval = setInterval(function () {
+        if (!document.getElementById('graceTimer') || updateGraceTimer() === false) {
+          clearInterval(_graceInterval);
+        }
+      }, 1000);
       setTimeout(updateGraceTimer, 10);
 
       function applyTemplatePreset(preset) {

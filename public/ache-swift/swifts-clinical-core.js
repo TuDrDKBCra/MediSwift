@@ -565,14 +565,24 @@
     }
   }
 
+  var _activeMacrosEscHandler = null;
   function openUnifiedMacrosModal() {
     var existing = document.getElementById('ache_snippets_modal_backdrop');
-    if (existing) existing.remove();
+    if (existing) {
+      if (_activeMacrosEscHandler) {
+        document.removeEventListener('keydown', _activeMacrosEscHandler);
+        _activeMacrosEscHandler = null;
+      }
+      existing.remove();
+    }
 
     var backdrop = document.createElement('div');
     backdrop.id = 'ache_snippets_modal_backdrop';
     backdrop.className = 'publish-modal-backdrop';
-    backdrop.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-label', 'Centro de Plantillas por Especialidad y Macros Clínicas');
+    backdrop.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:1480;display:flex;align-items:center;justify-content:center;padding:16px;';
 
     var specHtml = SPECIALTY_TEMPLATES.map(function (s) {
       return '<div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;background:#f0f9ff;display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
@@ -617,7 +627,10 @@
     document.body.appendChild(backdrop);
 
     function closeMacrosModal() {
-      document.removeEventListener('keydown', onEscMacros);
+      if (_activeMacrosEscHandler) {
+        document.removeEventListener('keydown', _activeMacrosEscHandler);
+        _activeMacrosEscHandler = null;
+      }
       if (backdrop.parentNode) backdrop.remove();
     }
     function onEscMacros(ev) {
@@ -626,6 +639,7 @@
         closeMacrosModal();
       }
     }
+    _activeMacrosEscHandler = onEscMacros;
     document.addEventListener('keydown', onEscMacros);
 
     backdrop.addEventListener('click', function (ev) {

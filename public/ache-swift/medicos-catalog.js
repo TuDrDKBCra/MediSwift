@@ -472,13 +472,13 @@
         '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:12px;margin-bottom:14px;">' +
         '<div style="font-weight:800;font-size:12px;color:#0369a1;margin-bottom:8px;">Agregar médico</div>' +
         '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
-        '<div><label style="font-size:11px;font-weight:700;">Nombre completo *</label>' +
+        '<div><label for="med_new_nombre" style="font-size:11px;font-weight:700;">Nombre completo *</label>' +
         '<input id="med_new_nombre" type="text" placeholder="" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
-        '<div><label style="font-size:11px;font-weight:700;">Cédula profesional *</label>' +
+        '<div><label for="med_new_cedula" style="font-size:11px;font-weight:700;">Cédula profesional *</label>' +
         '<input id="med_new_cedula" type="text" placeholder="" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
-        '<div><label style="font-size:11px;font-weight:700;">Universidad de egreso</label>' +
+        '<div><label for="med_new_uni" style="font-size:11px;font-weight:700;">Universidad de egreso</label>' +
         '<input id="med_new_uni" type="text" placeholder="" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
-        '<div><label style="font-size:11px;font-weight:700;">Carácter / especialidad</label>' +
+        '<div><label for="med_new_caracter" style="font-size:11px;font-weight:700;">Carácter / especialidad</label>' +
         '<input id="med_new_caracter" type="text" value="" placeholder="" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;"></div>' +
         '</div>' +
         '<button type="button" class="btn-ui primary" id="med_new_save" style="margin-top:10px;font-weight:700;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Guardar médico</button>' +
@@ -489,18 +489,28 @@
       bd.addEventListener('click', function (ev) {
         if (ev.target === bd) closeGestor();
       });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && bd.classList.contains('show')) {
+          ev.preventDefault();
+          closeGestor();
+        }
+      });
       bd.querySelector('#medicos_gestor_close').onclick = closeGestor;
       bd.querySelector('#med_new_save').onclick = function () {
+        const nomEl = document.getElementById('med_new_nombre');
+        const cedEl = document.getElementById('med_new_cedula');
+        const uniEl = document.getElementById('med_new_uni');
+        const carEl = document.getElementById('med_new_caracter');
         const item = addMedico({
-          nombre: document.getElementById('med_new_nombre').value,
-          cedula: document.getElementById('med_new_cedula').value,
-          universidad: document.getElementById('med_new_uni').value,
-          caracter: document.getElementById('med_new_caracter').value
+          nombre: nomEl ? nomEl.value : '',
+          cedula: cedEl ? cedEl.value : '',
+          universidad: uniEl ? uniEl.value : '',
+          caracter: carEl ? carEl.value : ''
         });
         if (item) {
-          document.getElementById('med_new_nombre').value = '';
-          document.getElementById('med_new_cedula').value = '';
-          document.getElementById('med_new_uni').value = '';
+          if (nomEl) nomEl.value = '';
+          if (cedEl) cedEl.value = '';
+          if (uniEl) uniEl.value = '';
           renderGestorLista();
           refreshAllSelectors();
           refreshConfigSummary();

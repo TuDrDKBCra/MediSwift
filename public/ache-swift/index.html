@@ -444,6 +444,15 @@
           s.indexOf('logo-medicaciudad') === -1
         );
       };
+      var normalizeBootLogo = function (raw, isFlagship) {
+        var s = String(raw || '').trim();
+        var isLegacyFlagship = !s || s === './logo-mediswift.png' || s === '/logo-mediswift.png' ||
+          s === 'logo-mediswift.png' || s.indexOf('mediswift-logo') !== -1;
+        if (isLegacyFlagship) {
+          return isFlagship ? './logo-mediswift.png' : '';
+        }
+        return s;
+      };
       try {
         var cleanTag = function (v) {
           var s = String(v || '').trim();
@@ -463,9 +472,7 @@
             (profileCfg && profileCfg.logoUrl) ||
             (scopedSnap && (scopedSnap.logoUrl || scopedSnap.logoLight)) ||
             '';
-          var sLogo = ctx.isFlagship
-            ? (rawLogo || './logo-mediswift.png')
-            : (isCustomDefaultLogo(rawLogo) ? rawLogo : '');
+          var sLogo = normalizeBootLogo(rawLogo, ctx.isFlagship);
           var sTag = cleanTag(
             (designCfg && (designCfg.tagline || designCfg.hospitalSubtitle)) ||
             (profileCfg && profileCfg.tagline) ||
@@ -494,9 +501,7 @@
               return x && (x.id === ctx.rawId || normalizeClinicId(x.id) === ctx.institutionId);
             });
             if (found) {
-              var foundLogo = ctx.isFlagship
-                ? (found.logoUrl || './logo-mediswift.png')
-                : (isCustomDefaultLogo(found.logoUrl) ? found.logoUrl : '');
+              var foundLogo = normalizeBootLogo(found.logoUrl, ctx.isFlagship);
               return {
                 name: found.name || (ctx.isFlagship ? 'MediSwift Clinical Platform' : ''),
                 logoUrl: foundLogo,
@@ -515,9 +520,7 @@
           var bootMap = JSON.parse(rawBoot);
           var snap = bootMap && (bootMap[ctx.institutionId] || bootMap[ctx.rawId]);
           if (snap) {
-            var snapLogo = ctx.isFlagship
-              ? (snap.logoUrl || './logo-mediswift.png')
-              : (isCustomDefaultLogo(snap.logoUrl) ? snap.logoUrl : '');
+            var snapLogo = normalizeBootLogo(snap.logoUrl, ctx.isFlagship);
             return {
               name: snap.displayName || (ctx.isFlagship ? 'MediSwift Clinical Platform' : ''),
               logoUrl: snapLogo,
@@ -592,7 +595,6 @@
 </script>
 
 <script src="./boot-idle.js" defer></script>
-<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://www.gstatic.com">
@@ -779,8 +781,8 @@
     left: 0;
     top: 0;
     bottom: 0;
-    width: 12px;
-    z-index: 940;
+    width: 6px;
+    z-index: 190;
     background: transparent;
   }
   @media (hover: hover) and (pointer: fine) and (min-width: 901px) {
@@ -1046,7 +1048,7 @@
 
   /* Navegación por pestañas */
   .as-cfg-tabs-nav {
-    display: flex; gap: 6px; overflow-x: auto; padding: 5px; background: #f1f5f9;
+    display: flex; flex-wrap: wrap; gap: 6px; overflow-x: visible; padding: 5px; background: #f1f5f9;
     border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 22px;
   }
   .as-cfg-tab-btn {
@@ -1110,7 +1112,7 @@
   .config-card button.cloud-status.cloud-sin, .as-cfg-btn.cloud-status.cloud-sin { background: #0B2F64 !important; border-color: #0B2F64 !important; color: #fff !important; }
 
   .cmd-palette-backdrop {
-    display: none; position: fixed; inset: 0; z-index: 650;
+    display: none; position: fixed; inset: 0; z-index: 1400;
     background: rgba(15,23,42,.45); align-items: flex-start; justify-content: center;
     padding: 12vh 16px 16px;
   }
@@ -1149,7 +1151,7 @@
 
   /* Asignar comandos / atajos */
   .shortcuts-backdrop, .qsuite-backdrop {
-    display: none; position: fixed; inset: 0; z-index: 700;
+    display: none; position: fixed; inset: 0; z-index: 1450;
     background: rgba(15,23,42,.5); align-items: center; justify-content: center;
     padding: 16px;
   }
@@ -1705,7 +1707,7 @@
     color: #64748b;
     font-weight: 600;
   }
-  .his-search-backdrop { display: none; position: fixed; inset: 0; z-index: 600; background: rgba(15,23,42,.5); align-items: flex-start; justify-content: center; padding: 10vh 16px; }
+  .his-search-backdrop { display: none; position: fixed; inset: 0; z-index: 1350; background: rgba(15,23,42,.5); align-items: flex-start; justify-content: center; padding: 10vh 16px; }
   .his-search-backdrop.show { display: flex; }
   .his-search-box { width: min(640px, 100%); background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.35); border: 1px solid #cbd5e1; }
   .his-search-box input { width: 100%; border: none; border-bottom: 1px solid #e2e8f0; padding: 14px 16px; font-size: 15px; outline: none; font-family: inherit; box-sizing: border-box; }
@@ -2380,7 +2382,7 @@
       width: 256px !important;
       min-width: 256px !important;
       max-width: 256px !important;
-      z-index: 1250 !important;
+      z-index: 550 !important;
       box-shadow: 14px 0 38px rgba(7, 21, 39, 0.45), 1px 0 0 rgba(56, 189, 248, 0.25) !important;
       overflow-y: auto !important;
     }
@@ -2447,12 +2449,18 @@
     display: grid;
     grid-template-rows: 0fr;
     opacity: 0;
-    transition: grid-template-rows 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease;
+    visibility: hidden;
+    pointer-events: none;
+    overflow: hidden;
+    transition: grid-template-rows 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease, visibility 0s linear 0.2s;
   }
   .lr-branch-group.is-branch-open > .lr-branch-panel,
   .lr-subbranch-group.is-branch-open > .lr-subbranch-panel {
     grid-template-rows: 1fr;
     opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: grid-template-rows 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease, visibility 0s linear 0s;
   }
   .lr-branch-inner {
     overflow: hidden;
@@ -2460,9 +2468,15 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+    margin: 0 2px 0 12px;
+    padding: 0 0 0 8px;
+    border-left: 1px solid transparent;
+  }
+  .lr-branch-group.is-branch-open > .lr-branch-panel > .lr-branch-inner,
+  .lr-subbranch-group.is-branch-open > .lr-subbranch-panel > .lr-branch-inner {
     margin: 2px 2px 4px 12px;
     padding: 2px 0 2px 8px;
-    border-left: 1px solid rgba(147, 197, 253, 0.28);
+    border-left-color: rgba(147, 197, 253, 0.28);
   }
   .lr-sub-btn {
     display: flex;
@@ -2755,7 +2769,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    z-index: 980;
+    z-index: 140;
     background: #f8fafc;
     min-width: 0;
     transition: transform .25s cubic-bezier(0.16, 1, 0.3, 1), opacity .2s ease;
@@ -2776,7 +2790,7 @@
     visibility: hidden !important;
     box-shadow: none !important;
     border-left: 1px solid #cbd5e1 !important;
-    z-index: 9999 !important;
+    z-index: 560 !important;
   }
   body.app-view-documento.tools-collapsed .doc-sidebar.hover-open,
   body.app-view-documento.tools-collapsed.tools-hover-open .doc-sidebar {
@@ -3099,77 +3113,12 @@
     overflow: auto;
     height: auto;
   }
-  @media (max-width: 1100px) {
-    body.app-view-documento {
-      overflow: auto;
-      height: auto;
-    }
-    body.app-view-documento .app-shell {
-      display: flex;
-      flex-direction: column;
-      height: auto;
-      max-height: none;
-      grid-template-columns: none;
-    }
-    body.app-view-documento.tools-collapsed .app-shell {
-      grid-template-columns: none;
-    }
-    body:not(.pdf-export) .historial-panel,
-    body:not(.pdf-export) .config-panel,
-    body:not(.pdf-export) .recepcion-panel,
-    body:not(.pdf-export) #papelera_panel,
-    body:not(.pdf-export) .his-work-panel,
-    body:not(.pdf-export) .prefill-banner,
-    body:not(.pdf-export) .readonly-banner {
-      margin-left: 0;
-    }
-    body:not(.pdf-export) .his-patient-bar.app-left-rail {
-      position: relative;
-      left: auto;
-      top: auto;
-      bottom: auto;
-      width: 100%;
-      height: auto;
-      max-height: none;
-      z-index: 1;
-    }
-    body.app-view-documento .app-shell {
-      margin-left: 0;
-      width: 100%;
-      height: auto;
-      max-height: none;
+  @media screen and (min-width: 901px) and (max-width: 1180px) {
+    body.app-view-documento .wrap {
+      max-width: 100%;
     }
     body.app-view-documento .app-main {
-      height: auto;
-      overflow: visible;
-      order: 2;
-      padding: 8px 10px 24px;
-      grid-column: auto;
-    }
-    body.app-view-documento .doc-sidebar {
-      order: 1;
-      width: 100%;
-      height: auto;
-      max-height: min(42vh, 400px);
-      border-left: none;
-      border-bottom: 1px solid #c5d4e3;
-      box-shadow: 0 6px 16px rgba(15, 40, 70, .08);
-      opacity: 1;
-      transform: none;
-      pointer-events: auto;
-      grid-column: auto;
-    }
-    body.app-view-documento.tools-collapsed:not(.tools-hover-open) .doc-sidebar {
-      display: none;
-    }
-    .app-shell { flex-direction: column; }
-    .doc-sidebar {
-      position: relative;
-      top: 0;
-      width: 100%;
-      flex: none;
-      max-height: none;
-      order: -1;
+      padding: 8px 12px 24px;
     }
   }
 
@@ -3182,216 +3131,7 @@
     display: none;
   }
 
-  @media screen and (max-width: 768px) {
-    /* 1. Rail lateral como Off-Canvas Drawer fluido */
-    body:not(.pdf-export) .his-patient-bar.app-left-rail {
-      position: fixed !important;
-      left: 0 !important;
-      top: 0 !important;
-      bottom: 0 !important;
-      width: min(85vw, 320px) !important;
-      max-width: 85vw !important;
-      height: 100dvh !important;
-      max-height: 100dvh !important;
-      z-index: 1200 !important;
-      transform: translateX(-100%);
-      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1) !important;
-      box-shadow: none !important;
-      overflow-y: auto !important;
-      -webkit-overflow-scrolling: touch;
-    }
-    body.mobile-drawer-open:not(.pdf-export) .his-patient-bar.app-left-rail {
-      transform: translateX(0) !important;
-      box-shadow: 10px 0 40px rgba(0, 0, 0, 0.6) !important;
-    }
-    #mobile_rail_backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.65);
-      backdrop-filter: blur(4px);
-      z-index: 1150;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-    }
-    body.mobile-drawer-open #mobile_rail_backdrop {
-      display: block !important;
-      opacity: 1 !important;
-      pointer-events: auto !important;
-    }
-
-    /* 2. Cabecera móvil compacta */
-    #mobile_app_header {
-      display: flex !important;
-      align-items: center;
-      justify-content: space-between;
-      height: 48px;
-      padding: 0 10px;
-      background: #0B1F3A;
-      color: #fff;
-      position: sticky;
-      top: 0;
-      z-index: 900;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
-    }
-    .mobile-header-btn {
-      background: transparent;
-      border: none;
-      color: #f1f5f9;
-      padding: 6px;
-      border-radius: 8px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 40px;
-      min-height: 44px;
-    }
-    .mobile-header-btn:active {
-      background: rgba(255, 255, 255, 0.15);
-    }
-
-    /* 3. Orden del contenido: la hoja clínica primero */
-    body.app-view-documento .app-main {
-      order: 1 !important;
-      padding: 6px 4px 85px !important;
-      width: 100% !important;
-      max-width: 100% !important;
-      box-sizing: border-box;
-      overflow-x: hidden;
-    }
-    body.app-view-documento .doc-sidebar {
-      order: 3 !important;
-      width: 100% !important;
-      max-height: none !important;
-      margin-top: 14px;
-      box-sizing: border-box;
-    }
-
-    /* 4. Hoja y contenedor adaptados a la pantalla */
-    .wrap {
-      margin: 4px auto 16px !important;
-      border-radius: 6px !important;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.06) !important;
-      max-width: 100% !important;
-      width: 100% !important;
-      box-sizing: border-box;
-    }
-    #print-area {
-      padding: 10px 8px 30px !important;
-      max-width: 100% !important;
-      width: 100% !important;
-      box-sizing: border-box;
-      overflow-x: auto !important;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    /* 5. Cuadrículas clínicas que no se desbordan */
-    .grid.g6, .ne-sv-grid, .as-g6, .as-sv {
-      grid-template-columns: repeat(2, 1fr) !important;
-    }
-    .grid.g4, .as-g4 {
-      grid-template-columns: repeat(2, 1fr) !important;
-    }
-    .grid.g3, .as-g3 {
-      grid-template-columns: 1fr !important;
-    }
-    .grid.g2, .as-g2 {
-      grid-template-columns: 1fr !important;
-    }
-    .row-sys {
-      grid-template-columns: 1fr !important;
-    }
-    .row-sys .sys-title {
-      border-bottom: 1px solid #c5d4e3;
-      padding: 6px 8px;
-      background: #eef4f9;
-    }
-
-    /* 6. Ergonomía táctil para dedos y prevención de auto-zoom iOS */
-    .field input, .field select, .field textarea,
-    .as-field input, .as-field select, .as-field textarea,
-    #print-area input, #print-area select, #print-area textarea {
-      font-size: 15px !important;
-      min-height: 44px !important;
-      padding: 6px 8px !important;
-      box-sizing: border-box;
-      touch-action: manipulation;
-    }
-    .field label, .as-field label {
-      font-size: 11px !important;
-      padding: 4px 6px !important;
-    }
-    .as-clinical-quick-nav {
-      overflow-x: auto !important;
-      white-space: nowrap !important;
-      display: flex !important;
-      gap: 4px;
-      padding: 6px 8px !important;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    /* 7. Barra fija inferior para pulgares (Zero-Emoji) */
-    #mobile_bottom_bar {
-      display: flex !important;
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 52px;
-      background: #0B1F3A;
-      border-top: 1px solid rgba(255, 255, 255, 0.15);
-      z-index: 950;
-      align-items: center;
-      justify-content: space-around;
-      padding: 0 4px calc(env(safe-area-inset-bottom, 0px) + 2px);
-      box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.35);
-    }
-    .mobile-bottom-btn {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      background: transparent;
-      border: none;
-      color: #e2e8f0;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 4px 8px;
-      border-radius: 8px;
-      cursor: pointer;
-      min-width: 56px;
-      min-height: 44px;
-      transition: background 0.15s ease, color 0.15s ease;
-    }
-    .mobile-bottom-btn:hover, .mobile-bottom-btn:active {
-      background: rgba(255, 255, 255, 0.12);
-      color: #fff;
-    }
-    .mobile-bottom-btn.primary {
-      color: #38bdf8;
-    }
-
-    /* 8. Modales móviles adaptables */
-    .publish-modal, .cloud-modal {
-      width: 96vw !important;
-      max-width: 96vw !important;
-      max-height: 92dvh !important;
-      padding: 12px !important;
-      box-sizing: border-box;
-      margin: 8px auto !important;
-    }
-    .cloud-modal .row-2 {
-      grid-template-columns: 1fr !important;
-    }
-    #informe_split_container {
-      grid-template-columns: 1fr !important;
-    }
-  }
-
-  /* Adaptación de Tablets */
+  /* Adaptación de Tablets (landscape) */
   @media screen and (min-width: 769px) and (max-width: 1024px) {
     .grid.g6, .ne-sv-grid, .as-g6, .as-sv {
       grid-template-columns: repeat(3, 1fr) !important;
@@ -4382,15 +4122,15 @@
   .publish-modal-backdrop,
   .cloud-modal-backdrop {
     display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, .48);
-    z-index: 300; align-items: center; justify-content: center;
+    z-index: 1050; align-items: center; justify-content: center;
     padding: 14px;
     backdrop-filter: blur(2px);
   }
-  .cloud-modal-backdrop { z-index: 350; }
-  #gestor_aseguradoras_modal { z-index: 380; }
-  #paciente_expedientes_modal { z-index: 400; }
-  #informe_preview_modal { z-index: 450; }
-  #ache_inst_modal_backdrop { z-index: 500; }
+  .cloud-modal-backdrop { z-index: 1100; }
+  #gestor_aseguradoras_modal { z-index: 1150; }
+  #paciente_expedientes_modal { z-index: 1200; }
+  #informe_preview_modal { z-index: 1250; }
+  #ache_inst_modal_backdrop { z-index: 1300; }
   @media (max-width: 860px) {
     #informe_split_container {
       grid-template-columns: 1fr !important;
@@ -4874,7 +4614,7 @@
       opacity: 1 !important;
       visibility: visible !important;
       pointer-events: auto !important;
-      z-index: 9999 !important;
+      z-index: 560 !important;
     }
     body.app-view-documento:not(.tools-collapsed):not(.pdf-export):not(.modo-resumen-dual):not(.rol-recepcion) #doc_sidebar.doc-sidebar {
       display: flex !important;
@@ -5645,12 +5385,12 @@
 <!-- Rail izquierdo: navegación abatible con submenús ramificados al pasar el cursor -->
 <aside class="his-patient-bar app-left-rail no-print" id="his_patient_bar" aria-label="Navegación principal">
   <div class="lr-rail-toggle">
-    <button type="button" id="btn_rail_toggle" onclick="toggleLeftRail()" title="Anclar o auto-ocultar panel (Alt+\)" aria-expanded="false" aria-controls="his_patient_bar">
-      <i data-lucide="pin" class="ico" aria-hidden="true"></i>
+    <button type="button" id="btn_rail_toggle" onclick="toggleLeftRail()" title="Anclar o auto-ocultar panel (Alt+\)" aria-label="Anclar o auto-ocultar panel lateral" aria-expanded="false" aria-controls="his_patient_bar">
+      <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
       <span class="lr-toggle-label">Anclar fijo</span>
     </button>
     <button type="button" class="lr-mobile-close" id="btn_mobile_rail_close" onclick="toggleMobileDrawer(false)" aria-label="Cerrar menú">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
     </button>
   </div>
   <div class="lr-brand">
@@ -5659,20 +5399,20 @@
     <p class="lr-brand-user" id="lr_user_label" title="Usuario en sesión">Usuario…</p>
     <p class="lr-brand-user-meta" id="lr_user_meta" hidden></p>
   </div>
-  <nav class="lr-nav" role="tablist" aria-label="Secciones principales">
+  <nav class="lr-nav" aria-label="Secciones principales">
     <div class="lr-branch-group" data-branch="menu">
       <div class="lr-nav-row">
-        <button type="button" class="lr-nav-btn" id="btn_nav_menu" role="tab" aria-selected="false"
-          onclick="irAMenuPrincipal()" title="Pacientes (Alt+1)">
-          <i data-lucide="users" class="ico" aria-hidden="true"></i>
+        <button type="button" class="lr-nav-btn" id="btn_nav_menu"
+          onclick="irAMenuPrincipal()" title="Pacientes (Alt+1)" aria-label="Pacientes">
+          <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span>Pacientes</span>
           <span class="lr-nav-hint">1</span>
         </button>
-        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Pacientes">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-expanded="false" aria-label="Subopciones de Pacientes">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
       </div>
-      <div class="lr-branch-panel">
+      <div class="lr-branch-panel" aria-hidden="true">
         <div class="lr-branch-inner">
           <button type="button" class="lr-sub-btn" onclick="irAMenuPrincipal()">Listado de pacientes</button>
           <button type="button" class="lr-sub-btn" onclick="abrirNuevoDocumento()">Nuevo documento</button>
@@ -5684,17 +5424,17 @@
 
     <div class="lr-branch-group" data-branch="documento">
       <div class="lr-nav-row">
-        <button type="button" class="lr-nav-btn tb-nav-active" id="btn_nav_doc" role="tab" aria-selected="true"
-          onclick="irADocumentoActivo()" title="Consulta / Expediente (Alt+2)">
-          <i data-lucide="clipboard-plus" class="ico" aria-hidden="true"></i>
+        <button type="button" class="lr-nav-btn tb-nav-active" id="btn_nav_doc" aria-current="page"
+          onclick="irADocumentoActivo()" title="Consulta / Expediente (Alt+2)" aria-label="Consulta y Expediente">
+          <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 14h6"/><path d="M12 11v6"/></svg>
           <span>Consulta / Expediente</span>
           <span class="lr-nav-hint">2</span>
         </button>
-        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Consulta y Expediente">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-expanded="false" aria-label="Subopciones de Consulta y Expediente">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
       </div>
-      <div class="lr-branch-panel">
+      <div class="lr-branch-panel" aria-hidden="true">
         <div class="lr-branch-inner">
           <button type="button" class="lr-sub-btn" onclick="irADocumentoActivo();setPatientSubTab('resumen');">1. Resumen y Signos</button>
           <button type="button" class="lr-sub-btn" onclick="irADocumentoActivo();setPatientSubTab('notas');">2. Notas y HC</button>
@@ -5702,11 +5442,11 @@
           <button type="button" class="lr-sub-btn" onclick="irADocumentoActivo();setPatientSubTab('resultados');">4. Resultados</button>
           <button type="button" class="lr-sub-btn" onclick="irADocumentoActivo();setPatientSubTab('seguros');">5. Aseguradora y Caja</button>
           <div class="lr-subbranch-group" data-branch="tipos_doc">
-            <button type="button" class="lr-sub-btn" onclick="toggleBranchGroup(this.closest('.lr-subbranch-group'))">
+            <button type="button" class="lr-sub-btn" aria-expanded="false" onclick="toggleBranchGroup(this.closest('.lr-subbranch-group'))">
               <span>Tipo de documento</span>
-              <svg class="lr-sub-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              <svg class="lr-sub-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>
-            <div class="lr-subbranch-panel">
+            <div class="lr-subbranch-panel" aria-hidden="true">
               <div class="lr-branch-inner">
                 <button type="button" class="lr-sub-btn" data-doc-tipo="hc" onclick="selectTipoDocFromMenu('hc')">Historia clínica</button>
                 <button type="button" class="lr-sub-btn" data-doc-tipo="hc_ped" onclick="selectTipoDocFromMenu('hc_ped')">HC pediátrica</button>
@@ -5725,17 +5465,17 @@
 
     <div class="lr-branch-group" data-branch="recepcion">
       <div class="lr-nav-row">
-        <button type="button" class="lr-nav-btn" id="btn_nav_rec" role="tab" aria-selected="false"
-          onclick="irARecepcion()" title="Recepción (Alt+3)">
-          <i data-lucide="printer" class="ico" aria-hidden="true"></i>
+        <button type="button" class="lr-nav-btn" id="btn_nav_rec"
+          onclick="irARecepcion()" title="Recepción (Alt+3)" aria-label="Recepción">
+          <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
           <span>Recepción</span>
           <span class="lr-nav-hint">3</span>
         </button>
-        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Recepción">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-expanded="false" aria-label="Subopciones de Recepción">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
       </div>
-      <div class="lr-branch-panel">
+      <div class="lr-branch-panel" aria-hidden="true">
         <div class="lr-branch-inner">
           <button type="button" class="lr-sub-btn" onclick="irARecepcion()">Cola de recepción</button>
           <button type="button" class="lr-sub-btn" onclick="irARecepcion();refrescarColaRecepcion()">Actualizar cola</button>
@@ -5745,19 +5485,19 @@
 
     <div class="lr-branch-group" data-branch="farmacia">
       <div class="lr-nav-row">
-        <button type="button" class="lr-nav-btn" id="btn_nav_farmacia" role="tab" aria-selected="false"
-          onclick="irAFarmacia()" title="Farmacia / Recetas (Alt+4)">
-          <i data-lucide="pill" class="ico" aria-hidden="true"></i>
+        <button type="button" class="lr-nav-btn" id="btn_nav_farmacia"
+          onclick="irAFarmacia()" title="Farmacia / Recetas (Alt+4)" aria-label="Farmacia y Recetas">
+          <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
           <span>Farmacia / Recetas</span>
           <span class="lr-nav-hint">4</span>
         </button>
-        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Farmacia">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-expanded="false" aria-label="Subopciones de Farmacia">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
       </div>
-      <div class="lr-branch-panel">
+      <div class="lr-branch-panel" aria-hidden="true">
         <div class="lr-branch-inner">
-          <button type="button" class="lr-sub-btn" onclick="if(window.AcheFarmacia) AcheFarmacia.openDrawer('receta');">Catálogo y Stock</button>
+          <button type="button" class="lr-sub-btn" onclick="irAFarmacia()">Catálogo y Stock</button>
           <button type="button" class="lr-sub-btn" onclick="setDocMode('receta');irADocumentoActivo();">Receta Activa</button>
         </div>
       </div>
@@ -5765,17 +5505,17 @@
 
     <div class="lr-branch-group" data-branch="config">
       <div class="lr-nav-row">
-        <button type="button" class="lr-nav-btn" id="btn_nav_config" role="tab" aria-selected="false"
-          onclick="irAConfiguracion()" title="Configuración (Alt+5)">
-          <i data-lucide="settings" class="ico" aria-hidden="true"></i>
+        <button type="button" class="lr-nav-btn" id="btn_nav_config"
+          onclick="irAConfiguracion()" title="Configuración (Alt+5)" aria-label="Configuración">
+          <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
           <span>Configuración</span>
           <span class="lr-nav-hint">5</span>
         </button>
-        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-label="Subopciones de Configuración">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-expanded="false" aria-label="Subopciones de Configuración">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
       </div>
-      <div class="lr-branch-panel">
+      <div class="lr-branch-panel" aria-hidden="true">
         <div class="lr-branch-inner">
           <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('identidad')">Clínica y membrete</button>
           <button type="button" class="lr-sub-btn" onclick="openConfigFromMenu('medico')">Médicos y prefill</button>
@@ -5795,17 +5535,17 @@
     <div class="lr-menu" id="lr_menu_menu" data-view="menu">
       <div class="lr-menu-group-title">Pacientes</div>
       <button type="button" class="lr-menu-btn primary" id="btn_nuevo_doc_menu" onclick="abrirNuevoDocumento()">
-        <i data-lucide="file-plus-2" class="ico"></i> Nuevo documento
+        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 12v6"/></svg> Nuevo documento
       </button>
       <button type="button" class="lr-menu-btn" onclick="abrirPapelera()">
-        <i data-lucide="trash-2" class="ico"></i> Papelera
+        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg> Papelera
       </button>
     </div>
 
     <div class="lr-menu is-active" id="lr_menu_documento" data-view="documento">
       <div class="lr-menu-group-title">Documento</div>
       <button type="button" class="lr-menu-btn primary" id="btn_nuevo_doc" onclick="abrirNuevoDocumento()">
-        <i data-lucide="file-plus-2" class="ico"></i> Nuevo documento
+        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 12v6"/></svg> Nuevo documento
       </button>
       <label class="lr-menu-group-title" for="lr_sel_tipo_doc" style="display:block;margin-top:8px;">Vista del documento abierto</label>
       <select id="lr_sel_tipo_doc" class="lr-tipo-select" aria-label="Tipo de documento" onchange="onLeftRailTipoDocChange(this.value)">
@@ -5814,7 +5554,7 @@
         <option value="hc_rn">HC recién nacido</option>
         <option value="evol">Nota de evolución</option>
         <option value="interconsulta">Interconsulta</option>
-          <option value="receta">Receta médica</option>
+        <option value="receta">Receta médica</option>
         <option value="lab">Solicitud de laboratorio</option>
         <option value="imagen">Solicitud de imagenología</option>
       </select>
@@ -5824,10 +5564,10 @@
     <div class="lr-menu" id="lr_menu_recepcion" data-view="recepcion">
       <div class="lr-menu-group-title">Cola</div>
       <button type="button" class="lr-menu-btn" onclick="refrescarColaRecepcion()">
-        <i data-lucide="refresh-cw" class="ico"></i> Actualizar cola
+        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Actualizar cola
       </button>
       <button type="button" class="lr-menu-btn" id="btn_modo_rec" onclick="salirModoRecepcion()">
-        <i data-lucide="arrow-left" class="ico"></i> Salir de recepción
+        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Salir de recepción
       </button>
     </div>
 
@@ -5906,15 +5646,15 @@
   </div>
 
   <div class="filter-bar rec-filter-bar" role="search" aria-label="Filtros de cola">
-    <input type="search" id="q_filter_cola" placeholder="Buscar paciente, folio, aseguradora o médico..." oninput="onColaFilterChange()" style="flex:1;min-width:180px;">
-    <select id="estado_filter_cola" onchange="onColaFilterChange()">
+    <input type="search" id="q_filter_cola" aria-label="Buscar en cola de recepción" placeholder="Buscar paciente, folio, aseguradora o médico..." oninput="onColaFilterChange()" style="flex:1;min-width:180px;">
+    <select id="estado_filter_cola" aria-label="Filtrar por estado" onchange="onColaFilterChange()">
       <option value="all">Todos los estados</option>
       <option value="pendiente">Pendiente</option>
       <option value="visto">Visto</option>
       <option value="impreso">Impreso</option>
       <option value="entregado">Entregado</option>
     </select>
-    <select id="aseg_filter_cola" onchange="onColaFilterChange()">
+    <select id="aseg_filter_cola" aria-label="Filtrar por aseguradora" onchange="onColaFilterChange()">
       <option value="">Todas las aseguradoras</option>
       <option value="consulta_privada">Consulta privada</option>
       <option value="particular">Particular</option>
@@ -5928,7 +5668,7 @@
   <div id="cola_recepcion_tabla" class="rec-board" aria-live="polite"></div>
 </section>
 
-<div class="publish-modal-backdrop" id="publish_modal" role="dialog" aria-modal="true" aria-labelledby="publish_title" hidden>
+<div class="publish-modal-backdrop" id="publish_modal" role="dialog" aria-modal="true" aria-labelledby="publish_title" onclick="if(event.target===this)cerrarPublicar()" hidden>
   <div class="publish-modal">
     <h3 id="publish_title">Publicar</h3>
     <label><input type="checkbox" id="pub_hc" checked> Historia clínica / Nota de evolución</label>
@@ -5941,7 +5681,7 @@
   </div>
 </div>
 
-<div class="publish-modal-backdrop" id="nuevo_doc_modal" role="dialog" aria-modal="true" aria-labelledby="nuevo_doc_title" hidden>
+<div class="publish-modal-backdrop" id="nuevo_doc_modal" role="dialog" aria-modal="true" aria-labelledby="nuevo_doc_title" onclick="if(event.target===this)cerrarNuevoDocumento()" hidden>
   <div class="publish-modal">
     <h3 id="nuevo_doc_title">Nuevo documento</h3>
     <p style="font-size:13px;color:#555;margin:0 0 10px;">1) Elija el tipo de nota. 2) Pulse <b>Crear documento</b> para confirmar. No se crea nada solo al seleccionar.</p>
@@ -5992,7 +5732,7 @@
 </div>
 
 <!-- MODAL INTERFAZ DEL PACIENTE (Historial & Expedición Documental) -->
-<div class="publish-modal-backdrop" id="modal_interfaz_paciente" role="dialog" aria-modal="true" aria-labelledby="paciente_modal_title" hidden>
+<div class="publish-modal-backdrop" id="modal_interfaz_paciente" role="dialog" aria-modal="true" aria-labelledby="paciente_modal_title" onclick="if(event.target===this&&typeof cerrarInterfazPaciente==='function')cerrarInterfazPaciente()" hidden>
   <div class="publish-modal" style="width:min(760px, 96vw);max-height:90vh;display:flex;flex-direction:column;padding:20px;box-sizing:border-box;">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:12px;">
       <div>
@@ -6041,7 +5781,7 @@
 
 
 <!-- Modal Aviso de Privacidad y Consentimiento Nube -->
-<div class="publish-modal-backdrop" id="privacy_consent_modal" role="dialog" aria-modal="true" aria-labelledby="privacy_title" hidden>
+<div class="publish-modal-backdrop" id="privacy_consent_modal" role="dialog" aria-modal="true" aria-labelledby="privacy_title" onclick="if(event.target===this){if(window._onPrivacyConsentResult)window._onPrivacyConsentResult(false);else setOverlayOpen('privacy_consent_modal',false);}" hidden>
   <div class="publish-modal" style="width:min(500px, 96vw);">
     <h3 id="privacy_title">Consentimiento de Privacidad (Nube)</h3>
     <div class="warn-box" style="margin:10px 0;font-size:12px;line-height:1.45;">
@@ -6059,7 +5799,7 @@
 </div>
 
 <!-- Modal Vista Previa de Informe de Aseguradora (Visor Comparativo Dividido a un lado de la HC) -->
-<div class="cloud-modal-backdrop" id="informe_preview_modal" role="dialog" aria-modal="true" aria-label="Vista previa de informe" hidden>
+<div class="cloud-modal-backdrop" id="informe_preview_modal" role="dialog" aria-modal="true" aria-label="Vista previa de informe" onclick="if(event.target===this)cerrarPreviewInforme()" hidden>
   <div class="cloud-modal" style="width:min(1380px, 98vw);height:94vh;display:flex;flex-direction:column;padding:16px;background:#ffffff;border-radius:14px;box-sizing:border-box;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;border-bottom:2px solid #0B2F64;padding-bottom:10px;flex-wrap:wrap;">
       <div style="min-width:240px;">
@@ -6074,9 +5814,9 @@
     </div>
 
     <!-- Contenedor dividido en 2 columnas: Lado izquierdo (HC) / Lado derecho (PDF Aseguradora) -->
-    <div style="flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0;overflow:hidden;" id="informe_split_container">
+    <div style="flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;min-height:0;overflow:hidden;" id="informe_split_container">
       <!-- Columna 1: Datos de Historia Clínica (HC) -->
-      <div style="display:flex;flex-direction:column;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;overflow-y:auto;gap:10px;">
+      <div style="display:flex;flex-direction:column;min-height:0;overflow-y:auto;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;gap:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:6px;">
           <span style="font-size:11px;font-weight:800;color:#0B2F64;text-transform:uppercase;letter-spacing:.4px;">Datos de Historia Clínica (HC)</span>
           <button type="button" class="btn-ui soft-blue" onclick="aplicarCamposSplitAHc()" style="font-size:11px;padding:3px 10px;font-weight:700;">Sincronizar a HC</button>
@@ -6104,15 +5844,15 @@
       </div>
 
       <!-- Columna 2: Visor del Formato Original de Aseguradora Rellenado -->
-      <div style="display:flex;flex-direction:column;background:#e2e8f0;border-radius:10px;overflow:hidden;border:1px solid #cbd5e1;">
-        <iframe id="informe_preview_frame" title="Informe rellenado de aseguradora" style="width:100%;height:100%;border:none;background:#ffffff;"></iframe>
+      <div style="display:flex;flex-direction:column;min-height:0;background:#e2e8f0;border-radius:10px;overflow:hidden;border:1px solid #cbd5e1;">
+        <iframe id="informe_preview_frame" title="Informe rellenado de aseguradora" style="position:relative;z-index:1;display:block;width:100%;height:100%;border:none;background:#ffffff;"></iframe>
       </div>
     </div>
   </div>
 </div>
 
 <!-- Modal Historial de Expedientes del Paciente -->
-<div class="cloud-modal-backdrop" id="paciente_expedientes_modal" role="dialog" aria-modal="true" aria-label="Expediente del paciente" hidden>
+<div class="cloud-modal-backdrop" id="paciente_expedientes_modal" role="dialog" aria-modal="true" aria-label="Expediente del paciente" onclick="if(event.target===this&&typeof cerrarHistorialPacienteModal==='function')cerrarHistorialPacienteModal()" hidden>
   <div class="cloud-modal" style="width:min(960px, 96vw);max-height:92vh;display:flex;flex-direction:column;padding:18px 20px;border-radius:12px;">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:12px;gap:10px;">
       <div style="min-width:0;">
@@ -6121,19 +5861,14 @@
       </div>
       <button type="button" class="btn-ui muted" onclick="cerrarHistorialPacienteModal&&cerrarHistorialPacienteModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Cerrar</button>
     </div>
-    <div style="flex:1;overflow-y:auto;margin-bottom:10px;min-height:0;" id="exp_hub_body">
+    <div style="flex:1;overflow-y:auto;margin-bottom:4px;min-height:0;" id="exp_hub_body">
       <div id="paciente_modal_tabla_box" hidden></div>
-    </div>
-    <div class="actions" style="margin-top:0;justify-content:flex-end;gap:8px;">
-      <button type="button" class="btn-ui muted" onclick="cerrarHistorialPacienteModal&&cerrarHistorialPacienteModal()">Cerrar</button>
     </div>
   </div>
 </div>
 
-
-
 <!-- MODAL GESTOR DE ASEGURADORAS Y PLANTILLAS DE INFORMES -->
-<div class="publish-modal-backdrop" id="gestor_aseguradoras_modal" role="dialog" aria-modal="true" aria-labelledby="gestor_aseg_title" hidden>
+<div class="publish-modal-backdrop" id="gestor_aseguradoras_modal" role="dialog" aria-modal="true" aria-labelledby="gestor_aseg_title" onclick="if(event.target===this&&typeof cerrarGestorAseguradoras==='function')cerrarGestorAseguradoras()" hidden>
   <div class="publish-modal" style="width:min(940px, 96vw);max-height:92vh;display:flex;flex-direction:column;padding:22px;box-sizing:border-box;">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #1F4E79;padding-bottom:10px;margin-bottom:14px;flex-wrap:wrap;gap:10px;">
       <div>
@@ -6424,11 +6159,8 @@
         </article>
 
         <article class="as-cfg-card">
-          <div class="as-cfg-card-title">Seguridad de Sesión y Bloqueo Automático</div>
-          <p class="as-cfg-card-desc">Bloqueo inmediato de estación al desatender el consultorio y registro de acceso a expedientes.</p>
-          <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn" onclick="localStorage.setItem('mediswift_station_locked','true');window.dispatchEvent(new Event('mediswift_lock_station'));toast('Terminal asegurada')">Bloquear terminal ahora</button>
-          </div>
+          <div class="as-cfg-card-title">Seguridad de Sesión y Bitácora</div>
+          <p class="as-cfg-card-desc">Los cambios clínicos quedan registrados con sello de tiempo y usuario activo en la bitácora del expediente.</p>
         </article>
       </div>
     </div>
@@ -6440,7 +6172,7 @@
           <div class="as-cfg-card-title">Sincronización en la Nube y Cola Offline</div>
           <p class="as-cfg-card-desc">Sincronización automática por clínica con MediSwift (Firestore) y respaldo inmediato fuera de línea cuando no hay internet.</p>
           <div class="as-cfg-btn-grid">
-            <button type="button" class="as-cfg-btn primary cloud-status cloud-sin" id="cloud_status" onclick="sincronizarYRecuperarNubeHistorial()">Sincronizar ahora con la nube</button>
+            <button type="button" class="as-cfg-btn primary cloud-status cloud-sin" id="cloud_status" onclick="sincronizarYRecuperarNubeHistorial({navigateToMenu:false})">Sincronizar ahora con la nube</button>
             <button type="button" class="as-cfg-btn" id="his_btn_flush" onclick="AcheHIS&&AcheHIS.flushOutbox().then(r=>toast(r.left?r.left+' pendientes en cola':'Cola offline sincronizada'))">Procesar cola sin conexión</button>
           </div>
         </article>
@@ -6539,13 +6271,13 @@
 
   <!-- Barra de Filtros Avanzados -->
   <div class="filter-bar" role="search" aria-label="Filtros del registro" style="background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #cbd5e1;margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-    <div style="flex:1.4;min-width:200px;">
-      <label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Buscar Paciente / CIE-10</label>
+    <div style="flex:1.4;min-width:190px;">
+      <label for="q_filter_hist" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Buscar Paciente / CIE-10</label>
       <input type="search" id="q_filter_hist" placeholder="" oninput="onHistorialFilterChange()" onkeydown="if(event.key==='Enter'){event.preventDefault();onHistorialFilterChange(true);}" style="width:100%;padding:6px 10px;border:1px solid #cbd5e1;border-radius:4px;box-sizing:border-box;">
     </div>
-    <div style="flex:1;min-width:150px;">
-      <label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Aseguradora</label>
-      <select id="aseg_filter_hist" onchange="onHistorialFilterChange(true)" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:4px;box-sizing:border-box;">
+    <div style="flex:1;min-width:170px;">
+      <label for="aseg_filter_hist" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Aseguradora</label>
+      <select id="aseg_filter_hist" onchange="onHistorialFilterChange(true)" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:4px;box-sizing:border-box;white-space:nowrap;text-overflow:ellipsis;">
         <option value="">Todas las aseguradoras</option>
         <option value="consulta_privada">Consulta privada</option>
         <option value="particular">Particular</option>
@@ -6553,9 +6285,9 @@
         <option value="chubb">CHUBB</option>
       </select>
     </div>
-    <div style="flex:1;min-width:160px;">
-      <label style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Tipo de Documento</label>
-      <select id="tipo_filter_hist" onchange="onHistorialFilterChange(true)" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:4px;box-sizing:border-box;">
+    <div style="flex:1;min-width:155px;">
+      <label for="tipo_filter_hist" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:3px;">Tipo de Documento</label>
+      <select id="tipo_filter_hist" onchange="onHistorialFilterChange(true)" style="width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:4px;box-sizing:border-box;white-space:nowrap;text-overflow:ellipsis;">
         <option value="">Todos los tipos</option>
         <option value="hc">Historia Clínica</option>
         <option value="evol">Nota de Evolución</option>
@@ -6629,7 +6361,7 @@
         <p class="papelera-meta">Los elementos se conservan <b>30 días</b> y luego se eliminan automáticamente. Puede restaurarlos mientras estén aquí. No hay borrado definitivo manual antes de ese plazo.</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn-ui soft-blue" onclick="cerrarPapelera();irAMenuPrincipal();"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>Volver a pacientes</button>
+        <button type="button" class="btn-ui soft-blue" onclick="cerrarPapelera();irAMenuPrincipal();window.scrollTo(0,0);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>Volver a pacientes</button>
         <button type="button" class="btn-ui muted" onclick="purgarPapeleraVencida(true)">Purgar vencidos ahora</button>
       </div>
     </div>
@@ -6638,7 +6370,7 @@
   </div>
 </div>
 
-<div class="readonly-banner" id="readonly_banner">Vista de consulta · documento bloqueado. Use <b>Editar</b> en el panel derecho para modificar.</div>
+<div class="readonly-banner" id="readonly_banner">Vista de consulta · documento bloqueado. <button type="button" class="btn-ui soft-blue" style="margin-left:10px;padding:3px 10px;font-size:11px;" onclick="activarEdicionDocumento()">Editar documento</button></div>
 
 <div class="app-shell" id="app_shell">
 <div class="app-main">
@@ -6662,25 +6394,25 @@
 
 <!-- Subinterfaz del Paciente: 5 Pestañas Unificadas -->
 <nav class="as-patient-subnav no-print" id="as_patient_tabs" role="tablist" aria-label="Subinterfaz del paciente">
-  <button type="button" class="as-subtab-btn is-active" id="as_tab_resumen" onclick="setPatientSubTab('resumen')" role="tab" aria-selected="true" title="Alt+1: Resumen del paciente">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+  <button type="button" class="as-subtab-btn" id="as_tab_resumen" onclick="setPatientSubTab('resumen')" role="tab" aria-selected="false" title="Resumen del paciente">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
     <span>1. Resumen</span>
   </button>
-  <button type="button" class="as-subtab-btn" id="as_tab_notas" onclick="setPatientSubTab('notas')" role="tab" aria-selected="false" title="Alt+2: Notas y HC">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+  <button type="button" class="as-subtab-btn is-active" id="as_tab_notas" onclick="setPatientSubTab('notas')" role="tab" aria-selected="true" title="Notas e Historia Clínica">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
     <span>2. Notas y HC</span>
     <span class="as-draft-badge" id="as_draft_badge_notas" style="display:none;" aria-label="Cambios sin guardar" title="Cambios sin guardar"></span>
   </button>
-  <button type="button" class="as-subtab-btn" id="as_tab_ordenes" onclick="setPatientSubTab('ordenes')" role="tab" aria-selected="false" title="Alt+3: Órdenes y Recetas">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
+  <button type="button" class="as-subtab-btn" id="as_tab_ordenes" onclick="setPatientSubTab('ordenes')" role="tab" aria-selected="false" title="Órdenes, solicitudes y recetas">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
     <span>3. Órdenes y Recetas</span>
   </button>
-  <button type="button" class="as-subtab-btn" id="as_tab_resultados" onclick="setPatientSubTab('resultados')" role="tab" aria-selected="false" title="Alt+4: Resultados">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+  <button type="button" class="as-subtab-btn" id="as_tab_resultados" onclick="setPatientSubTab('resultados')" role="tab" aria-selected="false" title="Resultados e historial del paciente">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
     <span>4. Resultados</span>
   </button>
-  <button type="button" class="as-subtab-btn" id="as_tab_seguros" onclick="setPatientSubTab('seguros')" role="tab" aria-selected="false" title="Alt+5: Aseguradora y Caja">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+  <button type="button" class="as-subtab-btn" id="as_tab_seguros" onclick="setPatientSubTab('seguros')" role="tab" aria-selected="false" title="Aseguradora, tarifas y caja">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
     <span>5. Aseguradora y Caja</span>
   </button>
 </nav>
@@ -7857,27 +7589,27 @@
     <div class="sb-block">
       <h3 class="sb-section-title">Edición y clínica</h3>
       <div class="sb-actions-grid">
-        <button type="button" class="btn-ui primary sb-ico-btn" onclick="guardarLocal()" title="Guardar (local + nube)"><i data-lucide="cloud-upload" class="ico"></i>Guardar</button>
-        <button type="button" class="btn-ui soft-blue sb-ico-btn" id="btn_editar_doc" onclick="activarEdicionDocumento()"><i data-lucide="pencil" class="ico"></i>Editar</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" id="btn_bloquear_doc" onclick="bloquearDocumentoVista()" style="display:none;"><i data-lucide="lock" class="ico"></i>Lectura</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" id="btn_undo_sb" onclick="undoEdit()" title="Ctrl+Z" disabled><i data-lucide="undo-2" class="ico"></i>Deshacer</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" id="btn_redo_sb" onclick="redoEdit()" title="Ctrl+Y" disabled><i data-lucide="redo-2" class="ico"></i>Rehacer</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" data-sb-hc-only="1" onclick="prellenarEFNormal()" title="Prellena la exploración física normal solo en campos vacíos"><i data-lucide="stethoscope" class="ico"></i>EF normal</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" data-sb-hc-only="1" onclick="calcularIMC();toast('IMC recalculado')" title="Recalcula el IMC con peso y talla"><i data-lucide="calculator" class="ico"></i>IMC</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" onclick="mejorarRedaccionDiscreta&&mejorarRedaccionDiscreta()" title="Ctrl+Shift+L"><i data-lucide="sparkles" class="ico"></i>Redacción</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" onclick="toggleZenMode()" title="Modo enfoque: oculta paneles para redactar"><i data-lucide="maximize-2" class="ico"></i>Enfoque</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" id="btn_modo_prefill" onclick="toggleModoPrefill()" title="Marcar campos del médico"><i data-lucide="user-cog" class="ico"></i>Prefill</button>
+        <button type="button" class="btn-ui primary sb-ico-btn" onclick="guardarLocal()" title="Guardar (local + nube)"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 13v8"/><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="m8 17 4-4 4 4"/></svg>Guardar</button>
+        <button type="button" class="btn-ui soft-blue sb-ico-btn" id="btn_editar_doc" onclick="activarEdicionDocumento()"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>Editar</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" id="btn_bloquear_doc" onclick="bloquearDocumentoVista()" style="display:none;"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Lectura</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" id="btn_undo_sb" onclick="undoEdit()" title="Ctrl+Z" disabled><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>Deshacer</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" id="btn_redo_sb" onclick="redoEdit()" title="Ctrl+Y" disabled><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></svg>Rehacer</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" data-sb-hc-only="1" onclick="prellenarEFNormal()" title="Prellena la exploración física normal solo en campos vacíos"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>EF normal</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" data-sb-hc-only="1" onclick="calcularIMC();toast('IMC recalculado')" title="Recalcula el IMC con peso y talla"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="8" x2="8" y1="14" y2="18"/><path d="M16 14h-4"/><path d="M16 18h-4"/></svg>IMC</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="mejorarRedaccionDiscreta&&mejorarRedaccionDiscreta()" title="Ctrl+Shift+L"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>Redacción</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="toggleZenMode()" title="Modo enfoque: oculta paneles para redactar"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>Enfoque</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" id="btn_modo_prefill" onclick="toggleModoPrefill()" title="Marcar campos del médico"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>Prefill</button>
       </div>
     </div>
 
     <div class="sb-block">
       <h3 class="sb-section-title">Entregar</h3>
       <div class="sb-actions-grid">
-        <button type="button" class="btn-ui muted sb-ico-btn" onclick="vistaPreviaHC()" title="Imprimir hoja"><i data-lucide="printer" class="ico"></i>Imprimir</button>
-        <button type="button" class="btn-ui muted sb-ico-btn" onclick="generarPDF()" title="Descargar PDF"><i data-lucide="file-down" class="ico"></i>PDF hoja</button>
-        <button type="button" class="btn-ui soft-teal sb-ico-btn" onclick="abrirEditorResumen('auto')" title="Resumen clínico"><i data-lucide="notebook-pen" class="ico"></i>Resumen</button>
-        <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_informe_aseg" onclick="accionInformeAsegDesdeToolbar()" title="Informe aseguradora"><i data-lucide="file-text" class="ico"></i>Informe</button>
-        <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_publicar_rec" onclick="accionPublicarDesdeToolbar()" title="Cola recepción"><i data-lucide="send" class="ico"></i>Publicar</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="vistaPreviaHC()" title="Imprimir hoja"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>Imprimir</button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="generarPDF()" title="Descargar PDF"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>PDF hoja</button>
+        <button type="button" class="btn-ui soft-teal sb-ico-btn" onclick="abrirEditorResumen('auto')" title="Resumen clínico"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Resumen</button>
+        <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_informe_aseg" onclick="accionInformeAsegDesdeToolbar()" title="Informe aseguradora"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>Informe</button>
+        <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_publicar_rec" onclick="accionPublicarDesdeToolbar()" title="Cola recepción"><svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>Publicar</button>
       </div>
     </div>
 
@@ -7977,7 +7709,7 @@
       <button type="button" class="rm-fmt-btn" data-cmd="italic" title="Cursiva (Ctrl+I)"><i>K</i></button>
       <button type="button" class="rm-fmt-btn" data-cmd="underline" title="Subrayado (Ctrl+U)"><u>S</u></button>
       <span class="rm-fmt-sep" aria-hidden="true"></span>
-      <button type="button" class="rm-fmt-btn" data-cmd="insertUnorderedList" title="Viñetas"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><circle cx="4" cy="6" r="1.5" fill="currentColor"></circle><circle cx="4" cy="12" r="1.5" fill="currentColor"></circle><circle cx="4" cy="18" r="1.5" fill="currentColor"></circle></svg></button>
+      <button type="button" class="rm-fmt-btn" data-cmd="insertUnorderedList" title="Viñetas" aria-label="Lista con viñetas"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><circle cx="4" cy="6" r="1.5" fill="currentColor"></circle><circle cx="4" cy="12" r="1.5" fill="currentColor"></circle><circle cx="4" cy="18" r="1.5" fill="currentColor"></circle></svg></button>
       <button type="button" class="rm-fmt-btn" data-cmd="insertOrderedList" title="Numeración">1.</button>
       <span class="rm-fmt-sep" aria-hidden="true"></span>
       <button type="button" class="rm-fmt-btn" data-cmd="justifyLeft" title="Alinear a la izquierda">Izq</button>
@@ -8031,6 +7763,13 @@
       var imgs = document.querySelectorAll('.print-running-header img, #doc_hc .logo-box img, #ne_logo_img, #ic_logo_img, #rx_logo_img, #lab_logo_img, #img_logo_img, #rm_logo');
       if (b && b.logoUrl) {
         imgs.forEach(function (img) {
+          img.onerror = function () {
+            if (ctx.isFlagship && img.getAttribute('src') !== './logo-mediswift.png') {
+              img.src = './logo-mediswift.png';
+            } else {
+              img.style.display = 'none';
+            }
+          };
           img.src = b.logoUrl;
           img.alt = 'Logo ' + (b.name || 'Institucional');
           img.style.opacity = '1';
@@ -8448,6 +8187,12 @@ function toggleBranchGroup(el, force) {
   el.classList.toggle('is-branch-open', next);
   const btn = el.querySelector(':scope > .lr-nav-row > .lr-branch-toggle, :scope > .lr-sub-btn');
   if (btn) btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+  const panel = el.querySelector(':scope > .lr-branch-panel, :scope > .lr-subbranch-panel');
+  if (panel) {
+    panel.setAttribute('aria-hidden', next ? 'false' : 'true');
+    if (next) panel.removeAttribute('inert');
+    else panel.setAttribute('inert', '');
+  }
 }
 window.toggleBranchGroup = toggleBranchGroup;
 
@@ -8479,24 +8224,7 @@ function openConfigFromMenu(tabId) {
 window.openConfigFromMenu = openConfigFromMenu;
 
 function initBranchHoverMenus() {
-  // Acordeones del menú izquierdo se abren/cierran únicamente por clic explícito para evitar desplazamientos bajo el cursor.
-  document.querySelectorAll('#doc_sidebar details.sb-more').forEach((det) => {
-    let t = null;
-    det.addEventListener('mouseenter', () => {
-      if (!isDesktopHoverCapable()) return;
-      clearTimeout(t);
-      det.open = true;
-    });
-    det.addEventListener('mouseleave', () => {
-      if (!isDesktopHoverCapable()) return;
-      clearTimeout(t);
-      t = setTimeout(() => {
-        if (det.matches(':hover')) return;
-        const activeInside = det.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
-        if (!activeInside) det.open = false;
-      }, 240);
-    });
-  });
+  // Acordeones del menú izquierdo y "Más · HIS" en #doc_sidebar se abren únicamente por clic explícito (<summary> nativo) para evitar aperturas/cierres accidentales bajo el cursor.
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -8517,7 +8245,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!isToolsPanelCollapsed()) return;
     const t = ev.target;
     if (!t || typeof t.closest !== 'function') return;
-    if (t.closest('#doc_sidebar, #btn_tools_bar_toggle, #btn_tools_floating_toggle, .modal, .cmd-palette, #cmd_palette')) return;
+    if (t.closest('#doc_sidebar, #btn_tools_bar_toggle, #btn_tools_floating_toggle, .modal, .cmd-palette, #cmd_palette, .publish-modal-backdrop, .cloud-modal-backdrop, #ache_inst_modal_backdrop, #ache_format_modal_backdrop')) return;
     setDesktopToolsDrawerOpen(false);
   });
   document.addEventListener('keydown', (ev) => {
@@ -8579,7 +8307,16 @@ function setAppView(view, opts) {
     }
   }
 
+  if (currentAppView && currentAppView !== 'farmacia') {
+    window._lastNonFarmaciaView = currentAppView;
+  }
   currentAppView = next;
+  try {
+    document.body.classList.remove('rail-hover-open', 'tools-hover-open', 'mobile-drawer-open', 'rail-open-phone');
+    if (next !== 'documento' && isToolsPanelCollapsed && isToolsPanelCollapsed()) {
+      document.body.style.overflow = '';
+    }
+  } catch (e) {}
   // Cerrar drawer de farmacia automáticamente al cambiar de vista (salvo vista farmacia)
   if (next !== 'farmacia') {
     try {
@@ -8635,21 +8372,36 @@ function setAppView(view, opts) {
     }
     try { renderColaRecepcion(); } catch (e) {}
   } else if (next === 'farmacia') {
-    if (shell) shell.style.display = 'none';
-    if (wrap) wrap.style.display = 'none';
-    if (hist) hist.classList.remove('visible');
-    try { setRecepcionVisible(false); } catch (e) {}
-    try {
+    const bgView = window._lastNonFarmaciaView || 'menu';
+    if (bgView === 'documento') {
+      if (shell) shell.style.display = '';
+      if (wrap) wrap.style.display = '';
+      if (hist) hist.classList.remove('visible');
+      try { setRecepcionVisible(false); } catch (e) {}
+    } else {
+      if (shell) shell.style.display = 'none';
+      if (wrap) wrap.style.display = 'none';
+      if (hist) {
+        hist.classList.add('visible');
+        hist.removeAttribute('hidden');
+      }
+      try { setRecepcionVisible(false); } catch (e) {}
+      try { renderHistorial(); } catch (e) {}
+    }
+    const openFarmDrawer = (attempt) => {
+      if (currentAppView !== 'farmacia') return;
       if (window.AcheFarmacia && typeof window.AcheFarmacia.openDrawer === 'function') {
         window.AcheFarmacia.openDrawer('receta');
+      } else if ((attempt || 0) < 12) {
+        setTimeout(() => openFarmDrawer((attempt || 0) + 1), 60);
       }
-    } catch (e) {}
+    };
+    openFarmDrawer(0);
   } else if (next === 'config') {
     if (shell) shell.style.display = 'none';
     if (wrap) wrap.style.display = 'none';
     if (hist) hist.classList.remove('visible');
     try { setRecepcionVisible(false); } catch (e) {}
-    try { refreshConfigStats(); } catch (e) {}
     try { window.scrollTo(0, 0); } catch (e) {}
   } else {
     // documento / consulta
@@ -8681,6 +8433,14 @@ function irAFarmacia() {
   setAppView('farmacia');
 }
 
+function exitFarmaciaView() {
+  if (currentAppView === 'farmacia') {
+    const target = (window._lastNonFarmaciaView && window._lastNonFarmaciaView !== 'farmacia') ? window._lastNonFarmaciaView : 'menu';
+    setAppView(target);
+  }
+}
+window.exitFarmaciaView = exitFarmaciaView;
+
 function updateNavChrome() {
   const chip = document.getElementById('tb_view_chip');
   if (chip) {
@@ -8706,7 +8466,8 @@ function updateNavChrome() {
     if (b) {
       const on = currentAppView === v;
       b.classList.toggle('tb-nav-active', on);
-      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
     }
   });
   // Menús verticales del rail (uno visible por vista)
@@ -8715,11 +8476,6 @@ function updateNavChrome() {
     if (!el) return;
     el.classList.toggle('is-active', currentAppView === v);
   });
-  try {
-    if (window.AcheHIS && typeof window.AcheHIS.renderPatientBar === 'function') {
-      window.AcheHIS.renderPatientBar();
-    }
-  } catch (e) {}
   try { syncLeftRailTipoDocSelect(); } catch (e) {}
   // Contextos legacy (vacíos / compat)
   const ctx = {
@@ -8734,24 +8490,15 @@ function updateNavChrome() {
     if (currentAppView === v) el.removeAttribute('hidden');
     else el.setAttribute('hidden', '');
   });
-  const btnRec = document.getElementById('btn_modo_rec');
-  if (btnRec) {
-    btnRec.setAttribute('aria-pressed', currentAppView === 'recepcion' ? 'true' : 'false');
-  }
   try {
     if (window.AcheHIS && typeof window.AcheHIS.renderPatientBar === 'function') {
       window.AcheHIS.renderPatientBar();
     }
   } catch (e) {}
-  try {
-    if (window.lucide && typeof lucide.createIcons === 'function') {
-      setTimeout(() => { try { lucide.createIcons(); } catch (e) {} }, 30);
-    }
-  } catch (e) {}
 }
 
 /* ===== Subinterfaz del Paciente: 5 Pestañas Unificadas (AcheSwift-First) ===== */
-let currentPatientSubTab = 'resumen';
+let currentPatientSubTab = 'notas';
 
 function updateContextualUiForDocMode(mode) {
   const activeMode = mode || (typeof docMode !== 'undefined' ? docMode : 'hc');
@@ -8798,8 +8545,7 @@ function updateContextualUiForDocMode(mode) {
         quickNav.innerHTML = items.map(function (it) {
           return '<button type="button" class="as-quick-nav-pill" onclick="saltarASeccionClinica(\'' + it[0] + '\')" title="' + it[3] + '"><kbd>' + it[1] + '</kbd> ' + it[2] + '</button>';
         }).join('') +
-        '<button type="button" class="as-snippets-btn" onclick="mostrarModalSnippets()" title="Ver macros y atajos de texto clínico">Macros (.efnormal…)</button>' +
-        '<button type="button" class="as-quick-nav-pill" onclick="if(window.abrirCentroFormato)window.abrirCentroFormato(\'logo\');" title="Personalizar logotipo, fuentes y recuadros" style="margin-left:auto;background:#0f172a;color:#ffffff;border:1px solid #334155;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:4px;"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>Formato y Ajustes</button>';
+        '<button type="button" class="as-snippets-btn" onclick="mostrarModalSnippets()" title="Ver macros y atajos de texto clínico">Macros (.efnormal…)</button>';
       }
     }
   }
@@ -9396,13 +9142,8 @@ function setLeftRailCollapsed(collapsed, opts) {
   if (btn) {
     btn.setAttribute('aria-expanded', on ? 'false' : 'true');
     const label = btn.querySelector('.lr-toggle-label');
-    const ico = btn.querySelector('[data-lucide], .ico');
     if (label) label.textContent = on ? 'Anclar fijo' : 'Auto-ocultar';
     btn.title = on ? 'Anclar panel izquierdo fijo (Alt+\\)' : 'Desanclar (se oculta y abre al pasar el cursor, Alt+\\)';
-    if (ico) {
-      ico.setAttribute('data-lucide', on ? 'pin' : 'pin-off');
-      try { if (window.lucide) lucide.createIcons(); } catch (e) {}
-    }
   }
   if (!opts.silent) {
     toast(on ? 'Panel izquierdo en modo abatible · pasa el cursor para abrir' : 'Panel izquierdo anclado');
@@ -9418,8 +9159,16 @@ let _leftRailHoverTimer = null;
 function leftRailHoverOpen() {
   if (typeof isAcheMobileViewport === 'function' && isAcheMobileViewport()) return;
   if (!isLeftRailCollapsed()) return;
+  if (document.body.classList.contains('modal-open')) return;
+  if (document.querySelector('.publish-modal-backdrop.show, .cloud-modal-backdrop.show, .cmd-palette-backdrop.show, .shortcuts-backdrop.show, .qsuite-backdrop.show, .his-search-backdrop.show')) return;
   clearTimeout(_leftRailHoverTimer);
-  document.body.classList.add('rail-hover-open');
+  _leftRailHoverTimer = setTimeout(() => {
+    const rail = document.getElementById('his_patient_bar');
+    const hot = document.getElementById('left_hover_hotspot');
+    if ((rail && rail.matches(':hover')) || (hot && hot.matches(':hover')) || (rail && rail.contains(document.activeElement))) {
+      document.body.classList.add('rail-hover-open');
+    }
+  }, 180);
 }
 function leftRailHoverClose(force) {
   clearTimeout(_leftRailHoverTimer);
@@ -9564,7 +9313,17 @@ async function nuevaPaginaDirecta(tipo = 'hc') {
   _ultimoPacienteSubidoKey = '';
   selectedPatientKey = '';
   selectedNoteId = null;
-  const mode = (tipo === 'evol' || tipo === 'interconsulta') ? tipo : 'hc';
+  const modeMap = {
+    hc: 'hc', historia_clinica: 'hc',
+    hc_ped: 'hc_ped', historia_clinica_pediatrica: 'hc_ped',
+    hc_rn: 'hc_rn', historia_clinica_rn: 'hc_rn',
+    evol: 'evol', nota_evolucion: 'evol',
+    interconsulta: 'interconsulta', interconsulta_medica: 'interconsulta',
+    receta: 'receta', receta_medica: 'receta',
+    lab: 'lab', solicitud_laboratorio: 'lab',
+    imagen: 'imagen', solicitud_imagenologia: 'imagen'
+  };
+  const mode = modeMap[String(tipo || 'hc').toLowerCase()] || 'hc';
   setDocMode(mode, true);
   setFormReadonly(false);
   resetUndoHistory();
@@ -9817,7 +9576,6 @@ function setRecepcionVisible(open) {
   }
   const btn = document.getElementById('btn_nav_rec');
   if (btn) {
-    btn.setAttribute('aria-pressed', open ? 'true' : 'false');
     btn.classList.toggle('active-rec', !!open);
   }
 }
@@ -10924,6 +10682,22 @@ function setDocMode(mode, silent) {
 
   const title = document.getElementById('print_running_title');
   if (title) title.textContent = titleMap[next] || 'HISTORIA CLÍNICA';
+  if (typeof currentAppView !== 'undefined' && currentAppView === 'documento') {
+    const targetSub = (next === 'receta' || next === 'lab' || next === 'imagen') ? 'ordenes' : 'notas';
+    currentPatientSubTab = targetSub;
+    ['resumen', 'notas', 'ordenes', 'resultados', 'seguros'].forEach(t => {
+      const b = document.getElementById('as_tab_' + t);
+      if (b) {
+        const active = (t === targetSub);
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      }
+    });
+    const resView = document.getElementById('as_resumen_tab_view');
+    const wrap = document.querySelector('.wrap');
+    if (resView) resView.setAttribute('hidden', '');
+    if (wrap) wrap.style.display = '';
+  }
   const h1 = document.getElementById('app_title') || document.querySelector('.toolbar h1');
   if (h1 && h1.id !== 'app_title') h1.textContent = titleMapH1[next] || 'Historia Clínica';
 
@@ -13446,7 +13220,7 @@ async function saveTpl(key, arrayBuffer, opts) {
 }
 
 const BUILTIN_TPL_URLS = {
-  chubb: ['./public/pdfs/chubb_informe.pdf', './assets/chubb_informe.pdf', '/pdfs/chubb_informe.pdf']
+  chubb: ['./assets/chubb_informe.pdf']
 };
 
 async function isLegacyChubbTpl(ab) {
@@ -13709,7 +13483,6 @@ async function publicarPlantillasANube() {
     }
     if (ok === 0) toast('No hay plantillas locales. Adjunte o cargue Plantillas PDF primero.');
     else toast('Plantillas en la nube: ' + ok + ' publicada(s). Recepción las descargará sola.');
-    try { refreshCloudApiDashboard(); } catch (e) {}
   } catch (e) {
     console.error(e);
     toast('No se pudieron publicar plantillas: ' + (e.message || e));
@@ -15096,7 +14869,6 @@ function aplicarCamposSplitAHc() {
 window.aplicarCamposSplitAHc = aplicarCamposSplitAHc;
 
 function cerrarPreviewInforme() {
-  aplicarCamposSplitAHc();
   const frame = document.getElementById('informe_preview_frame');
   if (frame) {
     if (frame.src && frame.src.startsWith('blob:')) {
@@ -17685,7 +17457,7 @@ function onSidebarBuscarPaciente() {
     const dateFormatted = lastDoc ? formatearFechaEmisionDetallada(rawFecha, lastDoc.id) : 'Sin fecha';
 
     html += `
-      <div onclick="seleccionarPacienteDesdeBusqueda('${escapeHtml(p.key)}')" style="padding:8px 10px;border-bottom:1px solid #f1f5f9;cursor:pointer;transition:background 0.15s ease;" onmouseover="this.style.background='#f0f7ff'" onmouseout="this.style.background='transparent'">
+      <div role="button" tabindex="0" onclick="seleccionarPacienteDesdeBusqueda('${escapeHtml(p.key)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();seleccionarPacienteDesdeBusqueda('${escapeHtml(p.key)}');}" style="padding:8px 10px;border-bottom:1px solid #f1f5f9;cursor:pointer;transition:background 0.15s ease;" onmouseover="this.style.background='#f0f7ff'" onmouseout="this.style.background='transparent'">
         <div style="font-weight:700;font-size:12px;color:#1e3a8a;">${escapeHtml(p.nombre)}</div>
         <div style="font-size:10px;color:#64748b;margin-top:2px;">
           <span>${escapeHtml([p.edad, p.aseguradora].filter(Boolean).join(' · ') || 'Particular')}</span>
@@ -18944,24 +18716,57 @@ if (typeof window._historialRenderLimit === 'undefined') {
   window._historialRenderLimit = HIST_PAGE_SIZE;
 }
 
+function formatEdadAnios(edad) {
+  const s = String(edad == null ? '' : edad).trim();
+  if (!s) return '';
+  if (/^\d+(?:[.,]\d+)?$/.test(s)) return s + ' años';
+  return s;
+}
+
+function formatAseguradoraLabel(rawAseg) {
+  const s = String(rawAseg == null ? '' : rawAseg).trim();
+  if (!s) return 'Particular';
+  try {
+    if (typeof getAseguradorasList === 'function') {
+      const targetId = typeof resolveAsegOptionValue === 'function' ? resolveAsegOptionValue(s) : s;
+      const list = getAseguradorasList();
+      const found = Array.isArray(list) ? list.find(a => a && (a.id === targetId || a.id === s || normAsegLookup(a.id) === normAsegLookup(s))) : null;
+      if (found) return found.alias || found.nombre || s;
+    }
+  } catch (e) {}
+  const low = s.toLowerCase();
+  if (low === 'qualitas') return 'Quálitas';
+  if (low === 'chubb') return 'CHUBB';
+  if (low === 'consulta_privada') return 'Consulta privada';
+  if (low === 'particular') return 'Particular';
+  if (/^aseg_/i.test(s)) {
+    return s.replace(/^aseg_/i, '').replace(/_\d+$/, '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  }
+  return s;
+}
+window.formatEdadAnios = formatEdadAnios;
+window.formatAseguradoraLabel = formatAseguradoraLabel;
+
 function renderHistorialRowHtml(g, idx) {
   const latest = g.items[0];
   const rawFecha = latest.fecha || (latest.data ? (latest.data.fecha_hc || latest.data.ne_fecha || latest.data.ic_fecha_hora) : '');
   const dateFormatted = formatearFechaEmisionDetallada(rawFecha, latest.id);
   const dxText = latest.dx || (latest.data ? (latest.data.dx || latest.data.ne_dx || latest.data.ic_diagnostico || latest.data.rm_dx) : '—');
-  const aseg = latest.aseguradora || (latest.data ? latest.data.aseguradora : '') || 'Particular';
+  const asegRaw = latest.aseguradora || (latest.data ? latest.data.aseguradora : '') || '';
+  const aseg = formatAseguradoraLabel(asegRaw);
+  const edadLabel = formatEdadAnios(latest.edad);
   const rowBg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
   const allIds = g.items.map(x => x.id).join(',');
 
   return `
-    <tr class="hist-row-clickable" tabindex="0" role="button"
+    <tr class="hist-row-clickable"
       data-hist-row="1"
       data-doc-id="${escapeHtml(String(latest.id))}"
       data-patient-key="${escapeHtml(String(g.key || ''))}"
       title="Clic para abrir el expediente del paciente"
       style="background:${rowBg};border-bottom:1px solid #e2e8f0;">
       <td class="hist-cell-checkbox hist-no-row-open" style="padding:10px 8px;text-align:center;width:40px;min-width:40px;" onclick="event.stopPropagation()">
-        <input type="checkbox" class="chk-hist-row" value="${allIds}" onchange="updateMultiDeleteButtonState()" title="Seleccionar para papelera">
+        <input type="checkbox" class="chk-hist-row" value="${allIds}" onchange="updateMultiDeleteButtonState()" aria-label="Seleccionar expediente de ${escapeHtml(g.nombre)}" title="Seleccionar para papelera">
       </td>
       <td class="hist-cell-fecha" style="padding:10px 12px;font-weight:600;color:#0f172a;white-space:nowrap;min-width:140px;">
         ${escapeHtml(dateFormatted)}
@@ -18975,7 +18780,7 @@ function renderHistorialRowHtml(g, idx) {
         </div>
       </td>
       <td class="hist-cell-demog" style="padding:10px 12px;color:#475569;white-space:nowrap;min-width:110px;">
-        ${escapeHtml([latest.edad ? latest.edad + ' años' : '', latest.genero].filter(Boolean).join(' · ') || '—')}
+        ${escapeHtml([edadLabel, latest.genero].filter(Boolean).join(' · ') || '—')}
       </td>
       <td class="hist-cell-aseg" style="padding:10px 12px;min-width:110px;">
         <span class="hist-aseg-badge" style="font-weight:700;font-size:11px;padding:2px 8px;border-radius:12px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;white-space:nowrap;">
@@ -18996,8 +18801,8 @@ function renderHistorialRowHtml(g, idx) {
           <button type="button" class="btn-ui muted" data-hist-act="previa" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:700;" title="Ver todas las atenciones previas">
             Previa (${g.items.length})
           </button>
-          <button type="button" class="btn-ui muted" data-hist-act="papelera" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 7px;font-size:11px;color:#9a3412;display:inline-flex;align-items:center;gap:3px;" title="Enviar a papelera (30 días)">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>
+          <button type="button" class="btn-ui muted" data-hist-act="papelera" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 7px;font-size:11px;color:#9a3412;display:inline-flex;align-items:center;gap:3px;" aria-label="Enviar a papelera" title="Enviar a papelera (30 días)">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>
           </button>
         </div>
       </td>
@@ -20142,11 +19947,6 @@ function setCloudStatus(status, detail) {
       hint.className = 'cloud-src-badge local';
     }
   }
-  try {
-    if (isCloudAdminUnlocked() && document.getElementById('cloud_admin_panel')?.style.display !== 'none') {
-      refreshCloudApiDashboard();
-    }
-  } catch (e) {}
 }
 
 function parseFirebaseConfigFromUI() {
@@ -20780,9 +20580,18 @@ window.pullAdminPassHashFromCloud = pullAdminPassHashFromCloud;
 /** Pide contraseña admin (acciones sensibles: liberar recepción, etc.). */
 function pedirClaveAdmin(mensaje) {
   if (!hasCloudAdminPass()) {
-    toast('Defina primero la contraseña admin en Nube (una sola vez)');
-    abrirConfigNube();
-    return false;
+    const nueva = window.prompt('No hay contraseña admin configurada en este equipo. Defina una nueva contraseña (mín. 6 caracteres):');
+    if (nueva === null) return false;
+    const trimmed = nueva.trim();
+    if (trimmed.length < 6) {
+      toast('La contraseña debe tener al menos 6 caracteres');
+      return false;
+    }
+    const h = simpleHash(trimmed);
+    window._cloudAdminHashCache = h;
+    try { storageSet(CLOUD_ADMIN_PASS_KEY, h); } catch (e) {}
+    markCloudAdminUnlocked(true);
+    return true;
   }
   // Si ya está desbloqueado en este equipo, no volver a pedir
   if (isCloudAdminUnlocked()) return true;
@@ -20797,229 +20606,10 @@ function pedirClaveAdmin(mensaje) {
   return true;
 }
 
-function abrirLoginAdminDesdeRecepcion() {
-  showCloudModalPanels(hasCloudAdminPass() ? 'login' : 'setup');
-  setTimeout(() => {
-    const id = hasCloudAdminPass() ? 'cloud_admin_pass_in' : 'cloud_admin_pass_new';
-    document.getElementById(id)?.focus();
-  }, 50);
-}
-
-function resetCloudAdminPassUI() {
-  if (!confirm('¿Restablecer la contraseña admin en ESTE equipo?\n\nTendrá que crear una nueva. Si ya existe en la nube, otros equipos no se ven afectados hasta que actualice allí.')) return;
-  storageRemove(CLOUD_ADMIN_PASS_KEY);
-  clearCloudAdminUnlock();
-  window._cloudAdminHashCache = '';
-  showCloudModalPanels('setup');
-  toast('Cree una nueva contraseña admin');
-  setTimeout(() => document.getElementById('cloud_admin_pass_new')?.focus(), 80);
-}
-
-function refreshAdminRolBox() {
-  const box = document.getElementById('admin_rol_box');
-  const st = document.getElementById('admin_rol_status');
-  const btnLib = document.getElementById('btn_admin_liberar_rec');
-  const btnFij = document.getElementById('btn_admin_fijar_rec');
-  if (!box) return;
-  box.style.display = 'block';
-  const locked = esPcRecepcion();
-  if (st) st.textContent = locked ? 'Estado: modo recepción fijado' : 'Estado: modo médico (editable)';
-  if (btnLib) btnLib.style.display = locked ? 'inline-flex' : 'none';
-  if (btnFij) btnFij.style.display = locked ? 'none' : 'inline-flex';
-}
-
-function showCloudModalPanels(mode) {
-  // mode: 'recepcion' | 'login' | 'setup' | 'admin'
-  const gRec = document.getElementById('cloud_gate_recepcion');
-  const gLog = document.getElementById('cloud_gate_login');
-  const gSetup = document.getElementById('cloud_gate_setup');
-  const gUnlock = document.getElementById('cloud_gate_unlock');
-  const admin = document.getElementById('cloud_admin_panel');
-  if (gRec) gRec.style.display = mode === 'recepcion' ? 'block' : 'none';
-  if (gLog) gLog.style.display = (mode === 'login' || mode === 'setup') ? 'block' : 'none';
-  if (gSetup) gSetup.style.display = mode === 'setup' ? 'block' : 'none';
-  if (gUnlock) gUnlock.style.display = mode === 'login' ? 'block' : 'none';
-  if (admin) admin.style.display = mode === 'admin' ? 'block' : 'none';
-}
-
-function maskSecret(s, show) {
-  if (!s) return '—';
-  if (show) return s;
-  if (s.length <= 8) return '••••••••';
-  return s.slice(0, 6) + '…' + s.slice(-4);
-}
-
-function refreshCloudApiDashboard() {
-  const el = document.getElementById('cloud_api_summary');
-  if (!el) return;
-  const cfg = getFirebaseConfigStored() || {};
-  const auth = getFirebaseAuthStored();
-  const show = cloudSecretsVisible;
-  const lines = [
-    'Estado UI: ' + (cloudStatus || '—') + (navigator.onLine ? ' · online' : ' · offline'),
-    'Colección: ' + getColaCloudCollection(),
-    'SDK Firebase: ' + (typeof FB_VERSION !== 'undefined' ? FB_VERSION : '—'),
-    'projectId: ' + (cfg.projectId || '— no configurado —'),
-    'authDomain: ' + (cfg.authDomain || '—'),
-    'storageBucket: ' + (cfg.storageBucket || '—'),
-    'messagingSenderId: ' + (cfg.messagingSenderId || '—'),
-    'apiKey: ' + maskSecret(cfg.apiKey, show),
-    'appId: ' + maskSecret(cfg.appId, show),
-    'Auth mode: ' + (auth.mode || 'anon'),
-    auth.mode === 'email' ? ('Auth email: ' + (auth.email || '—')) : null,
-    'Listener cola: ' + (colaUnsub ? 'activo' : 'inactivo'),
-    'Cola local items: ' + getColaRecepcion().length,
-    'Cola nube cache: ' + (cloudColaCache ? cloudColaCache.length : '—'),
-    'Plantillas: colección ' + FB_TPL_COLLECTION + ' / Storage ' + FB_TPL_STORAGE_PREFIX
-  ].filter(Boolean);
-  el.textContent = lines.join('\n');
-  // estado plantillas local (async no bloquea UI)
-  const tplKeysDash = typeof getAllInsurerTemplateKeys === 'function' ? getAllInsurerTemplateKeys() : ['qualitas', 'chubb'];
-  Promise.all(tplKeysDash.map(k => loadTplLocal(k).then(v => ({ k, ok: !!v })))).then((statuses) => {
-    try {
-      const okCount = statuses.filter(s => s.ok).length;
-      const detail = statuses.map(s => s.k + ':' + (s.ok ? 'OK' : 'no')).join(' | ');
-      el.textContent += '\nPlantillas locales (' + okCount + '/' + statuses.length + ') — ' + detail;
-    } catch (e) {}
-  }).catch(() => {});
-}
-
-function toggleMostrarSecrets() {
-  if (!requireCloudAdmin()) return;
-  cloudSecretsVisible = !cloudSecretsVisible;
-  // también type text/password en inputs
-  document.querySelectorAll('#cloud_admin_panel .fb-secret').forEach(inp => {
-    inp.type = cloudSecretsVisible ? 'text' : 'password';
-  });
-  refreshCloudApiDashboard();
-  toast(cloudSecretsVisible ? 'Secretos visibles' : 'Secretos ocultos');
-}
-
-function copiarResumenNube() {
-  if (!requireCloudAdmin()) return;
-  const cfg = getFirebaseConfigStored() || {};
-  const auth = getFirebaseAuthStored();
-  const txt = [
-    (getAcheActiveHospitalName() || 'Hospital') + ' — resumen nube (sin secretos)',
-    'projectId: ' + (cfg.projectId || '—'),
-    'authDomain: ' + (cfg.authDomain || '—'),
-    'colección: cola_recepcion',
-    'auth: ' + (auth.mode || 'anon'),
-    'estado: ' + cloudStatus
-  ].join('\n');
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(txt).then(() => toast('Resumen copiado')).catch(() => toast('No se pudo copiar'));
-  } else {
-    toast('Copia manual desde el panel');
-  }
-}
-
-async function crearCloudAdminPass() {
-  const errEl = document.getElementById('cloud_setup_err');
-  if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
-  const a = (document.getElementById('cloud_admin_pass_new')?.value || '').trim();
-  const b = (document.getElementById('cloud_admin_pass_new2')?.value || '').trim();
-  if (a.length < 6) {
-    const msg = 'Mínimo 6 caracteres';
-    if (errEl) { errEl.style.display = 'block'; errEl.textContent = msg; }
-    toast(msg);
-    return;
-  }
-  if (a !== b) {
-    const msg = 'Las contraseñas no coinciden';
-    if (errEl) { errEl.style.display = 'block'; errEl.textContent = msg; }
-    toast(msg);
-    return;
-  }
-  const remember = !!document.getElementById('cloud_admin_remember_setup')?.checked;
-  try {
-    const hash = simpleHash(a);
-    await persistAdminPassHash(hash);
-    // re-leer para confirmar
-    if (getStoredAdminPassHash() !== hash) {
-      throw new Error('No se pudo verificar el guardado de la contraseña');
-    }
-    markCloudAdminUnlocked(remember);
-  } catch (e) {
-    console.error(e);
-    const msg = e.message || 'No se pudo guardar la contraseña';
-    if (errEl) { errEl.style.display = 'block'; errEl.textContent = msg; }
-    toast(msg);
-    return;
-  }
-  const n1 = document.getElementById('cloud_admin_pass_new');
-  const n2 = document.getElementById('cloud_admin_pass_new2');
-  if (n1) n1.value = '';
-  if (n2) n2.value = '';
-  openCloudAdminPanel();
-  toast(remember
-    ? 'Contraseña guardada por 30 días en este equipo.'
-    : 'Contraseña guardada para esta sesión.');
-}
-
-async function desbloquearCloudAdmin() {
-  const err = document.getElementById('cloud_gate_err');
-  const p = (document.getElementById('cloud_admin_pass_in')?.value || '').trim();
-  let stored = getStoredAdminPassHash();
-  // Si no hay hash local, intentar bajarlo de la nube
-  if (!stored) {
-    toast('Buscando contraseña admin en la nube…');
-    stored = await pullAdminPassHashFromCloud();
-  }
-  if (!stored || simpleHash(p) !== stored) {
-    if (err) { err.style.display = 'block'; err.textContent = 'Contraseña incorrecta'; }
-    toast('Contraseña incorrecta');
-    return;
-  }
-  const remember = !!document.getElementById('cloud_admin_remember_login')?.checked;
-  markCloudAdminUnlocked(remember);
-  if (document.getElementById('cloud_admin_pass_in')) document.getElementById('cloud_admin_pass_in').value = '';
-  if (err) err.style.display = 'none';
-  openCloudAdminPanel();
-  toast(remember
-    ? 'Administración desbloqueada en este equipo (30 días)'
-    : 'Administración desbloqueada (esta sesión)');
-}
-
-function bloquearCloudAdmin() {
-  clearCloudAdminUnlock();
-  cloudSecretsVisible = false;
-  showCloudModalPanels(hasCloudAdminPass() ? 'login' : 'setup');
-  toast('Panel admin bloqueado.');
-}
-
-async function cambiarCloudAdminPass() {
-  if (!requireCloudAdmin()) return;
-  const oldP = (document.getElementById('cloud_admin_pass_old')?.value || '').trim();
-  const newP = (document.getElementById('cloud_admin_pass_chg')?.value || '').trim();
-  const stored = getStoredAdminPassHash();
-  if (simpleHash(oldP) !== stored) { toast('Contraseña actual incorrecta'); return; }
-  if (newP.length < 6) { toast('Nueva contraseña: mín. 6 caracteres'); return; }
-  try {
-    await persistAdminPassHash(simpleHash(newP));
-  } catch (e) {
-    toast('No se pudo guardar: ' + (e.message || e));
-    return;
-  }
-  if (document.getElementById('cloud_admin_pass_old')) document.getElementById('cloud_admin_pass_old').value = '';
-  if (document.getElementById('cloud_admin_pass_chg')) document.getElementById('cloud_admin_pass_chg').value = '';
-  toast('Contraseña admin actualizada (local y nube)');
-}
-
-function openCloudAdminPanel() {
-  fillCloudFormFromStored();
-  cloudSecretsVisible = false;
-  document.querySelectorAll('#cloud_admin_panel .fb-secret').forEach(inp => { inp.type = 'password'; });
-  showCloudModalPanels('admin');
-  refreshCloudApiDashboard();
-  refreshAdminRolBox();
-  toggleFbAuthFields();
-}
-
 async function abrirConfigNube() {
   try {
     if (typeof sincronizarYRecuperarNubeHistorial === 'function') {
-      await sincronizarYRecuperarNubeHistorial();
+      await sincronizarYRecuperarNubeHistorial({ navigateToMenu: false });
       return;
     }
   } catch (e) {}
@@ -21028,28 +20618,6 @@ async function abrirConfigNube() {
 
 function cerrarConfigNube() {}
 window.cerrarConfigNube = cerrarConfigNube;
-
-function borrarConfigNube() {
-  if (!requireCloudAdmin()) return;
-  if (!confirm('¿Quitar la configuración de nube de este navegador? La cola local se conserva.')) return;
-  stopColaListener();
-  storageRemove(FB_CONFIG_KEY);
-  storageRemove(FB_AUTH_KEY);
-  fbApp = null;
-  fbDb = null;
-  fbAuth = null;
-  cloudColaCache = null;
-  cloudReadyPromise = null;
-  setCloudStatus('sin_config');
-  fillCloudFormFromStored();
-  const ta = document.getElementById('fb_config_json');
-  if (ta) ta.value = '';
-  refreshCloudApiDashboard();
-  toast('Config de nube eliminada. Sigue en modo local.');
-  if (document.getElementById('recepcion_panel')?.classList.contains('visible')) {
-    renderColaRecepcion();
-  }
-}
 
 async function loadFirebaseModules() {
   if (fbMods) return fbMods;
@@ -21293,14 +20861,12 @@ async function guardarConfigNube() {
     } catch (eSync) { console.warn(eSync); }
     startColaListenerIfNeeded();
     try { await syncPlantillasDesdeNube(true); } catch (eTpl) {}
-    refreshCloudApiDashboard();
     fillCloudFormFromStored();
     toast('Configuración de nube guardada y conectada');
   } catch (e) {
     console.error(e);
     toast('Error al conectar: ' + (e.message || e));
     setCloudStatus(getFirebaseConfigStored() ? 'error' : 'sin_config');
-    refreshCloudApiDashboard();
   }
 }
 
@@ -22896,7 +22462,6 @@ function applyRolRecepcionUI() {
   if (locked) {
     setAppView('recepcion', { force: true });
   }
-  try { refreshAdminRolBox(); } catch (e) {}
 }
 
 function fijarPcRecepcion() {
@@ -22907,7 +22472,6 @@ function fijarPcRecepcion() {
   if (getFirebaseConfigStored() && !colaUnsub) startColaListenerIfNeeded();
   try { renderColaRecepcion(); } catch (e) {}
   toast('Equipo fijado en recepción');
-  try { refreshAdminRolBox(); } catch (e) {}
 }
 
 function liberarPcRecepcion() {
@@ -22927,7 +22491,6 @@ function liberarPcRecepcion() {
   if (btnFijar) btnFijar.style.display = '';
   setAppView('documento', { force: true });
   toast('Equipo liberado — modo médico');
-  try { refreshAdminRolBox(); } catch (e) {}
   try { cerrarConfigNube(); } catch (e) {}
 }
 
@@ -23141,6 +22704,20 @@ function renderColaRecepcion() {
 }
 
 /** Descarga / abre PDF de la HC o nota publicada, basándose exactamente en el diseño de Imprimir / Previsualizar. */
+function resolveDocModeFromTipoCola(rawTipo) {
+  const t = String(rawTipo || 'hc').toLowerCase();
+  const map = {
+    nota_evolucion: 'evol', evol: 'evol',
+    interconsulta_medica: 'interconsulta', interconsulta: 'interconsulta',
+    historia_clinica_pediatrica: 'hc_ped', hc_ped: 'hc_ped',
+    historia_clinica_rn: 'hc_rn', hc_rn: 'hc_rn',
+    receta_medica: 'receta', receta: 'receta',
+    solicitud_laboratorio: 'lab', lab: 'lab',
+    solicitud_imagenologia: 'imagen', imagen: 'imagen'
+  };
+  return map[t] || 'hc';
+}
+
 function recepcionDescargarPDF(id) {
   const item = findColaItem(id);
   if (!item || !item.data) { toast('Sin documento clínico en esta publicación'); return; }
@@ -23148,8 +22725,7 @@ function recepcionDescargarPDF(id) {
   try {
     withFormDataSnapshot(item.data, () => {
       if (typeof setDocMode === 'function' && item.data._doc_tipo) {
-        const m = item.data._doc_tipo === 'nota_evolucion' ? 'evol'
-          : (item.data._doc_tipo === 'interconsulta_medica' ? 'interconsulta' : 'hc');
+        const m = resolveDocModeFromTipoCola(item.data._doc_tipo);
         try { setDocMode(m, true); } catch (e) {}
       }
       if (typeof expandAllTextareasForPrint === 'function') expandAllTextareasForPrint();
@@ -23174,8 +22750,7 @@ function recepcionImprimirHC(id) {
   if (!item || !item.data) { toast('Sin HC'); return; }
   withFormDataSnapshot(item.data, () => {
     if (typeof setDocMode === 'function' && item.data._doc_tipo) {
-      const m = item.data._doc_tipo === 'nota_evolucion' ? 'evol'
-        : (item.data._doc_tipo === 'interconsulta_medica' ? 'interconsulta' : 'hc');
+      const m = resolveDocModeFromTipoCola(item.data._doc_tipo);
       try { setDocMode(m, true); } catch (e) {}
     }
     if (typeof expandAllTextareasForPrint === 'function') expandAllTextareasForPrint();
@@ -23247,8 +22822,7 @@ function recepcionVistaPrevia(id) {
   if (!item || !item.data) { toast('Sin HC'); return; }
   withFormDataSnapshot(item.data, () => {
     if (typeof setDocMode === 'function' && item.data._doc_tipo) {
-      const m = item.data._doc_tipo === 'nota_evolucion' ? 'evol'
-        : (item.data._doc_tipo === 'interconsulta_medica' ? 'interconsulta' : 'hc');
+      const m = resolveDocModeFromTipoCola(item.data._doc_tipo);
       try { setDocMode(m, true); } catch (e) {}
     }
     if (typeof expandAllTextareasForPrint === 'function') expandAllTextareasForPrint();
@@ -24401,6 +23975,7 @@ window.addEventListener('DOMContentLoaded', () => {
   try { initAutoGrow(); } catch (e) {}
   try { iniciarAutoguardado(); } catch (e) {}
   try { initSignosVitalesEngine(); } catch (e) {}
+  try { if (typeof initGeneroGORules === 'function') initGeneroGORules(); } catch (e) {}
   // C4: perfiles de sesión (usuario vs default hospital)
   try {
     if (window.AcheSession) {
@@ -24428,6 +24003,8 @@ window.addEventListener('DOMContentLoaded', () => {
 const RECENT_PATIENTS_KEY = 'hc_recent_patients_v1';
 const SHORTCUTS_STORAGE_KEY = 'hc_cmd_shortcuts_v1';
 
+let _shortcutsCache = null;
+
 /** Defaults de atajos (Oferta E + productividad consultorio) */
 function getDefaultShortcutsMap() {
   return {
@@ -24435,7 +24012,8 @@ function getDefaultShortcutsMap() {
     pac: 'Alt+1',
     hc: 'Alt+2',
     rec: 'Alt+3',
-    cfg: 'Alt+4',
+    farmacia: 'Alt+4',
+    cfg: 'Alt+5',
     new: 'Ctrl+N',
     save: 'Ctrl+S',
     lang: 'Ctrl+Shift+L',
@@ -24462,6 +24040,7 @@ function getDefaultShortcutsMap() {
 }
 
 function loadShortcutsMap() {
+  if (_shortcutsCache) return _shortcutsCache;
   const base = getDefaultShortcutsMap();
   try {
     const raw = JSON.parse(localStorage.getItem(SHORTCUTS_STORAGE_KEY) || '{}');
@@ -24471,10 +24050,12 @@ function loadShortcutsMap() {
       });
     }
   } catch (e) {}
-  return base;
+  _shortcutsCache = base;
+  return _shortcutsCache;
 }
 
 function persistShortcutsMap(map) {
+  _shortcutsCache = null;
   try {
     localStorage.setItem(SHORTCUTS_STORAGE_KEY, JSON.stringify(map || {}));
   } catch (e) {}
@@ -24590,6 +24171,7 @@ function getCommandDefs() {
     { id: 'pac', label: 'Ir a Pacientes', assignable: true, run: () => irAMenuPrincipal() },
     { id: 'hc', label: 'Ir a Historia clínica', assignable: true, run: () => irADocumentoActivo() },
     { id: 'rec', label: 'Ir a Recepción', assignable: true, run: () => irARecepcion() },
+    { id: 'farmacia', label: 'Ir a Farmacia / Recetas', assignable: true, run: () => irAFarmacia() },
     { id: 'cfg', label: 'Ir a Configuración', assignable: true, run: () => irAConfiguracion() },
     { id: 'new', label: 'Nuevo documento', assignable: true, run: () => abrirNuevoDocumento() },
     { id: 'save', label: 'Guardar paciente / sincronizar', assignable: true, run: () => { try { guardarLocal(); } catch (e) {} } },
@@ -25216,15 +24798,10 @@ window.addEventListener('keydown', (ev) => {
     const sc = scMap[id];
     if (!eventMatchesShortcut(ev, sc)) continue;
 
-    // Al escribir en campos: solo permitir guardar, paleta, undo/redo, lang (y atajos con Ctrl/Meta/Alt)
+    // Al escribir en campos: permitir solo guardar, paleta y mejora de redacción (respetar Ctrl+Z/Ctrl+Y nativos y Alt+número al redactar)
     if (typing) {
-      const allowWhileTyping = { save: 1, palette: 1, undo: 1, redo: 1, lang: 1 };
-      const p = parseShortcutParts(sc);
-      const hasMod = p && (p.mods.ctrl || p.mods.alt);
-      if (!allowWhileTyping[id] && !hasMod) continue;
-      if (!allowWhileTyping[id] && hasMod && !p.mods.ctrl && !p.mods.alt) continue;
-      // Alt+número tabs: no si typing? permitir Alt+n siempre
-      if (!allowWhileTyping[id] && !(p && (p.mods.ctrl || p.mods.alt))) continue;
+      const allowWhileTyping = { save: 1, palette: 1, lang: 1 };
+      if (!allowWhileTyping[id]) continue;
     }
 
     // undo/redo: no duplicar si el otro handler ya corre — este es canónico si está asignado
@@ -25277,32 +24854,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 })();
 
-/* Universal Auto-Expansión de Campos de Historia Clínica Ache-Swift (Delegado sin escaneo inicial del DOM) */
-(function initAcheSwiftAutoExpand() {
-  function autoExpandField(el) {
-    if (!el || el.tagName !== 'TEXTAREA') return;
-    requestAnimationFrame(function () {
-      el.style.height = 'auto';
-      var scrollH = el.scrollHeight;
-      if (scrollH > 0) {
-        el.style.height = Math.max(28, scrollH) + 'px';
-      }
-    });
-  }
-
-  document.addEventListener('input', function (e) {
-    if (e.target && e.target.tagName === 'TEXTAREA') {
-      autoExpandField(e.target);
-    }
-  }, { passive: true });
-  document.addEventListener('focusin', function (e) {
-    if (e.target && e.target.tagName === 'TEXTAREA') {
-      autoExpandField(e.target);
-    }
-  }, { passive: true });
-
-  window.refreshAllClinicalFieldsExpansion = function () {};
-})();
+window.refreshAllClinicalFieldsExpansion = function () {};
 
 window.abrirCommandPalette = abrirCommandPalette;
 window.cerrarNuevoDocumento = cerrarNuevoDocumento;
@@ -25378,17 +24930,29 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
     '.alta': 'Paciente hemodinámicamente estable, afebril, tolerando vía oral y deambulando sin complicaciones. Se explican ampliamente datos de alarma para acudir a urgencias de inmediato y se entrega receta e indicaciones médicas por escrito.'
   };
 
-  function checkAndExpandSnippet(ta) {
-    if (!ta || !ta.value) return;
+  function checkAndExpandSnippet(ta, triggerChar) {
+    if (!ta || !ta.value || ta.readOnly || ta.disabled) return;
     var val = ta.value;
     var cursor = ta.selectionStart;
+    if (cursor == null) return;
+    var beforeCursor = val.slice(0, cursor);
+    var suffixLen = 0;
+    var trailing = '';
+    if (beforeCursor.endsWith(' ') && triggerChar === ' ') {
+      suffixLen = 1;
+      trailing = ' ';
+    } else if (beforeCursor.endsWith('\n') && triggerChar === 'Enter') {
+      suffixLen = 1;
+      trailing = '\n';
+    }
+    var trimmedBefore = suffixLen ? beforeCursor.slice(0, -suffixLen) : beforeCursor;
     for (var code in CLINICAL_SNIPPETS) {
-      if (val.slice(0, cursor).endsWith(code)) {
+      if (trimmedBefore.endsWith(code)) {
         var replacement = CLINICAL_SNIPPETS[code];
-        var startIdx = cursor - code.length;
-        var newVal = val.slice(0, startIdx) + replacement + val.slice(cursor);
+        var startIdx = trimmedBefore.length - code.length;
+        var newVal = val.slice(0, startIdx) + replacement + trailing + val.slice(cursor);
         ta.value = newVal;
-        var newCursor = startIdx + replacement.length;
+        var newCursor = startIdx + replacement.length + trailing.length;
         ta.setSelectionRange(newCursor, newCursor);
         if (typeof toast === 'function') toast('Macro aplicada: ' + code);
         triggerAsyncAutosave();
@@ -25398,9 +24962,9 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
   }
 
   document.addEventListener('keyup', function (e) {
-    if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) {
+    if (e.target && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') && e.target.closest && e.target.closest('#print-area')) {
       if (e.key === ' ' || e.key === 'Enter') {
-        checkAndExpandSnippet(e.target);
+        checkAndExpandSnippet(e.target, e.key);
       }
     }
   });
@@ -25817,43 +25381,67 @@ function guardarYEmitirSolicitudImagen() {
 
 <!-- Barra Fija Inferior Móvil (<768px, Zero-Emoji) -->
 <nav id="mobile_bottom_bar" class="no-print" aria-label="Acciones rápidas móviles">
-  <button type="button" class="mobile-bottom-btn primary" onclick="guardarLocal()" title="Guardar">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <button type="button" class="mobile-bottom-btn primary mobile-bottom-doc-only" onclick="guardarLocal()" title="Guardar">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
       <polyline points="17 21 17 13 7 13 7 21"></polyline>
       <polyline points="7 3 7 8 15 8"></polyline>
     </svg>
     <span>Guardar</span>
   </button>
-  <button type="button" class="mobile-bottom-btn" onclick="if(typeof vistaPreviaHC==='function')vistaPreviaHC();else window.print();" title="Imprimir">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <button type="button" class="mobile-bottom-btn mobile-bottom-doc-only" onclick="if(typeof vistaPreviaHC==='function')vistaPreviaHC();else window.print();" title="Imprimir">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <polyline points="6 9 6 2 18 2 18 9"></polyline>
       <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
       <rect x="6" y="14" width="12" height="8"></rect>
     </svg>
     <span>Imprimir</span>
   </button>
-  <button type="button" class="mobile-bottom-btn" onclick="const s = document.querySelector('#print-area .doc-panel:not([hidden]) .cie-search-input') || document.getElementById('cie_search'); if (s) { s.scrollIntoView({behavior:'smooth'}); s.focus(); }" title="CIE-10">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <button type="button" class="mobile-bottom-btn mobile-bottom-doc-only" onclick="if(typeof setPatientSubTab==='function')setPatientSubTab('notas'); const s = document.querySelector('#print-area .doc-panel:not([hidden]) .cie-search-input') || document.getElementById('cie_search'); if (s) { s.scrollIntoView({behavior:'smooth'}); s.focus(); } else if (typeof toast==='function') { toast('El formato activo no incluye campo CIE-10'); }" title="CIE-10">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="11" cy="11" r="8"></circle>
       <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
     </svg>
     <span>CIE-10</span>
   </button>
-  <button type="button" class="mobile-bottom-btn" onclick="mostrarModalSnippets()" title="Macros">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <button type="button" class="mobile-bottom-btn mobile-bottom-doc-only" onclick="mostrarModalSnippets()" title="Macros">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
     </svg>
     <span>Macros</span>
   </button>
-  <button type="button" class="mobile-bottom-btn" onclick="toggleMobileDrawer(true)" title="Pacientes">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <button type="button" class="mobile-bottom-btn primary mobile-bottom-nav-only" onclick="abrirNuevoDocumento()" title="Nuevo documento">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+      <polyline points="14 2 14 8 20 8"></polyline>
+      <line x1="12" y1="18" x2="12" y2="12"></line>
+      <line x1="9" y1="15" x2="15" y2="15"></line>
+    </svg>
+    <span>Nuevo</span>
+  </button>
+  <button type="button" class="mobile-bottom-btn mobile-bottom-nav-only" onclick="irADocumentoActivo()" title="Consulta">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect>
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+    </svg>
+    <span>Consulta</span>
+  </button>
+  <button type="button" class="mobile-bottom-btn" onclick="irAMenuPrincipal()" title="Pacientes">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
       <circle cx="9" cy="7" r="4"></circle>
       <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
       <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
     </svg>
     <span>Pacientes</span>
+  </button>
+  <button type="button" class="mobile-bottom-btn mobile-bottom-nav-only" onclick="toggleMobileDrawer(true)" title="Menú">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+    <span>Menú</span>
   </button>
 </nav>
 
@@ -25864,6 +25452,7 @@ function guardarYEmitirSolicitudImagen() {
       document.body.classList.remove('tools-drawer-open');
     }
     document.body.classList.toggle('mobile-drawer-open', shouldOpen);
+    document.body.classList.toggle('rail-open-phone', shouldOpen);
     document.body.style.overflow = shouldOpen ? 'hidden' : '';
   }
   window.toggleMobileDrawer = toggleMobileDrawer;

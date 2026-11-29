@@ -578,8 +578,8 @@
 
   function openHub(patientKey, opts) {
     opts = opts || {};
-    // Proteger contra reapertura involuntaria si el usuario cerró recientemente el hub
-    if (!opts.userInitiated && Date.now() - _lastHubDismissedAt < 3500) {
+    // Proteger únicamente contra reapertura automática involuntaria si el usuario acaba de cerrar el hub
+    if (opts.auto && Date.now() - _lastHubDismissedAt < 3500) {
       return;
     }
     const group = resolveGroup(patientKey);
@@ -1556,6 +1556,53 @@
     document.head.appendChild(st);
   }
 
+  function savePatientLocal(payload) {
+    try {
+      if (!payload || typeof payload !== 'object') return false;
+      if (typeof global.applyIncomingMediSwiftSyncPayload === 'function') {
+        global.applyIncomingMediSwiftSyncPayload(payload, 'bridge');
+      }
+      if (global.AcheHIS && typeof global.AcheHIS.refresh === 'function') {
+        global.AcheHIS.refresh();
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function markNoteSealed(noteId) {
+    try {
+      const targetId = String(noteId || '').trim();
+      if (!targetId || typeof global.getHistorial !== 'function') return false;
+      const hist = global.getHistorial().slice();
+      let found = false;
+      for (let i = 0; i < hist.length; i++) {
+        const item = hist[i];
+        if (!item) continue;
+        if (String(item.id) === targetId || String(item.folio || '') === targetId) {
+          item.locked = true;
+          item.estado = 'firmado';
+          if (!item.sealedAt) item.sealedAt = new Date().toISOString();
+          found = true;
+          break;
+        }
+      }
+      if (found && typeof global.setHistorialActivo === 'function') {
+        global.setHistorialActivo(hist);
+      }
+      if (found && String(global.currentDocHistorialId || '') === targetId && typeof global.setFormReadonly === 'function') {
+        global.setFormReadonly(true);
+      }
+      if (global.AcheHIS && typeof global.AcheHIS.refresh === 'function') {
+        global.AcheHIS.refresh();
+      }
+      return found;
+    } catch (e) {
+      return false;
+    }
+  }
+
   global.AcheExpediente = {
     open: openHub,
     close: closeHub,
@@ -1571,9 +1618,12 @@
     saveAndPrintConsent: saveAndPrintConsent,
     ensureHospitalFormatPanel: ensureHospitalFormatPanel,
     saveAndPrintHospitalFormat: saveAndPrintHospitalFormat,
-    startNew: startNewFromHub
+    startNew: startNewFromHub,
+    savePatientLocal: savePatientLocal,
+    markNoteSealed: markNoteSealed
   };
 
+  global.AcheExpedienteHub = global.AcheExpediente;
   global.abrirHistorialPacienteModal = openHub;
   global.cerrarHistorialPacienteModal = closeHub;
   global.abrirExpedientePaciente = openHub;

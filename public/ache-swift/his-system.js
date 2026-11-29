@@ -553,7 +553,19 @@
   /* ========== Outbox offline ========== */
   function enqueueOutbox(item) {
     const box = lsGet(HIS.KEYS.outbox, []);
-    box.push(Object.assign({ t: Date.now(), tries: 0 }, item));
+    const itemId = item && item.entry && item.entry.id ? String(item.entry.id) : '';
+    const dedupKey = itemId ? (String(item.type || 'patient') + ':' + itemId) : '';
+    const nextItem = Object.assign({ t: Date.now(), tries: 0 }, item);
+    if (dedupKey) {
+      const idx = box.findIndex(x => x && String(x.type || 'patient') + ':' + String(x.entry && x.entry.id || '') === dedupKey);
+      if (idx >= 0) {
+        box[idx] = nextItem;
+      } else {
+        box.push(nextItem);
+      }
+    } else {
+      box.push(nextItem);
+    }
     lsSet(HIS.KEYS.outbox, box);
     updateSyncBadge();
   }
@@ -783,7 +795,7 @@
     html += '<ul class="his-tl">' + docs.map(d => {
       normalizeDocMeta(d);
       const st = HIS.ESTADOS_LABEL[d.estado] || d.estado;
-      return '<li class="his-tl-item estado-' + (d.estado || 'borrador') + '" data-doc-id="' + d.id + '">' +
+      return '<li class="his-tl-item estado-' + (d.estado || 'borrador') + '" data-doc-id="' + d.id + '" role="button" tabindex="0">' +
         '<div class="his-tl-dot"></div>' +
         '<div class="his-tl-body">' +
         '<div class="his-tl-top"><b>' + escapeHtml(d.tipo || 'Doc') + '</b> <span class="his-st">' + escapeHtml(st) + '</span></div>' +
@@ -797,12 +809,16 @@
 
   function bindTimeline(host) {
     host.querySelectorAll('[data-doc-id]').forEach(li => {
-      li.addEventListener('click', () => {
+      const openItem = () => {
         const id = li.getAttribute('data-doc-id');
-        if (typeof global.abrirDocumentoHistorial === 'function') global.abrirDocumentoHistorial(id);
-        else if (typeof global.cargarHistorialId === 'function') global.cargarHistorialId(id);
-        else if (typeof global.previewHistorialId === 'function') global.previewHistorialId(id);
-        else openDocById(id);
+        openDocById(id);
+      };
+      li.addEventListener('click', openItem);
+      li.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          openItem();
+        }
       });
     });
     host.querySelectorAll('[data-ep-close]').forEach(btn => {
@@ -892,7 +908,8 @@
     const key = global.selectedPatientKey || patientKeyFromForm();
     const entry = global.currentDocHistorialId ? findEntry(global.currentDocHistorialId) : null;
     if (entry) normalizeDocMeta(entry);
-    const edad = data.edad || '';
+    const edadRaw = String(data.edad || '').trim();
+    const edad = edadRaw ? (/^\d+$/.test(edadRaw) ? (edadRaw + ' años') : edadRaw) : '';
     const exp = data.expediente || data.aseguradora || '';
     const st = entry ? (HIS.ESTADOS_LABEL[entry.estado] || entry.estado) : 'Sin guardar';
     const stClass = entry ? (entry.estado || 'borrador') : 'none';
@@ -901,6 +918,10 @@
 
     nameEl.textContent = nombre || 'Sin paciente cargado';
     nameEl.classList.toggle('dcb-empty', !nombre);
+    const mobileDocTitle = document.getElementById('mobile_doc_title');
+    if (mobileDocTitle) {
+      mobileDocTitle.textContent = nombre || 'Nuevo documento';
+    }
     if (metaEl) {
       const bits = [];
       if (edad) bits.push(edad);
@@ -957,13 +978,20 @@
       return;
     }
     host.innerHTML = '<ul class="his-pend-list">' + list.map(h =>
-      '<li data-doc-id="' + h.id + '">' +
+      '<li data-doc-id="' + h.id + '" role="button" tabindex="0">' +
       '<b>' + escapeHtml(h.nombre || '') + '</b> · ' + escapeHtml(h.tipo || '') +
       '<div class="his-tl-meta">' + escapeHtml(h.fecha || '') + ' · ' + escapeHtml(HIS.ESTADOS_LABEL[h.estado] || 'borrador') +
       (h.dx ? ' · ' + escapeHtml(String(h.dx).slice(0, 50)) : '') + '</div></li>'
     ).join('') + '</ul>';
     host.querySelectorAll('[data-doc-id]').forEach(li => {
-      li.addEventListener('click', () => openDocById(li.getAttribute('data-doc-id')));
+      const openItem = () => openDocById(li.getAttribute('data-doc-id'));
+      li.addEventListener('click', openItem);
+      li.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          openItem();
+        }
+      });
     });
   }
 
@@ -1010,6 +1038,7 @@
   function refreshHisChrome() {
     if (typeof document !== 'undefined' && document.body) {
       if (document.body.classList.contains('app-view-menu') || document.body.classList.contains('app-view-config')) {
+        try { renderPendientes(); } catch (e) {}
         try { updateSyncBadge(); } catch (e) {}
         return;
       }
@@ -1257,24 +1286,6 @@
     }
   }
 
-  /* ========== Patch PDF flatten to keep editable fields ========== */
-  function installPdfEditablePreference() {
-    // Override form.flatten on PDFDocument prototypes is too invasive.
-    // Instead wrap fillQualitasPdf / fillChubbPdf if present after load.
-    ['fillQualitasPdf', 'fillChubbPdf', 'fillPemexPdf'].forEach(fnName => {
-      const fn = global[fnName];
-      if (typeof fn !== 'function' || fn._hisEditable) return;
-      // Can't easily re-run without source. Patch via intercept PDFDocument.load? skip.
-    });
-
-    // Monkey-patch PDFLib form flatten if library loaded
-    try {
-      if (global.PDFLib && global.PDFLib.PDFForm) {
-        // not always exposed
-      }
-    } catch (e) {}
-  }
-
   /* ========== Boot ========== */
   function injectDynamicBits() {
     // Role select binding
@@ -1372,7 +1383,6 @@
     applyRoleToBody();
     migrateHistorialMeta();
     installHooks();
-    installPdfEditablePreference();
     injectDynamicBits();
     refreshHisChrome();
     updateSyncBadge();
@@ -1401,7 +1411,7 @@
     });
     // periodic outbox
     setInterval(() => {
-      if (navigator.onLine && getOutbox().length) flushOutbox();
+      if (!document.hidden && navigator.onLine && getOutbox().length) flushOutbox();
     }, 45000);
     audit('his_boot', { v: HIS.VERSION });
     console.info('[HIS] Ache-Swift clinical layer', HIS.VERSION);

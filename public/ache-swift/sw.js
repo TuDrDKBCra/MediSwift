@@ -1,9 +1,8 @@
 /* Ache-Swift PWA service worker - Lightweight Clinic-Isolated Build */
-const CACHE = 'ache-swift-v198';
+const CACHE = 'ache-swift-v199';
 const PRECACHE = [
   './',
   './index.html',
-  './cie10-catalog-es.json',
   './swifts-clinical-core.js',
   './ache-clinical-format.js',
   './ache-custom-dialogs.js',
@@ -24,7 +23,6 @@ const PRECACHE = [
   './manifest.webmanifest',
   './favicon.png',
   './logo-mediswift.png',
-  './public/pdfs/chubb_informe.pdf',
   './assets/chubb_informe.pdf',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -55,8 +53,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
           return res;
         })
         .catch(() => caches.match(req).then((m) => m || caches.match('./index.html')))
@@ -66,8 +66,10 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(req)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy));
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
         return res;
       })
       .catch(() => caches.match(req))

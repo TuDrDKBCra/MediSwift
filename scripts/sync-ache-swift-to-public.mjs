@@ -12,6 +12,7 @@ const publicAcheHisDir = path.join(repoRoot, 'public', 'ache-swift-his');
 
 const filesToSync = [
   'ache-clinical-format.js',
+  'ache-agent-bridge.js',
   'instituciones-manager.js',
   'farmacia-rx-engine.js',
   'consulta-flow.js',
@@ -34,8 +35,18 @@ const filesToSync = [
   'favicon.png',
   'logo-mediswift.png',
   'assets/chubb_informe.pdf',
-  'public/pdfs/chubb_informe.pdf',
 ];
+
+const staleRelativePaths = ['public/pdfs/chubb_informe.pdf', 'icons/icon-48.png'];
+for (const destBase of [publicAcheDir, publicAcheHisDir]) {
+  for (const rel of staleRelativePaths) {
+    const p = path.join(destBase, rel);
+    if (fs.existsSync(p)) {
+      fs.rmSync(p, { force: true });
+      console.log(`Removed stale ${rel} from ${path.basename(destBase)}`);
+    }
+  }
+}
 
 fs.mkdirSync(publicAcheDir, { recursive: true });
 fs.mkdirSync(publicAcheHisDir, { recursive: true });

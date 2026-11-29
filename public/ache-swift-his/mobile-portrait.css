@@ -39,7 +39,7 @@
     max-width: 320px !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
-    z-index: 1200 !important;
+    z-index: 550 !important;
     transform: translateX(-105%) !important;
     transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1) !important;
     overflow-y: auto !important;
@@ -71,7 +71,7 @@
     min-width: 0 !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
-    z-index: 1210 !important;
+    z-index: 560 !important;
     transform: translateX(105%) !important;
     opacity: 1 !important;
     visibility: hidden !important;
@@ -107,7 +107,7 @@
     inset: 0 !important;
     background: rgba(15, 23, 42, 0.55) !important;
     backdrop-filter: blur(2px) !important;
-    z-index: 1150 !important;
+    z-index: 500 !important;
     opacity: 0;
     transition: opacity 0.2s ease !important;
   }
@@ -181,7 +181,7 @@
     box-sizing: border-box !important;
     background: #0B1F3A !important;
     color: #fff !important;
-    z-index: 900 !important;
+    z-index: 320 !important;
     align-items: center !important;
     justify-content: space-between !important;
     gap: 6px !important;
@@ -208,8 +208,8 @@
   /* Toasts visibles por encima de la barra inferior fija */
   #toast,
   .toast {
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
-    z-index: 1300 !important;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+    z-index: 1850 !important;
   }
 
   /* 3. Estructura principal y hoja clínica en vertical */
@@ -436,11 +436,18 @@
     height: 56px !important;
     background: #0B1F3A !important;
     border-top: 1px solid rgba(255, 255, 255, 0.16) !important;
-    z-index: 950 !important;
+    z-index: 340 !important;
     align-items: center !important;
     justify-content: space-around !important;
     padding: 0 4px max(env(safe-area-inset-bottom, 0px), 4px) !important;
     box-shadow: 0 -3px 16px rgba(0, 0, 0, 0.35) !important;
+  }
+
+  body:not(.app-view-documento) #mobile_bottom_bar .mobile-bottom-doc-only {
+    display: none !important;
+  }
+  body.app-view-documento #mobile_bottom_bar .mobile-bottom-nav-only {
+    display: none !important;
   }
 
   .mobile-bottom-btn {
@@ -482,7 +489,7 @@
     max-width: 100% !important;
     padding-left: 10px !important;
     padding-right: 10px !important;
-    padding-top: 60px !important;
+    padding-top: 12px !important;
     padding-bottom: 84px !important;
     box-sizing: border-box !important;
   }

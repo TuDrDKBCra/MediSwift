@@ -56,7 +56,7 @@
   };
 
   function wrapPdfFns() {
-    ['generarPDF', 'generarPdfHcBytes', 'generarInformeAseg', 'generarResumenMedico', 'generarPaqueteEntrega'].forEach(function (name) {
+    ['generarPDF', 'generarPdfHcBytes', 'generarInformeAseg', 'generarResumenMedico', 'descargarPdfResumenDesdeEditor', 'generarPaqueteEntrega'].forEach(function (name) {
       var orig = window[name];
       if (typeof orig !== 'function' || orig._pdfWrapped) return;
       var wrapped = function () {
@@ -72,6 +72,7 @@
   }
 
   function loadLucideIdle() {
+    if (!document.querySelector('[data-lucide]')) return;
     loadScriptOnce('https://unpkg.com/lucide@0.469.0').then(function () {
       try {
         if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
@@ -87,6 +88,7 @@
     }
   }
 
+  var _lastResizeW = window.innerWidth;
   function onReady() {
     applyPhoneChrome();
     wrapPdfFns();
@@ -95,9 +97,14 @@
     if (typeof origToggle === 'function' && !origToggle._phoneWrapped) {
       window.toggleLeftRail = function (forceCollapsed) {
         if (isPhone()) {
-          var open = document.body.classList.contains('rail-open-phone');
+          var open = document.body.classList.contains('mobile-drawer-open') || document.body.classList.contains('rail-open-phone');
           var nextOpen = typeof forceCollapsed === 'boolean' ? !forceCollapsed : !open;
-          document.body.classList.toggle('rail-open-phone', nextOpen);
+          if (typeof window.toggleMobileDrawer === 'function') {
+            window.toggleMobileDrawer(nextOpen);
+          } else {
+            document.body.classList.toggle('rail-open-phone', nextOpen);
+            document.body.classList.toggle('mobile-drawer-open', nextOpen);
+          }
           return;
         }
         return origToggle.apply(this, arguments);
@@ -107,11 +114,16 @@
 
     document.addEventListener('click', function (e) {
       if (!isPhone() || !document.body.classList.contains('rail-open-phone')) return;
-      if (e.target.closest && e.target.closest('.his-patient-bar, .rail-reopen-fab')) return;
-      document.body.classList.remove('rail-open-phone');
+      if (e.target.closest && e.target.closest('.his-patient-bar, .rail-reopen-fab, #mobile_app_header')) return;
+      document.body.classList.remove('rail-open-phone', 'mobile-drawer-open');
     });
 
-    window.addEventListener('resize', applyPhoneChrome, { passive: true });
+    window.addEventListener('resize', function () {
+      var w = window.innerWidth;
+      if (w === _lastResizeW) return;
+      _lastResizeW = w;
+      applyPhoneChrome();
+    }, { passive: true });
     whenIdle(loadLucideIdle, 3000);
   }
 

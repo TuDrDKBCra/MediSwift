@@ -650,6 +650,10 @@
     var drawer = document.createElement('div');
     drawer.id = 'ache_farmacia_drawer';
     drawer.className = 'ache-farmacia-drawer';
+    drawer.setAttribute('role', 'dialog');
+    drawer.setAttribute('aria-modal', 'true');
+    drawer.setAttribute('aria-label', 'Farmacia e Inventario en Tiempo Real');
+    drawer.setAttribute('aria-hidden', 'true');
     drawer.innerHTML =
       '<div class="afd-backdrop" onclick="AcheFarmacia.closeDrawer()"></div>' +
       '<div class="afd-content">' +
@@ -674,10 +678,26 @@
       '</div>';
     document.body.appendChild(drawer);
 
+    drawer.addEventListener('click', function (ev) {
+      var catBtn = ev.target && ev.target.closest ? ev.target.closest('.afd-cat-pill[data-cat]') : null;
+      if (catBtn) {
+        filterDrawer(catBtn.getAttribute('data-cat') || 'TODOS');
+        return;
+      }
+      var medBtn = ev.target && ev.target.closest ? ev.target.closest('[data-med-id]') : null;
+      if (medBtn) {
+        openPosologyModal(medBtn.getAttribute('data-med-id'));
+      }
+    });
+
     // Modal de Posología
     var modal = document.createElement('div');
     modal.id = 'ache_posology_modal';
     modal.className = 'ache-posology-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'apm_title');
+    modal.setAttribute('aria-hidden', 'true');
     modal.innerHTML =
       '<div class="apm-backdrop" onclick="AcheFarmacia.closePosologyModal()"></div>' +
       '<div class="apm-dialog">' +
@@ -698,22 +718,22 @@
             '<strong>Stock insuficiente en farmacia:</strong> se prescribirá para surtido externo.' +
           '</div>' +
           '<div id="apm_posology_group">' +
-            '<label class="apm-label">Posología sugerida (haga clic para seleccionar o edite libremente):</label>' +
+            '<span class="apm-label">Posología sugerida (haga clic para seleccionar o edite libremente):</span>' +
             '<div class="apm-chips" id="apm_posology_chips"></div>' +
-            '<label class="apm-label" style="margin-top:10px;">Instrucciones / Posología final:</label>' +
+            '<label for="apm_posology_text" class="apm-label" style="margin-top:10px;">Instrucciones / Posología final:</label>' +
             '<textarea id="apm_posology_text" rows="2" class="apm-textarea" placeholder=""></textarea>' +
           '</div>' +
           '<div id="apm_supply_group" style="display:none;">' +
-            '<label class="apm-label">Indicación o destino del insumo / material:</label>' +
+            '<label for="apm_supply_text" class="apm-label">Indicación o destino del insumo / material:</label>' +
             '<input type="text" id="apm_supply_text" class="apm-input" value="Para uso y curación clínica según indicación">' +
           '</div>' +
           '<div class="apm-row-grid">' +
             '<div class="apm-field">' +
-              '<label class="apm-label">Cantidad a prescribir / surtir:</label>' +
+              '<label for="apm_qty_input" class="apm-label">Cantidad a prescribir / surtir:</label>' +
               '<input type="number" id="apm_qty_input" min="1" max="99" value="1" class="apm-input">' +
             '</div>' +
             '<div class="apm-field" id="apm_route_field">' +
-              '<label class="apm-label">Vía de administración:</label>' +
+              '<label for="apm_route_select" class="apm-label">Vía de administración:</label>' +
               '<select id="apm_route_select" class="apm-select">' +
                 '<option value="Vía oral">Vía oral</option>' +
                 '<option value="Intravenosa">Intravenosa (IV)</option>' +
@@ -738,6 +758,24 @@
         '</div>' +
       '</div>';
     document.body.appendChild(modal);
+
+    if (!window._acheFarmaciaEscBound) {
+      window._acheFarmaciaEscBound = true;
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Escape') return;
+        var posModal = document.getElementById('ache_posology_modal');
+        if (posModal && posModal.classList.contains('open')) {
+          ev.stopImmediatePropagation();
+          closePosologyModal();
+          return;
+        }
+        var drw = document.getElementById('ache_farmacia_drawer');
+        if (drw && drw.classList.contains('open')) {
+          ev.stopImmediatePropagation();
+          closeDrawer();
+        }
+      });
+    }
   }
 
   function openDrawer(targetField) {
@@ -745,6 +783,7 @@
     var drawer = document.getElementById('ache_farmacia_drawer');
     if (drawer) {
       drawer.classList.add('open');
+      drawer.setAttribute('aria-hidden', 'false');
       renderDrawerCatalog();
       setTimeout(function () {
         var inp = document.getElementById('afd_search_input');
@@ -755,7 +794,13 @@
 
   function closeDrawer() {
     var drawer = document.getElementById('ache_farmacia_drawer');
-    if (drawer) drawer.classList.remove('open');
+    if (drawer) {
+      drawer.classList.remove('open');
+      drawer.setAttribute('aria-hidden', 'true');
+    }
+    if (typeof window.exitFarmaciaView === 'function') {
+      window.exitFarmaciaView();
+    }
   }
 
   var _currentCategoryFilter = 'TODOS';
@@ -774,10 +819,10 @@
 
     // Render categorías
     if (catBar) {
-      var catHtml = '<button type="button" class="afd-cat-pill ' + (_currentCategoryFilter === 'TODOS' ? 'active' : '') + '" onclick="AcheFarmacia.filterDrawer(\'TODOS\')">Todos (' + _stockCache.length + ')</button>';
+      var catHtml = '<button type="button" class="afd-cat-pill ' + (_currentCategoryFilter === 'TODOS' ? 'active' : '') + '" data-cat="TODOS">Todos (' + _stockCache.length + ')</button>';
       _categories.forEach(function (cat) {
         var count = _stockCache.filter(function (m) { return m.categoria === cat; }).length;
-        catHtml += '<button type="button" class="afd-cat-pill ' + (_currentCategoryFilter === cat ? 'active' : '') + '" onclick="AcheFarmacia.filterDrawer(\'' + escapeHtml(cat) + '\')">' + escapeHtml(cat) + ' (' + count + ')</button>';
+        catHtml += '<button type="button" class="afd-cat-pill ' + (_currentCategoryFilter === cat ? 'active' : '') + '" data-cat="' + escapeHtml(cat) + '">' + escapeHtml(cat) + ' (' + count + ')</button>';
       });
       catBar.innerHTML = catHtml;
     }
@@ -809,7 +854,7 @@
 
       var insumoTag = esInsumo(m) ? '<span class="afd-insumo-tag">Insumo</span>' : '';
 
-      html += '<div class="afd-card" onclick="AcheFarmacia.openPosologyModal(\'' + m.id + '\')">' +
+      html += '<div class="afd-card">' +
         '<div class="afd-card-top">' +
           '<span class="afd-card-code">' + escapeHtml(m.codigo) + '</span>' +
           insumoTag +
@@ -819,7 +864,7 @@
         '<p class="afd-card-pres">' + escapeHtml(m.presentacion) + '</p>' +
         '<div class="afd-card-footer">' +
           '<span class="afd-card-cat">' + escapeHtml(m.categoria) + '</span>' +
-          '<button type="button" class="afd-card-add-btn">' +
+          '<button type="button" class="afd-card-add-btn" data-med-id="' + escapeHtml(m.id) + '">' +
             '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>' +
             '<span>Recetar</span>' +
           '</button>' +
@@ -832,12 +877,13 @@
 
   var _currentPrescribingMed = null;
   function openPosologyModal(medId) {
-    var med = _stockCache.find(function (m) { return m.id === medId; });
+    var med = _stockCache.find(function (m) { return String(m.id) === String(medId); });
     if (!med) return;
     _currentPrescribingMed = med;
 
     var modal = document.getElementById('ache_posology_modal');
     if (!modal) return;
+    modal.setAttribute('aria-hidden', 'false');
 
     var isIns = esInsumo(med);
     document.getElementById('apm_title').textContent = isIns ? 'Agregar Insumo Clínico' : 'Prescribir Medicamento';
@@ -893,7 +939,10 @@
 
   function closePosologyModal() {
     var modal = document.getElementById('ache_posology_modal');
-    if (modal) modal.classList.remove('open');
+    if (modal) {
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+    }
     _currentPrescribingMed = null;
   }
 
@@ -908,23 +957,34 @@
       posology = document.getElementById('apm_supply_text').value.trim() || 'Para uso y curación clínica';
     } else {
       posology = document.getElementById('apm_posology_text').value.trim() || 'Tomar según indicación médica';
+      var routeSel = document.getElementById('apm_route_select');
+      var route = routeSel ? routeSel.value.trim() : '';
+      if (route && !posology.toLowerCase().includes(route.toLowerCase())) {
+        posology += ' · ' + route;
+      }
     }
 
     var line = formatPrescriptionLine(med, posology, qty, med.stock <= 0);
 
-    // 1) Agregar a textarea activo
+    // 1) Agregar al textarea visible del panel activo
     var targetTa = null;
-    if (_activeTargetField === 'ne_tratamiento') {
-      targetTa = document.querySelector('#doc_evol [name="ne_tratamiento"]');
-    } else {
-      targetTa = document.querySelector('#doc_hc [name="plan"]');
+    var activePanel = document.querySelector('#print-area .doc-panel:not([hidden])');
+    if (activePanel) {
+      targetTa = activePanel.querySelector('[name="' + _activeTargetField + '"]') ||
+        activePanel.querySelector('[name="ne_tratamiento"], [name="plan"], [name="rx_medicamentos"], [name="tratamiento"], textarea');
     }
-    if (!targetTa) targetTa = document.querySelector('#print-area [name="plan"]') || document.querySelector('#print-area [name="ne_tratamiento"]');
+    if (!targetTa) {
+      if (_activeTargetField === 'ne_tratamiento') {
+        targetTa = document.querySelector('#doc_evol [name="ne_tratamiento"]');
+      } else {
+        targetTa = document.querySelector('#doc_hc [name="plan"]');
+      }
+    }
+    if (!targetTa) targetTa = document.querySelector('#print-area [name="plan"], #print-area [name="ne_tratamiento"]');
 
     if (targetTa) {
       var curr = targetTa.value.trim();
       targetTa.value = curr ? (curr + '\n' + line) : line;
-      // Disparar evento para auto-grow y auto-save
       targetTa.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
@@ -1016,16 +1076,24 @@
         });
       });
 
-      // Cerrar dropdown al hacer clic fuera
-      document.addEventListener('click', function (e) {
-        if (!bar.contains(e.target)) drop.style.display = 'none';
-      });
-
       // Sincronizar cuando el médico edita manualmente el textarea
       ta.addEventListener('input', function () {
         syncTreatmentToReceta();
       });
     });
+
+    // Cerrar cualquier dropdown abierto al hacer clic fuera (un solo listener global)
+    if (!window._acheFarmaciaOutsideClickBound) {
+      window._acheFarmaciaOutsideClickBound = true;
+      document.addEventListener('click', function (e) {
+        document.querySelectorAll('.ache-rx-bar-quick').forEach(function (barEl) {
+          if (!barEl.contains(e.target)) {
+            var d = barEl.querySelector('.arb-dropdown');
+            if (d) d.style.display = 'none';
+          }
+        });
+      });
+    }
   }
 
   /* ==========================================================================
@@ -1052,7 +1120,7 @@
       '.arb-btn-drawer:hover { background: #163857; }' +
 
       '/* Drawer Lateral */' +
-      '.ache-farmacia-drawer { position: fixed; inset: 0; z-index: 2100; pointer-events: none; opacity: 0; transition: opacity 0.25s ease; }' +
+      '.ache-farmacia-drawer { position: fixed; inset: 0; z-index: 620; pointer-events: none; opacity: 0; transition: opacity 0.25s ease; }' +
       '.ache-farmacia-drawer.open { pointer-events: auto; opacity: 1; }' +
       '.afd-backdrop { position: absolute; inset: 0; background: rgba(15,23,42,0.45); backdrop-filter: blur(2px); }' +
       '.afd-content { position: absolute; top: 0; right: -480px; width: 440px; max-width: 90vw; height: 100%; background: #ffffff; box-shadow: -10px 0 25px rgba(0,0,0,0.15); display: flex; flex-direction: column; transition: right 0.3s cubic-bezier(0.16, 1, 0.3, 1); }' +
@@ -1088,7 +1156,7 @@
       '.afd-loading, .afd-empty { text-align: center; padding: 40px 20px; font-size: 12px; color: #64748b; }' +
 
       '/* Modal Posología */' +
-      '.ache-posology-modal { position: fixed; inset: 0; z-index: 2200; display: none; align-items: center; justify-content: center; }' +
+      '.ache-posology-modal { position: fixed; inset: 0; z-index: 1320; display: none; align-items: center; justify-content: center; }' +
       '.ache-posology-modal.open { display: flex; }' +
       '.apm-backdrop { position: absolute; inset: 0; background: rgba(15,23,42,0.6); backdrop-filter: blur(3px); }' +
       '.apm-dialog { position: relative; width: 520px; max-width: 92vw; background: #fff; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2); overflow: hidden; display: flex; flex-direction: column; animation: apmScale 0.2s ease-out; }' +

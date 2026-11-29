@@ -853,14 +853,25 @@
     } catch (e) {}
   }
 
+  function normalizeLogoUrlForClinic(rawLogo, isFlagship) {
+    var s = String(rawLogo || '').trim();
+    var isLegacyFlagship = !s || s === './logo-mediswift.png' || s === '/logo-mediswift.png' ||
+      s === 'logo-mediswift.png' || s.indexOf('mediswift-logo') !== -1;
+    if (isLegacyFlagship) {
+      return isFlagship ? './logo-mediswift.png' : '';
+    }
+    return s;
+  }
+
   function syncBootBrandingCache(inst) {
     if (!inst) return;
     try {
       var cid = normalizeInstitutionId(inst.id || 'mediswift-flagship');
+      var isFlagship = isFlagshipClinicId(cid);
       var rawTag = String(inst.tagline || '').trim();
       if (/^expediente\s+cl[ií]nico\s+oficial$/i.test(rawTag)) rawTag = '';
-      var logo = inst.logoUrl || (cid === 'mediswift-flagship' ? './logo-mediswift.png' : '');
-      var displayName = inst.name || (isFlagshipClinicId(cid) ? 'MediSwift Clinical Platform' : '');
+      var logo = normalizeLogoUrlForClinic(inst.logoUrl, isFlagship);
+      var displayName = inst.name || (isFlagship ? 'MediSwift Clinical Platform' : '');
       var payload = {
         clinicId: cid,
         tenantId: cid,
@@ -903,11 +914,7 @@
   function applyInstitutionToDOM(inst, applyTemplate) {
     if (!inst) return;
     var isFlagship = isFlagshipClinicId(inst.id);
-    var rawLogo = String(inst.logoUrl || '').trim();
-    var logo = rawLogo || (isFlagship ? './logo-mediswift.png' : '');
-    if (!isFlagship && logo && (logo === './logo-mediswift.png' || logo === '/logo-mediswift.png' || logo.indexOf('mediswift-logo') !== -1)) {
-      logo = '';
-    }
+    var logo = normalizeLogoUrlForClinic(inst.logoUrl, isFlagship);
     var name = inst.name || (isFlagship ? 'MediSwift Clinical Platform' : '');
     var address = String(inst.address || '').replace(/^(?:direcci[oó]n|domicilio)\s*:\s*/i, '').trim();
     var phone = String(inst.phone || '').trim();
@@ -932,6 +939,13 @@
     logoSelectors.forEach(function (sel) {
       document.querySelectorAll(sel).forEach(function (img) {
         if (logo) {
+          img.onerror = function () {
+            if (isFlagship && img.getAttribute('src') !== './logo-mediswift.png') {
+              img.src = './logo-mediswift.png';
+            } else {
+              img.style.display = 'none';
+            }
+          };
           img.src = logo;
           img.alt = name ? ('Logo ' + name) : 'Logo institucional';
           img.loading = 'eager';
@@ -939,6 +953,7 @@
           img.style.opacity = '1';
           img.style.display = '';
         } else {
+          img.onerror = null;
           img.removeAttribute('src');
           img.alt = '';
           img.style.opacity = '0';
@@ -1095,7 +1110,7 @@
           'max-width:210mm;margin:0 auto 10px;padding:7px 12px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 1px 4px rgba(15,23,42,0.05);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-family:Inter,system-ui,sans-serif;position:relative;z-index:20;';
         bar.innerHTML =
           '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">' +
-          '<button type="button" id="ache_btn_toggle_rail" onclick="if(typeof toggleLeftRail===\'function\')toggleLeftRail();" style="padding:4px 8px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11px;font-weight:700;cursor:pointer;" title="Mostrar u ocultar panel lateral"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>Panel</button>' +
+          '<button type="button" id="ache_btn_toggle_rail" onclick="if(typeof toggleLeftRail===\'function\')toggleLeftRail();" style="min-height:30px;padding:5px 10px;border-radius:6px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11px;font-weight:700;cursor:pointer;" title="Mostrar u ocultar panel lateral"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>Panel</button>' +
           '<span style="font-size:11px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.3px;">Clínica:</span>' +
           (originLocked
             ? '<span id="ache_locked_clinic_badge" style="padding:4px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-weight:700;color:#0f172a;background:#f8fafc;"></span>'
@@ -1171,7 +1186,7 @@
       modalBackdrop.setAttribute('role', 'dialog');
       modalBackdrop.setAttribute('aria-modal', 'true');
       modalBackdrop.setAttribute('aria-labelledby', 'ache_format_modal_title');
-      modalBackdrop.style.cssText = 'z-index:500;align-items:center;justify-content:center;';
+      modalBackdrop.style.cssText = 'z-index:1300;align-items:center;justify-content:center;';
 
       var fontButtonsHtml = FONT_CATALOG.map(function (f, idx) {
         var active = idx === 0;
@@ -1434,15 +1449,15 @@
         '<div style="margin-bottom:14px;">' +
         '<span style="font-size:12.5px;font-weight:800;color:#0f172a;display:block;margin-bottom:8px;">Densidad de Recuadros Clínicos</span>' +
         '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">' +
-        '<div class="density-card" data-density="compact" onclick="window.AcheFormatManager.setDensityPreset(\'compact\')" style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;cursor:pointer;background:#fff;text-align:center;">' +
+        '<div class="density-card" role="button" tabindex="0" data-density="compact" onclick="window.AcheFormatManager.setDensityPreset(\'compact\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();window.AcheFormatManager.setDensityPreset(\'compact\');}" style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;cursor:pointer;background:#fff;text-align:center;">' +
         '<strong style="font-size:12px;color:#0f172a;display:block;margin-bottom:4px;">Compacto</strong>' +
         '<span style="font-size:10.5px;color:#64748b;">Máximo contenido por página impresa.</span>' +
         '</div>' +
-        '<div class="density-card active" data-density="standard" onclick="window.AcheFormatManager.setDensityPreset(\'standard\')" style="border:2px solid #0284c7;border-radius:8px;padding:12px;cursor:pointer;background:#e0f2fe;text-align:center;">' +
+        '<div class="density-card active" role="button" tabindex="0" data-density="standard" onclick="window.AcheFormatManager.setDensityPreset(\'standard\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();window.AcheFormatManager.setDensityPreset(\'standard\');}" style="border:2px solid #0284c7;border-radius:8px;padding:12px;cursor:pointer;background:#e0f2fe;text-align:center;">' +
         '<strong style="font-size:12px;color:#0369a1;display:block;margin-bottom:4px;">Estándar (Recomendado)</strong>' +
         '<span style="font-size:10.5px;color:#0369a1;">Balance ideal entre lectura y captura.</span>' +
         '</div>' +
-        '<div class="density-card" data-density="spacious" onclick="window.AcheFormatManager.setDensityPreset(\'spacious\')" style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;cursor:pointer;background:#fff;text-align:center;">' +
+        '<div class="density-card" role="button" tabindex="0" data-density="spacious" onclick="window.AcheFormatManager.setDensityPreset(\'spacious\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();window.AcheFormatManager.setDensityPreset(\'spacious\');}" style="border:1px solid #cbd5e1;border-radius:8px;padding:12px;cursor:pointer;background:#fff;text-align:center;">' +
         '<strong style="font-size:12px;color:#0f172a;display:block;margin-bottom:4px;">Amplio</strong>' +
         '<span style="font-size:10.5px;color:#64748b;">Mayor separación y cajas amplias.</span>' +
         '</div>' +
@@ -1896,6 +1911,18 @@
     backdrop.removeAttribute('hidden');
     backdrop.classList.add('show');
     backdrop.style.display = 'flex';
+    if (!window._acheFormatEscBound) {
+      window._acheFormatEscBound = true;
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') {
+          var bd = document.getElementById('ache_format_modal_backdrop');
+          if (bd && bd.classList.contains('show')) {
+            ev.stopImmediatePropagation();
+            closeFormatModal();
+          }
+        }
+      });
+    }
   }
 
   function closeFormatModal() {
@@ -2097,10 +2124,10 @@
       '<button type="button" id="ache_rt_bold" title="Negrita (Ctrl+B)" style="background:transparent;border:none;color:#fff;padding:4px 7px;border-radius:4px;font-size:12px;font-weight:900;cursor:pointer;line-height:1;">B</button>' +
       '<button type="button" id="ache_rt_italic" title="Cursiva (Ctrl+I)" style="background:transparent;border:none;color:#fff;padding:4px 7px;border-radius:4px;font-size:12px;font-style:italic;font-family:serif;font-weight:700;cursor:pointer;line-height:1;">I</button>' +
       '<div style="width:1px;height:14px;background:rgba(255,255,255,0.2);margin:0 2px;"></div>' +
-      '<button type="button" id="ache_rt_bullet" title="Lista con viñetas" style="background:transparent;border:none;color:#fff;padding:4px 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;">' +
+      '<button type="button" id="ache_rt_bullet" aria-label="Lista con viñetas" title="Lista con viñetas" style="background:transparent;border:none;color:#fff;padding:4px 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;">' +
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><circle cx="4" cy="6" r="1.5" fill="currentColor"></circle><circle cx="4" cy="12" r="1.5" fill="currentColor"></circle><circle cx="4" cy="18" r="1.5" fill="currentColor"></circle></svg>' +
       '</button>' +
-      '<button type="button" id="ache_rt_num" title="Lista numerada" style="background:transparent;border:none;color:#fff;padding:4px 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;">' +
+      '<button type="button" id="ache_rt_num" aria-label="Lista numerada" title="Lista numerada" style="background:transparent;border:none;color:#fff;padding:4px 6px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;">' +
       '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="6" x2="21" y2="6"></line><line x1="10" y1="12" x2="21" y2="12"></line><line x1="10" y1="18" x2="21" y2="18"></line><path d="M4 6h2v4"></path><path d="M4 10h4"></path></svg>' +
       '</button>' +
       '<div style="width:1px;height:14px;background:rgba(255,255,255,0.2);margin:0 2px;"></div>' +
@@ -2180,17 +2207,28 @@
       activeEl.style.setProperty('font-size', Math.min(20, cur + 1) + 'px', 'important');
     });
 
+    function isEditableClinicalTextarea(el) {
+      return Boolean(
+        el &&
+        el.tagName === 'TEXTAREA' &&
+        !el.readOnly &&
+        !el.disabled &&
+        el.closest &&
+        el.closest('#print-area')
+      );
+    }
+
     document.addEventListener('keydown', function (ev) {
       if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'b' || ev.key === 'B')) {
         var act = document.activeElement;
-        if (act && (act.tagName === 'TEXTAREA' || act.tagName === 'INPUT')) {
+        if (isEditableClinicalTextarea(act)) {
           ev.preventDefault();
           activeEl = act;
           wrapSelectionInActive('**');
         }
       } else if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'i' || ev.key === 'I')) {
         var act2 = document.activeElement;
-        if (act2 && (act2.tagName === 'TEXTAREA' || act2.tagName === 'INPUT')) {
+        if (isEditableClinicalTextarea(act2)) {
           ev.preventDefault();
           activeEl = act2;
           wrapSelectionInActive('*');
@@ -2203,7 +2241,7 @@
       clearTimeout(_selTimer);
       _selTimer = setTimeout(function () {
         var act = document.activeElement;
-        if (!act || (act.tagName !== 'TEXTAREA' && act.tagName !== 'INPUT')) {
+        if (!isEditableClinicalTextarea(act)) {
           bar.style.display = 'none';
           return;
         }
@@ -2939,6 +2977,7 @@
     setActiveInstitutionById: setActiveInstitutionById,
     deleteInstitution: deleteInstitution,
     openModal: function () { openFormatModal('logo'); },
+    applyToDOM: applyInstitutionToDOM,
     refreshUI: refreshUI,
     rehydrateCustomizations: rehydrateCustomizations,
     getDesignStorageKey: getDesignStorageKey,

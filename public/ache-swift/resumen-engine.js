@@ -1246,7 +1246,7 @@
           };
           let hist = global.getHistorial();
           hist.unshift(entry);
-          if (hist.length > 80) hist = hist.slice(0, 80);
+          if (hist.length > 400) hist = hist.slice(0, 400);
           if (typeof global.setHistorialActivo === 'function') global.setHistorialActivo(hist);
           else localStorage.setItem(typeof global.getAcheClinicContext === 'function' ? global.getAcheClinicContext().lsKey('hc_historial') : 'hc_historial', JSON.stringify(hist));
           if (typeof global.refreshPatientPanel === 'function') global.refreshPatientPanel();

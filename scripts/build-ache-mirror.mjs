@@ -10,11 +10,14 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const cloneDir = path.join(rootDir, 'public', 'ache-swift-his');
 const snapshotScript = path.join(rootDir, 'scripts', 'snapshot-ache-swift-his.mjs');
 
-if (!fs.existsSync(path.join(cloneDir, 'index.html'))) {
-  console.log('Módulo HIS ausente — primer snapshot desde Ache-Swift...');
+if (fs.existsSync(path.join(rootDir, 'public', 'ache-swift', 'index.html'))) {
+  console.log('Actualizando módulo HIS desde public/ache-swift...');
   const { spawnSync } = await import('node:child_process');
   const r = spawnSync(process.execPath, [snapshotScript], { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status || 1);
+} else if (!fs.existsSync(path.join(cloneDir, 'index.html'))) {
+  console.error('No existe public/ache-swift ni public/ache-swift-his');
+  process.exit(1);
 }
 
 const bridgeJs = `/**
