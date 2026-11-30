@@ -80,7 +80,7 @@ export function parseSubdomainTenant(
   if (host.endsWith(`.${base}`)) {
     const sub = host.slice(0, -(base.length + 1));
     if (!sub || sub.includes('.')) return { mode: 'custom_or_root' };
-    if (sub === adminSubdomain || sub === 'hub') {
+    if (sub === adminSubdomain || sub === 'hub' || sub === 'mediswift-agents-edge') {
       return { mode: 'admin_hub' };
     }
     if (sub === 'as') {

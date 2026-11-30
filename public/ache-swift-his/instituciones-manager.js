@@ -1365,7 +1365,11 @@
         '<div id="ache_hub_site_urls" style="font-size:11px;font-family:monospace;color:#334155;background:#ffffff;border:1px solid #e2e8f0;border-radius:6px;padding:6px 8px;margin-bottom:8px;word-break:break-all;"></div>' +
         '<label for="ache_hub_custom_domain" style="font-size:11px;font-weight:700;color:#334155;display:block;margin-bottom:2px;">Dominio Propio (opcional)</label>' +
         '<div style="font-size:10px;color:#64748b;margin-bottom:4px;">Formato: expediente.tuhospital.com (sin https:// ni rutas)</div>' +
-        '<input type="text" id="ache_hub_custom_domain" autocomplete="off" pattern="^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$" placeholder="expediente.tuhospital.com" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
+        '<div style="display:flex;gap:6px;align-items:center;">' +
+        '<input type="text" id="ache_hub_custom_domain" autocomplete="off" pattern="^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$" placeholder="expediente.tuhospital.com" style="flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
+        '<button type="button" id="ache_hub_verify_dns_btn" style="display:inline-flex;align-items:center;gap:4px;padding:6px 9px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path></svg><span>Verificar DNS</span></button>' +
+        '</div>' +
+        '<div id="ache_hub_dns_status" style="font-size:10.5px;margin-top:4px;display:none;"></div>' +
         '<div class="ache-domain-err">Ingresa un subdominio o dominio válido, por ejemplo expediente.tuhospital.com</div>' +
         '</div>' +
 
@@ -1646,6 +1650,69 @@
             navigator.clipboard.writeText(txt).then(function () {
               if (typeof window.toast === 'function') window.toast('URL independiente copiada');
             }).catch(function () {});
+          }
+        });
+      }
+
+      var verifyDnsBtn = document.getElementById('ache_hub_verify_dns_btn');
+      if (verifyDnsBtn) {
+        verifyDnsBtn.addEventListener('click', async function () {
+          var domainEl = document.getElementById('ache_hub_custom_domain');
+          var statusEl = document.getElementById('ache_hub_dns_status');
+          var rawHost = domainEl ? domainEl.value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '') : '';
+          if (!rawHost || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(rawHost)) {
+            if (statusEl) {
+              statusEl.style.display = 'block';
+              statusEl.style.color = '#b91c1c';
+              statusEl.textContent = 'Ingresa un dominio válido antes de verificar el DNS.';
+            }
+            return;
+          }
+          verifyDnsBtn.disabled = true;
+          if (statusEl) {
+            statusEl.style.display = 'block';
+            statusEl.style.color = '#0369a1';
+            statusEl.textContent = 'Consultando registros DNS en Cloudflare para ' + rawHost + '...';
+          }
+          try {
+            var qRes = await fetch('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(rawHost) + '&type=A', {
+              headers: { Accept: 'application/dns-json' }
+            });
+            var qData = await qRes.json();
+            var answers = Array.isArray(qData && qData.Answer) ? qData.Answer : [];
+            if (qData && qData.Status === 0 && answers.length > 0) {
+              var act = getActiveInstitution();
+              if (act) {
+                var list = getInstitutions();
+                var idx = list.findIndex(function (x) { return x.id === act.id; });
+                if (idx >= 0) {
+                  list[idx].hosting = Object.assign({}, list[idx].hosting || {}, {
+                    enabled: true,
+                    customDomainAcheSwift: rawHost,
+                    status: 'active',
+                    provisionedAt: (list[idx].hosting && list[idx].hosting.provisionedAt) || new Date().toISOString()
+                  });
+                  saveInstitutions(list);
+                }
+              }
+              if (statusEl) {
+                statusEl.style.color = '#047857';
+                statusEl.textContent = 'DNS activo detectado para ' + rawHost + '. Guarda para confirmar el cambio.';
+              }
+              refreshHubUI();
+            } else {
+              if (statusEl) {
+                statusEl.style.color = '#b45309';
+                statusEl.textContent = rawHost + ' aún no tiene registros DNS activos (NXDOMAIN). Mientras tanto, tu subdominio de Cloudflare sigue funcionando.';
+              }
+            }
+          } catch (dnsErr) {
+            if (statusEl) {
+              statusEl.style.color = '#b91c1c';
+              statusEl.textContent = 'No se pudo consultar el DNS de ' + rawHost + '. Verifica tu conexión.';
+            }
+          } finally {
+            verifyDnsBtn.disabled = false;
           }
         });
       }
@@ -1987,26 +2054,36 @@
     var cidClean = normalizeInstitutionId(inst.id);
     var hCfg = (inst && inst.hosting) || {};
     var isFlagship = isFlagshipClinicId(cidClean);
-    var edgeBaseDomain = '';
+    var edgeBaseDomain = 'mediswift.workers.dev';
     try {
-      edgeBaseDomain = String(localStorage.getItem('ms:v2:agents_edge_base_domain') || '').trim().toLowerCase();
+      var storedEdgeDom = localStorage.getItem('ms:v2:agents_edge_base_domain');
+      if (storedEdgeDom !== null && String(storedEdgeDom).trim()) {
+        edgeBaseDomain = String(storedEdgeDom).trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^\*\./, '').replace(/\/.*$/, '');
+      }
     } catch (eEd) {}
+    var isWorkersDevEdge = /\.workers\.dev$/i.test(edgeBaseDomain);
+    var provisionedWorkersSlugs = { medicaciudad: true };
+    var canUseEdgeSubdomain = Boolean(edgeBaseDomain) && !isFlagship && (!isWorkersDevEdge || Boolean(provisionedWorkersSlugs[cidClean]));
     var activeCustomAs = (hCfg.status === 'active' && hCfg.customDomainAcheSwift) ? ('https://' + hCfg.customDomainAcheSwift) : '';
     var activeCustomMs = (hCfg.status === 'active' && hCfg.customDomainMediSwift) ? ('https://' + hCfg.customDomainMediSwift) : '';
     var asPathUrl = isFlagship ? 'https://ache-swift.web.app' : ('https://ache-swift.web.app/c/' + encodeURIComponent(cidClean));
     var msPathUrl = isFlagship ? 'https://mediswift-hospital.web.app' : ('https://mediswift-hospital.web.app/c/' + encodeURIComponent(cidClean));
     var asUrl = activeCustomAs ||
-      (edgeBaseDomain ? (isFlagship ? ('https://as.' + edgeBaseDomain) : ('https://as-' + cidClean + '.' + edgeBaseDomain)) : '') ||
+      (canUseEdgeSubdomain ? ('https://as-' + cidClean + '.' + edgeBaseDomain) : (edgeBaseDomain && !isWorkersDevEdge && isFlagship ? ('https://as.' + edgeBaseDomain) : '')) ||
       asPathUrl;
     var msUrl = activeCustomMs ||
-      (edgeBaseDomain ? (isFlagship ? ('https://' + edgeBaseDomain) : ('https://' + cidClean + '.' + edgeBaseDomain)) : '') ||
+      (canUseEdgeSubdomain ? ('https://' + cidClean + '.' + edgeBaseDomain) : (edgeBaseDomain && !isWorkersDevEdge && isFlagship ? ('https://' + edgeBaseDomain) : '')) ||
       msPathUrl;
     var hasCustomDomain = Boolean(hCfg.customDomainAcheSwift || hCfg.customDomainMediSwift);
     var domainStatusBadge = !hasCustomDomain
-      ? '<span style="padding:1px 6px;border-radius:999px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;font-size:9.5px;font-weight:700;">No aprovisionado</span>'
+      ? (canUseEdgeSubdomain
+          ? '<span style="padding:1px 6px;border-radius:999px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:9.5px;font-weight:700;">Subdominio Cloudflare activo</span>'
+          : '<span style="padding:1px 6px;border-radius:999px;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;font-size:9.5px;font-weight:700;">URL exclusiva activa</span>')
       : (hCfg.status === 'active'
-          ? '<span style="padding:1px 6px;border-radius:999px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:9.5px;font-weight:700;">Activo</span>'
-          : '<span style="padding:1px 6px;border-radius:999px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:9.5px;font-weight:700;">DNS pendiente</span>');
+          ? '<span style="padding:1px 6px;border-radius:999px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:9.5px;font-weight:700;">Dominio propio activo</span>'
+          : (canUseEdgeSubdomain
+              ? '<span style="padding:1px 6px;border-radius:999px;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:9.5px;font-weight:700;">Cloudflare activo · DNS propio pendiente</span>'
+              : '<span style="padding:1px 6px;border-radius:999px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;font-size:9.5px;font-weight:700;">DNS pendiente</span>'));
     var customDomainDetail = hasCustomDomain
       ? ('<div style="margin-top:3px;font-size:10px;color:#475569;font-family:Inter,sans-serif;">Dominio propio / subdominio independiente (' + escapeHtml(hCfg.customDomainAcheSwift || hCfg.customDomainMediSwift) + '): ' + domainStatusBadge + '</div>')
       : ('<div style="margin-top:3px;font-size:10px;color:#64748b;font-family:Inter,sans-serif;">Dominio propio / subdominio independiente: ' + domainStatusBadge + '</div>');

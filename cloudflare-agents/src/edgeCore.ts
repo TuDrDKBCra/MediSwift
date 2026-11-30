@@ -537,17 +537,34 @@ export async function handleEdgeRequest(
 
   const contentType = upstreamRes.headers.get('content-type') || '';
   if (contentType.includes('text/html')) {
+    const patchedHeaders = new Headers(upstreamRes.headers);
+    const existingCsp = patchedHeaders.get('content-security-policy');
+    if (existingCsp && existingCsp.includes('connect-src')) {
+      const edgeConnectExtras = 'https://*.workers.dev wss://*.workers.dev https://cloudflare-dns.com';
+      if (!existingCsp.includes('https://*.workers.dev')) {
+        patchedHeaders.set(
+          'content-security-policy',
+          existingCsp.replace(/connect-src\s+([^;]+)/i, `connect-src $1 ${edgeConnectExtras}`),
+        );
+      }
+    }
+    const htmlRes = new Response(upstreamRes.body, {
+      status: upstreamRes.status,
+      statusText: upstreamRes.statusText,
+      headers: patchedHeaders,
+    });
     if (typeof HTMLRewriter !== 'undefined') {
       if (lockedTenantId) {
         return new HTMLRewriter()
           .on('head', new LockedTenantHeadInjector(lockedTenantId, branding, edgeOrigin))
-          .transform(upstreamRes);
+          .transform(htmlRes);
       } else if (parsedHost.mode === 'admin_hub') {
         return new HTMLRewriter()
           .on('head', new AdminHubHeadInjector(edgeOrigin))
-          .transform(upstreamRes);
+          .transform(htmlRes);
       }
     }
+    return htmlRes;
   }
 
   return upstreamRes;

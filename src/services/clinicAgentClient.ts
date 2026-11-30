@@ -63,6 +63,9 @@ function cleanBaseDomain(raw?: string | null): string {
     .replace(/\.+$/, '');
 }
 
+const DEFAULT_CLOUDFLARE_AGENTS_HOST = 'https://mediswift-agents-edge.mediswift.workers.dev';
+const DEFAULT_CLOUDFLARE_EDGE_DOMAIN = 'mediswift.workers.dev';
+
 export function getAgentsEdgeHost(): string {
   if (typeof window !== 'undefined') {
     // Si HTMLRewriter inyectó window.__MS_AGENTS_HOST__, tiene máxima prioridad de borde
@@ -70,51 +73,45 @@ export function getAgentsEdgeHost(): string {
     if (injected && String(injected).trim()) {
       return cleanEdgeUrl(injected);
     }
+    try {
+      const stored = window.localStorage.getItem(AGENTS_EDGE_HOST_STORAGE_KEY);
+      if (stored !== null) {
+        return cleanEdgeUrl(stored);
+      }
+    } catch {}
   }
   const envUrl = cleanEdgeUrl(import.meta.env.VITE_CLOUDFLARE_AGENTS_HOST as string | undefined);
-  if (envUrl) return envUrl;
-  if (typeof window === 'undefined') return '';
-  try {
-    return cleanEdgeUrl(window.localStorage.getItem(AGENTS_EDGE_HOST_STORAGE_KEY));
-  } catch {
-    return '';
-  }
+  return envUrl || DEFAULT_CLOUDFLARE_AGENTS_HOST;
 }
 
 export function setAgentsEdgeHost(rawHost: string): string {
   const cleaned = cleanEdgeUrl(rawHost);
   if (typeof window !== 'undefined') {
     try {
-      if (cleaned) {
-        window.localStorage.setItem(AGENTS_EDGE_HOST_STORAGE_KEY, cleaned);
-      } else {
-        window.localStorage.removeItem(AGENTS_EDGE_HOST_STORAGE_KEY);
-      }
+      window.localStorage.setItem(AGENTS_EDGE_HOST_STORAGE_KEY, cleaned);
     } catch {}
   }
   return cleaned;
 }
 
 export function getAgentsEdgeBaseDomain(): string {
-  const envDom = cleanBaseDomain(import.meta.env.VITE_CLOUDFLARE_EDGE_DOMAIN as string | undefined);
-  if (envDom) return envDom;
-  if (typeof window === 'undefined') return '';
-  try {
-    return cleanBaseDomain(window.localStorage.getItem(AGENTS_EDGE_DOMAIN_STORAGE_KEY));
-  } catch {
-    return '';
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = window.localStorage.getItem(AGENTS_EDGE_DOMAIN_STORAGE_KEY);
+      if (stored !== null) {
+        return cleanBaseDomain(stored);
+      }
+    } catch {}
   }
+  const envDom = cleanBaseDomain(import.meta.env.VITE_CLOUDFLARE_EDGE_DOMAIN as string | undefined);
+  return envDom || DEFAULT_CLOUDFLARE_EDGE_DOMAIN;
 }
 
 export function setAgentsEdgeBaseDomain(rawDomain: string): string {
   const cleaned = cleanBaseDomain(rawDomain);
   if (typeof window !== 'undefined') {
     try {
-      if (cleaned) {
-        window.localStorage.setItem(AGENTS_EDGE_DOMAIN_STORAGE_KEY, cleaned);
-      } else {
-        window.localStorage.removeItem(AGENTS_EDGE_DOMAIN_STORAGE_KEY);
-      }
+      window.localStorage.setItem(AGENTS_EDGE_DOMAIN_STORAGE_KEY, cleaned);
     } catch {}
   }
   return cleaned;

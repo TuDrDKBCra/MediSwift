@@ -23,6 +23,7 @@ import {
   getInstitutionExclusiveUrls,
   isValidHostname,
   normalizeDomainInput,
+  verifyCustomDomainDns,
 } from '../utils/hospitalHosting';
 import { getAgentsEdgeBaseDomain } from '../services/clinicAgentClient';
 import { useTheme } from '../contexts/ThemeContext';
@@ -303,6 +304,9 @@ export function GeneralSettingsView({
     const active = tenantService.getActiveTenant();
     return active.hosting?.customDomainMediSwift || '';
   });
+  const [checkingDns, setCheckingDns] = useState(false);
+  const [dnsFeedback, setDnsFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [hostingRevision, setHostingRevision] = useState(0);
 
   useEffect(() => {
     if (!loading && !saving && !isSavingRef.current && !hasLoadedRef.current) {
@@ -325,6 +329,7 @@ export function GeneralSettingsView({
       setMedicoDefaults(loadNom004Defaults(current.id));
       setMedicosCatalog(loadMedicosCatalog(current.id));
       setCustomDomainMs(current.hosting?.customDomainMediSwift || '');
+      setDnsFeedback(null);
     };
     const unsub = tenantService.subscribe(syncTenant);
     window.addEventListener('mediswift_tenant_changed', syncTenant);
@@ -1353,7 +1358,7 @@ export function GeneralSettingsView({
                         activeTenantId,
                         {
                           ...tenantService.getActiveTenant().hosting,
-                          customDomainMediSwift: customDomainMs || tenantService.getActiveTenant().hosting?.customDomainMediSwift,
+                          customDomainMediSwift: customDomainMs.trim() ? normalizeDomainInput(customDomainMs) : undefined,
                         },
                         getAgentsEdgeBaseDomain(),
                       );
@@ -1370,11 +1375,13 @@ export function GeneralSettingsView({
                 </div>
 
                 {(() => {
+                  void hostingRevision;
+                  const activeTenant = tenantService.getActiveTenant();
                   const exclusive = getInstitutionExclusiveUrls(
                     activeTenantId,
                     {
-                      ...tenantService.getActiveTenant().hosting,
-                      customDomainMediSwift: customDomainMs || tenantService.getActiveTenant().hosting?.customDomainMediSwift,
+                      ...activeTenant.hosting,
+                      customDomainMediSwift: customDomainMs.trim() ? normalizeDomainInput(customDomainMs) : undefined,
                     },
                     getAgentsEdgeBaseDomain(),
                   );
@@ -1401,26 +1408,83 @@ export function GeneralSettingsView({
                   );
                 })()}
 
-                <label className="block">
-                  <span className={`text-xs font-bold uppercase ${theme.muted}`}>
+                <div className="block space-y-1">
+                  <label htmlFor="ms-custom-domain-input" className={`block text-xs font-bold uppercase ${theme.muted}`}>
                     Dominio Propio Asignado (opcional)
+                  </label>
+                  <span className="ms-field-hint block">
+                    Formato: portal.tuhospital.com (sin https:// ni barras). Déjalo vacío para usar solo tu subdominio Cloudflare activo.
                   </span>
-                  <span className="ms-field-hint">
-                    Formato: portal.tuhospital.com (sin https:// ni barras)
-                  </span>
-                  <input
-                    type="text"
-                    autoComplete="off"
-                    pattern="^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$"
-                    value={customDomainMs}
-                    onChange={(e) => setCustomDomainMs(e.target.value)}
-                    className={`ms-validated-input w-full px-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
-                    placeholder="portal.tuhospital.com"
-                  />
-                  <span className="ms-field-error">
-                    Ingresa un dominio válido, por ejemplo portal.tuhospital.com
-                  </span>
-                </label>
+                  <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                    <input
+                      id="ms-custom-domain-input"
+                      type="text"
+                      autoComplete="off"
+                      pattern="^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$"
+                      value={customDomainMs}
+                      onChange={(e) => {
+                        setCustomDomainMs(e.target.value);
+                        setDnsFeedback(null);
+                      }}
+                      className={`ms-validated-input flex-1 px-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
+                      placeholder="portal.tuhospital.com"
+                    />
+                    <button
+                      type="button"
+                      disabled={checkingDns || !customDomainMs.trim()}
+                      onClick={async () => {
+                        const cleaned = normalizeDomainInput(customDomainMs);
+                        setCheckingDns(true);
+                        setDnsFeedback(null);
+                        try {
+                          const res = await verifyCustomDomainDns(cleaned);
+                          setDnsFeedback({ ok: res.ok, text: res.message });
+                          if (res.ok) {
+                            const currentTenant = tenantService.getActiveTenant();
+                            const nextHosting = buildDefaultHostingConfig(currentTenant.id, {
+                              ...currentTenant.hosting,
+                              enabled: true,
+                              customDomainMediSwift: cleaned,
+                              status: 'active',
+                              provisionedAt: currentTenant.hosting?.provisionedAt || new Date().toISOString(),
+                            });
+                            const updatedTenant = cleanFirestoreData({
+                              ...currentTenant,
+                              hosting: nextHosting,
+                            });
+                            await tenantService.saveTenant(updatedTenant);
+                            const routePayload = buildDomainRoutePayload(cleaned, updatedTenant, {
+                              appTarget: 'mediswift',
+                              status: 'active',
+                            });
+                            await setDoc(doc(db, 'domain_routes', cleaned), cleanFirestoreData(routePayload), { merge: true });
+                            setHostingRevision((r) => r + 1);
+                            onNotify(`Dominio propio verificado y activado: ${cleaned}`, 'success');
+                          } else {
+                            onNotify(res.message, 'warning');
+                          }
+                        } finally {
+                          setCheckingDns(false);
+                        }
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold cursor-pointer disabled:opacity-50 shrink-0"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${checkingDns ? 'animate-spin' : ''}`} />
+                      <span>{checkingDns ? 'Verificando...' : 'Verificar DNS'}</span>
+                    </button>
+                  </div>
+                  {dnsFeedback && (
+                    <p
+                      className={`text-[11px] font-medium mt-1 ${
+                        dnsFeedback.ok
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-amber-700 dark:text-amber-400'
+                      }`}
+                    >
+                      {dnsFeedback.text}
+                    </p>
+                  )}
+                </div>
               </div>
 
               {/* Certificaciones Oficiales y Registro Sanitario */}

@@ -63,6 +63,20 @@ test('Fase 1: parseSubdomainTenant - Admin Hub detection (no locked tenant injec
 
   // Apex and www
   assert.deepEqual(parseSubdomainTenant('mediswift.app', baseDomain, adminSub), { mode: 'admin_hub' });
+  // Workers.dev primary worker host must stay admin_hub, while clinic workers lock to their tenant
+  assert.deepEqual(parseSubdomainTenant('mediswift-agents-edge.mediswift.workers.dev', 'mediswift.workers.dev', adminSub), {
+    mode: 'admin_hub',
+  });
+  assert.deepEqual(parseSubdomainTenant('medicaciudad.mediswift.workers.dev', 'mediswift.workers.dev', adminSub), {
+    mode: 'clinic_subdomain',
+    slug: 'medicaciudad',
+    appTarget: 'mediswift',
+  });
+  assert.deepEqual(parseSubdomainTenant('as-medicaciudad.mediswift.workers.dev', 'mediswift.workers.dev', adminSub), {
+    mode: 'clinic_subdomain',
+    slug: 'medicaciudad',
+    appTarget: 'ache-swift',
+  });
   assert.deepEqual(parseSubdomainTenant('www.mediswift.app', baseDomain, adminSub), { mode: 'admin_hub' });
   assert.deepEqual(parseSubdomainTenant('mediswift.app:8787', baseDomain, adminSub), { mode: 'admin_hub' });
 

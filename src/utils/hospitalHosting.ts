@@ -24,9 +24,75 @@ export interface ExclusiveInstitutionUrls {
   pendingCustomDomainAs?: string;
 }
 
+/** Subdominios `.workers.dev` que cuentan con Worker Edge dedicado aprovisionado en Cloudflare. */
+export const PROVISIONED_WORKERS_DEV_SLUGS = new Set<string>(['medicaciudad']);
+
+export interface DnsVerificationResult {
+  ok: boolean;
+  hostname: string;
+  records: string[];
+  status: 'active' | 'nxdomain' | 'error';
+  message: string;
+}
+
+/**
+ * Consulta DNS-over-HTTPS de Cloudflare para comprobar si un dominio propio ya tiene registros A/CNAME activos.
+ */
+export async function verifyCustomDomainDns(rawHostname: string): Promise<DnsVerificationResult> {
+  const hostname = normalizeDomainInput(rawHostname);
+  if (!hostname || !isValidHostname(hostname)) {
+    return {
+      ok: false,
+      hostname,
+      records: [],
+      status: 'error',
+      message: 'Ingresa un dominio válido antes de verificar el DNS (ej. portal.tuhospital.com).',
+    };
+  }
+  try {
+    const res = await fetch(
+      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(hostname)}&type=A`,
+      { headers: { Accept: 'application/dns-json' } },
+    );
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const data = (await res.json()) as {
+      Status?: number;
+      Answer?: Array<{ name?: string; type?: number; data?: string }>;
+    };
+    const answers = Array.isArray(data.Answer) ? data.Answer : [];
+    const records = answers.map((a) => String(a.data || '').trim()).filter(Boolean);
+    if (data.Status === 0 && records.length > 0) {
+      return {
+        ok: true,
+        hostname,
+        records,
+        status: 'active',
+        message: `DNS activo detectado para ${hostname} (${records.slice(0, 2).join(', ')}).`,
+      };
+    }
+    return {
+      ok: false,
+      hostname,
+      records: [],
+      status: 'nxdomain',
+      message: `${hostname} aún no tiene registros DNS activos (NXDOMAIN). Compra o agrega el dominio a Cloudflare para activarlo; mientras tanto tu subdominio de Cloudflare sigue funcionando.`,
+    };
+  } catch {
+    return {
+      ok: false,
+      hostname,
+      records: [],
+      status: 'error',
+      message: `No se pudo consultar el DNS de ${hostname}. Revisa tu conexión e intenta de nuevo.`,
+    };
+  }
+}
+
 /**
  * Resuelve los enlaces reales, vivos y 100% exclusivos de una institución.
- * Nunca devuelve subdominios `.web.app` no aprovisionados que mostrarían "Site Not Found".
+ * Nunca devuelve subdominios `.web.app` ni `.workers.dev` no aprovisionados que mostrarían error.
  */
 export function getInstitutionExclusiveUrls(
   tenantId: string,
@@ -42,12 +108,17 @@ export function getInstitutionExclusiveUrls(
     .replace(/^\*\./, '')
     .replace(/\/.*$/, '');
 
+  const isWorkersDevEdge = cleanEdgeDomain.endsWith('.workers.dev');
+  const canUseEdgeForTenant =
+    Boolean(cleanEdgeDomain) &&
+    (!isWorkersDevEdge || (!isFlagship && PROVISIONED_WORKERS_DEV_SLUGS.has(cleanId)));
+
   const customMs = hosting?.customDomainMediSwift ? normalizeDomainInput(hosting.customDomainMediSwift) : '';
   const customAs = hosting?.customDomainAcheSwift ? normalizeDomainInput(hosting.customDomainAcheSwift) : '';
   const hasCustomDomains = Boolean(customMs || customAs);
   const isCustomActive = hosting?.status === 'active' && hasCustomDomains;
 
-  const fallbackMs = cleanEdgeDomain
+  const fallbackMs = canUseEdgeForTenant
     ? isFlagship
       ? `https://${cleanEdgeDomain}`
       : `https://${cleanId}.${cleanEdgeDomain}`
@@ -55,7 +126,7 @@ export function getInstitutionExclusiveUrls(
       ? 'https://mediswift-hospital.web.app'
       : `https://mediswift-hospital.web.app/c/${encodeURIComponent(cleanId)}`;
 
-  const fallbackAs = cleanEdgeDomain
+  const fallbackAs = canUseEdgeForTenant
     ? isFlagship
       ? `https://as.${cleanEdgeDomain}`
       : `https://as-${cleanId}.${cleanEdgeDomain}`
@@ -68,7 +139,7 @@ export function getInstitutionExclusiveUrls(
 
   const mode: ExclusiveInstitutionUrls['mode'] = isCustomActive
     ? 'custom_domain'
-    : cleanEdgeDomain
+    : canUseEdgeForTenant
       ? 'cloudflare_edge'
       : isFlagship
         ? 'flagship_root'
@@ -84,9 +155,11 @@ export function getInstitutionExclusiveUrls(
     customDomainStatus === 'active'
       ? 'Dominio propio activo'
       : customDomainStatus === 'pending_dns'
-        ? 'Dominio propio pendiente de DNS (URL exclusiva ya activa)'
-        : cleanEdgeDomain
-          ? 'Subdominio Edge exclusivo activo'
+        ? canUseEdgeForTenant
+          ? 'Subdominio Cloudflare activo (dominio propio pendiente de DNS)'
+          : 'Dominio propio pendiente de DNS (URL exclusiva ya activa)'
+        : canUseEdgeForTenant
+          ? 'Subdominio Edge Cloudflare activo'
           : 'URL exclusiva activa al instante';
 
   return {
