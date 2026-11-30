@@ -2064,38 +2064,39 @@
   /* Shell: división HC | panel herramientas (colapsable, scrolleable completo) */
   :root { --chrome-h: 72px; --tools-w: 288px; --patient-w: 220px; --patient-w-collapsed: 56px; }
 
-  /* Select de tipo en rail izquierdo y recuadro de confirmación */
+  /* Select de tipo en rail izquierdo y recuadro de confirmación lado a lado */
   .lr-select-confirm-row {
     display: flex;
-    align-items: stretch;
-    gap: 6px;
+    align-items: center;
+    gap: 5px;
     margin: 0 0 6px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
   .lr-tipo-select {
-    width: 100%;
-    flex: 1 1 115px;
+    width: auto;
+    flex: 1 1 0;
     min-width: 0;
     margin: 0;
-    padding: 7px 8px;
+    padding: 6px 6px;
     border-radius: 8px;
     border: 1px solid rgba(255,255,255,.22);
     background: rgba(255,255,255,.1);
     color: #fff;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 650;
     font-family: inherit;
     box-sizing: border-box;
+    text-overflow: ellipsis;
   }
   .lr-tipo-select option { color: #0f172a; background: #fff; }
   .lr-confirm-recuadro {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 4px 7px;
+    gap: 4px;
+    padding: 3px 5px;
     border-radius: 8px;
-    border: 1.5px solid rgba(251,191,36,.65);
-    background: rgba(245,158,11,.18);
+    border: 1.5px solid rgba(251,191,36,.72);
+    background: rgba(245,158,11,.2);
     flex-shrink: 0;
     box-sizing: border-box;
   }
@@ -5630,10 +5631,7 @@
           <option value="imagen">Solicitud de imagenología</option>
         </select>
         <div id="lr_doc_confirm_box" class="lr-confirm-recuadro" title="Recuadro para confirmar creación del documento">
-          <label style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;cursor:pointer;margin:0;color:#fff;">
-            <input type="checkbox" id="lr_doc_confirm_chk" onchange="onDocConfirmCheckboxChange(this)">
-            <span>Creación</span>
-          </label>
+          <input type="checkbox" id="lr_doc_confirm_chk" aria-label="Confirmar creación del documento" onchange="onDocConfirmCheckboxChange(this)" style="margin:0;cursor:pointer;">
           <button type="button" class="lr-confirm-btn" id="lr_btn_confirmar_doc" onclick="confirmarCreacionDocumentoActual()">Confirmar</button>
         </div>
       </div>
@@ -19630,10 +19628,19 @@ let _autosavePaused = false;
 
 function setAutosaveStatus(text, cls) {
   const el = document.getElementById('autosave_status');
-  if (!el) return;
-  el.textContent = text;
-  el.classList.remove('saving', 'saved');
-  if (cls) el.classList.add(cls);
+  if (el) {
+    el.textContent = text;
+    el.classList.remove('saving', 'saved', 'unsaved');
+    if (cls) el.classList.add(cls);
+  }
+  const pill = document.getElementById('as_autosave_indicator');
+  const dcb = document.getElementById('dcb_doc_state');
+  if (pill) {
+    pill.classList.remove('saving', 'unsaved');
+    if (cls === 'unsaved') pill.classList.add('unsaved');
+    else if (cls === 'saving') pill.classList.add('saving');
+  }
+  if (dcb) dcb.textContent = text;
 }
 
 function nuevaHC() {
@@ -25444,6 +25451,17 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
     var indicator = document.getElementById('as_autosave_indicator');
     var stateEl = document.getElementById('dcb_doc_state');
     var dirtyDot = document.getElementById('as_draft_badge_notas');
+    if (typeof isCurrentDocConfirmed === 'function' && !isCurrentDocConfirmed()) {
+      clearTimeout(saveTimer);
+      if (dirtyDot) dirtyDot.style.display = 'none';
+      if (indicator) {
+        indicator.classList.remove('saving');
+        indicator.classList.add('unsaved');
+      }
+      if (stateEl) stateEl.textContent = 'Sin confirmar creación';
+      if (typeof updateDocConfirmationUI === 'function') updateDocConfirmationUI();
+      return;
+    }
     if (dirtyDot) dirtyDot.style.display = 'inline-block';
     if (indicator) {
       indicator.classList.remove('unsaved');
@@ -25453,12 +25471,18 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
 
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
+      if (typeof isCurrentDocConfirmed === 'function' && !isCurrentDocConfirmed()) {
+        if (dirtyDot) dirtyDot.style.display = 'none';
+        if (indicator) {
+          indicator.classList.remove('saving');
+          indicator.classList.add('unsaved');
+        }
+        if (stateEl) stateEl.textContent = 'Sin confirmar creación';
+        return;
+      }
       try {
         if (typeof guardarLocalSilencioso === 'function') {
           guardarLocalSilencioso();
-        } else if (typeof guardarLocal === 'function') {
-          /* Ejecutar guardado local nativo de Ache-Swift */
-          guardarLocal();
         }
       } catch (err) {
         console.warn('[Ache-Swift Autosave]', err);
@@ -25468,7 +25492,7 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
         indicator.classList.remove('saving');
         indicator.classList.remove('unsaved');
         if (stateEl) {
-          var baseEstado = (stateEl.dataset.docEstado && stateEl.dataset.docEstado !== 'Sin guardar') ? stateEl.dataset.docEstado : 'Guardado';
+          var baseEstado = (stateEl.dataset.docEstado && stateEl.dataset.docEstado !== 'Sin guardar') ? stateEl.dataset.docEstado : 'Confirmado';
           stateEl.textContent = baseEstado + ' · ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         }
       }
