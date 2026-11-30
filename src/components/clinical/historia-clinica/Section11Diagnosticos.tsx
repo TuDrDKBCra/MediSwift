@@ -222,7 +222,7 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
               {/* Zona de búsqueda y lista combobox */}
               <div className="flex gap-3 items-start flex-wrap">
                 {/* Columna Izquierda: Input y botón agregar */}
-                <div className="flex-1 min-w-[240px] flex flex-col gap-2">
+                <div className="flex-1 min-w-0 w-full sm:min-w-[220px] flex flex-col gap-2">
                   <div className="relative">
                     <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
@@ -260,7 +260,7 @@ export const Section11Diagnosticos: React.FC<BaseSectionProps> = ({
                 {/* Columna Derecha: Resultados interactivos */}
                 <div
                   ref={resultsContainerRef}
-                  className="flex-[2] min-w-[280px] border border-slate-300 rounded-md bg-white max-h-[140px] overflow-y-auto divide-y divide-slate-100 shadow-inner"
+                  className="flex-[2] min-w-0 w-full sm:min-w-[260px] border border-slate-300 rounded-md bg-white max-h-[140px] overflow-y-auto divide-y divide-slate-100 shadow-inner"
                   role="listbox"
                   aria-label="Resultados de búsqueda diagnóstica"
                 >

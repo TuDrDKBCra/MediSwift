@@ -309,7 +309,7 @@ export function HomeDashboard({
         </section>
       )}
 
-      <div className="flex-1 min-h-0 lg:min-h-[52rem] grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <div className="flex-1 min-h-0 lg:min-h-[38rem] grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {/* LADO IZQUIERDO: OPERACIONES CLÍNICAS Y CENSO */}
           <div className="lg:col-span-7 xl:col-span-7 min-w-0 flex flex-col gap-3 h-full">
             {primaryUrgent && (
@@ -375,8 +375,8 @@ export function HomeDashboard({
           </div>
 
           {/* LADO DERECHO: CALENDARIO Y AGENDA */}
-          <div className="lg:col-span-5 xl:col-span-5 min-w-0 min-h-[28rem] lg:min-h-[52rem] flex flex-col">
-            <Suspense fallback={<div className={`min-h-[28rem] lg:min-h-[52rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
+          <div className="lg:col-span-5 xl:col-span-5 min-w-0 min-h-[28rem] lg:min-h-[38rem] flex flex-col">
+            <Suspense fallback={<div className={`min-h-[28rem] lg:min-h-[38rem] rounded-2xl border p-6 text-center text-sm flex items-center justify-center ${theme.panel} ${theme.muted}`}>Cargando agenda hospitalaria…</div>}>
               <AgendaCalendar theme={theme} isDark={isDark} patients={patients} actorName={displayName} onOpenPatient={onSelectPatient} selectedDate={selectedDate} onSelectDate={setSelectedDate} fill focusDay={focusDay} />
             </Suspense>
           </div>

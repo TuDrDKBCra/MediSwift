@@ -257,7 +257,7 @@ export function Header({
                 onClick={() => setTenantMenuOpen(false)}
                 aria-hidden="true"
               />
-              <div className="absolute top-full left-0 mt-2 w-80 sm:w-88 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl z-[110] text-slate-100 p-2.5 space-y-2 animate-in fade-in zoom-in-95 duration-150"
+              <div className="absolute top-full left-0 mt-2 w-80 sm:w-88 max-w-[calc(100vw-1rem)] rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl z-[110] text-slate-100 p-2.5 space-y-2 animate-in fade-in zoom-in-95 duration-150"
                 style={{ backgroundColor: '#0f172a', opacity: 1 }}>
               <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
@@ -610,7 +610,7 @@ export function Header({
           {/* Menú flotante de Identidad de Turno */}
           {identityMenuOpen && (
             <div
-              className="absolute right-0 top-full mt-2 z-50 w-72 sm:w-80 rounded-2xl border border-slate-700 bg-slate-900/95 backdrop-blur-md shadow-2xl p-3 text-xs text-slate-100 animate-in fade-in zoom-in-95 duration-100 space-y-3"
+              className="absolute right-0 top-full mt-2 z-50 w-72 sm:w-80 max-w-[calc(100vw-1rem)] rounded-2xl border border-slate-700 bg-slate-900/95 backdrop-blur-md shadow-2xl p-3 text-xs text-slate-100 animate-in fade-in zoom-in-95 duration-100 space-y-3"
               role="menu"
             >
               <div className="flex items-center justify-between pb-2 border-b border-slate-800">

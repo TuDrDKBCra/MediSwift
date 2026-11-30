@@ -156,7 +156,7 @@ export function PatientBanner({
       <div className="bg-gradient-to-r from-[#071322] via-mdc-navy to-[#0a1f38] text-white px-2.5 sm:px-3 lg:px-4 py-1.5 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-700/60 min-w-0">
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 flex-wrap">
           <div className="flex items-center gap-1.5 min-w-0">
-            <h2 className="text-sm sm:text-base lg:text-lg font-black truncate tracking-tight max-w-[260px] sm:max-w-[380px] md:max-w-none">{patient.nombre}</h2>
+            <h2 className="text-sm sm:text-base lg:text-lg font-black truncate tracking-tight max-w-[200px] sm:max-w-[380px] md:max-w-none">{patient.nombre}</h2>
             {(onPrevPatient || onNextPatient) && (
               <div className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-800/80 p-0.5 shadow-xs shrink-0">
                 <button
@@ -224,12 +224,12 @@ export function PatientBanner({
 
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 max-w-full">
           {onToggleQueue && (
             <button
               type="button"
               onClick={onToggleQueue}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 shrink-0 min-h-[36px] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 shrink-0 min-h-[40px] sm:min-h-[36px] max-w-full transition cursor-pointer"
               title="Abrir o cerrar cola de pacientes"
               aria-label="Abrir o cerrar cola de pacientes"
             >
@@ -241,7 +241,7 @@ export function PatientBanner({
             <button
               type="button"
               onClick={onToggleTools}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 min-h-[36px] transition cursor-pointer border ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 min-h-[40px] sm:min-h-[36px] max-w-full transition cursor-pointer border ${
                 toolsOpen
                   ? 'bg-cyan-500/20 text-cyan-200 border-cyan-400/60 shadow-xs'
                   : 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 border-slate-700'
@@ -281,7 +281,7 @@ export function PatientBanner({
             <button
               type="button"
               onClick={() => onStatusChange('Alta')}
-              className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-50 px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 border border-emerald-500/80 shrink-0 transition shadow-xs cursor-pointer active:scale-95 min-h-[36px]"
+              className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-50 px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 border border-emerald-500/80 shrink-0 transition shadow-xs cursor-pointer active:scale-95 min-h-[40px] sm:min-h-[36px] max-w-full"
               title="Dar de alta: consulta de medicina general o atención ambulatoria"
             >
               <CheckCircle className="w-3.5 h-3.5" />
@@ -293,7 +293,7 @@ export function PatientBanner({
               type="button"
               onClick={() => onOpenAltaNote?.()}
               disabled={!onOpenAltaNote}
-              className="inline-flex items-center gap-1.5 text-xs font-black text-white px-2.5 py-1.5 rounded-xl bg-[#0B2F64] hover:bg-[#163a73] border border-sky-400/50 shrink-0 transition shadow-xs cursor-pointer active:scale-95 min-h-[36px] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 text-xs font-black text-white px-2.5 py-1.5 rounded-xl bg-[#0B2F64] hover:bg-[#163a73] border border-sky-400/50 shrink-0 transition shadow-xs cursor-pointer active:scale-95 min-h-[40px] sm:min-h-[36px] max-w-full disabled:opacity-50"
               title="Alta hospitalaria: primero la nota de egreso"
             >
               <FileText className="w-3.5 h-3.5 text-sky-200" />
@@ -306,7 +306,7 @@ export function PatientBanner({
             <button
               type="button"
               onClick={onClosePatient}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200 hover:text-white px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 shrink-0 min-h-[36px] transition shadow-xs cursor-pointer active:scale-95"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200 hover:text-white px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 shrink-0 min-h-[40px] sm:min-h-[36px] max-w-full transition shadow-xs cursor-pointer active:scale-95"
               title="Cerrar expediente y volver a la lista de pacientes"
               aria-label="Cerrar expediente"
             >

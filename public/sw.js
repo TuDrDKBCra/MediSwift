@@ -1,7 +1,7 @@
 /* MediSwift HIS — app-shell service worker.
  * Cachea solo estáticos del origen. Nunca intercepta Firebase/Auth/PHI. */
 
-const CACHE = 'mediswift-shell-v205';
+const CACHE = 'mediswift-shell-v207';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -82,6 +82,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (isSensitive(url)) return;
+  // Nunca interceptar APIs de Cloudflare Agents / Edge ni DNS-over-HTTPS
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/agents/') || url.hostname === 'cloudflare-dns.com') return;
   // HOTFIX: nunca interceptar ni cachear respaldos de AcheSwift (/data/ de ache-swift*)
   if (/recovered-hc-backup/.test(url.pathname) || /^\/ache-swift[^/]*\/data\//.test(url.pathname)) return;
 

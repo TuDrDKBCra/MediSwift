@@ -602,7 +602,7 @@
     font-family: inherit;
     font-size: 0.95rem;
     flex: 1 1 auto;
-    min-height: 40rem;
+    min-height: 36rem;
     width: 100%;
   }
   .agenda-calendar .fc .fc-daygrid-day-frame {
@@ -942,6 +942,18 @@ html[data-theme='dark'][data-contrast='high'] .hc-sheet select {
 html[data-theme='dark'][data-contrast='high'] .hc-sheet .as-sec,
 html[data-theme='dark'][data-contrast='high'] .hc-sheet .as-sec span {
   color: #ffffff !important;
+}
+/* Preservar contraste legible en sufijos y buscadores dentro de hoja blanca en modo oscuro */
+.hc-sheet .as-sv-suffix,
+[data-theme='dark'] .hc-sheet .as-sv-suffix {
+  color: #334155 !important;
+  background: rgba(241, 245, 249, 0.9) !important;
+}
+.hc-sheet .no-print-dx,
+[data-theme='dark'] .hc-sheet .no-print-dx {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
 }
 /* Cintas navy del documento se quedan navy con texto blanco */
 .dark .hc-sheet .bg-\[\#1F4E79\],
@@ -1807,6 +1819,7 @@ html[data-theme='dark'][data-contrast='high'] .hc-sheet .as-sec span {
   .home-fit {
     padding-bottom: 5.5rem;
   }
+  .agenda-calendar .fc { min-height: 26rem; }
   #contenido-principal {
     min-width: 0;
   }
@@ -1851,14 +1864,14 @@ html.dark .ms-chrome-panel,
   html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-header > div {
     justify-content: center;
   }
-  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-field input,
+  html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-field input:not([type="checkbox"]):not([type="radio"]),
   html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-field select,
   html[data-device="mobile"] .hc-touch-adaptive .as-doc .as-field textarea,
   html[data-device="mobile"] .hc-touch-adaptive .ache-swift-theme input[type="text"],
   html[data-device="mobile"] .hc-touch-adaptive .ache-swift-theme input[type="number"],
   html[data-device="mobile"] .hc-touch-adaptive .ache-swift-theme select,
   html[data-device="mobile"] .hc-touch-adaptive .ache-swift-theme textarea {
-    font-size: 15px !important;
+    font-size: 16px !important;
     min-height: 40px;
     padding: 6px 8px !important;
   }
@@ -1886,6 +1899,11 @@ html.dark .ms-chrome-panel,
     .grid.g4 {
       grid-template-columns: 1fr !important;
     }
+    .as-doc .as-grid > [style*="span"],
+    .as-doc .as-field {
+      grid-column: 1 / -1 !important;
+      min-width: 0 !important;
+    }
     .as-doc .as-g6,
     .as-doc .as-sv,
     .grid.g6,
@@ -1900,13 +1918,13 @@ html.dark .ms-chrome-panel,
     .as-doc .as-header > div {
       justify-content: center;
     }
-    .as-doc .as-field input,
+    .as-doc .as-field input:not([type="checkbox"]):not([type="radio"]),
     .as-doc .as-field select,
     .as-doc .as-field textarea,
-    .field input,
+    .field input:not([type="checkbox"]):not([type="radio"]),
     .field select,
     .field textarea {
-      font-size: 15px !important;
+      font-size: 16px !important;
       min-height: 44px !important;
       padding: 6px 8px !important;
       touch-action: manipulation;

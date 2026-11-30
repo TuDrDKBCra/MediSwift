@@ -407,8 +407,27 @@
     grid-template-columns: 1fr !important;
   }
 
+  .grid.g3 > .field[style*="span"],
+  .grid.g2 > .field[style*="span"],
+  .grid > .field[style*="span"] {
+    grid-column: 1 / -1 !important;
+  }
+
   .row-sys {
     grid-template-columns: 1fr !important;
+  }
+
+  .sys-pos-item {
+    grid-template-columns: 1fr !important;
+    gap: 4px !important;
+  }
+
+  .rx-table {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
   }
 
   .row-sys .sys-title {
@@ -497,7 +516,7 @@
   .historial-panel .menu-section-head,
   .historial-panel h2,
   .historial-panel .menu-section-h2 {
-    padding-left: 48px !important;
+    padding-left: 4px !important;
     max-width: 100%;
   }
 

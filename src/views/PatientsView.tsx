@@ -474,7 +474,7 @@ export function PatientsView({
 
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 text-[11px] pt-1 border-t border-slate-200 dark:border-slate-800">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1 border-t border-slate-200 dark:border-slate-800">
                     <div>
                       <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Edad</span>
                       <span className="font-semibold">{ageLabel(p)}</span>

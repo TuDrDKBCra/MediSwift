@@ -2419,7 +2419,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 handleSelectFormatInCanvas(e.target.value);
                 lock.startEdit();
               }}
-              className="text-xs font-bold py-1 px-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#1F4E79] min-h-[36px]"
+              className="text-xs font-bold py-1 px-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#1F4E79] min-h-[36px] max-w-[170px] sm:max-w-[240px] md:max-w-xs truncate"
               title="Cambiar formato activo en el lienzo de papel blanco"
             >
               <option value="hc">Historia clínica{localStorage.getItem(`mediswift_draft_formato_${patient.id}_hc`) || localStorage.getItem(`mediswift_draft_formato_${patient.id}_nota_hc`) ? ' (o)' : ''}</option>

@@ -602,22 +602,22 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <style>
   :root {
-    --blue: #006a6a;
+    --blue: #1F4E79;
     --blue2: #0284c7;
-    --md3-primary: #006a6a;
-    --md3-primary-container: #6ff7f1;
+    --md3-primary: #1F4E79;
+    --md3-primary-container: #e0f2fe;
     --md3-surface: #f8fafc;
     --md3-surface-container: #ffffff;
     --light: #e0f2fe;
-    --yellow: #f0fdfa;
+    --yellow: #F3F8FC;
     --orange: #f8fafc;
     --text: #0f172a;
     --muted: #475569;
     --surface: #ffffff;
     --bg: #f8fafc;
-    --focus: #0d9488;
+    --focus: #0284c7;
     --radius: 16px;
-    --shadow: 0 4px 20px rgba(0, 106, 106, .08);
+    --shadow: 0 4px 20px rgba(15, 31, 58, .08);
     /* Variables dinámicas de Formato y Maquetación Clínica */
     --as-logo-height: 98px;
     --as-font-family: 'Inter', system-ui, -apple-system, sans-serif;
@@ -4421,11 +4421,15 @@
     letter-spacing: 1px; font-weight: 700; margin: 0; line-height: 1.15;
   }
   .ne-sv-grid {
-    display: grid; grid-template-columns: repeat(7, 1fr); gap: 0;
+    display: grid; grid-template-columns: repeat(8, 1fr); gap: 0;
     border: 1px solid var(--blue); border-top: none;
   }
   .ne-sv-grid .field { border-right: 1px solid #bcd; border-bottom: none; min-height: 0; }
   .ne-sv-grid .field:last-child { border-right: none; }
+  @media (max-width: 1024px) {
+    .ne-sv-grid { grid-template-columns: repeat(4, 1fr); }
+    .ne-sv-grid .field { border-bottom: 1px solid #bcd; }
+  }
   @media (max-width: 720px) {
     .ne-sv-grid { grid-template-columns: repeat(2, 1fr); }
     .ne-sv-grid .field { border-bottom: 1px solid #bcd; }
@@ -4484,13 +4488,15 @@
     font-size: 8px !important;
     line-height: 1.15 !important;
   }
-  #doc_evol .field input,
-  #doc_evol .field select,
-  #doc_evol .field textarea {
-    padding: 2px 4px !important;
-    font-size: 11.5px !important;
-    line-height: 1.25 !important;
-    min-height: 0 !important;
+  @media screen and (min-width: 901px) {
+    #doc_evol .field input,
+    #doc_evol .field select,
+    #doc_evol .field textarea {
+      padding: 2px 4px !important;
+      font-size: 11.5px !important;
+      line-height: 1.25 !important;
+      min-height: 0 !important;
+    }
   }
   #doc_evol .grid {
     /* sin huecos extra entre filas de identificación */
@@ -6931,7 +6937,7 @@
           <span id="cie_status" style="font-weight:600;color:#64748b;text-transform:none;letter-spacing:0;font-size:11px;"></span>
         </label>
         <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;">
-          <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:6px;">
+          <div style="flex:1;min-width:min(220px, 100%);display:flex;flex-direction:column;gap:6px;">
             <input type="search" id="cie_search" class="cie-search-input" placeholder="Buscar por código o término diagnóstico CIE-10…" style="width:100%;background:#fff;border:1px solid #cbd5e1;padding:8px 10px;border-radius:6px;font-size:12px;box-sizing:border-box;" onfocus="if(typeof cargarCatalogoCIE10Espanol==='function')cargarCatalogoCIE10Espanol(false)" oninput="filtrarCIE()" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCIESeleccionado();}">
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <button type="button" onclick="agregarCIESeleccionado()" style="padding:6px 12px;background:#1F4E79;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;font-size:12px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Agregar seleccionado</button>
@@ -6942,7 +6948,7 @@
               <i>Catálogo en <b>español</b> ordenado por diagnósticos frecuentes y contexto clínico. CIE-11 disponible en pestaña OMS.</i>
             </div>
           </div>
-          <select id="cie_lista" class="cie-lista-select" size="8" ondblclick="agregarCIESeleccionado()" title="Doble clic para agregar diagnóstico" style="flex:2;min-width:280px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;max-height:220px;font-size:12px;"></select>
+          <select id="cie_lista" class="cie-lista-select" size="8" ondblclick="agregarCIESeleccionado()" title="Doble clic para agregar diagnóstico" style="flex:2;min-width:min(280px, 100%);width:100%;padding:6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;max-height:220px;font-size:12px;"></select>
         </div>
         <div id="cie_tags" class="cie-tags-box" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:4px;"></div>
       </div>
