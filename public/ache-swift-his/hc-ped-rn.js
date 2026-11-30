@@ -312,6 +312,10 @@
       '<div class="grid"><div class="field full"><textarea name="estudios" rows="1"></textarea></div></div>' +
       dxPlanPronostico(11, 'ped') +
       medicoBlock(14, 'ped') +
+      '<div class="actions no-print" style="margin-top:20px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+      '<span class="doc-confirm-footer-hint" style="font-size:12px;font-weight:600;color:#475569;">Confirme para registrar la Historia Clínica Pediátrica en el expediente.</span>' +
+      '<button type="button" class="btn-ui primary" onclick="if(window.confirmarCreacionDocumentoActual)window.confirmarCreacionDocumentoActual({panelMode:\'hc_ped\'});" style="font-weight:800;padding:8px 20px;font-size:13px;">Confirmar creación de HC Pediátrica</button>' +
+      '</div>' +
       buildDynamicFooterHtml() +
       '</div>'
     );
@@ -412,6 +416,10 @@
       '<div class="grid"><div class="field full"><textarea name="estudios" rows="1" placeholder=""></textarea></div></div>' +
       dxPlanPronostico(9, 'rn') +
       medicoBlock(12, 'rn') +
+      '<div class="actions no-print" style="margin-top:20px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+      '<span class="doc-confirm-footer-hint" style="font-size:12px;font-weight:600;color:#475569;">Confirme para registrar la Historia Clínica de Recién Nacido en el expediente.</span>' +
+      '<button type="button" class="btn-ui primary" onclick="if(window.confirmarCreacionDocumentoActual)window.confirmarCreacionDocumentoActual({panelMode:\'hc_rn\'});" style="font-weight:800;padding:8px 20px;font-size:13px;">Confirmar creación de HC Recién Nacido</button>' +
+      '</div>' +
       buildDynamicFooterHtml() +
       '</div>'
     );

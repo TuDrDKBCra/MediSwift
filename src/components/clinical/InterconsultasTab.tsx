@@ -73,6 +73,7 @@ export function InterconsultasTab({ patient, onSave, theme, readOnly, profile }:
         onEdit={lock.startEdit}
         onCancel={lock.cancelEdit}
         onSave={handleSave}
+        saveLabel="Confirmar creación"
         extra={
           solicitudes.especialidad ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -81,7 +82,7 @@ export function InterconsultasTab({ patient, onSave, theme, readOnly, profile }:
                 onClick={handleGuardarImprimir}
                 className="text-xs bg-[#0B2F64] hover:bg-[#1F4E79] text-white px-3.5 py-2 min-h-[44px] rounded-lg font-bold transition flex items-center gap-2 cursor-pointer"
               >
-                Guardar e Imprimir
+                Confirmar e Imprimir
               </button>
               <button
                 type="button"

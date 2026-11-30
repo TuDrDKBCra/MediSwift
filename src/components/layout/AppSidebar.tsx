@@ -661,11 +661,9 @@ export function AppSidebar({
 
   return (
     <>
-      {/* Escritorio (md+): abatible automático (colapsado en 64px y se despliega flotante al pasar el cursor) */}
+      {/* Escritorio: la navegación reside en la barra superior unificada tipo HIS clásico */}
       <aside
-        className={`hidden md:block shrink-0 transition-[width] duration-200 relative z-[60] min-h-0 self-stretch ${
-          isPinned ? 'w-60' : 'w-16'
-        }`}
+        className="hidden"
         aria-label="Contenedor de barra lateral"
         onMouseEnter={handleRailEnter}
         onMouseLeave={handleRailLeave}

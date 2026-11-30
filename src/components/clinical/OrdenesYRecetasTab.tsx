@@ -149,6 +149,7 @@ export function OrdenesYRecetasTab({
       const isLabOrder = tplId === 'sol_lab';
       const isImgOrder = tplId === 'sol_imagen';
       const nextSolicitudes = { ...(patient.solicitudes || {}) };
+      let createdAuxReqId: string | undefined;
 
       if (isLabOrder) {
         const rawEstudios = String(currentVals.estudios || '').trim();
@@ -157,7 +158,7 @@ export function OrdenesYRecetasTab({
         if (rawNotas) nextSolicitudes.labNotas = rawNotas;
         const cleanStudies = parseCleanStudiesArray(rawEstudios);
         if (cleanStudies.length > 0) {
-          await createRequest({
+          createdAuxReqId = await createRequest({
             patientId: patient.id,
             patientNombre: patientDisplayName,
             type: 'laboratorio',
@@ -176,7 +177,7 @@ export function OrdenesYRecetasTab({
         if (rawNotas) nextSolicitudes.imagingNotas = rawNotas;
         const cleanStudies = parseCleanStudiesArray(rawEstudios);
         if (cleanStudies.length > 0) {
-          await createRequest({
+          createdAuxReqId = await createRequest({
             patientId: patient.id,
             patientNombre: patientDisplayName,
             type: 'imagenologia',
@@ -186,6 +187,10 @@ export function OrdenesYRecetasTab({
             notes: rawNotas || undefined,
           });
         }
+      }
+
+      if (createdAuxReqId) {
+        ev.body = JSON.stringify({ ...currentVals, __templateId: tplId, __auxRequestId: createdAuxReqId });
       }
 
       const nextBitacora = appendAudit(patient, {

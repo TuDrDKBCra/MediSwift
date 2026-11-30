@@ -12,7 +12,6 @@ import {
   Plus,
   Clock,
   ClipboardList,
-  CheckCircle2,
   AlertTriangle,
   Folder,
   Lock,
@@ -20,6 +19,7 @@ import {
   X,
   Check,
   Shield,
+  Trash2,
 } from '../constants/icons';
 import {
   hasHistoriaClinicaInicial,
@@ -27,6 +27,10 @@ import {
   mapEventToTemplateId,
   extractEventTemplateValues,
 } from '../utils/clinicalEvents';
+import {
+  buildRequestSoftDeletePatch,
+  isDeletableClinicalRequestEvent,
+} from '../utils/clinicalDeleteRequest';
 import {
   documentLockState,
   formatGraceRemaining,
@@ -114,13 +118,32 @@ export function PatientVisitHub({
   }));
 
   const [showOtherFormatsPicker, setShowOtherFormatsPicker] = useState(false);
+  const [softDeleteTarget, setSoftDeleteTarget] = useState<{
+    title: string;
+    event?: ClinicalEvent;
+    directKind?: 'lab' | 'imaging';
+  } | null>(null);
+  const [softDeleteReason, setSoftDeleteReason] = useState<string>('Solicitud o registro cancelado por el médico');
+
+  const handleConfirmSoftDelete = () => {
+    if (!softDeleteTarget) return;
+    const patch = buildRequestSoftDeletePatch({
+      patient,
+      profile,
+      event: softDeleteTarget.event,
+      directSolicitudKind: softDeleteTarget.directKind,
+      motivo: softDeleteReason,
+    });
+    onSave(patch);
+    setSoftDeleteTarget(null);
+  };
 
   const handleSelectFormatForScreen = (formatId: string, initialValues?: Record<string, string>) => {
     setShowOtherFormatsPicker(false);
     if (initialValues) {
       try {
         localStorage.setItem(
-          `mediswift_draft_formato_${patient.id}_${formatId}`,
+          `mediswift_wip_formato_${patient.id}_${formatId}`,
           JSON.stringify(initialValues),
         );
       } catch {}
@@ -326,43 +349,6 @@ export function PatientVisitHub({
         icon: Activity,
         isDirectSolicitud: true,
       });
-    }
-
-    // 5. Detección de borradores pendientes de edición en caché (para distinguir de documentos sellados)
-    const knownDraftKeys = ['nota_evolucion', 'nota_hc', 'sol_lab', 'sol_imagen', 'sol_interconsulta', 'nota_receta'];
-    for (const dKey of knownDraftKeys) {
-      try {
-        const rawLocal = localStorage.getItem(`mediswift_draft_formato_${patient.id}_${dKey}`);
-        if (rawLocal) {
-          const parsed = JSON.parse(rawLocal);
-          if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
-            const draftTitle =
-              dKey === 'nota_evolucion'
-                ? 'Nota de Evolución'
-                : dKey === 'nota_hc'
-                  ? 'Historia Clínica'
-                  : dKey === 'sol_lab'
-                    ? 'Solicitud de Laboratorio'
-                    : dKey === 'sol_imagen'
-                      ? 'Solicitud de Imagenología'
-                      : dKey === 'nota_receta'
-                        ? 'Receta Médica'
-                        : 'Documento Clínico';
-
-            rows.push({
-              id: `draft-${dKey}`,
-              type: dKey,
-              templateId: dKey,
-              title: `${draftTitle} (Borrador)`,
-              createdAt: new Date().toISOString(),
-              summary: 'Borrador pendiente guardado localmente. Haga clic en abrir para continuar editando.',
-              colorClass: 'bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-200 border-amber-300 dark:border-amber-700',
-              icon: FileText,
-              isDraft: true,
-            });
-          }
-        }
-      } catch {}
     }
 
     // Ordenar de forma estrictamente cronológica descendente (lo más nuevo al principio)
@@ -734,12 +720,7 @@ export function PatientVisitHub({
                         <div className="font-bold text-slate-900 dark:text-white whitespace-nowrap">
                           {formatDateTimeShort(row.createdAt)}
                         </div>
-                        {row.isDraft ? (
-                          <div className="text-[10px] mt-0.5 font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                            (o) Borrador pendiente
-                          </div>
-                        ) : row.event ? (
+                        {row.event ? (
                           <div className="text-[10px] mt-0.5 font-bold">
                             {isLocked ? (
                               <span className="text-slate-400 flex items-center gap-0.5">
@@ -798,6 +779,33 @@ export function PatientVisitHub({
                             <Edit3 className="w-3.5 h-3.5" />
                             <span>Editar</span>
                           </button>
+
+                          {(row.isDirectSolicitud ||
+                            isDeletableClinicalRequestEvent(row.event) ||
+                            (row.event && !row.event.deleted && !isLocked)) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSoftDeleteReason('Solicitud o documento cancelado por el médico');
+                                if (row.isDirectSolicitud) {
+                                  setSoftDeleteTarget({
+                                    title: row.title,
+                                    directKind: row.templateId === 'sol_lab' ? 'lab' : 'imaging',
+                                  });
+                                } else if (row.event) {
+                                  setSoftDeleteTarget({
+                                    title: row.title,
+                                    event: row.event,
+                                  });
+                                }
+                              }}
+                              className="px-2.5 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 font-bold text-xs flex items-center gap-1 shadow-xs transition active:scale-95 cursor-pointer"
+                              title="Eliminar solicitud o documento creado"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Eliminar</span>
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1036,6 +1044,53 @@ export function PatientVisitHub({
               >
                 <Check className="w-4 h-4" />
                 <span>Guardar</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {softDeleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => setSoftDeleteTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+              Eliminar solicitud o documento creado
+            </h4>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              «{softDeleteTarget.title}» se eliminará de la lista activa y conservará el registro de auditoría en la bitácora del expediente.
+            </p>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                Motivo de eliminación
+              </label>
+              <input
+                type="text"
+                value={softDeleteReason}
+                onChange={(e) => setSoftDeleteReason(e.target.value)}
+                autoFocus
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setSoftDeleteTarget(null)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmSoftDelete}
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+              >
+                Confirmar eliminación
               </button>
             </div>
           </div>

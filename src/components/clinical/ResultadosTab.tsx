@@ -17,6 +17,7 @@ import {
   Edit2,
   Building,
   AlertCircle,
+  Trash2,
 } from 'lucide-react';
 import { DicomViewer } from '../dicom/DicomViewer';
 import { uploadFile } from '../../services/uploadService';
@@ -48,7 +49,7 @@ function formatSafeDate(iso?: string, withTime = false): string {
 }
 
 export function ResultadosTab({ patient, theme, readOnly = false, profile }: Props) {
-  const { requests: auxRequests, updateRequest, createRequest } = useAuxiliaryRequests(patient.id);
+  const { requests: auxRequests, updateRequest, createRequest, cancelRequest } = useAuxiliaryRequests(patient.id);
   const [viewingDicomUrl, setViewingDicomUrl] = useState<string | null>(null);
   const [uploadingDicom, setUploadingDicom] = useState(false);
   const [uploadedDicomUrl, setUploadedDicomUrl] = useState<string | null>(null);
@@ -61,6 +62,8 @@ export function ResultadosTab({ patient, theme, readOnly = false, profile }: Pro
   const [isInterpModalOpen, setIsInterpModalOpen] = useState(false);
   const [selectedImagingRequest, setSelectedImagingRequest] = useState<AuxiliaryRequest | null>(null);
   const [selectedStudyName, setSelectedStudyName] = useState<string>('Radiografía de Tórax PA');
+  const [requestToCancel, setRequestToCancel] = useState<AuxiliaryRequest | null>(null);
+  const [cancelReason, setCancelReason] = useState('Cancelado por médico tratante');
 
   // Aislamiento estricto cross-paciente al cambiar el expediente seleccionado
   useEffect(() => {
@@ -72,10 +75,19 @@ export function ResultadosTab({ patient, theme, readOnly = false, profile }: Pro
     setIsHistorialModalOpen(false);
     setIsInterpModalOpen(false);
     setSelectedImagingRequest(null);
+    setRequestToCancel(null);
   }, [patient.id]);
 
   const actorNombre = profile?.nombre?.trim() || patient.medicoAtencion || 'Personal clínico';
+  const solicitudesPendientes = auxRequests.filter((r) => r.status === 'pendiente');
   const resultadosCompletados = auxRequests.filter((r) => r.status === 'completado');
+
+  const handleConfirmCancelAuxRequest = async () => {
+    if (!requestToCancel || readOnly) return;
+    const req = requestToCancel;
+    setRequestToCancel(null);
+    await cancelRequest(req.id, actorNombre, cancelReason.trim() || 'Eliminado por el médico');
+  };
 
   const handleDicomUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (readOnly) return;
@@ -361,8 +373,51 @@ export function ResultadosTab({ patient, theme, readOnly = false, profile }: Pro
           </button>
         </div>
 
-        {/* Lista de Resultados del Expediente */}
+        {/* Lista de Solicitudes Pendientes y Resultados del Expediente */}
         <div className="p-4 space-y-4">
+          {solicitudesPendientes.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                Solicitudes Auxiliares Creadas ({solicitudesPendientes.length})
+              </div>
+              {solicitudesPendientes.map((req) => (
+                <div
+                  key={req.id}
+                  className="p-3.5 border border-amber-200 dark:border-amber-800/70 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10.5px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
+                        {req.type === 'laboratorio' ? 'Laboratorio · Pendiente' : 'Imagenología · Pendiente'}
+                      </span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-white">
+                        {req.studies.join(', ')}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Solicitó: {req.requestedBy || 'Médico'} · {formatSafeDate(req.requestedAt, true)}
+                      {req.notes ? ` · ${req.notes}` : ''}
+                    </p>
+                  </div>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCancelReason('Solicitud eliminada por el médico');
+                        setRequestToCancel(req);
+                      }}
+                      className="px-2.5 py-1.5 text-xs font-bold rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 flex items-center gap-1 transition cursor-pointer"
+                      title="Eliminar solicitud creada"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Eliminar solicitud</span>
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
           {resultadosCompletados.length === 0 ? (
             <div className="text-center p-8 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
               <FileText className="w-12 h-12 mx-auto text-slate-400 mb-3" />
@@ -473,6 +528,21 @@ export function ResultadosTab({ patient, theme, readOnly = false, profile }: Pro
                             </button>
                           )}
                         </>
+                      )}
+
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCancelReason('Solicitud eliminada por el médico');
+                            setRequestToCancel(req);
+                          }}
+                          className="px-2.5 py-1 text-xs font-bold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-lg flex items-center gap-1 transition cursor-pointer"
+                          title="Eliminar solicitud creada"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Eliminar</span>
+                        </button>
                       )}
                     </div>
                   </div>
@@ -600,6 +670,55 @@ export function ResultadosTab({ patient, theme, readOnly = false, profile }: Pro
           )}
         </div>
       </HisPanel>
+
+      {requestToCancel && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          onClick={() => setRequestToCancel(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-xl space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+              Eliminar solicitud creada
+            </h4>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Se cancelará la solicitud de{' '}
+              <strong>{requestToCancel.type === 'laboratorio' ? 'Laboratorio' : 'Imagenología'}</strong>:{' '}
+              {requestToCancel.studies.join(', ')}.
+            </p>
+            <div>
+              <label className="block text-[11px] font-bold uppercase text-slate-500 mb-1">
+                Motivo
+              </label>
+              <input
+                type="text"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                autoFocus
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-rose-500"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setRequestToCancel(null)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmCancelAuxRequest()}
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+              >
+                Confirmar eliminación
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

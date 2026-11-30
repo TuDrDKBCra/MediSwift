@@ -284,7 +284,7 @@ export function ClinicalFormatFormView({
         <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
           <Clock className="w-4 h-4 text-[#0B2F64] dark:text-cyan-400 shrink-0" />
           <span>
-            Al presionar <strong>Guardar y Emitir</strong>, el formato se asienta en el expediente y se despliega la vista oficial de impresión.
+            Este formato no se registra automáticamente: presione <strong>Confirmar creación</strong> para asentarlo en el expediente.
           </span>
         </div>
 
@@ -307,7 +307,7 @@ export function ClinicalFormatFormView({
             className="px-6 py-2 rounded-xl bg-[#0B2F64] hover:bg-blue-800 active:bg-blue-900 text-white text-sm font-black shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <Check className="w-4 h-4 text-cyan-300" />
-            <span>{isSaving ? 'Guardando…' : 'Guardar y Emitir'}</span>
+            <span>{isSaving ? 'Confirmando…' : `Confirmar creación · ${template.title}`}</span>
           </button>
         </div>
       </div>

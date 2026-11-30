@@ -142,16 +142,14 @@ export function UserAccountMenu({
         ref={btnRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-slate-700/80 min-h-[44px] border border-slate-500"
+        className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 min-h-[38px] border border-white/20 text-slate-100 transition cursor-pointer text-xs font-semibold shadow-xs"
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label="Menú de cuenta y configuración"
       >
-        <Settings className="w-4 h-4 text-cyan-300 shrink-0" strokeWidth={1.75} />
-        <div className="hidden lg:flex flex-col items-end text-[10px] leading-tight max-w-[150px]">
-          <span className="font-semibold truncate w-full text-right text-white">{displayName}</span>
-          <span className="text-cyan-300 truncate w-full text-right">{ROLE_LABELS[profile.role]}</span>
-        </div>
+        <span className="truncate max-w-[160px] text-white">
+          {profile.isDemoAccount ? 'Exploración — Demostración' : (identity?.staffNombre || profile.nombre)}
+        </span>
       </button>
 
       <OverlayPortal open={open}>

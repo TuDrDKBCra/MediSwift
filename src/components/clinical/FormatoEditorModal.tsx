@@ -197,7 +197,9 @@ export function FormatoEditorModal({
     // Cargar borrador no publicado específico de este paciente si existe, o plantilla general
     FORMATOS_CATALOG.forEach((f) => {
       try {
-        const patientDraft = localStorage.getItem(`mediswift_draft_formato_${patient.id}_${f.id}`);
+        const patientDraft =
+          localStorage.getItem(`mediswift_wip_formato_${patient.id}_${f.id}`) ||
+          localStorage.getItem(`mediswift_patient_formato_${patient.id}_${f.id}`);
         if (patientDraft) {
           loadedData[f.id] = { ...loadedData[f.id], ...JSON.parse(patientDraft) };
         }
@@ -224,10 +226,10 @@ export function FormatoEditorModal({
         [key]: value,
       };
 
-      // Guardar borrador local automáticamente (no publicado en el expediente hasta presionar guardar)
+      // Conservar texto en edición local temporal SIN crear registro en el expediente hasta confirmar creación
       try {
         localStorage.setItem(
-          `mediswift_draft_formato_${patient.id}_${currentDef.id}`,
+          `mediswift_wip_formato_${patient.id}_${currentDef.id}`,
           JSON.stringify(nextFormatValues),
         );
       } catch {}
@@ -260,11 +262,16 @@ export function FormatoEditorModal({
   const handleSaveToPatientRecord = () => {
     if (!onSavePatient) return;
     try {
+      const reqId =
+        currentDef.id === 'sol_lab' || currentDef.id === 'sol_imagen'
+          ? crypto.randomUUID()
+          : undefined;
       const actor = actorFromProfile(profile);
       const eventType = mapTemplateIdToEventType(currentDef.id);
       const bodyPayload = {
         ...currentValues,
         __templateId: currentDef.id,
+        ...(reqId ? { __auxRequestId: reqId } : {}),
       };
       const event = makeClinicalEvent({
         type: eventType,
@@ -311,9 +318,8 @@ export function FormatoEditorModal({
       }
 
       // Crear orden digital en auxiliary_requests cuando es Laboratorio o Imagenología
-      if (currentDef.id === 'sol_lab' || currentDef.id === 'sol_imagen') {
+      if ((currentDef.id === 'sol_lab' || currentDef.id === 'sol_imagen') && reqId) {
         const cleanList = parseCleanStudiesArray(currentValues.estudios);
-        const reqId = crypto.randomUUID();
         const tenant = tenantService.getActiveTenant();
         const instId = tenantDatabaseBridge.getInstitutionId(tenant);
         const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
@@ -355,16 +361,17 @@ export function FormatoEditorModal({
       // 1. Guardar definitivamente en el expediente del paciente
       onSavePatient(patch);
 
-      // 2. Guardar copia por paciente y limpiar borrador temporal
+      // 2. Guardar copia por paciente y limpiar borradores temporales
       try {
         localStorage.setItem(
           `mediswift_patient_formato_${patient.id}_${currentDef.id}`,
           JSON.stringify(currentValues),
         );
         localStorage.removeItem(`mediswift_draft_formato_${patient.id}_${currentDef.id}`);
+        localStorage.removeItem(`mediswift_wip_formato_${patient.id}_${currentDef.id}`);
       } catch {}
 
-      setSavedSuccessMsg(`¡Documento «${currentDef.title}» registrado y guardado exitosamente en el expediente!`);
+      setSavedSuccessMsg(`¡Documento «${currentDef.title}» confirmado y guardado en el expediente!`);
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
 
@@ -383,6 +390,7 @@ export function FormatoEditorModal({
     try {
       localStorage.removeItem(`mediswift_formato_custom_${currentDef.id}`);
       localStorage.removeItem(`mediswift_draft_formato_${patient.id}_${currentDef.id}`);
+      localStorage.removeItem(`mediswift_wip_formato_${patient.id}_${currentDef.id}`);
       setFormatData((prev) => ({
         ...prev,
         [currentDef.id]: { ...currentDef.defaultFields },
@@ -577,7 +585,7 @@ export function FormatoEditorModal({
                     className="py-2.5 px-6 rounded-xl bg-gradient-to-r from-teal-600 to-blue-700 hover:from-teal-700 hover:to-blue-800 text-white text-sm font-black flex items-center gap-2 shadow-lg transition active:scale-95 cursor-pointer"
                   >
                     <Check className="w-5 h-5 text-teal-200" />
-                    <span>Guardar</span>
+                    <span>Confirmar creación</span>
                   </button>
                 )}
               </div>

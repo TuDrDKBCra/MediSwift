@@ -93,6 +93,7 @@ import {
   makeClinicalEvent,
   appendClinicalEvent,
   mapTemplateIdToEventType,
+  mapEventToTemplateId,
   parseCleanStudiesArray,
 } from '../../utils/clinicalEvents';
 import { PatientDocumentedRecordsPanel } from './PatientDocumentedRecordsPanel';
@@ -126,7 +127,6 @@ import {
   createClosedNote,
   kindFromDocTipo,
   subscribeClinicalNotes,
-  upsertDraftNote,
 } from '../../services/clinicalNotesService';
 import { useAutoSaveDraft } from '../../hooks/useAutoSaveDraft';
 import { logClinicalEvent } from '../../services/clinicalAuditService';
@@ -277,7 +277,7 @@ export function HistoriaClinicaSuite(props: Props) {
         }
         try {
           const savedForPatient =
-            localStorage.getItem(`mediswift_draft_formato_${pt.id}_${t.id}`) ||
+            localStorage.getItem(`mediswift_wip_formato_${pt.id}_${t.id}`) ||
             localStorage.getItem(`mediswift_patient_formato_${pt.id}_${t.id}`);
           if (savedForPatient) {
             base = { ...base, ...JSON.parse(savedForPatient) };
@@ -293,9 +293,13 @@ export function HistoriaClinicaSuite(props: Props) {
   const [customFormatValues, setCustomFormatValues] = useState<
     Record<string, Record<string, string>>
   >(() => buildInitialPatientFormats(patient));
+  const [confirmBoxChecked, setConfirmBoxChecked] = useState<boolean>(false);
+  const [confirmedFormatIds, setConfirmedFormatIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setCustomFormatValues(buildInitialPatientFormats(patient));
+    setConfirmBoxChecked(false);
+    setConfirmedFormatIds({});
   }, [patient.id, buildInitialPatientFormats]);
 
   const isSpecializedHc = activeDocumentId === 'nota_hc_ped' || activeDocumentId === 'nota_hc_rn';
@@ -306,6 +310,8 @@ export function HistoriaClinicaSuite(props: Props) {
 
   const handleFormatValueChange = (fieldId: string, val: string) => {
     if (activeDocumentId === 'hc') return;
+    setConfirmedFormatIds((prev) => ({ ...prev, [activeDocumentId]: false }));
+    setConfirmBoxChecked(false);
     setCustomFormatValues((prev) => {
       const currentDoc = prev[activeDocumentId] || {};
       const updatedDoc = {
@@ -316,9 +322,10 @@ export function HistoriaClinicaSuite(props: Props) {
         ...prev,
         [activeDocumentId]: updatedDoc,
       };
+      // Conservar solo edición temporal local; NO crea ni registra nada hasta confirmar creación
       try {
         localStorage.setItem(
-          `mediswift_draft_formato_${patient.id}_${activeDocumentId}`,
+          `mediswift_wip_formato_${patient.id}_${activeDocumentId}`,
           JSON.stringify(updatedDoc),
         );
       } catch {}
@@ -330,14 +337,7 @@ export function HistoriaClinicaSuite(props: Props) {
     formatId: string,
     initialVals?: Record<string, string>,
   ) => {
-    // 1. Guardar copia local de seguridad de la HC inmediatamente
-    try {
-      localStorage.setItem(
-        `mediswift_draft_hc_${patient.id}`,
-        JSON.stringify({ nota, updatedAt: Date.now() }),
-      );
-    } catch {}
-
+    // Cambiar vista previa del formato SIN guardar ni autocrear documento en el expediente
     if (initialVals && formatId !== 'hc') {
       setCustomFormatValues((prev) => ({
         ...prev,
@@ -348,7 +348,6 @@ export function HistoriaClinicaSuite(props: Props) {
       }));
     }
 
-    // 2. Conmutar el documento activo en el lienzo y sincronizar modalidad si es HC especializada
     const normalizedId = formatId === 'nota_hc' ? 'hc' : formatId;
     if (normalizedId === 'nota_hc_ped') {
       setModalidad('pediatrico');
@@ -360,6 +359,7 @@ export function HistoriaClinicaSuite(props: Props) {
       setModalidad('adulto');
       setNota((prev) => ({ ...prev, tipoModalidad: 'adulto' }));
     }
+    setConfirmBoxChecked(false);
     setActiveDocumentId(normalizedId);
   };
 
@@ -793,8 +793,34 @@ export function HistoriaClinicaSuite(props: Props) {
     setAutosaveStatus('idle');
   }, [patient.id]);
 
+  const isActiveDocumentConfirmed = useMemo(() => {
+    const docId = activeDocumentId || 'hc';
+    if (confirmedFormatIds[docId]) return true;
+    if (docId === 'hc' || docId === 'nota_hc_ped' || docId === 'nota_hc_rn') {
+      const targetMod = docId === 'nota_hc_ped' ? 'pediatrico' : docId === 'nota_hc_rn' ? 'rn' : 'adulto';
+      const persistedMod = patient.historiaClinicaNom004?.tipoModalidad || 'adulto';
+      return Boolean(
+        patient.historiaClinicaCompleta &&
+          persistedMod === targetMod &&
+          autosaveStatus !== 'draft' &&
+          autosaveStatus !== 'saving',
+      );
+    }
+    return Boolean(
+      (patient.eventosClinicos ?? []).some((e) => !e.deleted && mapEventToTemplateId(e) === docId),
+    );
+  }, [
+    activeDocumentId,
+    autosaveStatus,
+    confirmedFormatIds,
+    patient.historiaClinicaCompleta,
+    patient.historiaClinicaNom004?.tipoModalidad,
+    patient.eventosClinicos,
+  ]);
+
+  // Sin creación ni guardado automático en nube: los cambios permanecen en pantalla hasta confirmar creación
   useEffect(() => {
-    const gen = ++autosaveGen.current;
+    ++autosaveGen.current;
     if (skipAutosave.current) {
       skipAutosave.current = false;
       return;
@@ -806,93 +832,9 @@ export function HistoriaClinicaSuite(props: Props) {
     if (fieldsLocked || readOnly) return;
 
     dirtyRef.current = true;
-    setAutosaveStatus('saving');
-    const timer = setTimeout(() => {
-      void (async () => {
-        if (autosaveGen.current !== gen) return;
-        try {
-          const compiled = compileNotaMedicaText(nota);
-          const payload: NotaMedicaNom004 = {
-            ...nota,
-            tipoModalidad: modalidad,
-          };
-
-          const savedAt = Date.now();
-          try {
-            localStorage.setItem(
-              `mediswift_draft_hc_${patient.id}`,
-              JSON.stringify({ nota: payload, updatedAt: savedAt }),
-            );
-          } catch {
-            /* storage unavailable */
-          }
-
-          try {
-            const asData = mergeAcheSwiftForSave(patient, payload);
-            const signosVitales = mergePatientSignos(
-              { ...patient, acheSwift: { data: asData, rev: savedAt, savedAt: new Date(savedAt).toISOString(), source: patient.acheSwift?.source || 'medi-swift' } },
-              payload,
-            );
-            const tenantDb = tenantDatabaseBridge.getFirestoreForTenant();
-            const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients');
-            await setDoc(
-              doc(tenantDb, patientsCol, patient.id),
-              stripUndefined({
-                historiaClinicaNom004: payload,
-                notaMedica: compiled,
-                historiaClinicaCompleta: compiled.trim().length > 0,
-                hcAutosavedAt: savedAt,
-                updatedAt: savedAt,
-                updatedBy: profile?.nombre || 'Médico Adscrito',
-                clues: patient.clues || '',
-                signosVitales,
-                acheSwift: {
-                  data: asData,
-                  rev: savedAt,
-                  savedAt: new Date(savedAt).toISOString(),
-                  source: patient.acheSwift?.source || 'medi-swift',
-                },
-              }),
-              { merge: true },
-            );
-          } catch (cloudPatientErr) {
-            console.warn('Autoguardado del expediente diferido:', cloudPatientErr);
-          }
-
-          // Soft VoBo: subir borrador a clinicalNotes (nube), no cierra la nota
-          if (compiled.trim().length > 0 && profile) {
-            try {
-              const actor = actorFromProfile(profile);
-              const id = await upsertDraftNote({
-                patientId: patient.id,
-                kind: noteKind,
-                title: 'Historia clínica',
-                body: compiled,
-                autorNombre: actor.actorNombre,
-                autorCedula: actor.actorCedula,
-                autorUid: actor.actorUid,
-                existingDraftId: cloudDraftIdRef.current,
-              });
-              cloudDraftIdRef.current = id;
-            } catch (cloudErr) {
-              console.warn('Autosave nube (clinicalNotes) diferido:', cloudErr);
-            }
-          }
-
-          if (autosaveGen.current !== gen) return;
-          dirtyRef.current = false;
-          setAutosaveStatus('draft');
-          setLastSavedAt(new Date());
-        } catch (err) {
-          if (autosaveGen.current !== gen) return;
-          console.error('Error al guardar borrador:', err);
-          setAutosaveStatus('error');
-        }
-      })();
-    }, 1200);
-
-    return () => clearTimeout(timer);
-  }, [nota, modalidad, patient.id, fieldsLocked, readOnly, profile, noteKind]);
+    setConfirmBoxChecked(false);
+    setAutosaveStatus('draft');
+  }, [nota, modalidad, patient.id, fieldsLocked, readOnly]);
 
   const updateField = (key: keyof NotaMedicaNom004, value: string) => {
     setNota((prev) => {
@@ -1298,7 +1240,7 @@ export function HistoriaClinicaSuite(props: Props) {
     }));
   };
 
-  // Emergency Order Bundles handler
+  // Emergency Order Bundles handler (solo prellena en memoria hasta confirmar creación)
   const handleApplyEmergencyBundle = (bundle: EmergencyBundle) => {
     if (fieldsLocked) return;
     setNota((prev) => ({
@@ -1314,21 +1256,17 @@ export function HistoriaClinicaSuite(props: Props) {
     const curSolicitudes = patient.solicitudes || { lab: '', imaging: '' };
     const curLabs = curSolicitudes.lab ? curSolicitudes.lab.split('\n').filter(Boolean) : [];
     const curImgs = curSolicitudes.imaging ? curSolicitudes.imaging.split('\n').filter(Boolean) : [];
-    const mergedLabs = Array.from(new Set([...curLabs, ...bundle.labStudies.map((s) => `• ${s}`)]));
-    const mergedImgs = Array.from(new Set([...curImgs, ...bundle.imagingStudies.map((s) => `• ${s}`)]));
+    const mergedLabs = Array.from(new Set([...curLabs, ...bundle.labStudies.map((s) => `• ${s}`)])).join('\n');
+    const mergedImgs = Array.from(new Set([...curImgs, ...bundle.imagingStudies.map((s) => `• ${s}`)])).join('\n');
 
-    onSave({
-      id: patient.id,
-      solicitudes: {
-        ...curSolicitudes,
-        lab: mergedLabs.join('\n'),
-        imaging: mergedImgs.join('\n'),
-        labNotas: curSolicitudes.labNotas ? `${curSolicitudes.labNotas}; ${bundle.defaultNotes}` : bundle.defaultNotes,
-      },
-    });
+    setCustomFormatValues((prev) => ({
+      ...prev,
+      sol_lab: { ...(prev.sol_lab || {}), estudios: mergedLabs, indicacionesMuestra: bundle.defaultNotes },
+      sol_imagen: { ...(prev.sol_imagen || {}), estudios: mergedImgs, regionAnatomica: bundle.defaultNotes },
+    }));
   };
 
-  // High-Frequency Rx Regimens handler
+  // High-Frequency Rx Regimens handler (solo prellena en memoria hasta confirmar creación de la receta)
   const handleApplyRxTemplate = (template: RxTemplate) => {
     if (fieldsLocked) return;
     setNota((prev) => ({
@@ -1338,18 +1276,15 @@ export function HistoriaClinicaSuite(props: Props) {
         : `[${template.title}]\n${template.plainText}`,
     }));
 
-    const curReceta = patient.receta;
-    let nextReceta: string | RecetaItem[] = curReceta as any;
-    if (Array.isArray(curReceta)) {
-      nextReceta = [...curReceta, ...template.items];
-    } else if (typeof curReceta === 'string' && curReceta.trim()) {
-      nextReceta = `${curReceta}\n${template.plainText}`;
-    } else {
-      nextReceta = template.items;
-    }
-    onSave({
-      id: patient.id,
-      receta: nextReceta,
+    setCustomFormatValues((prev) => {
+      const prevRx = String(prev.nota_receta?.prescripcion || '').trim();
+      return {
+        ...prev,
+        nota_receta: {
+          ...(prev.nota_receta || {}),
+          prescripcion: prevRx ? `${prevRx}\n\n${template.plainText}` : template.plainText,
+        },
+      };
     });
   };
 
@@ -1537,15 +1472,7 @@ export function HistoriaClinicaSuite(props: Props) {
         });
       }
 
-      await upsertDraftNote({
-        patientId: patient.id,
-        kind: noteKind,
-        title: 'Historia clínica',
-        body: '',
-        autorNombre: actor.actorNombre,
-        autorCedula: actor.actorCedula,
-        autorUid: actor.actorUid,
-      });
+      cloudDraftIdRef.current = undefined;
 
       await onSavePatient({
         id: patient.id,
@@ -1728,13 +1655,16 @@ export function HistoriaClinicaSuite(props: Props) {
       } catch (e) {}
 
       dirtyRef.current = false;
+      const savedHcDocId = activeDocumentId || 'hc';
+      setConfirmedFormatIds((prev) => ({ ...prev, [savedHcDocId]: true }));
+      setConfirmBoxChecked(true);
       setAutosaveStatus('saved');
       setLastSavedAt(new Date());
       lock.lock();
       triggerNotification({
         type: 'success',
-        title: 'Expediente Guardado',
-        message: 'Historia clínica guardada y registrada en el expediente.',
+        title: 'Creación Confirmada',
+        message: 'Historia clínica confirmada y registrada en el expediente.',
       });
     } catch (err: unknown) {
       console.error('Error al guardar expediente:', err);
@@ -1805,9 +1735,14 @@ export function HistoriaClinicaSuite(props: Props) {
       const isEgreso = activeDocumentId === 'nota_egreso';
       const altaHospitalaria = isEgreso && requiresAltaNote(patient);
       const eventType = mapTemplateIdToEventType(activeDocumentId);
+      const reqId =
+        activeDocumentId === 'sol_lab' || activeDocumentId === 'sol_imagen'
+          ? crypto.randomUUID()
+          : undefined;
       const bodyPayload = {
         ...currentVals,
         __templateId: activeDocumentId,
+        ...(reqId ? { __auxRequestId: reqId } : {}),
       };
       const event = makeClinicalEvent({
         type: eventType,
@@ -1848,9 +1783,8 @@ export function HistoriaClinicaSuite(props: Props) {
       }
 
       // === MediSwift Digital Orders Integration ===
-      if (activeDocumentId === 'sol_lab' || activeDocumentId === 'sol_imagen') {
+      if ((activeDocumentId === 'sol_lab' || activeDocumentId === 'sol_imagen') && reqId) {
         const cleanList = parseCleanStudiesArray(currentVals.estudios);
-        const reqId = crypto.randomUUID();
         const tenant = tenantService.getActiveTenant();
         const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
         const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
@@ -1883,8 +1817,8 @@ export function HistoriaClinicaSuite(props: Props) {
         ...actor,
         action: 'edicion',
         detalle: isEgreso
-          ? 'Registró nota de alta hospitalaria'
-          : `Registró documento clínico oficial: ${activeTemplateDef.title}`,
+          ? 'Confirmó nota de alta hospitalaria'
+          : `Confirmó creación de documento clínico oficial: ${activeTemplateDef.title}`,
       });
 
       const payload: Partial<Patient> & { id: string } = {
@@ -1908,9 +1842,16 @@ export function HistoriaClinicaSuite(props: Props) {
         localStorage.removeItem(
           `mediswift_draft_formato_${patient.id}_${activeDocumentId}`,
         );
+        localStorage.removeItem(
+          `mediswift_wip_formato_${patient.id}_${activeDocumentId}`,
+        );
       } catch {}
 
       onSave(payload);
+      setConfirmedFormatIds((prev) => ({ ...prev, [activeDocumentId]: true }));
+      setConfirmBoxChecked(true);
+      setAutosaveStatus('saved');
+      setLastSavedAt(new Date());
 
       // Desplegar automáticamente la vista en un popup con botón de imprimir y reglas oficiales
       setTimeout(() => {
@@ -1926,10 +1867,10 @@ export function HistoriaClinicaSuite(props: Props) {
 
       triggerNotification({
         type: 'success',
-        title: altaHospitalaria ? 'Alta hospitalaria' : 'Formato Guardado en Expediente',
+        title: altaHospitalaria ? 'Alta hospitalaria' : 'Creación Confirmada en Expediente',
         message: altaHospitalaria
-          ? 'Nota de alta guardada. El paciente queda en Alta.'
-          : `«${activeTemplateDef.title}» guardado y asentado con éxito.`,
+          ? 'Nota de alta confirmada y guardada. El paciente queda en Alta.'
+          : `«${activeTemplateDef.title}» confirmado y registrado con éxito.`,
       });
     } catch (e) {
       console.error('Error al guardar formato en lienzo:', e);
@@ -2412,34 +2353,69 @@ export function HistoriaClinicaSuite(props: Props) {
               </button>
             </div>
 
-            {/* Selector de Formato con indicador de borrador (o) */}
-            <select
-              value={activeDocumentId}
-              onChange={(e) => {
-                handleSelectFormatInCanvas(e.target.value);
-                lock.startEdit();
-              }}
-              className="text-xs font-bold py-1 px-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#1F4E79] min-h-[36px] max-w-[170px] sm:max-w-[240px] md:max-w-xs truncate"
-              title="Cambiar formato activo en el lienzo de papel blanco"
-            >
-              <option value="hc">Historia clínica{localStorage.getItem(`mediswift_draft_formato_${patient.id}_hc`) || localStorage.getItem(`mediswift_draft_formato_${patient.id}_nota_hc`) ? ' (o)' : ''}</option>
-              <option value="nota_evolucion">Nota de evolución{localStorage.getItem(`mediswift_draft_formato_${patient.id}_nota_evolucion`) ? ' (o)' : ''}</option>
-              <option value="nota_egreso">Nota de egreso / alta{localStorage.getItem(`mediswift_draft_formato_${patient.id}_nota_egreso`) ? ' (o)' : ''}</option>
-              <optgroup label="Solicitudes">
-                {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'solicitudes').map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.title}{localStorage.getItem(`mediswift_draft_formato_${patient.id}_${t.id}`) ? ' (o)' : ''}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label="Notas">
-                {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'notas' && !['hc', 'nota_hc', 'nota_evolucion', 'nota_egreso'].includes(t.id)).map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.title}{localStorage.getItem(`mediswift_draft_formato_${patient.id}_${t.id}`) ? ' (o)' : ''}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
+            {/* Selector de Formato + Recuadro de confirmación de creación a un lado */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <select
+                value={activeDocumentId}
+                onChange={(e) => {
+                  handleSelectFormatInCanvas(e.target.value);
+                }}
+                className="text-xs font-bold py-1 px-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#1F4E79] min-h-[36px] max-w-[170px] sm:max-w-[230px] md:max-w-xs truncate"
+                title="Previsualizar tipo de formato (no se crea hasta confirmar)"
+              >
+                <option value="hc">Historia clínica</option>
+                <option value="nota_evolucion">Nota de evolución</option>
+                <option value="nota_egreso">Nota de egreso / alta</option>
+                <optgroup label="Solicitudes">
+                  {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'solicitudes').map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Notas">
+                  {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'notas' && !['hc', 'nota_hc', 'nota_evolucion', 'nota_egreso'].includes(t.id)).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+
+              <div
+                className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border-2 min-h-[36px] ${
+                  isActiveDocumentConfirmed
+                    ? 'border-emerald-400 bg-emerald-50/90 dark:bg-emerald-950/40 dark:border-emerald-700'
+                    : 'border-amber-400 bg-amber-50/95 dark:bg-amber-950/40 dark:border-amber-600'
+                }`}
+                title="Recuadro para confirmar la creación del documento o solicitud seleccionada"
+              >
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer select-none text-slate-800 dark:text-slate-100">
+                  <input
+                    type="checkbox"
+                    checked={isActiveDocumentConfirmed || confirmBoxChecked}
+                    onChange={(e) => {
+                      if (!isActiveDocumentConfirmed) setConfirmBoxChecked(e.target.checked);
+                    }}
+                    disabled={fieldsLocked || isActiveDocumentConfirmed}
+                    className="rounded border-slate-400 text-[#0B2F64] focus:ring-[#1F4E79]"
+                  />
+                  <span>{isActiveDocumentConfirmed ? 'Confirmado' : 'Sin confirmar'}</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={handlePrimarySave}
+                  disabled={fieldsLocked || isManualSaving}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold transition cursor-pointer disabled:opacity-50 ${
+                    isActiveDocumentConfirmed
+                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      : 'bg-[#0B2F64] hover:bg-blue-800 text-white'
+                  }`}
+                >
+                  {isManualSaving ? 'Confirmando…' : isActiveDocumentConfirmed ? 'Actualizar' : 'Confirmar creación'}
+                </button>
+              </div>
+            </div>
 
             {/* Autorellenar NEG */}
             {!activeTemplateDef && (
@@ -2599,16 +2575,16 @@ export function HistoriaClinicaSuite(props: Props) {
               )}
               {autosaveStatus === 'draft' && (
                 <span
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-slate-500/10 border border-slate-400/30 text-slate-600 dark:text-slate-300 text-[11px]"
-                  title="Borrador solo en este dispositivo; use Guardar para persistir en el expediente"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-amber-500/15 border border-amber-400/50 text-amber-700 dark:text-amber-300 text-[11px]"
+                  title="Cambios en pantalla sin confirmar; presione Confirmar creación para registrar"
                 >
-                  Borrador local{lastSavedAt && ` (${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
+                  Sin confirmar creación
                 </span>
               )}
               {autosaveStatus === 'saved' && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[11px]">
                   <CheckCircle className="w-3.5 h-3.5" aria-hidden />
-                  Guardado{lastSavedAt && ` (${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
+                  Confirmado{lastSavedAt && ` (${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
                 </span>
               )}
               {autosaveStatus === 'error' && (
@@ -2622,7 +2598,7 @@ export function HistoriaClinicaSuite(props: Props) {
               )}
               {autosaveStatus === 'idle' && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-slate-500 text-[11px]">
-                  Listo
+                  {isActiveDocumentConfirmed ? 'Creación confirmada' : 'Vista previa'}
                 </span>
               )}
             </div>
@@ -2637,12 +2613,12 @@ export function HistoriaClinicaSuite(props: Props) {
               saving={isManualSaving}
               saveLabel={
                 isManualSaving
-                  ? 'Guardando…'
+                  ? 'Confirmando…'
                   : activeDocumentId === 'nota_egreso' && requiresAltaNote(patient)
-                    ? 'Guardar y dar de alta'
-                    : activeTemplateDef
-                      ? 'Guardar formato'
-                      : 'Guardar'
+                    ? 'Confirmar y dar de alta'
+                    : isActiveDocumentConfirmed
+                      ? 'Guardar cambios'
+                      : 'Confirmar creación'
               }
             />
 
@@ -2694,6 +2670,10 @@ export function HistoriaClinicaSuite(props: Props) {
                     </option>
                   ))}
                 </select>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
+                  <input type="checkbox" checked readOnly aria-label="Creación confirmada" className="rounded text-emerald-600" />
+                  <span>Creación confirmada</span>
+                </div>
               </div>
               {(() => {
                 const selectedClosed = closedNotes.find((c) => c.id === (addendumNoteId || closedNotes[0]?.id)) || closedNotes[0];
@@ -2978,21 +2958,49 @@ export function HistoriaClinicaSuite(props: Props) {
                     isSaving={isManualSaving}
                   />
                 ) : (
-                  <AcheSwiftHistoriaClinicaSheet
-                    key={patient.id}
-                    patient={patient}
-                    nota={nota}
-                    modalidad={modalidad}
-                    onChangeNota={(updater) => setNota(updater)}
-                    onChange={updateField}
-                    onSiniestroChange={updateSiniestroField}
-                    onSavePatient={queuePatientSave}
-                    profile={profile}
-                    readOnly={fieldsLocked}
-                    onAutorellenarNeg={handleAutorellenarNeg}
-                    printPreviewMode={false}
-                    institution={activeInstitution}
-                  />
+                  <>
+                    <AcheSwiftHistoriaClinicaSheet
+                      key={patient.id}
+                      patient={patient}
+                      nota={nota}
+                      modalidad={modalidad}
+                      onChangeNota={(updater) => setNota(updater)}
+                      onChange={updateField}
+                      onSiniestroChange={updateSiniestroField}
+                      onSavePatient={queuePatientSave}
+                      profile={profile}
+                      readOnly={fieldsLocked}
+                      onAutorellenarNeg={handleAutorellenarNeg}
+                      printPreviewMode={false}
+                      institution={activeInstitution}
+                    />
+                    <div className="print:hidden mt-3 p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        {isActiveDocumentConfirmed
+                          ? 'Creación confirmada en el expediente. Puede actualizar cambios cuando lo requiera.'
+                          : 'La Historia Clínica no se crea automáticamente al seleccionar modalidad ni editar; confirme para registrarla.'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleSave()}
+                        disabled={fieldsLocked || isManualSaving}
+                        className="px-6 py-2.5 rounded-xl bg-[#0B2F64] hover:bg-blue-800 active:bg-blue-900 text-white text-sm font-black shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        <Check className="w-4 h-4 text-cyan-300" />
+                        <span>
+                          {isManualSaving
+                            ? 'Confirmando…'
+                            : isActiveDocumentConfirmed
+                              ? 'Confirmar actualización de HC'
+                              : modalidad === 'pediatrico'
+                                ? 'Confirmar creación de HC Pediátrica'
+                                : modalidad === 'rn'
+                                  ? 'Confirmar creación de HC Recién Nacido'
+                                  : 'Confirmar creación de Historia Clínica'}
+                        </span>
+                      </button>
+                    </div>
+                  </>
                 )}
               </div>
 

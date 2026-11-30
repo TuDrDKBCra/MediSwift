@@ -78,15 +78,6 @@
       console.warn(e);
     }
 
-    // Guardar actual y abrir documento nuevo del mismo tipo
-    try {
-      if (typeof global.guardarYSincronizarNube === 'function') {
-        await global.guardarYSincronizarNube({ silent: true });
-      } else if (typeof global.saveToHistorial === 'function') {
-        global.saveToHistorial();
-      }
-    } catch (e) {}
-
     const keep = typeof global.getFormData === 'function' ? global.getFormData() : (latest.data || {});
     const nombre = (keep.nombre || g.nombre || '').trim();
 

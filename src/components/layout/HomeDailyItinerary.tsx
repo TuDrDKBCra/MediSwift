@@ -54,12 +54,12 @@ const KIND_TINT: Record<DayVisitKind, string> = {
 type DatePreset = 'hoy' | 'ayer' | 'semana' | 'mes' | 'todos' | 'personalizado';
 
 const DATE_PRESETS: { id: DatePreset; label: string }[] = [
-  { id: 'hoy', label: 'Pacientes de Hoy' },
+  { id: 'hoy', label: 'Hoy' },
   { id: 'ayer', label: 'Ayer' },
-  { id: 'semana', label: 'Últimos 7 días' },
+  { id: 'semana', label: '7 días' },
   { id: 'mes', label: 'Este mes' },
-  { id: 'todos', label: 'Histórico' },
-  { id: 'personalizado', label: 'Rango...' },
+  { id: 'todos', label: 'Todos' },
+  { id: 'personalizado', label: 'Personalizado' },
 ];
 
 function KindIcon({ kind }: { kind: DayVisitKind }) {
@@ -248,7 +248,7 @@ export function HomeDailyItinerary({ theme, patients, onSelectPatient, selectedD
   const dateSubtitle = useMemo(() => {
     if (loading) return 'Cargando…';
     const countLabel = `${searchedVisits.length} paciente(s)`;
-    if (datePreset === 'hoy') return `${countLabel} en el censo`;
+    if (datePreset === 'hoy') return `${countLabel} registrados hoy`;
     if (datePreset === 'ayer') return `${countLabel} registrados ayer`;
     if (datePreset === 'semana') return `${countLabel} últimos 7 días`;
     if (datePreset === 'mes') return `${countLabel} este mes`;
@@ -372,7 +372,7 @@ export function HomeDailyItinerary({ theme, patients, onSelectPatient, selectedD
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder=""
+            placeholder="Buscar por paciente, médico, cama o motivo..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full pl-8 pr-7 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-mdc-teal"

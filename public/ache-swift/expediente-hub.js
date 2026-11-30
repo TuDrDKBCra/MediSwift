@@ -187,10 +187,9 @@
   };
 
   const STATUS = {
-    borrador: { label: 'Borrador', cls: 'st-borrador' },
+    borrador: { label: 'Sin confirmar', cls: 'st-borrador' },
+    confirmado: { label: 'Confirmado', cls: 'st-confirmado' },
     revision: { label: 'En revisión', cls: 'st-revision' },
-    vobo_pendiente: { label: 'Pendiente VoBo', cls: 'st-vobo-pend' },
-    vobo_ok: { label: 'VoBo dirección', cls: 'st-vobo-ok' },
     firmado: { label: 'Firmado (médico)', cls: 'st-firmado' },
     publicado: { label: 'Publicado', cls: 'st-pub' },
     impreso: { label: 'Impreso', cls: 'st-imp' }
@@ -252,11 +251,9 @@
 
   function resolveStatus(item) {
     if (!item) return 'borrador';
-    if (item.voboEstado === 'aprobado') return 'vobo_ok';
-    if (item.voboEstado === 'pendiente') return 'vobo_pendiente';
-    const st = item.estado || 'borrador';
+    const st = item.estado || (item.creacionConfirmada ? 'confirmado' : 'borrador');
     if (STATUS[st]) return st;
-    return 'borrador';
+    return item.creacionConfirmada ? 'confirmado' : 'borrador';
   }
 
   function formatTimestamp(item) {
@@ -426,16 +423,6 @@
     return '<span class="exp-status ' + meta.cls + '">' + esc(meta.label) + '</span>';
   }
 
-  function canVobo() {
-    try {
-      if (global.AcheHIS && typeof global.AcheHIS.getRole === 'function') {
-        const r = global.AcheHIS.getRole();
-        return r === 'admin' || r === 'medico';
-      }
-    } catch (e) {}
-    return true;
-  }
-
   function renderFichaHtml(ficha, nDocs) {
     function cell(label, val) {
       if (!val) return '';
@@ -539,9 +526,6 @@
           '<tr class="exp-table-row" data-doc-id="' + esc(id) + '">' +
           '<td class="exp-td-time">' +
           '<time class="exp-time-main">' + esc(ts) + '</time>' +
-          (item.voboPor && st === 'vobo_ok'
-            ? '<span class="exp-vobo-sign">VoBo: ' + esc(item.voboPor) + '</span>'
-            : '') +
           '</td>' +
           '<td class="exp-td-doc">' +
           '<div class="exp-doc-badge-wrap">' +
@@ -561,9 +545,7 @@
           (st === 'firmado' || st === 'publicado'
             ? '<button type="button" class="btn-ui muted btn-table-act" data-act="addendum" data-id="' + esc(id) + '" title="Anexar nota aclaratoria al documento firmado">Aclaratoria</button>'
             : '') +
-          (canVobo() && st !== 'vobo_ok' && st !== 'firmado' && st !== 'publicado'
-            ? '<button type="button" class="btn-ui soft-green btn-table-act" data-act="vobo" data-id="' + esc(id) + '" title="Aprobar VoBo de dirección">VoBo</button>'
-            : '') +
+          '<button type="button" class="btn-ui soft-red btn-table-act" data-act="delete" data-id="' + esc(id) + '" title="Eliminar solicitud o documento creado">Eliminar</button>' +
           '</td>' +
           '</tr>'
         );
@@ -747,12 +729,8 @@
           if (global.AcheHIS && typeof global.AcheHIS.agregarNotaAclaratoria === 'function') {
             global.AcheHIS.agregarNotaAclaratoria(id).then(function () { openHub(key, { userInitiated: true }); });
           }
-        } else if (act === 'vobo') {
-          setVobo(id, 'aprobado');
-          openHub(key, { userInitiated: true });
-        } else if (act === 'vobo-pend') {
-          setVobo(id, 'pendiente');
-          openHub(key, { userInitiated: true });
+        } else if (act === 'delete') {
+          deleteDocFromHub(id, key);
         }
       });
     });
@@ -766,47 +744,39 @@
     });
   }
 
-  function setVobo(id, estado) {
+  async function deleteDocFromHub(id, patientKey) {
     try {
-      const hist = typeof global.getHistorial === 'function' ? global.getHistorial() : [];
-      const i = hist.findIndex(function (h) { return String(h.id) === String(id); });
-      if (i < 0) {
-        toast('Documento no encontrado');
+      if (typeof global.eliminarDocumentoOTrabajoPaciente === 'function') {
+        const deleted = await global.eliminarDocumentoOTrabajoPaciente(id, { refreshHubKey: patientKey });
+        if (deleted) {
+          const histAfter = typeof global.getHistorial === 'function' ? global.getHistorial() : [];
+          const stillHas = histAfter.some(function (h) {
+            const k = h.patientKey || (typeof global.patientKeyFromNombre === 'function' ? global.patientKeyFromNombre(h.nombre) : '');
+            return String(k) === String(patientKey || '');
+          });
+          if (stillHas) openHub(patientKey, { userInitiated: true });
+          else closeHub();
+        }
         return;
       }
-      const actor = (global.AcheHIS && global.AcheHIS.getRole)
-        ? (function () {
-          try {
-            const users = global.AcheSession && global.AcheSession.getStatusSummary
-              ? global.AcheSession.getStatusSummary().currentUserName
-              : '';
-            return users || 'Dirección Médica';
-          } catch (e) { return 'Dirección Médica'; }
-        })()
-        : 'Dirección Médica';
-      hist[i].voboEstado = estado;
-      hist[i].voboAt = new Date().toISOString();
-      hist[i].voboPor = actor;
-      if (estado === 'aprobado') {
-        hist[i].estado = hist[i].estado === 'borrador' ? 'revision' : hist[i].estado;
-      } else if (estado === 'pendiente') {
-        hist[i].estado = 'revision';
+      const msg = '¿Eliminar esta solicitud o documento creado del expediente?\n\nSe enviará a la papelera durante 30 días.';
+      const confirmed = typeof global.acheConfirm === 'function'
+        ? await global.acheConfirm(msg, { title: 'Eliminar documento o solicitud', confirmText: 'Eliminar', cancelText: 'Cancelar', danger: true })
+        : false;
+      if (!confirmed) return;
+      if (typeof global.moverExpedientesAPapelera === 'function') {
+        global.moverExpedientesAPapelera([id], 'solicitud_eliminada');
       }
-      if (typeof global.setHistorialActivo === 'function') {
-        global.setHistorialActivo(hist);
-      } else {
-        const histKey = typeof global.getAcheClinicContext === 'function'
-          ? global.getAcheClinicContext().lsKey('hc_historial')
-          : 'hc_historial';
-        localStorage.setItem(histKey, JSON.stringify(hist));
+      if (String(global.currentDocHistorialId || '') === String(id)) {
+        global.currentDocHistorialId = null;
       }
-      toast(estado === 'aprobado' ? 'VoBo registrado correctamente' : 'Marcado pendiente de VoBo');
-      try {
-        if (global.AcheHIS && typeof global.AcheHIS.refresh === 'function') global.AcheHIS.refresh();
-      } catch (e) {}
+      if (typeof global.refreshPatientPanel === 'function') global.refreshPatientPanel();
+      if (typeof global.renderHistorial === 'function') global.renderHistorial();
+      openHub(patientKey, { userInitiated: true });
+      toast('Solicitud o documento enviado a la papelera');
     } catch (e) {
-      console.error(e);
-      toast('No se pudo actualizar el VoBo');
+      console.error('deleteDocFromHub', e);
+      toast('No se pudo eliminar el documento');
     }
   }
 
@@ -1063,15 +1033,20 @@
       '</div>' +
       '<div class="sec">IDENTIFICACIÓN DEL PACIENTE</div>' +
       '<div class="grid g2" style="margin-bottom:0;">' +
-      '<div class="field"><label>Tipo de consentimiento (6 plantillas NOM-004)</label>' +
-      '<select name="ci_tipo" onchange="if(window.AcheExpediente&&AcheExpediente.applyConsentTemplate)AcheExpediente.applyConsentTemplate(this.value)">' +
+      '<div class="field"><label>Tipo de consentimiento</label>' +
+      '<div style="display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;">' +
+      '<select name="ci_tipo" style="flex:1;min-width:190px;" onchange="if(window.AcheExpediente&&AcheExpediente.applyConsentTemplate)AcheExpediente.applyConsentTemplate(this.value)">' +
       '<option value="consent_proc">Procedimiento Terapéutico / Diagnóstico</option>' +
       '<option value="consent_qx">Intervención Quirúrgica</option>' +
       '<option value="consent_anest">Procedimiento Anestésico y Sedación</option>' +
       '<option value="consent_datos">Uso de Datos Clínicos</option>' +
       '<option value="consent_transfusion">Transfusión Sanguínea y Hemoderivados</option>' +
       '<option value="consent_alta_voluntaria">Alta Voluntaria / Deslinde Médico</option>' +
-      '</select></div>' +
+      '</select>' +
+      '<div class="doc-confirm-recuadro no-print" data-confirm-scope="consent" style="display:flex;align-items:center;gap:6px;padding:4px 8px;border:1.5px solid #93c5fd;border-radius:8px;background:#eff6ff;">' +
+      '<label style="display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#1e3a8a;margin:0;cursor:pointer;"><input type="checkbox" class="as-confirm-chk" data-confirm-chk="consent" aria-label="Confirmar creación del consentimiento"> Confirmar</label>' +
+      '<button type="button" class="btn-ui primary" style="padding:4px 10px;font-size:11px;font-weight:700;" onclick="if(window.AcheExpediente&&AcheExpediente.saveAndPrintConsent)AcheExpediente.saveAndPrintConsent();">Confirmar creación</button>' +
+      '</div></div></div>' +
       '<div class="field"><label>Fecha</label><input name="ci_fecha" type="datetime-local"></div>' +
       '</div>' +
       '<input name="ci_titulo" type="hidden" value="">' +
@@ -1140,7 +1115,7 @@
       '</div>' +
       '<div class="actions no-print" style="margin-top:18px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
       '<button type="button" class="btn-ui muted" onclick="setDocMode(\'hc\');" style="min-height:44px;font-weight:700;">Volver a Historia Clínica</button>' +
-      '<button type="button" class="btn-ui primary" onclick="if(window.AcheExpediente&&AcheExpediente.saveAndPrintConsent)AcheExpediente.saveAndPrintConsent();" style="min-height:44px;font-weight:800;padding:8px 20px;font-size:13px;">Guardar e Imprimir Consentimiento Oficial</button>' +
+      '<button type="button" class="btn-ui primary" onclick="if(window.AcheExpediente&&AcheExpediente.saveAndPrintConsent)AcheExpediente.saveAndPrintConsent();" style="min-height:44px;font-weight:800;padding:8px 20px;font-size:13px;">Confirmar creación e Imprimir Consentimiento Oficial</button>' +
       '</div>' +
       '<div class="doc-footer-static" style="margin-top:18px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;">' +
       '<div style="font-size:10.5px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;">' + esc(brandObj.name.toUpperCase()) + '</div>' +
@@ -1185,11 +1160,14 @@
 
   async function saveAndPrintConsent() {
     try {
+      const pChk = document.querySelector('#doc_consent [data-confirm-chk="consent"]');
+      if (pChk) pChk.checked = true;
       if (typeof global.guardarYSincronizarNube === 'function') {
-        await global.guardarYSincronizarNube({ silent: true });
+        await global.guardarYSincronizarNube({ silent: true, explicitConfirm: true });
       } else if (typeof global.saveToHistorial === 'function') {
-        global.saveToHistorial();
+        global.saveToHistorial({ explicitConfirm: true });
       }
+      if (typeof global.updateDocConfirmationUI === 'function') global.updateDocConfirmationUI();
     } catch (e) {}
     const data = typeof global.getFormData === 'function' ? global.getFormData() : {};
     const panel = document.getElementById('doc_consent');
@@ -1255,7 +1233,7 @@
       '</div>' +
       '<div class="actions no-print" style="margin-top:18px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
       '<button type="button" class="btn-ui muted" onclick="setDocMode(\'hc\');" style="min-height:44px;font-weight:700;">Volver a Historia Clínica</button>' +
-      '<button type="button" class="btn-ui primary" onclick="if(window.AcheExpediente&&AcheExpediente.saveAndPrintHospitalFormat)AcheExpediente.saveAndPrintHospitalFormat();" style="min-height:44px;font-weight:800;padding:8px 20px;font-size:13px;">Guardar y Emitir Formato Oficial</button>' +
+      '<button type="button" class="btn-ui primary" onclick="if(window.AcheExpediente&&AcheExpediente.saveAndPrintHospitalFormat)AcheExpediente.saveAndPrintHospitalFormat();" style="min-height:44px;font-weight:800;padding:8px 20px;font-size:13px;">Confirmar creación y Emitir Formato Oficial</button>' +
       '</div>';
     return panel;
   }
@@ -1330,7 +1308,10 @@
       patientKey: pKey,
       dx: curData.diagnostico || curData.diagnosticoIngreso || curData.diagnosticoFinal || curData.dx || '',
       fecha: new Date().toISOString(),
-      data: curData
+      estado: 'confirmado',
+      creacionConfirmada: true,
+      confirmadoAt: new Date().toISOString(),
+      data: Object.assign({}, curData, { creacionConfirmada: true })
     };
     try {
       const hist = typeof global.getHistorial === 'function' ? global.getHistorial().slice() : [];
@@ -1362,13 +1343,6 @@
     try {
       if (typeof global.abrirDocumentoPaciente === 'function') {
         global.abrirDocumentoPaciente(latest.id, false);
-      }
-    } catch (e) {}
-    try {
-      if (typeof global.guardarYSincronizarNube === 'function') {
-        await global.guardarYSincronizarNube({ silent: true });
-      } else if (typeof global.saveToHistorial === 'function') {
-        global.saveToHistorial();
       }
     } catch (e) {}
 
@@ -1535,7 +1509,6 @@
       '.exp-table tbody tr:hover{background:#f8fafc;}' +
       '.exp-table td{padding:9px 12px;vertical-align:top;}' +
       '.exp-time-main{display:block;font-weight:700;color:#0f172a;font-size:11.5px;white-space:nowrap;}' +
-      '.exp-vobo-sign{display:block;font-size:10px;color:#059669;font-weight:700;margin-top:2px;}' +
       '.exp-doc-badge-wrap{display:flex;gap:4px;align-items:center;margin-bottom:3px;}' +
       '.exp-doc-name{font-weight:800;color:#1e3a8a;font-size:12px;display:block;}' +
       '.exp-doc-kind{font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:4px;text-transform:uppercase;}' +
@@ -1545,12 +1518,13 @@
       '.exp-summary-text{font-size:11.5px;color:#334155;line-height:1.45;max-height:54px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:break-word;overflow-wrap:break-word;}' +
       '.exp-td-actions{text-align:right;white-space:nowrap;}' +
       '.btn-table-act{font-size:11px;padding:6px 10px;min-height:44px;margin-left:4px;font-weight:700;border-radius:6px;}' +
+      '.btn-ui.soft-red{background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;}' +
+      '.btn-ui.soft-red:hover{background:#fecaca;color:#991b1b;}' +
       '.exp-empty{padding:24px;text-align:center;color:#64748b;background:#fff;border:1px dashed #cbd5e1;border-radius:12px;}' +
       '.exp-status{font-size:10px;font-weight:800;padding:1px 6px;border-radius:999px;border:1px solid transparent;}' +
-      '.exp-status.st-borrador{background:#f1f5f9;color:#475569;border-color:#cbd5e1;}' +
+      '.exp-status.st-borrador{background:#fef3c7;color:#92400e;border-color:#fde68a;}' +
+      '.exp-status.st-confirmado{background:#d1fae5;color:#065f46;border-color:#6ee7b7;}' +
       '.exp-status.st-revision{background:#e0e7ff;color:#3730a3;border-color:#a5b4fc;}' +
-      '.exp-status.st-vobo-pend{background:#ffedd5;color:#9a3412;border-color:#fdba74;}' +
-      '.exp-status.st-vobo-ok{background:#d1fae5;color:#065f46;border-color:#6ee7b7;}' +
       '.exp-status.st-firmado{background:#dbeafe;color:#1e40af;border-color:#93c5fd;}' +
       '.exp-status.st-pub,.exp-status.st-imp{background:#ecfdf5;color:#047857;border-color:#a7f3d0;}';
     document.head.appendChild(st);

@@ -36,7 +36,10 @@ import {
 import { printAcheSwiftHcPed } from '../../utils/printAcheSwiftHcPed';
 import { printAcheSwiftHcRn } from '../../utils/printAcheSwiftHcRn';
 import { parseNotaFromPatient } from '../../types/nom004';
-import { appendAudit, actorFromProfile } from '../../utils/auditLog';
+import {
+  buildRequestSoftDeletePatch,
+  isDeletableClinicalRequestEvent,
+} from '../../utils/clinicalDeleteRequest';
 
 interface Props {
   patient: Patient;
@@ -130,8 +133,12 @@ export function PatientDocumentedRecordsPanel({
 }: Props) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const [filterType, setFilterType] = useState<'todos' | 'solicitudes' | 'notas'>('todos');
-  const [softDeleteTarget, setSoftDeleteTarget] = useState<ClinicalEvent | null>(null);
-  const [softDeleteReason, setSoftDeleteReason] = useState<string>('Corrección dentro de ventana de 30 minutos');
+  const [softDeleteTarget, setSoftDeleteTarget] = useState<{
+    title: string;
+    event?: ClinicalEvent;
+    directKind?: 'lab' | 'imaging';
+  } | null>(null);
+  const [softDeleteReason, setSoftDeleteReason] = useState<string>('Solicitud o registro cancelado por el médico');
 
   const isAdmin =
     profile?.role === 'director' || profile?.role === 'administradora';
@@ -181,11 +188,7 @@ export function PatientDocumentedRecordsPanel({
     if (initialValues) {
       try {
         localStorage.setItem(
-          `mediswift_draft_formato_${patient.id}_${formatId}`,
-          JSON.stringify(initialValues),
-        );
-        localStorage.setItem(
-          `mediswift_patient_formato_${patient.id}_${formatId}`,
+          `mediswift_wip_formato_${patient.id}_${formatId}`,
           JSON.stringify(initialValues),
         );
       } catch {}
@@ -203,45 +206,35 @@ export function PatientDocumentedRecordsPanel({
 
   const handleOpenSoftDeleteModal = (ev: ClinicalEvent) => {
     if (!onSavePatient) return;
-    if (!canDeleteDocument(ev.createdAt, false)) return;
-    setSoftDeleteReason('Corrección dentro de ventana de 30 minutos');
-    setSoftDeleteTarget(ev);
+    if (!isDeletableClinicalRequestEvent(ev) && !canDeleteDocument(ev.createdAt, false)) return;
+    setSoftDeleteReason(
+      isDeletableClinicalRequestEvent(ev)
+        ? 'Solicitud cancelada por el médico'
+        : 'Corrección dentro de ventana de 30 minutos',
+    );
+    setSoftDeleteTarget({ title: ev.title || 'Documento clínico', event: ev });
+  };
+
+  const handleOpenDirectSolicitudDelete = (kind: 'lab' | 'imaging') => {
+    if (!onSavePatient) return;
+    setSoftDeleteReason('Solicitud cancelada por el médico');
+    setSoftDeleteTarget({
+      title: kind === 'lab' ? 'Solicitud de Laboratorio' : 'Solicitud de Imagenología',
+      directKind: kind,
+    });
   };
 
   const handleConfirmSoftDelete = () => {
-    const ev = softDeleteTarget;
-    if (!ev || !onSavePatient) return;
-    const motivo = softDeleteReason.trim() || 'sin detalle';
-    const actor = actorFromProfile(profile);
-    const nowIso = new Date().toISOString();
-    const updatedEvents = (patient.eventosClinicos ?? []).map((item) =>
-      item.id === ev.id
-        ? {
-            ...item,
-            deleted: true,
-            deletedAt: nowIso,
-            deletedBy: actor.actorNombre,
-            revisions: [
-              ...(item.revisions ?? []),
-              {
-                at: nowIso,
-                actorNombre: actor.actorNombre,
-                detalle: `Marcado como eliminado (borrado lógico): ${motivo}`,
-              },
-            ],
-          }
-        : item,
-    );
-    const updatedBitacora = appendAudit(patient, {
-      ...actor,
-      action: 'anulacion',
-      detalle: `${ev.title} marcado como eliminado (${motivo})`,
+    const target = softDeleteTarget;
+    if (!target || !onSavePatient) return;
+    const patch = buildRequestSoftDeletePatch({
+      patient,
+      profile,
+      event: target.event,
+      directSolicitudKind: target.directKind,
+      motivo: softDeleteReason,
     });
-    onSavePatient({
-      id: patient.id,
-      eventosClinicos: updatedEvents,
-      bitacora: updatedBitacora,
-    });
+    onSavePatient(patch);
     setSoftDeleteTarget(null);
   };
 
@@ -331,13 +324,25 @@ export function PatientDocumentedRecordsPanel({
                         <Activity className="w-3.5 h-3.5 text-sky-600" />
                         Estudios de Imagenología Solicitados
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleTriggerOpenFormat('sol_imagen')}
-                        className="text-[11px] font-bold text-sky-700 dark:text-sky-300 hover:underline flex items-center gap-1 cursor-pointer"
-                      >
-                        <Edit3 className="w-3 h-3" /> Editar / Imprimir
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleTriggerOpenFormat('sol_imagen')}
+                          className="text-[11px] font-bold text-sky-700 dark:text-sky-300 hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit3 className="w-3 h-3" /> Editar / Imprimir
+                        </button>
+                        {canWrite && onSavePatient && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDirectSolicitudDelete('imaging')}
+                            className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
+                            title="Eliminar solicitud de imagenología"
+                          >
+                            <Trash2 className="w-3 h-3" /> Eliminar
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <p className="text-xs text-slate-800 dark:text-slate-200 whitespace-pre-line font-medium">
                       {patient.solicitudes.imaging}
@@ -359,13 +364,25 @@ export function PatientDocumentedRecordsPanel({
                         <FlaskConical className="w-3.5 h-3.5 text-emerald-600" />
                         Estudios / Paquetes de Laboratorio Solicitados
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleTriggerOpenFormat('sol_lab')}
-                        className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline flex items-center gap-1 cursor-pointer"
-                      >
-                        <Edit3 className="w-3 h-3" /> Editar / Imprimir
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleTriggerOpenFormat('sol_lab')}
+                          className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit3 className="w-3 h-3" /> Editar / Imprimir
+                        </button>
+                        {canWrite && onSavePatient && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDirectSolicitudDelete('lab')}
+                            className="text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
+                            title="Eliminar solicitud de laboratorio"
+                          >
+                            <Trash2 className="w-3 h-3" /> Eliminar
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <p className="text-xs text-slate-800 dark:text-slate-200 whitespace-pre-line font-medium">
                       {patient.solicitudes.lab}
@@ -472,7 +489,9 @@ export function PatientDocumentedRecordsPanel({
                 const parsedVals = extractEventTemplateValues(ev);
                 const locked = documentLockState(ev.createdAt) === 'locked';
                 const canSoftDel =
-                  canWrite && !ev.deleted && canDeleteDocument(ev.createdAt, false);
+                  canWrite &&
+                  !ev.deleted &&
+                  (isDeletableClinicalRequestEvent(ev) || canDeleteDocument(ev.createdAt, false));
 
                 return (
                   <div
@@ -556,10 +575,11 @@ export function PatientDocumentedRecordsPanel({
                         <button
                           type="button"
                           onClick={() => handleOpenSoftDeleteModal(ev)}
-                          className="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 cursor-pointer"
-                          title="Anular documento (borrado lógico con huella en bitácora)"
+                          className="px-2 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                          title="Eliminar solicitud o documento creado (borrado lógico con huella en bitácora)"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
+                          <span>Eliminar</span>
                         </button>
                       )}
                     </div>

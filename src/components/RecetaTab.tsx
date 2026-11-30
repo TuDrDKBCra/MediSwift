@@ -22,6 +22,8 @@ import { VademecumViewerModal } from './pharmacy/VademecumViewerModal';
 import { SectionLockActions } from './SectionLockActions';
 import { useSectionLock } from '../hooks/useSectionLock';
 import { hasRecetaData } from '../utils/sectionData';
+import { appendClinicalEvent, makeClinicalEvent } from '../utils/clinicalEvents';
+import { actorFromProfile, appendAudit } from '../utils/auditLog';
 import { HIGH_FREQUENCY_RX_REGIMENS, type RxTemplate } from '../constants/clinicalMacros';
 import { PharmacyRequestsPanel } from './pharmacy/PharmacyRequestsPanel';
 
@@ -201,9 +203,29 @@ export const RecetaTab = ({
         }
       : undefined;
 
+    const actor = actorFromProfile(profile);
+    const updatedEvents = rxText.trim()
+      ? appendClinicalEvent(
+          patient,
+          makeClinicalEvent({
+            type: 'receta',
+            title: 'Receta Médica',
+            body: JSON.stringify({ __templateId: 'nota_receta', prescripcion: rxText }),
+            createdBy: actor.actorNombre,
+          }),
+        )
+      : patient.eventosClinicos;
+    const updatedBitacora = appendAudit(patient, {
+      ...actor,
+      action: 'edicion',
+      detalle: 'Confirmó creación de Receta Médica',
+    });
+
     const payload: Partial<Patient> & { id: string } = {
       id: patient.id,
       receta: rxValue,
+      ...(updatedEvents ? { eventosClinicos: updatedEvents } : {}),
+      bitacora: updatedBitacora,
       ...(updatedNom004 ? { historiaClinicaNom004: updatedNom004 } : {}),
     };
     await onSave(payload);
@@ -331,7 +353,7 @@ export const RecetaTab = ({
                 onEdit={lock.startEdit}
                 onCancel={handleCancel}
                 onSave={handleSave}
-                saveLabel="Guardar receta"
+                saveLabel="Confirmar creación de receta"
                 extra={
                   <div className="flex flex-wrap items-center gap-2">
                     {onPharmacyRequest && (structuredItems.length > 0 || pendingPharmacy.length > 0) && (

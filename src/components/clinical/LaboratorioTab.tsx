@@ -66,8 +66,11 @@ export function LaboratorioTab({ patient, onSave, theme, readOnly, profile }: Pr
     };
 
     const actor = actorFromProfile(profile);
+    const cleanStudies = parseCleanStudiesArray(updatedSolicitudes.lab);
+    const reqId = cleanStudies.length > 0 ? crypto.randomUUID() : undefined;
     const bodyPayload = {
       __templateId: 'sol_lab',
+      ...(reqId ? { __auxRequestId: reqId } : {}),
       estudios: updatedSolicitudes.lab || '',
       diagnostico: patient.diagnostico || '',
       prioridad: 'Rutina / Urgente según estado clínico',
@@ -91,9 +94,7 @@ export function LaboratorioTab({ patient, onSave, theme, readOnly, profile }: Pr
       detalle: 'Registró Solicitud de Laboratorio Clínico',
     });
 
-    const cleanStudies = parseCleanStudiesArray(updatedSolicitudes.lab);
-    if (cleanStudies.length > 0) {
-      const reqId = crypto.randomUUID();
+    if (cleanStudies.length > 0 && reqId) {
       const tenant = tenantService.getActiveTenant();
       const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
       setDoc(doc(db, colName, reqId), {
@@ -113,10 +114,8 @@ export function LaboratorioTab({ patient, onSave, theme, readOnly, profile }: Pr
     }
 
     try {
-      localStorage.setItem(
-        `mediswift_draft_formato_${patient.id}_sol_lab`,
-        JSON.stringify(bodyPayload),
-      );
+      localStorage.removeItem(`mediswift_draft_formato_${patient.id}_sol_lab`);
+      localStorage.removeItem(`mediswift_wip_formato_${patient.id}_sol_lab`);
       localStorage.setItem(
         `mediswift_patient_formato_${patient.id}_sol_lab`,
         JSON.stringify(bodyPayload),
@@ -177,6 +176,7 @@ export function LaboratorioTab({ patient, onSave, theme, readOnly, profile }: Pr
         onEdit={lock.startEdit}
         onCancel={lock.cancelEdit}
         onSave={handleSave}
+        saveLabel="Confirmar creación"
         extra={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -184,7 +184,7 @@ export function LaboratorioTab({ patient, onSave, theme, readOnly, profile }: Pr
               onClick={handleGuardarImprimir}
               className="text-xs bg-[#0B2F64] hover:bg-[#1F4E79] text-white px-3.5 py-2 min-h-[44px] rounded-lg font-bold transition flex items-center gap-2 cursor-pointer"
             >
-              Guardar e Imprimir Formato Oficial
+              Confirmar creación e Imprimir Oficial
             </button>
             <button
               type="button"
