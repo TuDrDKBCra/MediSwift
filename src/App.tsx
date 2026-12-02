@@ -763,6 +763,9 @@ export default function App() {
           onGoBack={goBack}
           onGoForward={goForward}
           onSectionChange={handleSectionChange}
+          activeSegurosTab={activeSegurosTab}
+          onSegurosTabChange={handleSegurosTabChange}
+          segurosTabs={segurosSubTabsForRole(effectiveRole, isSuperAdmin)}
           onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
           onOpenMobileNav={() => setIsMobileAppNavOpen(true)}
           onNewPatient={() => modals.setShowReceptionModal(true)}
@@ -823,7 +826,7 @@ export default function App() {
             tabAlerts={clinicalTabAlerts}
             activeSegurosTab={activeSegurosTab}
             onSegurosTabChange={handleSegurosTabChange}
-            segurosTabs={segurosSubTabsForRole(effectiveRole)}
+            segurosTabs={segurosSubTabsForRole(effectiveRole, isSuperAdmin)}
             mobileOpen={isMobileAppNavOpen}
             onCloseMobile={() => setIsMobileAppNavOpen(false)}
           />

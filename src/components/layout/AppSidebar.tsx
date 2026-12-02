@@ -246,6 +246,7 @@ export function AppSidebar({
       { id: 'aseguradoras', label: 'Seguros y Convenios', icon: ShieldCheck, alert: sectionAlerts['aseguradoras'] },
       { id: 'compras', label: 'Compras y Almacén', icon: ShoppingCart, alert: sectionAlerts['compras'] },
       { id: 'reportes', label: 'Reportes y Analítica', icon: BarChart3, alert: sectionAlerts['reportes'] },
+      { id: 'usuarios', label: 'Usuarios y Roles', icon: Users, alert: sectionAlerts['usuarios'] },
       { id: 'ceo_console', label: 'Consola CEO MediSwift', icon: ShieldCheck },
     ];
     return items.filter((it) => allowedSections.includes(it.id));

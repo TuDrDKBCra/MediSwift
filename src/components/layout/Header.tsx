@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import type { ConnectionStatus } from '../../hooks/useAuth';
 import type { ThemeMode } from '../../hooks/useThemeMode';
 import type { AppSection } from '../../constants/navigation';
@@ -6,18 +6,18 @@ import type { UserProfile } from '../../types/auth';
 import type { SessionIdentity } from '../../types/comms';
 import type { StaffMember } from '../../types/staff';
 import { BrandLogo } from '../BrandLogo';
-import { Plus, Eye } from '../../constants/icons';
+import { Plus } from '../../constants/icons';
 import { UserAccountMenu } from '../UserAccountMenu';
 import { BRAND_NAME, BRAND_SHORT, BRAND_LOCATION } from '../../constants/brandMeta';
-import { HomeClock } from './HomeClock';
-import { HeaderAttention } from './HeaderAttention';
 import type { AttentionItem, AttentionPriority, AttentionHistoryRecord } from '../../constants/attention';
+import { ATTENTION_DOT_CLASS } from '../../constants/attention';
+import { MODULOS_SEGUROS, type SegurosSubTab } from '../../constants/catalogs';
 import type { Notification } from '../../types';
 import type { RolePreviewState } from '../AdminRolePreviewModal';
-import { ROLE_LABELS } from '../../constants/permissions';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
 import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
+import { OverlayPortal } from '../ui/OverlayPortal';
 import { Search } from '../../constants/icons';
 import {
   ShieldCheck,
@@ -26,14 +26,7 @@ import {
   Building2,
   Crown,
   Building,
-  Cloud,
-  HardDrive,
-  Smartphone,
-  Tablet,
-  Monitor,
   User,
-  Stethoscope,
-  RotateCcw,
   Menu,
   ChevronLeft,
   ChevronRight,
@@ -48,9 +41,10 @@ import {
   Image as ImageIcon,
   BarChart3,
   MessageSquare,
+  Wallet,
+  DollarSign,
+  FileText,
 } from 'lucide-react';
-import { ThemeToggle } from '../ThemeToggle';
-import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 
 interface Props {
   connectionStatus: ConnectionStatus;
@@ -82,6 +76,9 @@ interface Props {
   onGoBack?: () => void;
   onGoForward?: () => void;
   onSectionChange: (s: AppSection) => void;
+  activeSegurosTab?: SegurosSubTab;
+  onSegurosTabChange?: (subTab: SegurosSubTab) => void;
+  segurosTabs?: readonly SegurosSubTab[];
   onToggleSidebar: () => void;
   onOpenMobileNav?: () => void;
   onNewPatient: () => void;
@@ -136,6 +133,9 @@ export function Header({
   onGoBack,
   onGoForward,
   onSectionChange,
+  activeSegurosTab = 'cobranza',
+  onSegurosTabChange,
+  segurosTabs = ['cobranza', 'informes', 'tarifario'],
   onToggleSidebar,
   onOpenMobileNav,
   onNewPatient,
@@ -167,13 +167,60 @@ export function Header({
 }: Props) {
   const { config: appConfig } = useAppConfig();
   const { activeTenant, fleet, switchTenant } = useTenant();
-  const device = useDeviceProfile();
   const [tenantMenuOpen, setTenantMenuOpen] = useState(false);
   const tenantMenuRef = useRef<HTMLDivElement>(null);
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false);
   const identityMenuRef = useRef<HTMLDivElement>(null);
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const moreMenuRef = useRef<HTMLDivElement>(null);
+
+  type NavDropdownKey = 'diagnostico' | 'seguros' | 'gestion';
+  const [openNavMenu, setOpenNavMenu] = useState<NavDropdownKey | null>(null);
+  const [navMenuCoords, setNavMenuCoords] = useState<{ top: number; left: number } | null>(null);
+  const navTriggerRefs = useRef<Partial<Record<NavDropdownKey, HTMLButtonElement | null>>>({});
+  const navDropdownPanelRef = useRef<HTMLDivElement | null>(null);
+  const navHoverCloseTimer = useRef<number | null>(null);
+  const navOpenedByHoverRef = useRef(false);
+
+  const cancelCloseNavDropdown = useCallback(() => {
+    if (navHoverCloseTimer.current) {
+      window.clearTimeout(navHoverCloseTimer.current);
+      navHoverCloseTimer.current = null;
+    }
+  }, []);
+
+  const closeNavDropdownNow = useCallback(() => {
+    cancelCloseNavDropdown();
+    navOpenedByHoverRef.current = false;
+    setOpenNavMenu(null);
+  }, [cancelCloseNavDropdown]);
+
+  const scheduleCloseNavDropdown = useCallback(
+    (delayMs = 170) => {
+      cancelCloseNavDropdown();
+      navHoverCloseTimer.current = window.setTimeout(() => {
+        navOpenedByHoverRef.current = false;
+        setOpenNavMenu(null);
+      }, delayMs);
+    },
+    [cancelCloseNavDropdown],
+  );
+
+  const openNavDropdown = useCallback(
+    (key: NavDropdownKey, byHover = false) => {
+      cancelCloseNavDropdown();
+      const trigger = navTriggerRefs.current[key];
+      if (!trigger) return;
+      const r = trigger.getBoundingClientRect();
+      const panelWidth = 256;
+      const left = Math.max(8, Math.min(r.left, window.innerWidth - panelWidth - 12));
+      const top = r.bottom + 6;
+      navOpenedByHoverRef.current = byHover;
+      setNavMenuCoords({ top, left });
+      setOpenNavMenu(key);
+    },
+    [cancelCloseNavDropdown],
+  );
+
+  useEffect(() => () => cancelCloseNavDropdown(), [cancelCloseNavDropdown]);
 
   // Cerrar selector de sede al hacer clic fuera
   useEffect(() => {
@@ -199,17 +246,41 @@ export function Header({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [identityMenuOpen]);
 
-  // Cerrar menú Más al hacer clic fuera
+  // Cerrar submenús de navegación superior al hacer clic fuera, presionar Escape o redimensionar
   useEffect(() => {
-    if (!moreMenuOpen) return;
+    if (!openNavMenu) return;
     const handleClickOutside = (e: MouseEvent) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
-        setMoreMenuOpen(false);
+      const target = e.target as Node;
+      if (navDropdownPanelRef.current?.contains(target)) return;
+      const triggerHit = Object.values(navTriggerRefs.current).some((el) => el?.contains(target));
+      if (triggerHit) return;
+      closeNavDropdownNow();
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeNavDropdownNow();
+    };
+    const handleReposition = () => {
+      const trigger = navTriggerRefs.current[openNavMenu];
+      if (!trigger) {
+        closeNavDropdownNow();
+        return;
       }
+      const r = trigger.getBoundingClientRect();
+      const panelWidth = 256;
+      setNavMenuCoords({
+        top: r.bottom + 6,
+        left: Math.max(8, Math.min(r.left, window.innerWidth - panelWidth - 12)),
+      });
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [moreMenuOpen]);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleReposition);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleReposition);
+    };
+  }, [openNavMenu, closeNavDropdownNow]);
 
   const institutionName = (activeTenant.isNeutral
     ? activeTenant.name
@@ -227,38 +298,53 @@ export function Header({
       ? activeTenant.location
       : (appConfig as { hospitalLocation?: string }).hospitalLocation || activeTenant.location;
 
-  const statusLabel =
-    connectionStatus === 'connected'
-      ? 'En línea'
-      : connectionStatus === 'connecting'
-        ? 'Conectando'
-        : 'Sin conexión';
-
-  const PRIMARY_SECTIONS_DEF: { id: AppSection; label: string; icon: typeof Home }[] = [
+  // Módulos directos (Servicios Médicos + Inicio, replicando la estructura del panel lateral previo)
+  const DIRECT_SECTIONS_DEF: { id: AppSection; label: string; icon: typeof Home }[] = [
     { id: 'inicio', label: 'Inicio', icon: Home },
     { id: 'urgencias', label: 'Admisión', icon: Activity },
     { id: 'pacientes', label: 'Pacientes', icon: UsersIcon },
-    { id: 'farmacia', label: 'Farmacia', icon: Pill },
-    { id: 'aseguradoras', label: 'Seguros y Finanzas', icon: ShieldCheck },
     { id: 'agenda', label: 'Agenda', icon: Calendar },
+    { id: 'farmacia', label: 'Farmacia', icon: Pill },
   ];
 
-  const SECONDARY_SECTIONS_DEF: { id: AppSection; label: string; icon: typeof Home }[] = [
-    { id: 'laboratorio', label: 'Laboratorio', icon: FlaskConical },
-    { id: 'imagenologia', label: 'Imagenología', icon: ImageIcon },
-    { id: 'compras', label: 'Compras', icon: ShoppingCart },
-    { id: 'reportes', label: 'Reportes', icon: BarChart3 },
+  // Rama 1: Diagnóstico y Apoyo (Laboratorio / Imagenología)
+  const DIAGNOSTIC_SUBMODULES_DEF: { id: AppSection; label: string; icon: typeof Home }[] = [
+    { id: 'laboratorio', label: 'Laboratorio Clínico', icon: FlaskConical },
+    { id: 'imagenologia', label: 'Imagenología y Rayos X', icon: ImageIcon },
+  ];
+
+  // Rama 2: Gestión Hospitalaria (Compras / Reportes / Usuarios / Consola CEO) + Sistema (Comunicación)
+  const MANAGEMENT_SUBMODULES_DEF: { id: AppSection; label: string; icon: typeof Home }[] = [
+    { id: 'compras', label: 'Compras y Almacén', icon: ShoppingCart },
+    { id: 'reportes', label: 'Reportes y Analítica', icon: BarChart3 },
+    { id: 'usuarios', label: 'Usuarios y Roles', icon: UsersIcon },
+    { id: 'ceo_console', label: 'Consola CEO MediSwift', icon: Crown },
+  ];
+
+  const SYSTEM_SUBMODULES_DEF: { id: AppSection; label: string; icon: typeof Home }[] = [
     { id: 'comunicacion', label: 'Comunicación', icon: MessageSquare },
-    { id: 'usuarios', label: 'Usuarios', icon: UsersIcon },
-    { id: 'ceo_console', label: 'Dirección Médica (CEO)', icon: Crown },
   ];
 
-  const primaryVisible = PRIMARY_SECTIONS_DEF.filter((s) => allowedSections.includes(s.id));
-  const moreVisible = SECONDARY_SECTIONS_DEF.filter((s) => allowedSections.includes(s.id));
-  const isMoreActive = moreVisible.some((s) => s.id === activeSection);
-  const activeMoreSection = moreVisible.find((s) => s.id === activeSection);
+  const directVisible = DIRECT_SECTIONS_DEF.filter((s) => allowedSections.includes(s.id));
+  const diagnosticVisible = DIAGNOSTIC_SUBMODULES_DEF.filter((s) => allowedSections.includes(s.id));
+  const showSeguros = allowedSections.includes('aseguradoras');
+  const segurosSubItems = MODULOS_SEGUROS.filter((st) => segurosTabs.includes(st.id));
+  const managementVisible = MANAGEMENT_SUBMODULES_DEF.filter((s) => allowedSections.includes(s.id));
+  const systemVisible = SYSTEM_SUBMODULES_DEF.filter((s) => allowedSections.includes(s.id));
+  const hasGestionGroup = managementVisible.length > 0 || systemVisible.length > 0;
+
+  const isDiagnosticActive = diagnosticVisible.some((s) => s.id === activeSection);
+  const isSegurosActive = activeSection === 'aseguradoras';
+  const isGestionActive =
+    managementVisible.some((s) => s.id === activeSection) ||
+    systemVisible.some((s) => s.id === activeSection);
+
+  const diagnosticAlert = diagnosticVisible.map((s) => sectionAlerts[s.id]).find(Boolean) ?? null;
+  const gestionAlert =
+    [...managementVisible, ...systemVisible].map((s) => sectionAlerts[s.id]).find(Boolean) ?? null;
 
   const goHome = () => {
+    closeNavDropdownNow();
     if (allowedSections.includes('inicio')) onSectionChange('inicio');
   };
 
@@ -473,104 +559,386 @@ export function Header({
         </div>
       </div>
 
-      {/* BLOQUE CENTRAL: MENÚ PRINCIPAL HORIZONTAL (PILLS NAV) */}
+      {/* BLOQUE CENTRAL: MENÚ PRINCIPAL HORIZONTAL CON SUBMÓDULOS */}
       <nav
-        className="hidden md:flex items-center justify-center gap-1 text-xs flex-1 min-w-0 overflow-x-auto mx-1 lg:mx-2 py-0.5 no-scrollbar"
+        className="hidden md:flex items-center justify-center gap-0.5 xl:gap-1 text-[11px] xl:text-xs flex-1 min-w-0 overflow-x-auto mx-1 lg:mx-2 py-0.5 no-scrollbar"
         aria-label="Módulos del sistema"
       >
-        {primaryVisible.map((s) => {
+        {/* 1. Módulos directos (Inicio, Admisión, Pacientes, Agenda, Farmacia) */}
+        {directVisible.map((s) => {
           const Icon = s.icon;
           const active = activeSection === s.id;
-          const badge =
-            (s.id === 'comunicacion' && unreadMessages > 0) ||
-            (s.id === 'farmacia' && pharmacyPending > 0);
-          const badgeCount = s.id === 'farmacia' ? pharmacyPending : unreadMessages;
+          const badge = s.id === 'farmacia' && pharmacyPending > 0;
+          const badgeCount = pharmacyPending;
+          const alert = sectionAlerts[s.id];
 
           return (
             <button
               key={s.id}
               type="button"
-              onClick={() => onSectionChange(s.id)}
-              className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition min-h-[38px] shrink-0 font-bold cursor-pointer ${
+              onClick={() => {
+                closeNavDropdownNow();
+                onSectionChange(s.id);
+              }}
+              className={`relative flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl transition min-h-[38px] shrink-0 font-bold cursor-pointer ${
                 active
                   ? 'bg-sky-600 text-white shadow-sm border border-sky-400/40'
                   : 'text-slate-200 hover:text-white hover:bg-white/10 border border-transparent'
               }`}
               aria-current={active ? 'page' : undefined}
+              title={s.label}
             >
               <Icon className="w-4 h-4 shrink-0" strokeWidth={active ? 2.25 : 1.75} aria-hidden />
               <span>{s.label}</span>
               {badge ? (
-                <span className="ml-0.5 min-w-[18px] h-[18px] rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black flex items-center justify-center px-1">
+                <span className="ml-0.5 min-w-[18px] h-[18px] rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center px-1">
                   {badgeCount > 9 ? '9+' : badgeCount}
                 </span>
+              ) : null}
+              {alert ? (
+                <span
+                  className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-mdc-navy ${ATTENTION_DOT_CLASS[alert]}`}
+                  aria-hidden
+                />
               ) : null}
             </button>
           );
         })}
 
-        {/* Dropdown de Más módulos si hay otras secciones autorizadas */}
-        {moreVisible.length > 0 && (
-          <div className="relative shrink-0" ref={moreMenuRef}>
-            <button
-              type="button"
-              onClick={() => setMoreMenuOpen(!moreMenuOpen)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition min-h-[38px] font-bold cursor-pointer ${
-                isMoreActive
-                  ? 'bg-sky-600 text-white shadow-sm border border-sky-400/40'
+        {/* 2. Rama Diagnóstico y Apoyo (Laboratorio Clínico / Imagenología y Rayos X) */}
+        {diagnosticVisible.length > 0 && (
+          <button
+            ref={(el) => {
+              navTriggerRefs.current.diagnostico = el;
+            }}
+            type="button"
+            onMouseEnter={() => openNavDropdown('diagnostico', true)}
+            onMouseLeave={() => scheduleCloseNavDropdown()}
+            onFocus={() => openNavDropdown('diagnostico', true)}
+            onClick={() => {
+              if (openNavMenu === 'diagnostico' && !navOpenedByHoverRef.current) {
+                closeNavDropdownNow();
+              } else {
+                openNavDropdown('diagnostico', false);
+              }
+            }}
+            className={`relative flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl transition min-h-[38px] shrink-0 font-bold cursor-pointer ${
+              isDiagnosticActive
+                ? 'bg-sky-600 text-white shadow-sm border border-sky-400/40'
+                : openNavMenu === 'diagnostico'
+                  ? 'bg-white/15 text-white border border-white/20'
                   : 'text-slate-200 hover:text-white hover:bg-white/10 border border-transparent'
+            }`}
+            aria-expanded={openNavMenu === 'diagnostico'}
+            aria-haspopup="menu"
+            title="Diagnóstico y Apoyo (Laboratorio / Imagenología)"
+          >
+            <FlaskConical className="w-4 h-4 shrink-0" strokeWidth={isDiagnosticActive ? 2.25 : 1.75} aria-hidden />
+            <span>Diagnóstico</span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform shrink-0 ${
+                openNavMenu === 'diagnostico' ? 'rotate-180' : ''
               }`}
-              aria-expanded={moreMenuOpen}
-              title="Más módulos del sistema"
-            >
-              {activeMoreSection ? (
-                <>
-                  <activeMoreSection.icon className="w-4 h-4 shrink-0" strokeWidth={2.25} />
-                  <span>{activeMoreSection.label}</span>
-                </>
-              ) : (
-                <span>Más</span>
-              )}
-              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${moreMenuOpen ? 'rotate-180' : ''}`} />
-            </button>
+            />
+            {diagnosticAlert ? (
+              <span
+                className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-mdc-navy ${ATTENTION_DOT_CLASS[diagnosticAlert]}`}
+                aria-hidden
+              />
+            ) : null}
+          </button>
+        )}
 
-            {moreMenuOpen && (
-              <div
-                className="absolute left-0 top-full mt-1.5 w-60 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-1.5 z-[110] text-xs space-y-0.5 animate-in fade-in zoom-in-95 duration-100"
-                style={{ backgroundColor: '#0f172a' }}
-              >
-                {moreVisible.map((sec) => {
+        {/* 3. Rama Seguros y Finanzas (Cobranza / Informes / Tarifario / Plantillas) */}
+        {showSeguros && (
+          <button
+            ref={(el) => {
+              navTriggerRefs.current.seguros = el;
+            }}
+            type="button"
+            onMouseEnter={() => {
+              if (segurosSubItems.length > 0) openNavDropdown('seguros', true);
+            }}
+            onMouseLeave={() => scheduleCloseNavDropdown()}
+            onFocus={() => {
+              if (segurosSubItems.length > 0) openNavDropdown('seguros', true);
+            }}
+            onClick={() => {
+              if (segurosSubItems.length === 0) {
+                closeNavDropdownNow();
+                onSectionChange('aseguradoras');
+                return;
+              }
+              if (openNavMenu === 'seguros') {
+                onSectionChange('aseguradoras');
+                closeNavDropdownNow();
+              } else {
+                openNavDropdown('seguros', false);
+              }
+            }}
+            className={`relative flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl transition min-h-[38px] shrink-0 font-bold cursor-pointer ${
+              isSegurosActive
+                ? 'bg-sky-600 text-white shadow-sm border border-sky-400/40'
+                : openNavMenu === 'seguros'
+                  ? 'bg-white/15 text-white border border-white/20'
+                  : 'text-slate-200 hover:text-white hover:bg-white/10 border border-transparent'
+            }`}
+            aria-current={isSegurosActive ? 'page' : undefined}
+            aria-expanded={segurosSubItems.length > 0 ? openNavMenu === 'seguros' : undefined}
+            aria-haspopup={segurosSubItems.length > 0 ? 'menu' : undefined}
+            title="Seguros y Finanzas (Cobranza, Informes, Tarifario, Plantillas)"
+          >
+            <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={isSegurosActive ? 2.25 : 1.75} aria-hidden />
+            <span className="2xl:hidden">Seguros</span>
+            <span className="hidden 2xl:inline">Seguros y Finanzas</span>
+            {segurosSubItems.length > 0 && (
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform shrink-0 ${
+                  openNavMenu === 'seguros' ? 'rotate-180' : ''
+                }`}
+              />
+            )}
+            {sectionAlerts['aseguradoras'] ? (
+              <span
+                className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-mdc-navy ${ATTENTION_DOT_CLASS[sectionAlerts['aseguradoras']!]}`}
+                aria-hidden
+              />
+            ) : null}
+          </button>
+        )}
+
+        {/* 4. Rama Gestión Hospitalaria y Sistema (Compras / Reportes / Usuarios / CEO / Comunicación) */}
+        {hasGestionGroup && (
+          <button
+            ref={(el) => {
+              navTriggerRefs.current.gestion = el;
+            }}
+            type="button"
+            onMouseEnter={() => openNavDropdown('gestion', true)}
+            onMouseLeave={() => scheduleCloseNavDropdown()}
+            onFocus={() => openNavDropdown('gestion', true)}
+            onClick={() => {
+              if (openNavMenu === 'gestion' && !navOpenedByHoverRef.current) {
+                closeNavDropdownNow();
+              } else {
+                openNavDropdown('gestion', false);
+              }
+            }}
+            className={`relative flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl transition min-h-[38px] shrink-0 font-bold cursor-pointer ${
+              isGestionActive
+                ? 'bg-sky-600 text-white shadow-sm border border-sky-400/40'
+                : openNavMenu === 'gestion'
+                  ? 'bg-white/15 text-white border border-white/20'
+                  : 'text-slate-200 hover:text-white hover:bg-white/10 border border-transparent'
+            }`}
+            aria-expanded={openNavMenu === 'gestion'}
+            aria-haspopup="menu"
+            title="Gestión Hospitalaria y Sistema (Compras, Reportes, Usuarios, CEO, Comunicación)"
+          >
+            <Building2 className="w-4 h-4 shrink-0" strokeWidth={isGestionActive ? 2.25 : 1.75} aria-hidden />
+            <span>Gestión</span>
+            {unreadMessages > 0 && systemVisible.some((s) => s.id === 'comunicacion') ? (
+              <span className="min-w-[18px] h-[18px] rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center px-1">
+                {unreadMessages > 9 ? '9+' : unreadMessages}
+              </span>
+            ) : null}
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform shrink-0 ${
+                openNavMenu === 'gestion' ? 'rotate-180' : ''
+              }`}
+            />
+            {gestionAlert ? (
+              <span
+                className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-mdc-navy ${ATTENTION_DOT_CLASS[gestionAlert]}`}
+                aria-hidden
+              />
+            ) : null}
+          </button>
+        )}
+      </nav>
+
+      {/* Portal flotante de submódulos (inmune a clipping por overflow en la barra superior) */}
+      <OverlayPortal open={Boolean(openNavMenu && navMenuCoords)}>
+        {openNavMenu && navMenuCoords && (
+          <div
+            ref={navDropdownPanelRef}
+            role="menu"
+            onMouseEnter={cancelCloseNavDropdown}
+            onMouseLeave={() => scheduleCloseNavDropdown()}
+            style={{
+              position: 'fixed',
+              top: navMenuCoords.top,
+              left: navMenuCoords.left,
+              backgroundColor: '#0f172a',
+            }}
+            className="w-64 max-w-[calc(100vw-16px)] rounded-2xl bg-slate-900 border border-slate-700/90 shadow-2xl p-2 z-[140] text-xs space-y-1 animate-in fade-in zoom-in-95 duration-100"
+          >
+            {openNavMenu === 'diagnostico' && (
+              <>
+                <div className="px-2.5 pt-1 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400 select-none">
+                  Diagnóstico y Apoyo
+                </div>
+                {diagnosticVisible.map((sec) => {
                   const Icon = sec.icon;
                   const active = activeSection === sec.id;
+                  const alert = sectionAlerts[sec.id];
                   return (
                     <button
                       key={sec.id}
                       type="button"
+                      role="menuitem"
                       onClick={() => {
                         onSectionChange(sec.id);
-                        setMoreMenuOpen(false);
+                        closeNavDropdownNow();
                       }}
-                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left font-bold transition cursor-pointer ${
+                      className={`relative w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left font-bold transition cursor-pointer ${
                         active
-                          ? 'bg-sky-950 text-white border border-sky-500/50'
-                          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                          ? 'bg-sky-950 text-white border border-sky-500/60 shadow-inner'
+                          : 'text-slate-200 hover:bg-slate-800 hover:text-white border border-transparent'
                       }`}
                     >
                       <Icon className="w-4 h-4 text-cyan-300 shrink-0" />
-                      <span className="truncate">{sec.label}</span>
+                      <span className="truncate flex-1">{sec.label}</span>
+                      {alert ? (
+                        <span className={`w-2 h-2 rounded-full ${ATTENTION_DOT_CLASS[alert]}`} aria-hidden />
+                      ) : null}
                     </button>
                   );
                 })}
-              </div>
+              </>
+            )}
+
+            {openNavMenu === 'seguros' && (
+              <>
+                <div className="px-2.5 pt-1 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400 select-none">
+                  Seguros y Convenios
+                </div>
+                {segurosSubItems.map((st) => {
+                  const SubIcon =
+                    st.id === 'cobranza'
+                      ? Wallet
+                      : st.id === 'tarifario'
+                        ? DollarSign
+                        : st.id === 'plantillas'
+                          ? FileText
+                          : ShieldCheck;
+                  const subActive = activeSection === 'aseguradoras' && activeSegurosTab === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onSectionChange('aseguradoras');
+                        onSegurosTabChange?.(st.id);
+                        closeNavDropdownNow();
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left font-bold transition cursor-pointer ${
+                        subActive
+                          ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 shadow-inner'
+                          : 'text-slate-200 hover:bg-slate-800 hover:text-white border border-transparent'
+                      }`}
+                    >
+                      <SubIcon className="w-4 h-4 text-cyan-300 shrink-0" />
+                      <span className="truncate flex-1">{st.label}</span>
+                      {subActive && <Check className="w-3.5 h-3.5 text-cyan-300 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </>
+            )}
+
+            {openNavMenu === 'gestion' && (
+              <>
+                {managementVisible.length > 0 && (
+                  <div className="space-y-0.5">
+                    <div className="px-2.5 pt-1 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400 select-none">
+                      Gestión Hospitalaria
+                    </div>
+                    {managementVisible.map((sec) => {
+                      const Icon = sec.icon;
+                      const active = activeSection === sec.id;
+                      const alert = sectionAlerts[sec.id];
+                      return (
+                        <button
+                          key={sec.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            onSectionChange(sec.id);
+                            closeNavDropdownNow();
+                          }}
+                          className={`relative w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left font-bold transition cursor-pointer ${
+                            active
+                              ? 'bg-sky-950 text-white border border-sky-500/60 shadow-inner'
+                              : 'text-slate-200 hover:bg-slate-800 hover:text-white border border-transparent'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 text-cyan-300 shrink-0" />
+                          <span className="truncate flex-1">{sec.label}</span>
+                          {alert ? (
+                            <span className={`w-2 h-2 rounded-full ${ATTENTION_DOT_CLASS[alert]}`} aria-hidden />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {managementVisible.length > 0 && systemVisible.length > 0 && (
+                  <div className="my-1 border-t border-slate-800" />
+                )}
+
+                {systemVisible.length > 0 && (
+                  <div className="space-y-0.5">
+                    <div className="px-2.5 pt-1 pb-1 text-[10px] font-black uppercase tracking-wider text-slate-400 select-none">
+                      Sistema
+                    </div>
+                    {systemVisible.map((sec) => {
+                      const Icon = sec.icon;
+                      const active = activeSection === sec.id;
+                      const alert = sectionAlerts[sec.id];
+                      const hasUnread = sec.id === 'comunicacion' && unreadMessages > 0;
+                      return (
+                        <button
+                          key={sec.id}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            onSectionChange(sec.id);
+                            closeNavDropdownNow();
+                          }}
+                          className={`relative w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left font-bold transition cursor-pointer ${
+                            active
+                              ? 'bg-sky-950 text-white border border-sky-500/60 shadow-inner'
+                              : 'text-slate-200 hover:bg-slate-800 hover:text-white border border-transparent'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4 text-cyan-300 shrink-0" />
+                          <span className="truncate flex-1">{sec.label}</span>
+                          {hasUnread && (
+                            <span className="min-w-[18px] h-[18px] rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center px-1">
+                              {unreadMessages > 9 ? '9+' : unreadMessages}
+                            </span>
+                          )}
+                          {alert ? (
+                            <span className={`w-2 h-2 rounded-full ${ATTENTION_DOT_CLASS[alert]}`} aria-hidden />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
-      </nav>
+      </OverlayPortal>
 
       {/* BLOQUE DERECHO: STATUS + ACCESIBILIDAD + PERFIL + BUSCADOR + INGRESO */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         <div
-          className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-200 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 shadow-xs shrink-0 select-none"
+          className="hidden lg:flex items-center gap-1.5 text-[11px] text-slate-200 px-2.5 py-1.5 rounded-xl bg-white/5 border border-white/10 shadow-xs shrink-0 select-none"
           title={connectionError ?? (connectionStatus === 'connected' ? `Conexión hospitalaria activa · ${patientCount} pacientes` : 'Modo fuera de línea')}
         >
           <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
@@ -584,11 +952,12 @@ export function Header({
           <button
             type="button"
             onClick={onOpenAccessibility}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-100 transition min-h-[38px] shrink-0 cursor-pointer"
+            className="hidden sm:flex items-center gap-1.5 px-2.5 2xl:px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-100 transition min-h-[38px] shrink-0 cursor-pointer"
             title="Opciones de Accesibilidad y Apariencia"
+            aria-label="Accesibilidad"
           >
             <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-            <span>Accesibilidad</span>
+            <span className="hidden 2xl:inline">Accesibilidad</span>
           </button>
         )}
 
