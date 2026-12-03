@@ -14,7 +14,7 @@ Trabaja en `C:\Users\Jose\Desktop\Proyectos\MedicaCiudad`.
 3. Ejecuta `npx tsc -b`. Si falla, corrige y repite. No sigas con errores.
 4. Ejecuta `npm run build`. Si Vite falla, corrige y repite.
 5. Revisa `git status`. Incluye en el commit solo los archivos de este cambio. No incluyas `.env`, `.env.local` ni `tools/dicom-bridge/service-account.json`.
-6. Commit con un mensaje descriptivo.
+6. Commit con un mensaje descriptivo y sube al remoto (`git push` a `origin`, tanto en MediSwift como en `c:\Users\Jose\OneDrive\Desktop\ache-swift` si tuvo cambios). Si Git en Windows reporta `SEC_E_UNTRUSTED_ROOT` con Schannel, usa `git -c http.sslBackend=openssl push`.
 7. Publica hosting en MediSwift:
 
 ```powershell

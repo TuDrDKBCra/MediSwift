@@ -69,3 +69,4 @@ Un agente por labor. El chat principal rutea; no lances dos a la vez.
 - Cero parpadeo de marca o pacientes (0.00 ms): Ni al cargar ni al cambiar de clínica puede mostrarse por un solo frame el logo genérico ni pacientes de otra clínica/colección.
 - Impresión global unificada: Todo botón de Imprimir/Descargar en ambos Swifts abre el formato oficial de portada (`openAsDocWin` / `AS_PRINT_CSS`), salvo los PDFs nativos de aseguradoras (Quálitas/Chubb).
 - Despliegue Firebase en Windows/Node 24+: Ejecutar siempre con `$env:NODE_OPTIONS="--dns-result-order=ipv4first"` para evitar timeouts IPv6.
+- Commit y push obligatorio al remoto: Al finalizar cambios y hacer commit, ejecutar siempre `git push` al repositorio remoto (`origin`) en ambos repositorios que tengan cambios (MediSwift y AcheSwift), usando `-c http.sslBackend=openssl` si Git en Windows falla por Schannel con el proxy local.

@@ -29,6 +29,7 @@ Este archivo contiene las reglas globales e inquebrantables del proyecto MediSwi
 ## 4. Despliegues y Control de Versiones
 - **Despliegue al finalizar**: Realizar deploy a Firebase Hosting al terminar cualquier cambio solicitado, salvo que José pida explícitamente en el prompt no hacerlo. Si el cambio incluye AcheSwift, desplegar tanto en mediswift-hospital (https://mediswift-hospital.web.app) como en ache-swift (AcheSwift independiente: https://ache-swift.web.app).
 - Nunca despliegues cambios directamente sin verificar primero TypeScript (tsc -b), errores de linter y guardar en Git.
+- **Push obligatorio al remoto**: Todo commit en MediSwift y AcheSwift DEBE subirse de inmediato al repositorio remoto (`git push` a `origin`), salvo que José indique lo contrario.
 - Para realizar despliegues, usa la habilidad deploy-seguro.
 
 ## 5. Cero Parpadeo (Zero-Millisecond Flash) y Aislamiento Estricto por Clínica
