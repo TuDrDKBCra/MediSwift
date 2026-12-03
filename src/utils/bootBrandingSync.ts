@@ -9,6 +9,11 @@ export const DOMAIN_MAP_STORAGE_PREFIX = 'ms:v2:domain_map:';
 export interface BootBrandingEntry {
   tenantId: string;
   logoUrl: string;
+  faviconUrl?: string;
+  appIconUrl?: string;
+  appIcon192Url?: string;
+  appIcon512Url?: string;
+  appleTouchIconUrl?: string;
   isCustomLogo: boolean;
   displayName: string;
   shortName: string;
@@ -89,7 +94,21 @@ export function getPathLockedTenantId(rawPathname?: string | null): string | nul
   return null;
 }
 
-/** Retorna el ID institucional bloqueado por meta tag `<meta name="ms-locked-tenant">`, ruta exclusiva `/c/{slug}` o dominio dedicado. */
+/** Extrae el ID institucional si la URL trae parámetro explícito `?clinic=` / `?tenant=` / `?hospital=`. */
+export function getQueryLockedTenantId(rawSearch?: string | null): string | null {
+  if (typeof window === 'undefined' && !rawSearch) return null;
+  try {
+    const search = String(rawSearch ?? window.location.search ?? '');
+    const params = new URLSearchParams(search);
+    const val = params.get('tenant') || params.get('clinic') || params.get('hospital');
+    if (val && val.trim()) {
+      return normalizeSwiftTenantId(val.trim());
+    }
+  } catch {}
+  return null;
+}
+
+/** Retorna el ID institucional bloqueado por meta tag `<meta name="ms-locked-tenant">`, ruta exclusiva `/c/{slug}`, parámetro de clínica o dominio dedicado. */
 export function getLockedOriginTenantId(): string | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -99,6 +118,8 @@ export function getLockedOriginTenantId(): string | null {
     }
     const fromPath = getPathLockedTenantId(window.location.pathname);
     if (fromPath) return fromPath;
+    const fromQuery = getQueryLockedTenantId(window.location.search);
+    if (fromQuery) return fromQuery;
     const fromDomain = getCachedInstitutionForHostname(window.location.hostname);
     if (fromDomain) return fromDomain;
   } catch {}
@@ -321,6 +342,15 @@ export function resolveBootBrandingSnapshot(rawTenantId?: string): BootBrandingE
     return {
       tenantId,
       logoUrl: customLogo || (tenantId === 'mediswift-flagship' ? '/mediswift-logo.png' : ''),
+      faviconUrl: String(
+        designCfg?.faviconUrl || uiPref?.hospitalFaviconUrl || fleetMatch?.faviconUrl || instMatch?.faviconUrl || '',
+      ).trim(),
+      appIconUrl: String(
+        designCfg?.appIconUrl || uiPref?.hospitalAppIconUrl || fleetMatch?.appIconUrl || instMatch?.appIconUrl || '',
+      ).trim(),
+      appIcon192Url: String(designCfg?.appIcon192Url || uiPref?.hospitalAppIcon192Url || fleetMatch?.appIcon192Url || '').trim(),
+      appIcon512Url: String(designCfg?.appIcon512Url || uiPref?.hospitalAppIcon512Url || fleetMatch?.appIcon512Url || '').trim(),
+      appleTouchIconUrl: String(designCfg?.appleTouchIconUrl || uiPref?.hospitalAppleTouchIconUrl || fleetMatch?.appleTouchIconUrl || '').trim(),
       isCustomLogo: Boolean(customLogo),
       displayName,
       shortName: String(
@@ -385,6 +415,11 @@ export function persistBootBrandingSnapshot(
   const entry: BootBrandingEntry = {
     tenantId,
     logoUrl: customLogo || (tenantId === 'mediswift-flagship' ? '/mediswift-logo.png' : ''),
+    faviconUrl: partial.faviconUrl !== undefined ? String(partial.faviconUrl || '').trim() : prev?.faviconUrl || '',
+    appIconUrl: partial.appIconUrl !== undefined ? String(partial.appIconUrl || '').trim() : prev?.appIconUrl || '',
+    appIcon192Url: partial.appIcon192Url !== undefined ? String(partial.appIcon192Url || '').trim() : prev?.appIcon192Url || '',
+    appIcon512Url: partial.appIcon512Url !== undefined ? String(partial.appIcon512Url || '').trim() : prev?.appIcon512Url || '',
+    appleTouchIconUrl: partial.appleTouchIconUrl !== undefined ? String(partial.appleTouchIconUrl || '').trim() : prev?.appleTouchIconUrl || '',
     isCustomLogo: Boolean(customLogo),
     displayName:
       partial.displayName !== undefined

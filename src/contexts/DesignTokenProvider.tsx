@@ -7,6 +7,7 @@ import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { createTenantStorage, normalizeInstitutionId } from '../services/tenantStorage';
 import { getContrastTextColor, getNightShiftTint } from '../utils/contrast';
 import { persistBootBrandingSnapshot } from '../utils/bootBrandingSync';
+import { syncDocumentIconsAndPwaManifest } from '../services/institutionIconsService';
 
 /**
  * Cache en memoria del último hash aplicado al DOM para evitar re-escrituras redundantes.
@@ -50,7 +51,7 @@ export function injectDesignTokensToDOM(
   const boxPaddingX = design.sheetBoxDensity === 'compact' ? 4 : design.sheetBoxDensity === 'spacious' ? 8 : 6;
   const boxMinHeight = design.sheetBoxDensity === 'compact' ? 24 : design.sheetBoxDensity === 'spacious' ? 34 : 28;
 
-  const currentHash = `${institutionId}:${primary}:${accent}:${navy}:${bgLight}:${bgDark}:${surfaceLight}:${surfaceDark}:${fontFamily}:${secTitleSize}:${lblSize}:${valSize}:${logoHeight}:${boxPaddingY}:${boxPaddingX}`;
+  const currentHash = `${institutionId}:${primary}:${accent}:${navy}:${bgLight}:${bgDark}:${surfaceLight}:${surfaceDark}:${fontFamily}:${secTitleSize}:${lblSize}:${valSize}:${logoHeight}:${boxPaddingY}:${boxPaddingX}:${design.displayName || ''}:${design.logoUrl || ''}:${design.faviconUrl || ''}:${design.appIconUrl || ''}:${design.appIcon192Url || ''}:${design.appIcon512Url || ''}:${design.appleTouchIconUrl || ''}`;
 
   if (currentHash === lastAppliedHash) {
     return;
@@ -118,6 +119,11 @@ export function injectDesignTokensToDOM(
   // 5. Persistir snapshot de arranque para Zero-Flash
   persistBootBrandingSnapshot(institutionId, {
     logoUrl: design.logoUrl,
+    faviconUrl: design.faviconUrl,
+    appIconUrl: design.appIconUrl,
+    appIcon192Url: design.appIcon192Url,
+    appIcon512Url: design.appIcon512Url,
+    appleTouchIconUrl: design.appleTouchIconUrl,
     displayName: design.displayName,
     shortName: design.shortName,
     tagline: design.tagline,
@@ -127,6 +133,21 @@ export function injectDesignTokensToDOM(
     bgLight,
     bgDark,
     hydrated: true,
+  });
+
+  // 6. Sincronizar en tiempo real icono de pestaña superior (favicon) e iconos PWA de escritorio/celular
+  syncDocumentIconsAndPwaManifest({
+    institutionId,
+    displayName: design.displayName,
+    shortName: design.shortName,
+    logoUrl: design.logoUrl,
+    faviconUrl: design.faviconUrl,
+    appIconUrl: design.appIconUrl,
+    appIcon192Url: design.appIcon192Url,
+    appIcon512Url: design.appIcon512Url,
+    appleTouchIconUrl: design.appleTouchIconUrl,
+    themeColor: primary,
+    backgroundColor: bgLight,
   });
 }
 
@@ -175,6 +196,11 @@ export function DesignTokenProvider({
       surfaceDark: tenant.theme.surfaceDark,
       fontFamily: tenant.theme.fontFamily,
       logoUrl: tenant.logoUrl,
+      faviconUrl: tenant.faviconUrl,
+      appIconUrl: tenant.appIconUrl,
+      appIcon192Url: tenant.appIcon192Url,
+      appIcon512Url: tenant.appIcon512Url,
+      appleTouchIconUrl: tenant.appleTouchIconUrl,
     };
     injectDesignTokensToDOM(fallback, institutionId);
     return fallback;
@@ -219,6 +245,11 @@ export function DesignTokenProvider({
           surfaceDark: tenant.theme.surfaceDark,
           fontFamily: tenant.theme.fontFamily,
           logoUrl: tenant.logoUrl,
+          faviconUrl: tenant.faviconUrl,
+          appIconUrl: tenant.appIconUrl,
+          appIcon192Url: tenant.appIcon192Url,
+          appIcon512Url: tenant.appIcon512Url,
+          appleTouchIconUrl: tenant.appleTouchIconUrl,
         };
         setDesign(tenantDesign);
         injectDesignTokensToDOM(tenantDesign, institutionId);

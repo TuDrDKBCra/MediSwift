@@ -219,6 +219,7 @@
     var _lockedTenantCacheVal = '';
     var _lockedTenantCacheHost = '';
     var _lockedTenantCachePath = '';
+    var _lockedTenantCacheSearch = '';
     var _hostMappedCacheValid = false;
     var _hostMappedCacheHost = '';
     var _hostMappedCacheVal = '';
@@ -254,10 +255,23 @@
       return _hostMappedCacheVal;
     }
 
+    function extractQueryLockedTenantId() {
+      try {
+        var sp = new URLSearchParams(location.search || '');
+        var q = sp.get('clinic') || sp.get('tenant') || sp.get('hospital') || sp.get('inst');
+        return q ? normalizeClinicId(q) : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    var INITIAL_QUERY_LOCKED_TENANT = extractQueryLockedTenantId();
+
     function resolveStrictLockedTenantId() {
       var curHost = location.hostname || '';
       var curPath = location.pathname || '';
-      if (_lockedTenantCacheValid && _lockedTenantCacheHost === curHost && _lockedTenantCachePath === curPath) {
+      var curSearch = location.search || '';
+      if (_lockedTenantCacheValid && _lockedTenantCacheHost === curHost && _lockedTenantCachePath === curPath && _lockedTenantCacheSearch === curSearch) {
         return _lockedTenantCacheVal;
       }
       var resolved = '';
@@ -269,12 +283,18 @@
         if (fromPath) {
           resolved = fromPath;
         } else {
-          var fromHost = getCachedHostMappedFast();
-          if (fromHost) resolved = fromHost;
+          var fromQuery = extractQueryLockedTenantId() || INITIAL_QUERY_LOCKED_TENANT;
+          if (fromQuery) {
+            resolved = fromQuery;
+          } else {
+            var fromHost = getCachedHostMappedFast();
+            if (fromHost) resolved = fromHost;
+          }
         }
       }
       _lockedTenantCacheHost = curHost;
       _lockedTenantCachePath = curPath;
+      _lockedTenantCacheSearch = curSearch;
       _lockedTenantCacheVal = resolved;
       _lockedTenantCacheValid = true;
       return resolved;
@@ -411,6 +431,52 @@
         if (storedActive) {
           sessionStorage.setItem('ache_swift_session_clinic_id', normalizeClinicId(storedActive));
         }
+      }
+
+      // Hidratación 0ms de icono de pestaña superior e icono de escritorio/móvil sin parpadeo de otra clínica
+      var bootActiveCid = normalizeClinicId(
+        lockedTenant ||
+        domainClinic ||
+        urlClinic ||
+        sessionStorage.getItem('ache_swift_session_clinic_id') ||
+        'mediswift-flagship'
+      );
+      if (bootActiveCid && bootActiveCid !== 'mediswift-flagship') {
+        var bootSnapRaw = localStorage.getItem('ms:v2:' + bootActiveCid + ':boot_branding');
+        var designSnapRaw = localStorage.getItem('ms:v2:' + bootActiveCid + ':config/design');
+        var bObj = bootSnapRaw ? JSON.parse(bootSnapRaw) : null;
+        var dObj = designSnapRaw ? JSON.parse(designSnapRaw) : null;
+        var isCustomImg = function (u) {
+          if (!u) return false;
+          var s = String(u).trim();
+          return Boolean(s && s.indexOf('logo-mediswift') === -1 && s.indexOf('mediswift-logo') === -1 && s.indexOf('icons/icon') === -1 && s.indexOf('favicon.png') === -1);
+        };
+        var tabHref = [
+          dObj && dObj.faviconUrl,
+          bObj && bObj.faviconUrl,
+          dObj && dObj.appIconUrl,
+          bObj && bObj.appIconUrl,
+          dObj && dObj.logoUrl,
+          bObj && bObj.logoUrl
+        ].find(isCustomImg) || 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+        var appHref = [
+          dObj && (dObj.appleTouchIconUrl || dObj.appIcon192Url || dObj.appIconUrl),
+          bObj && (bObj.appleTouchIconUrl || bObj.appIcon192Url || bObj.appIconUrl),
+          tabHref
+        ].find(Boolean) || tabHref;
+        var instTitle = (dObj && dObj.displayName) || (bObj && bObj.displayName) || '';
+        document.title = instTitle ? (instTitle + ' · Historia Clínica') : 'Historia Clínica';
+        var appNameMeta = document.querySelector('meta[name="application-name"]');
+        if (appNameMeta) appNameMeta.setAttribute('content', instTitle || 'Historia Clínica');
+        var appleTitleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+        if (appleTitleMeta) appleTitleMeta.setAttribute('content', instTitle || 'Historia Clínica');
+        document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]').forEach(function (lnk) {
+          lnk.removeAttribute('type');
+          lnk.setAttribute('href', tabHref);
+        });
+        document.querySelectorAll('link[rel="apple-touch-icon"]').forEach(function (lnk) {
+          lnk.setAttribute('href', appHref);
+        });
       }
     } catch (e) {}
 
@@ -25841,16 +25907,94 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
 </script>
 
 <script>
-/* Ache-Swift: registro PWA e instalación */
+/* Ache-Swift: registro PWA, auto-actualización OTA desde Firebase Hosting e instalación */
 (function () {
   if (!('serviceWorker' in navigator)) return;
+  var hadController = Boolean(navigator.serviceWorker.controller);
+  var refreshing = false;
+  var pendingReload = false;
+  var activeReg = null;
+
+  function isUserEditingField() {
+    var el = document.activeElement;
+    if (!el) return false;
+    var tag = (el.tagName || '').toUpperCase();
+    if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (tag === 'INPUT') {
+      var type = (el.type || 'text').toLowerCase();
+      return type !== 'button' && type !== 'submit' && type !== 'checkbox' && type !== 'radio';
+    }
+    return Boolean(el.isContentEditable);
+  }
+
+  function applySafeOtaReload() {
+    if (refreshing) return;
+    if (isUserEditingField()) {
+      pendingReload = true;
+      return;
+    }
+    refreshing = true;
+    pendingReload = false;
+    try {
+      if (typeof flushAutoguardado === 'function') flushAutoguardado();
+    } catch (e) {}
+    window.location.reload();
+  }
+
+  document.addEventListener('focusout', function () {
+    if (!pendingReload) return;
+    setTimeout(function () {
+      if (pendingReload && !isUserEditingField()) {
+        applySafeOtaReload();
+      }
+    }, 1500);
+  });
+
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController) {
+      hadController = true;
+      return;
+    }
+    applySafeOtaReload();
+  });
+
+  function checkOtaUpdate() {
+    if (activeReg && typeof activeReg.update === 'function') {
+      activeReg.update().catch(function () {});
+    }
+  }
+
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js').then(function (reg) {
-      console.log('[Ache-Swift] SW ok', reg.scope);
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      activeReg = reg;
+      if (reg.waiting) {
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
+      reg.addEventListener('updatefound', function () {
+        var nextWorker = reg.installing;
+        if (!nextWorker) return;
+        nextWorker.addEventListener('statechange', function () {
+          if (nextWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            nextWorker.postMessage({ type: 'SKIP_WAITING' });
+          }
+        });
+      });
+      console.log('[Ache-Swift] SW OTA ok', reg.scope);
     }).catch(function (err) {
       console.warn('[Ache-Swift] SW fail', err);
     });
   });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      checkOtaUpdate();
+      if (pendingReload && !isUserEditingField()) applySafeOtaReload();
+    }
+  });
+  window.addEventListener('online', checkOtaUpdate);
+  setInterval(function () {
+    if (document.visibilityState === 'visible') checkOtaUpdate();
+  }, 5 * 60 * 1000);
 
   var deferredPrompt = null;
   window.addEventListener('beforeinstallprompt', function (e) {

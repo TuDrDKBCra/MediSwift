@@ -287,6 +287,51 @@
             document.title = 'Portal Clínico';
           }
 
+          // Hidratación 0ms de icono de pestaña superior e icono de escritorio/móvil (cero parpadeo de otra marca)
+          var resolvedFavicon = (
+            (designCfgSnap && designCfgSnap.faviconUrl) ||
+            (bootSnap && bootSnap.faviconUrl) ||
+            (uiPref && uiPref.hospitalFaviconUrl) ||
+            (fleetMatch && fleetMatch.faviconUrl) ||
+            (instMatch && instMatch.faviconUrl) ||
+            ''
+          ).trim();
+          var resolvedAppIcon = (
+            (designCfgSnap && (designCfgSnap.appIconUrl || designCfgSnap.appIcon512Url || designCfgSnap.appIcon192Url)) ||
+            (bootSnap && (bootSnap.appIconUrl || bootSnap.appIcon512Url || bootSnap.appIcon192Url)) ||
+            (uiPref && (uiPref.hospitalAppIconUrl || uiPref.hospitalAppIcon512Url || uiPref.hospitalAppIcon192Url)) ||
+            (fleetMatch && fleetMatch.appIconUrl) ||
+            (instMatch && instMatch.appIconUrl) ||
+            ''
+          ).trim();
+          var resolvedAppleIcon = (
+            (designCfgSnap && designCfgSnap.appleTouchIconUrl) ||
+            (bootSnap && bootSnap.appleTouchIconUrl) ||
+            (uiPref && uiPref.hospitalAppleTouchIconUrl) ||
+            resolvedAppIcon ||
+            resolvedFavicon ||
+            resolvedCustomLogo ||
+            ''
+          ).trim();
+          var bootTabIcon = resolvedFavicon || resolvedAppIcon || resolvedCustomLogo;
+          if (activeTenantId !== 'mediswift-flagship' || bootTabIcon) {
+            var effectiveTabHref = bootTabIcon || 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+            var appTitleText = resolvedName || (activeTenantId === 'mediswift-flagship' ? 'MediSwift' : 'Portal Clínico');
+            var appNameEl = document.querySelector('meta[name="application-name"]');
+            if (appNameEl) appNameEl.setAttribute('content', appTitleText);
+            var appleTitleEl = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+            if (appleTitleEl) appleTitleEl.setAttribute('content', appTitleText);
+            document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]').forEach(function (lnk) {
+              lnk.removeAttribute('type');
+              lnk.setAttribute('href', effectiveTabHref);
+            });
+            if (resolvedAppleIcon || activeTenantId !== 'mediswift-flagship') {
+              document.querySelectorAll('link[rel="apple-touch-icon"]').forEach(function (lnk) {
+                lnk.setAttribute('href', resolvedAppleIcon || effectiveTabHref);
+              });
+            }
+          }
+
           if (resolvedCustomLogo && resolvedCustomLogo.indexOf('data:') !== 0 && !document.getElementById('ms-preload-logo')) {
             try {
               var preloadLogo = document.createElement('link');

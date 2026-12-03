@@ -254,6 +254,11 @@
       shortName: (inst && inst.name && inst.name.length > 20) ? (inst.name.substring(0, 18) + '…') : ((inst && inst.name) || cid),
       tagline: (inst && inst.tagline) || '',
       logoUrl: (inst && inst.logoUrl) || (cid === 'mediswift-flagship' ? './logo-mediswift.png' : ''),
+      faviconUrl: (inst && inst.faviconUrl) || undefined,
+      appIconUrl: (inst && inst.appIconUrl) || undefined,
+      appIcon192Url: (inst && inst.appIcon192Url) || undefined,
+      appIcon512Url: (inst && inst.appIcon512Url) || undefined,
+      appleTouchIconUrl: (inst && inst.appleTouchIconUrl) || undefined,
       primary: (inst && inst.accentColor) || '#0B2F64',
       navy: (inst && inst.accentColor) || '#071527',
       accent: (inst && inst.accentColor) || '#0284c7',
@@ -332,6 +337,11 @@
       displayName: (inst && inst.name) || cid,
       tagline: (inst && inst.tagline) || '',
       logoUrl: (inst && inst.logoUrl) || '',
+      faviconUrl: (inst && inst.faviconUrl) || undefined,
+      appIconUrl: (inst && inst.appIconUrl) || undefined,
+      appIcon192Url: (inst && inst.appIcon192Url) || undefined,
+      appIcon512Url: (inst && inst.appIcon512Url) || undefined,
+      appleTouchIconUrl: (inst && inst.appleTouchIconUrl) || undefined,
       status: (inst && inst.status) || 'active',
       hosting: (inst && inst.hosting && typeof inst.hosting === 'object') ? inst.hosting : undefined,
       updatedAt: (inst && inst.updatedAt) || new Date().toISOString()
@@ -424,11 +434,22 @@
         if (isModalOpen) return;
 
         var currentCid = getActiveClinicCid();
+        var originLockedNow = typeof window.isAcheOriginLocked === 'function' && window.isAcheOriginLocked();
         _isHandlingBroadcast = true;
         try {
           if (data.type === 'ACHE_SWIFT_INSTITUTION_UPDATED') {
             invalidateInstitutionCaches({ resetDomSig: true });
             var msgCid = data.clinicId ? normalizeInstitutionId(data.clinicId) : '';
+            if (originLockedNow) {
+              if (Array.isArray(data.institutions)) {
+                var ownItem = data.institutions.find(function (instItem) {
+                  return instItem && instItem.id && normalizeInstitutionId(instItem.id) === currentCid;
+                });
+                if (ownItem) saveInstitutionPartitionedLocal(ownItem);
+              }
+              if (!msgCid || msgCid === currentCid) refreshUI(false);
+              return;
+            }
             if (Array.isArray(data.institutions)) {
               try { localStorage.setItem(STORAGE_KEY_LIST, JSON.stringify(data.institutions)); } catch (e) {}
               data.institutions.forEach(function (instItem) {
@@ -616,7 +637,57 @@
     ];
   }
 
+  function buildLockedSingleInstitution(rawLockedCid) {
+    var targetCid = normalizeInstitutionId(rawLockedCid);
+    var isFlagship = isFlagshipClinicId(targetCid);
+    var scopedStorage = getTenantStorage(targetCid);
+    var scopedProfile = scopedStorage.getJSON('institution_profile');
+    var designDoc = scopedStorage.getJSON('config/design');
+    var opsDoc = scopedStorage.getJSON('config/operations');
+    var bootSnap = scopedStorage.getJSON('boot_branding');
+    if (!bootSnap && window.__MS_EDGE_BRANDING__ && normalizeInstitutionId(window.__MS_EDGE_BRANDING__.institutionId || window.__MS_EDGE_BRANDING__.tenantId) === targetCid) {
+      bootSnap = window.__MS_EDGE_BRANDING__;
+    }
+    var base = scopedProfile && scopedProfile.id ? sanitizeInstFields(scopedProfile) : null;
+    if (!base) {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY_LIST);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            var match = parsed.find(function (x) { return x && x.id && normalizeInstitutionId(x.id) === targetCid; });
+            if (match) base = sanitizeInstFields(match);
+          }
+        }
+      } catch (e) {}
+    }
+    if (!base) {
+      base = {
+        id: isFlagship ? 'mediswift-general' : targetCid,
+        name: (designDoc && designDoc.displayName) || (bootSnap && bootSnap.displayName) || (isFlagship ? 'MediSwift Clinical Platform' : ''),
+        logoUrl: (designDoc && designDoc.logoUrl) || (bootSnap && bootSnap.logoUrl) || (isFlagship ? './logo-mediswift.png' : ''),
+        faviconUrl: (designDoc && designDoc.faviconUrl) || (bootSnap && bootSnap.faviconUrl) || '',
+        appIconUrl: (designDoc && designDoc.appIconUrl) || (bootSnap && bootSnap.appIconUrl) || '',
+        templateId: 'hc',
+        address: (opsDoc && opsDoc.address) || (bootSnap && bootSnap.address) || '',
+        phone: (opsDoc && opsDoc.phone) || (bootSnap && bootSnap.phone) || '',
+        tagline: (designDoc && designDoc.tagline) || (bootSnap && bootSnap.tagline) || '',
+        clues: (opsDoc && opsDoc.clues) || (bootSnap && bootSnap.clues) || '',
+        accentColor: (designDoc && (designDoc.primary || designDoc.accent)) || (bootSnap && (bootSnap.primary || bootSnap.accent)) || '#0B2F64',
+        paperMargin: 'normal',
+        topMarginMm: 0
+      };
+    }
+    return (designDoc || opsDoc) ? mergeCloudConfigsIntoInst(base, designDoc, opsDoc) : base;
+  }
+
   function getInstitutions() {
+    var lockedCidNow = typeof window.getAcheLockedTenantId === 'function' ? window.getAcheLockedTenantId() : '';
+    if (lockedCidNow) {
+      var singleInst = buildLockedSingleInstitution(lockedCidNow);
+      _institutionsCache = [singleInst];
+      return [Object.assign({}, singleInst)];
+    }
     if (Array.isArray(_institutionsCache) && _institutionsCache.length > 0) {
       return _institutionsCache.map(function (inst) { return Object.assign({}, inst); });
     }
@@ -979,7 +1050,7 @@
       var displayName = inst.name || (isFlagship ? 'MediSwift Clinical Platform' : '');
       var bootSig = [
         cid, displayName, rawTag, inst.phone || '', inst.address || '', inst.clues || '',
-        logo, inst.accentColor || '#1F4E79'
+        logo, inst.faviconUrl || '', inst.appIconUrl || '', inst.accentColor || '#1F4E79'
       ].join('|');
       if (!opts.force && bootSig === _lastSyncedBootSig) return;
       _lastSyncedBootSig = bootSig;
@@ -996,6 +1067,11 @@
         address: inst.address || '',
         clues: inst.clues || '',
         logoUrl: logo,
+        faviconUrl: inst.faviconUrl || '',
+        appIconUrl: inst.appIconUrl || '',
+        appIcon192Url: inst.appIcon192Url || '',
+        appIcon512Url: inst.appIcon512Url || '',
+        appleTouchIconUrl: inst.appleTouchIconUrl || '',
         logoLight: logo,
         logoDark: logo,
         isCustomLogo: Boolean(logo && logo !== './logo-mediswift.png' && logo.indexOf('mediswift-logo') === -1),
@@ -1003,7 +1079,7 @@
         primaryColor: inst.accentColor || '#1F4E79',
         navy: inst.accentColor || '#071527',
         accent: inst.accentColor || '#0284c7',
-        hydrated: Boolean(logo || cid === 'mediswift-flagship'),
+        hydrated: Boolean(logo || inst.faviconUrl || inst.appIconUrl || cid === 'mediswift-flagship'),
         updatedAt: Date.now()
       };
       getTenantStorage(cid).setJSON('boot_branding', payload);
@@ -1021,6 +1097,172 @@
       mapObj[cid] = payload;
       localStorage.setItem('mediswift_boot_branding_v1', JSON.stringify(mapObj));
     } catch (e) {}
+  }
+
+  var _lastAcheIconSyncSig = '';
+
+  function renderSquarePngFromSource(srcUrl, size, bgColor) {
+    return new Promise(function (resolve) {
+      if (!srcUrl || typeof document === 'undefined') { resolve(''); return; }
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () {
+        try {
+          var canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          var ctx = canvas.getContext('2d');
+          if (!ctx) { resolve(srcUrl); return; }
+          if (bgColor) {
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, size, size);
+          } else {
+            ctx.clearRect(0, 0, size, size);
+          }
+          var pad = bgColor ? Math.round(size * 0.08) : Math.round(size * 0.04);
+          var avail = size - pad * 2;
+          var ratio = Math.min(avail / (img.naturalWidth || size), avail / (img.naturalHeight || size));
+          var w = Math.max(1, Math.round((img.naturalWidth || size) * ratio));
+          var h = Math.max(1, Math.round((img.naturalHeight || size) * ratio));
+          var x = Math.round((size - w) / 2);
+          var y = Math.round((size - h) / 2);
+          ctx.drawImage(img, x, y, w, h);
+          resolve(canvas.toDataURL('image/png'));
+        } catch (e) {
+          resolve(srcUrl);
+        }
+      };
+      img.onerror = function () { resolve(srcUrl); };
+      img.src = srcUrl;
+    });
+  }
+
+  function dataUrlToPngBlob(dataUrl) {
+    try {
+      var parts = String(dataUrl).split(',');
+      var bin = atob(parts[1] || '');
+      var arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: 'image/png' });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function syncAcheBrowserIconsAndPwaManifest(inst) {
+    if (!inst || typeof document === 'undefined') return;
+    var cid = normalizeInstitutionId(inst.id || 'mediswift-flagship');
+    var isFlagship = isFlagshipClinicId(cid);
+    var logo = normalizeLogoUrlForClinic(inst.logoUrl, isFlagship);
+    var rawFavicon = String(inst.faviconUrl || '').trim();
+    var rawAppIcon = String(inst.appIconUrl || '').trim();
+    var tabSrc = rawFavicon || rawAppIcon || logo || (isFlagship ? 'icons/icon-32.png' : TRANSPARENT_1PX);
+    var desktopMobileSrc = rawAppIcon || rawFavicon || logo || (isFlagship ? 'icons/icon-512.png' : '');
+    var instName = String(inst.name || (isFlagship ? 'Ache-Swift' : 'Historia Clínica')).trim();
+    var shortName = instName.length > 22 ? instName.slice(0, 22).trim() : instName;
+    var themeColor = inst.accentColor || '#0B1F3A';
+    var sig = [cid, instName, tabSrc, desktopMobileSrc, inst.appIcon192Url || '', inst.appIcon512Url || '', themeColor, location.pathname].join('||');
+    if (sig === _lastAcheIconSyncSig) return;
+    _lastAcheIconSyncSig = sig;
+
+    var appNameMeta = document.querySelector('meta[name="application-name"]');
+    if (appNameMeta) appNameMeta.setAttribute('content', shortName);
+    var appleTitleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (appleTitleMeta) appleTitleMeta.setAttribute('content', shortName);
+    var themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', themeColor);
+
+    document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]').forEach(function (lnk) {
+      lnk.removeAttribute('type');
+      lnk.setAttribute('href', tabSrc);
+    });
+
+    var appleTouchHref = inst.appleTouchIconUrl || inst.appIcon192Url || desktopMobileSrc || tabSrc;
+    if (appleTouchHref) {
+      document.querySelectorAll('link[rel="apple-touch-icon"]').forEach(function (lnk) {
+        lnk.setAttribute('href', appleTouchHref);
+      });
+      var msTile = document.querySelector('meta[name="msapplication-TileImage"]');
+      if (msTile) msTile.setAttribute('content', appleTouchHref);
+    }
+
+    if (isFlagship && !rawAppIcon && !rawFavicon) return;
+
+    (async function () {
+      try {
+        var icon192 = inst.appIcon192Url || (desktopMobileSrc ? await renderSquarePngFromSource(desktopMobileSrc, 192, null) : '');
+        var icon512 = inst.appIcon512Url || (desktopMobileSrc ? await renderSquarePngFromSource(desktopMobileSrc, 512, null) : '');
+        var apple180 = inst.appleTouchIconUrl || (desktopMobileSrc ? await renderSquarePngFromSource(desktopMobileSrc, 180, '#ffffff') : '');
+        if (apple180) {
+          document.querySelectorAll('link[rel="apple-touch-icon"]').forEach(function (lnk) {
+            lnk.setAttribute('href', apple180);
+          });
+        }
+        var pwaCache = ('caches' in window) ? await caches.open('mediswift-hospital-pwa-v1') : null;
+        var origin = location.origin;
+        var icon192Path = '/__hospital_pwa/' + encodeURIComponent(cid) + '/ache-icon-192.png';
+        var icon512Path = '/__hospital_pwa/' + encodeURIComponent(cid) + '/ache-icon-512.png';
+        var manifestPath = '/__hospital_pwa/' + encodeURIComponent(cid) + '/ache-manifest.webmanifest';
+
+        var final192Href = (icon192 && icon192.indexOf('https://') === 0) ? icon192 : (origin + icon192Path);
+        var final512Href = (icon512 && icon512.indexOf('https://') === 0) ? icon512 : (origin + icon512Path);
+
+        if (pwaCache) {
+          if (icon192 && icon192.indexOf('data:image/') === 0) {
+            var b192 = dataUrlToPngBlob(icon192);
+            if (b192) await pwaCache.put(icon192Path, new Response(b192, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache' } }));
+          }
+          if (icon512 && icon512.indexOf('data:image/') === 0) {
+            var b512 = dataUrlToPngBlob(icon512);
+            if (b512) await pwaCache.put(icon512Path, new Response(b512, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache' } }));
+          }
+        }
+
+        var pathPrefixMatch = String(location.pathname || '').match(/^(.*\/)?c\/[a-zA-Z0-9_-]+/);
+        var baseDir = pathPrefixMatch ? (pathPrefixMatch[1] || '/') : '/';
+        var startUrl = pathPrefixMatch
+          ? pathPrefixMatch[0]
+          : (isFlagship ? baseDir : (baseDir.replace(/\/$/, '') + '/c/' + encodeURIComponent(cid)));
+        var scopeUrl = pathPrefixMatch ? pathPrefixMatch[0] : baseDir;
+
+        var manifestObj = {
+          id: origin + startUrl,
+          name: instName + ' · Expediente Clínico',
+          short_name: shortName,
+          description: 'Expediente Clínico Oficial — ' + instName,
+          lang: 'es-MX',
+          dir: 'ltr',
+          start_url: startUrl,
+          scope: scopeUrl,
+          display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
+          background_color: '#ffffff',
+          theme_color: themeColor,
+          icons: desktopMobileSrc
+            ? [
+                { src: pwaCache ? final192Href : (icon192 || desktopMobileSrc), sizes: '192x192', type: 'image/png', purpose: 'any' },
+                { src: pwaCache ? final192Href : (icon192 || desktopMobileSrc), sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+                { src: pwaCache ? final512Href : (icon512 || desktopMobileSrc), sizes: '512x512', type: 'image/png', purpose: 'any' },
+                { src: pwaCache ? final512Href : (icon512 || desktopMobileSrc), sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+              ]
+            : [
+                { src: origin + '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+                { src: origin + '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }
+              ]
+        };
+        var manifestJson = JSON.stringify(manifestObj);
+        var manifestLink = document.querySelector('link[rel="manifest"]');
+        if (pwaCache && navigator.serviceWorker && navigator.serviceWorker.controller) {
+          await pwaCache.put(
+            manifestPath,
+            new Response(manifestJson, { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' } })
+          );
+          if (manifestLink) manifestLink.setAttribute('href', manifestPath + '?v=' + Date.now());
+        } else if (manifestLink) {
+          manifestLink.setAttribute('href', 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(manifestJson));
+        }
+      } catch (eMan) {}
+    })();
   }
 
   function applyInstitutionToDOM(inst, applyTemplate, opts) {
@@ -1050,7 +1292,7 @@
 
     var panelCount = document.querySelectorAll('#print-area .doc-panel').length;
     var domInstSig = [
-      inst.id || '', logo, name, address, phone, tagline, cluesVal,
+      inst.id || '', logo, inst.faviconUrl || '', inst.appIconUrl || '', name, address, phone, tagline, cluesVal,
       inst.accentColor || '', inst.paperMargin || '', inst.topMarginMm || 0
     ].join('|');
 
@@ -1158,6 +1400,7 @@
     }
 
     syncBootBrandingCache(inst, { force: force });
+    syncAcheBrowserIconsAndPwaManifest(inst);
     applyFormatSettingsToDOM(null, { force: force });
   }
 
@@ -1183,6 +1426,8 @@
     var idsToClear = [
       'ache_hub_inst_name',
       'ache_hub_logo_url',
+      'ache_hub_favicon_url',
+      'ache_hub_appicon_url',
       'ache_hub_inst_phone',
       'ache_hub_inst_addr',
       'ache_hub_inst_clues',
@@ -1463,13 +1708,30 @@
 
         '<div style="margin-bottom:12px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">' +
-        '<label for="ache_hub_logo_url" style="font-size:11.5px;font-weight:700;color:#1e293b;">Logotipo Transparente (PNG / SVG / URL)</label>' +
+        '<label for="ache_hub_logo_url" style="font-size:11.5px;font-weight:700;color:#1e293b;">1. Logotipo Principal y Membrete (PNG / SVG / URL)</label>' +
         '<div style="display:flex;gap:6px;">' +
         '<button type="button" id="ache_hub_paste_btn" style="padding:3px 8px;border-radius:5px;border:1px solid #bae6fd;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;cursor:pointer;">Pegar portapapeles</button>' +
         '<label for="ache_hub_file_in" style="padding:3px 8px;border-radius:5px;border:1px solid #cbd5e1;background:#f1f5f9;color:#334155;font-size:11px;font-weight:700;cursor:pointer;">Subir imagen<input type="file" id="ache_hub_file_in" accept="image/*" style="display:none;"></label>' +
         '</div>' +
         '</div>' +
         '<input type="text" id="ache_hub_logo_url" placeholder="" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;font-family:monospace;box-sizing:border-box;">' +
+        '</div>' +
+
+        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;">' +
+        '<div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:6px;">' +
+        '<label for="ache_hub_favicon_url" style="font-size:11px;font-weight:700;color:#1e293b;">2. Icono Pestaña Superior Web</label>' +
+        '<label for="ache_hub_favicon_file" style="padding:2px 7px;border-radius:5px;border:1px solid #cbd5e1;background:#ffffff;color:#0369a1;font-size:10.5px;font-weight:700;cursor:pointer;">Subir<input type="file" id="ache_hub_favicon_file" accept="image/*" style="display:none;"></label>' +
+        '</div>' +
+        '<input type="text" id="ache_hub_favicon_url" placeholder="Usa el icono de app o logo si queda vacío" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:monospace;box-sizing:border-box;background:#fff;">' +
+        '</div>' +
+        '<div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:6px;">' +
+        '<label for="ache_hub_appicon_url" style="font-size:11px;font-weight:700;color:#1e293b;">3. Icono Escritorio PC / Móvil</label>' +
+        '<label for="ache_hub_appicon_file" style="padding:2px 7px;border-radius:5px;border:1px solid #cbd5e1;background:#ffffff;color:#0369a1;font-size:10.5px;font-weight:700;cursor:pointer;">Subir<input type="file" id="ache_hub_appicon_file" accept="image/*" style="display:none;"></label>' +
+        '</div>' +
+        '<input type="text" id="ache_hub_appicon_url" placeholder="Icono de menú en PC y celulares" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:11px;font-family:monospace;box-sizing:border-box;background:#fff;">' +
+        '</div>' +
         '</div>' +
 
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;">' +
@@ -1888,12 +2150,46 @@
         reader.readAsDataURL(f);
       });
 
+      var favFileIn = document.getElementById('ache_hub_favicon_file');
+      if (favFileIn) {
+        favFileIn.addEventListener('change', function () {
+          var f = this.files && this.files[0];
+          if (!f) return;
+          var reader = new FileReader();
+          reader.onload = async function () {
+            var png64 = await renderSquarePngFromSource(String(reader.result || ''), 64, null);
+            var favInp = document.getElementById('ache_hub_favicon_url');
+            if (favInp) favInp.value = png64 || String(reader.result || '');
+          };
+          reader.readAsDataURL(f);
+        });
+      }
+
+      var appIconFileIn = document.getElementById('ache_hub_appicon_file');
+      if (appIconFileIn) {
+        appIconFileIn.addEventListener('change', function () {
+          var f = this.files && this.files[0];
+          if (!f) return;
+          var reader = new FileReader();
+          reader.onload = async function () {
+            var png256 = await renderSquarePngFromSource(String(reader.result || ''), 256, null);
+            var appInp = document.getElementById('ache_hub_appicon_url');
+            if (appInp) appInp.value = png256 || String(reader.result || '');
+          };
+          reader.readAsDataURL(f);
+        });
+      }
+
       // Guardar y Aplicar
       document.getElementById('ache_format_save_btn').addEventListener('click', async function () {
         var activeInst = getActiveInstitution();
         var rawName = document.getElementById('ache_hub_inst_name').value.trim();
         var newInstName = rawName || (isCreatingNewInstitution ? 'Nueva Clínica' : (activeInst.name || 'Clínica'));
         var newLogoUrl = cleanImageUrlOrPath(document.getElementById('ache_hub_logo_url').value) || (isCreatingNewInstitution ? '' : (activeInst.logoUrl || (isFlagshipClinicId(activeInst.id) ? './logo-mediswift.png' : '')));
+        var favUrlEl = document.getElementById('ache_hub_favicon_url');
+        var appIconUrlEl = document.getElementById('ache_hub_appicon_url');
+        var newFaviconUrl = favUrlEl ? cleanImageUrlOrPath(favUrlEl.value) : (activeInst.faviconUrl || '');
+        var newAppIconUrl = appIconUrlEl ? cleanImageUrlOrPath(appIconUrlEl.value) : (activeInst.appIconUrl || '');
         var newTpl = document.getElementById('ache_hub_inst_tpl').value.trim() || activeInst.templateId || 'hc';
         var newTagline = document.getElementById('ache_hub_inst_tagline').value.trim();
         var newClues = document.getElementById('ache_hub_inst_clues').value.trim();
@@ -1965,6 +2261,8 @@
           id: targetId,
           name: newInstName,
           logoUrl: newLogoUrl,
+          faviconUrl: newFaviconUrl,
+          appIconUrl: newAppIconUrl,
           templateId: newTpl,
           tagline: newTagline,
           clues: newClues,
@@ -2152,6 +2450,10 @@
     document.getElementById('ache_hub_accent_color').value = /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : '#0B2F64';
     document.getElementById('ache_hub_accent_hex').value = accent;
     document.getElementById('ache_hub_logo_url').value = inst.logoUrl || '';
+    var favUrlEl2 = document.getElementById('ache_hub_favicon_url');
+    if (favUrlEl2) favUrlEl2.value = inst.faviconUrl || '';
+    var appIconUrlEl2 = document.getElementById('ache_hub_appicon_url');
+    if (appIconUrlEl2) appIconUrlEl2.value = inst.appIconUrl || '';
     document.getElementById('ache_hub_inst_phone').value = inst.phone || '';
     document.getElementById('ache_hub_inst_addr').value = inst.address || '';
     var setElVal = function (id, v) {
@@ -2932,6 +3234,11 @@
       if (rootDoc.name) merged.name = rootDoc.name;
       if (rootDoc.tagline !== undefined) merged.tagline = rootDoc.tagline;
       if (rootDoc.logoUrl !== undefined && (rootDoc.logoUrl || !merged.logoUrl)) merged.logoUrl = rootDoc.logoUrl;
+      if (rootDoc.faviconUrl !== undefined && (rootDoc.faviconUrl || !merged.faviconUrl)) merged.faviconUrl = rootDoc.faviconUrl;
+      if (rootDoc.appIconUrl !== undefined && (rootDoc.appIconUrl || !merged.appIconUrl)) merged.appIconUrl = rootDoc.appIconUrl;
+      if (rootDoc.appIcon192Url !== undefined) merged.appIcon192Url = rootDoc.appIcon192Url;
+      if (rootDoc.appIcon512Url !== undefined) merged.appIcon512Url = rootDoc.appIcon512Url;
+      if (rootDoc.appleTouchIconUrl !== undefined) merged.appleTouchIconUrl = rootDoc.appleTouchIconUrl;
       if (rootDoc.status) merged.status = rootDoc.status;
       if (rootDoc.hosting && typeof rootDoc.hosting === 'object') {
         merged.hosting = Object.assign({}, merged.hosting || {}, rootDoc.hosting);
@@ -2942,6 +3249,11 @@
       if (designDoc.displayName !== undefined) merged.name = designDoc.displayName || merged.name;
       if (designDoc.tagline !== undefined) merged.tagline = designDoc.tagline;
       if (designDoc.logoUrl !== undefined) merged.logoUrl = designDoc.logoUrl;
+      if (designDoc.faviconUrl !== undefined) merged.faviconUrl = designDoc.faviconUrl;
+      if (designDoc.appIconUrl !== undefined) merged.appIconUrl = designDoc.appIconUrl;
+      if (designDoc.appIcon192Url !== undefined) merged.appIcon192Url = designDoc.appIcon192Url;
+      if (designDoc.appIcon512Url !== undefined) merged.appIcon512Url = designDoc.appIcon512Url;
+      if (designDoc.appleTouchIconUrl !== undefined) merged.appleTouchIconUrl = designDoc.appleTouchIconUrl;
       if (designDoc.primary || designDoc.accent) merged.accentColor = designDoc.primary || designDoc.accent;
       var mappedFont = mapMediSwiftFontToAche(designDoc.sheetFontFamily || designDoc.fontFamily);
       if (mappedFont) merged.fontFamily = mappedFont;

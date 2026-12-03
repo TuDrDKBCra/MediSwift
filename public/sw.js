@@ -1,7 +1,8 @@
-/* MediSwift HIS — app-shell service worker.
+/* MediSwift HIS — app-shell service worker + Live OTA Firebase Hosting.
  * Cachea solo estáticos del origen. Nunca intercepta Firebase/Auth/PHI. */
 
-const CACHE = 'mediswift-shell-v212';
+const CACHE = 'mediswift-shell-v214';
+const PWA_CACHE = 'mediswift-hospital-pwa-v1';
 const PRECACHE = [
   '/',
   '/index.html',
@@ -42,7 +43,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
+      .then((cache) =>
+        Promise.all(
+          PRECACHE.map((asset) =>
+            fetch(new Request(asset, { cache: 'reload' }))
+              .then((res) => (res && res.ok ? cache.put(asset, res) : undefined))
+              .catch(() => cache.add(asset).catch(() => undefined)),
+          ),
+        ),
+      )
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting()),
   );
@@ -52,7 +61,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PWA_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -82,6 +91,15 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (isSensitive(url)) return;
+  if (url.origin === self.location.origin && url.pathname.startsWith('/__hospital_pwa/')) {
+    event.respondWith(
+      caches
+        .open(PWA_CACHE)
+        .then((c) => c.match(url.pathname, { ignoreSearch: true }))
+        .then((m) => m || new Response('Not found', { status: 404 })),
+    );
+    return;
+  }
   // Nunca interceptar APIs de Cloudflare Agents / Edge ni DNS-over-HTTPS
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/agents/') || url.hostname === 'cloudflare-dns.com') return;
   // HOTFIX: nunca interceptar ni cachear respaldos de AcheSwift (/data/ de ache-swift*)
@@ -104,10 +122,10 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin !== self.location.origin) return;
 
-  // Network-first para archivos de AcheSwift (/ache-swift*) para reflejar actualizaciones al instante
+  // Network-first con no-cache para archivos de AcheSwift (/ache-swift*) para reflejar actualizaciones al instante
   if (url.pathname.startsWith('/ache-swift')) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();

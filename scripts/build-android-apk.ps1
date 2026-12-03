@@ -29,6 +29,97 @@ function Ensure-Java17Compatibility {
     }
 }
 
+function Write-OfflineFallbackHtml([string]$targetDir, [string]$appTitle, [string]$liveUrl) {
+    $offlineHtml = @"
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>$appTitle</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .card {
+      max-width: 380px;
+      width: 100%;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 28px 24px;
+      text-align: center;
+    }
+    .icon-wrap {
+      width: 48px;
+      height: 48px;
+      margin: 0 auto 16px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.12);
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    h1 { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    p { font-size: 14px; line-height: 1.5; color: #94a3b8; margin-bottom: 20px; }
+    button {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 10px;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:active { background: #0369a1; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon-wrap">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+        <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+        <line x1="12" y1="20" x2="12.01" y2="20"></line>
+      </svg>
+    </div>
+    <h1>Sin conexión de red</h1>
+    <p>$appTitle se reconectará automáticamente en cuanto vuelva la señal Wi-Fi o datos móviles.</p>
+    <button type="button" onclick="window.location.replace('$liveUrl')">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="23 4 23 10 17 10"></polyline>
+        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+      </svg>
+      <span>Reintentar ahora</span>
+    </button>
+  </div>
+  <script>
+    window.addEventListener('online', function () {
+      window.location.replace('$liveUrl');
+    });
+  </script>
+</body>
+</html>
+"@
+    [System.IO.File]::WriteAllText((Join-Path $targetDir "offline.html"), $offlineHtml, $utf8NoBom)
+}
+
 Set-Location -Path $androidDir
 Ensure-Java17Compatibility
 
@@ -44,9 +135,9 @@ if (Test-Path $cordovaPluginBuild) {
 $rawGradle = [System.IO.File]::ReadAllText($buildGradle).TrimStart([char]0xFEFF)
 
 # =====================================================================
-# 1. COMPILAR ACHESWIFT APK (com.mediswift.acheswift -> AcheSwift.apk)
+# 1. COMPILAR ACHESWIFT APK OTA (com.mediswift.acheswift -> AcheSwift.apk)
 # =====================================================================
-Write-Host "`n=== [1/2] Preparando paquete web de AcheSwift para Android ==="
+Write-Host "`n=== [1/2] Preparando AcheSwift APK auto-actualizable via Firebase Hosting ==="
 
 if (Test-Path $apkSrc) {
     Remove-Item -Force $apkSrc -ErrorAction SilentlyContinue
@@ -56,45 +147,25 @@ if (Test-Path $publicAssetsDir) {
 }
 New-Item -ItemType Directory -Path $publicAssetsDir -Force | Out-Null
 
-$acheItems = @(
-    "index.html",
-    "ache-custom-dialogs.js",
-    "swifts-clinical-core.js",
-    "his-system.js",
-    "resumen-engine.js",
-    "consulta-flow.js",
-    "session-profile.js",
-    "hc-ped-rn.js",
-    "medicos-catalog.js",
-    "expediente-hub.js",
-    "instituciones-manager.js",
-    "farmacia-rx-engine.js",
-    "ipas-engine.js",
-    "clinical-print-suite.js",
-    "boot-idle.js",
-    "mobile-portrait.css",
-    "cie10-catalog-es.json",
-    "manifest.webmanifest",
-    "sw.js",
-    "favicon.png",
-    "logo-mediswift.png",
-    "assets",
-    "icons",
-    "data"
-)
-
-foreach ($item in $acheItems) {
-    $srcPath = Join-Path $acheSrcDir $item
-    if (Test-Path $srcPath) {
-        Copy-Item -Path $srcPath -Destination (Join-Path $publicAssetsDir $item) -Recurse -Force
-    }
-}
+Write-OfflineFallbackHtml -targetDir $publicAssetsDir -appTitle "AcheSwift" -liveUrl "https://ache-swift.web.app"
+Copy-Item -Path (Join-Path $acheSrcDir "favicon.png") -Destination (Join-Path $publicAssetsDir "favicon.png") -Force -ErrorAction SilentlyContinue
 
 $capAche = @"
 {
 	"appId": "com.mediswift.acheswift",
 	"appName": "AcheSwift",
-	"webDir": "public"
+	"webDir": "public",
+	"server": {
+		"url": "https://ache-swift.web.app",
+		"cleartext": false,
+		"errorPath": "offline.html",
+		"allowNavigation": [
+			"ache-swift.web.app",
+			"ache-swift.firebaseapp.com",
+			"mediswift-hospital.web.app",
+			"mediswift-hospital.firebaseapp.com"
+		]
+	}
 }
 "@
 [System.IO.File]::WriteAllText($capConfigJson, $capAche, $utf8NoBom)
@@ -128,23 +199,27 @@ $acheApkDesktop = "C:\Users\Jose\Desktop\AcheSwift.apk"
 if (Test-Path $apkSrc) {
     Copy-Item $apkSrc $acheApkDesktop -Force
     $sizeAche = (Get-Item $acheApkDesktop).Length / 1MB
-    Write-Host ("¡Éxito! AcheSwift.apk generado en: " + $acheApkDesktop + " (" + [math]::Round($sizeAche, 2) + " MB)")
+    Write-Host ("¡Éxito! AcheSwift.apk (OTA) generado en: " + $acheApkDesktop + " (" + [math]::Round($sizeAche, 2) + " MB)")
 } else {
     throw "No se encontró AcheSwift.apk generado en $apkSrc"
 }
 
 # =====================================================================
-# 2. COMPILAR MEDISWIFT APK (com.mediswift.hospital -> MediSwift.apk)
+# 2. COMPILAR MEDISWIFT APK OTA (com.mediswift.hospital -> MediSwift.apk)
 # =====================================================================
-Write-Host "`n=== [2/2] Restaurando y compilando MediSwift.apk ==="
+Write-Host "`n=== [2/2] Preparando MediSwift APK auto-actualizable via Firebase Hosting ==="
 
 if (Test-Path $apkSrc) {
     Remove-Item -Force $apkSrc -ErrorAction SilentlyContinue
 }
+if (Test-Path $publicAssetsDir) {
+    Remove-Item -Recurse -Force $publicAssetsDir -ErrorAction SilentlyContinue
+}
+New-Item -ItemType Directory -Path $publicAssetsDir -Force | Out-Null
 
-Set-Location -Path $repoRoot
-npx cap copy android
-Set-Location -Path $androidDir
+Write-OfflineFallbackHtml -targetDir $publicAssetsDir -appTitle "MediSwift" -liveUrl "https://mediswift-hospital.web.app"
+Copy-Item -Path (Join-Path $repoRoot "public\favicon.png") -Destination (Join-Path $publicAssetsDir "favicon.png") -Force -ErrorAction SilentlyContinue
+
 Ensure-Java17Compatibility
 
 $capPluginBuild = Join-Path $repoRoot "node_modules\@capacitor\android\capacitor\build"
@@ -160,7 +235,18 @@ $capMedi = @"
 {
 	"appId": "com.mediswift.hospital",
 	"appName": "MediSwift",
-	"webDir": "dist"
+	"webDir": "dist",
+	"server": {
+		"url": "https://mediswift-hospital.web.app",
+		"cleartext": false,
+		"errorPath": "offline.html",
+		"allowNavigation": [
+			"mediswift-hospital.web.app",
+			"mediswift-hospital.firebaseapp.com",
+			"ache-swift.web.app",
+			"ache-swift.firebaseapp.com"
+		]
+	}
 }
 "@
 [System.IO.File]::WriteAllText($capConfigJson, $capMedi, $utf8NoBom)
@@ -193,7 +279,7 @@ $mediApkDesktop = "C:\Users\Jose\Desktop\MediSwift.apk"
 if (Test-Path $apkSrc) {
     Copy-Item $apkSrc $mediApkDesktop -Force
     $sizeMedi = (Get-Item $mediApkDesktop).Length / 1MB
-    Write-Host ("¡Éxito! MediSwift.apk generado en: " + $mediApkDesktop + " (" + [math]::Round($sizeMedi, 2) + " MB)")
+    Write-Host ("¡Éxito! MediSwift.apk (OTA) generado en: " + $mediApkDesktop + " (" + [math]::Round($sizeMedi, 2) + " MB)")
 } else {
     throw "No se encontró MediSwift.apk generado en $apkSrc"
 }

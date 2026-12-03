@@ -149,6 +149,11 @@ export function tenantToDesignConfig(tenant: TenantProfile): TenantDesignConfig 
     shortName: tenant.shortName || '',
     tagline: tenant.tagline || '',
     logoUrl: tenant.logoUrl || '',
+    faviconUrl: tenant.faviconUrl || undefined,
+    appIconUrl: tenant.appIconUrl || undefined,
+    appIcon192Url: tenant.appIcon192Url || undefined,
+    appIcon512Url: tenant.appIcon512Url || undefined,
+    appleTouchIconUrl: tenant.appleTouchIconUrl || undefined,
     primary: tenant.theme.primary || '#0B1F3A',
     navy: tenant.theme.navy || tenant.theme.primary || '#071527',
     accent: tenant.theme.accent || '#0284c7',
@@ -211,6 +216,11 @@ export function mergeConfigsIntoTenant(
     if (root.shortName !== undefined) next.shortName = root.shortName;
     if (root.tagline !== undefined) next.tagline = root.tagline;
     if (root.logoUrl !== undefined) next.logoUrl = root.logoUrl;
+    if (root.faviconUrl !== undefined) next.faviconUrl = root.faviconUrl;
+    if (root.appIconUrl !== undefined) next.appIconUrl = root.appIconUrl;
+    if (root.appIcon192Url !== undefined) next.appIcon192Url = root.appIcon192Url;
+    if (root.appIcon512Url !== undefined) next.appIcon512Url = root.appIcon512Url;
+    if (root.appleTouchIconUrl !== undefined) next.appleTouchIconUrl = root.appleTouchIconUrl;
     if ((root as any).status !== undefined) (next as any).status = (root as any).status;
     if (root.hosting !== undefined) next.hosting = root.hosting;
     if (root.modules !== undefined) next.modules = { ...next.modules, ...root.modules };
@@ -223,6 +233,11 @@ export function mergeConfigsIntoTenant(
     if (design.shortName !== undefined) next.shortName = design.shortName;
     if (design.tagline !== undefined) next.tagline = design.tagline;
     if (design.logoUrl !== undefined) next.logoUrl = design.logoUrl;
+    if (design.faviconUrl !== undefined) next.faviconUrl = design.faviconUrl;
+    if (design.appIconUrl !== undefined) next.appIconUrl = design.appIconUrl;
+    if (design.appIcon192Url !== undefined) next.appIcon192Url = design.appIcon192Url;
+    if (design.appIcon512Url !== undefined) next.appIcon512Url = design.appIcon512Url;
+    if (design.appleTouchIconUrl !== undefined) next.appleTouchIconUrl = design.appleTouchIconUrl;
     if (design.primary) next.theme.primary = design.primary;
     if (design.navy) next.theme.navy = design.navy;
     if (design.accent) next.theme.accent = design.accent;

@@ -121,6 +121,10 @@
         "source": "/ache-swift/**",
         "headers": [
           {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          },
+          {
             "key": "X-Frame-Options",
             "value": "SAMEORIGIN"
           },
@@ -133,6 +137,10 @@
       {
         "source": "/ache-swift-his/**",
         "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          },
           {
             "key": "X-Frame-Options",
             "value": "SAMEORIGIN"

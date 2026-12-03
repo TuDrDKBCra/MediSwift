@@ -1,5 +1,5 @@
-/* Ache-Swift PWA service worker - Lightweight Clinic-Isolated Build */
-const CACHE = 'ache-swift-v204';
+/* Ache-Swift PWA service worker - Lightweight Clinic-Isolated Build + Live OTA */
+const CACHE = 'ache-swift-v205';
 const PRECACHE = [
   './',
   './index.html',
@@ -33,13 +33,29 @@ const PRECACHE = [
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
+  event.waitUntil(
+    caches.open(CACHE).then((cache) =>
+      Promise.all(
+        PRECACHE.map((asset) =>
+          fetch(new Request(asset, { cache: 'reload' }))
+            .then((res) => (res && res.ok ? cache.put(asset, res) : undefined))
+            .catch(() => cache.add(asset).catch(() => undefined))
+        )
+      )
+    )
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('fetch', (event) => {
@@ -51,7 +67,7 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate' || req.destination === 'document') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
@@ -63,8 +79,9 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+  const forceRevalidate = /\.(js|css|html|webmanifest)$/i.test(url.pathname);
   event.respondWith(
-    fetch(req)
+    fetch(req, forceRevalidate ? { cache: 'no-cache' } : undefined)
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();

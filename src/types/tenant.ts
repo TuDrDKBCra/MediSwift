@@ -76,6 +76,11 @@ export interface TenantProfile {
     estado: 'activa' | 'periodo_gracia' | 'suspendida';
   };
   logoUrl?: string;        // URL o data URL del logo institucional
+  faviconUrl?: string;     // Icono de pestaña superior del navegador web (Favicon)
+  appIconUrl?: string;     // Icono de escritorio / menú (PC) y pantalla de inicio (móviles)
+  appIcon192Url?: string;  // Variante PNG 192x192 para PWA / Android / PC
+  appIcon512Url?: string;  // Variante PNG 512x512 para PWA / Escritorio
+  appleTouchIconUrl?: string; // Variante PNG 180x180 para iOS / iPadOS
   isNeutral: boolean;      // true = Marca matriz MediSwift sin hospital; false = Hospital cliente
   theme: TenantThemeTokens;
   database: {
@@ -120,6 +125,11 @@ export interface TenantDesignConfig {
   tagline?: string;
   logoUrl?: string;
   logoDarkUrl?: string;
+  faviconUrl?: string;
+  appIconUrl?: string;
+  appIcon192Url?: string;
+  appIcon512Url?: string;
+  appleTouchIconUrl?: string;
   logoHeightPx?: number;
   primary: string;
   navy: string;
