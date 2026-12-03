@@ -198,6 +198,69 @@ export class AcheSwiftSyncService {
   private static storageListenerAttached = false;
   /** Puente v2: Deduplicación en memoria de revisiones (evita efecto ping-pong entre colecciones) */
   private static lastSeenRevByPatient = new Map<string, number>();
+  /** Deduplicación acotada de mensajes entrantes y salientes por (tenant, tipo/acción, paciente, rev) */
+  private static recentInboundMessages = new Map<string, number>();
+  private static recentOutboundBroadcasts = new Map<string, { rev: number; at: number }>();
+  private static readonly MAX_CACHE_ENTRIES = 1000;
+  private static readonly INBOUND_DEDUPE_TTL_MS = 3000;
+  private static readonly OUTBOUND_DEDUPE_TTL_MS = 1500;
+
+  private static trimMapIfNeeded<K, V>(map: Map<K, V>, maxSize = this.MAX_CACHE_ENTRIES): void {
+    if (map.size <= maxSize) return;
+    const toDrop = map.size - Math.floor(maxSize * 0.8);
+    let dropped = 0;
+    for (const k of map.keys()) {
+      map.delete(k);
+      dropped += 1;
+      if (dropped >= toDrop) break;
+    }
+  }
+
+  private static isDuplicateInboundMessage(msg: AcheSwiftSyncMessage): boolean {
+    const pid = String(msg.patientId || '').trim();
+    if (!pid) return false;
+    const tid = normalizeSwiftTenantId(msg.tenantId || tenantService.getActiveTenant().id);
+    const payload = (msg.payload || {}) as Record<string, unknown>;
+    const lifecycleTag = payload.purgado
+      ? 'purged'
+      : isPatientDeletedOrPurged(payload)
+        ? 'deleted'
+        : 'active';
+    const rev = Number(msg.rev || payload.rev || 0);
+    const sig = rev > 0
+      ? `${tid}:${msg.type}:${lifecycleTag}:${pid}:${rev}`
+      : `${tid}:${msg.type}:${lifecycleTag}:${pid}:${Math.floor((msg.timestamp || Date.now()) / 250)}`;
+    const now = Date.now();
+    const prevAt = this.recentInboundMessages.get(sig);
+    if (prevAt && now - prevAt < this.INBOUND_DEDUPE_TTL_MS) {
+      return true;
+    }
+    this.recentInboundMessages.set(sig, now);
+    this.trimMapIfNeeded(this.recentInboundMessages, 600);
+    return false;
+  }
+
+  private static shouldSkipOutboundBroadcast(
+    tenantId: string,
+    action: 'update' | 'papelera' | 'restore' | 'purge',
+    patientId: string,
+    rev: number,
+  ): boolean {
+    const key = `${normalizeSwiftTenantId(tenantId)}:${action}:${patientId}`;
+    const now = Date.now();
+    const prev = this.recentOutboundBroadcasts.get(key);
+    if (prev) {
+      if (rev > 0 && prev.rev === rev && now - prev.at < this.OUTBOUND_DEDUPE_TTL_MS) {
+        return true;
+      }
+      if (rev > 0 && rev < prev.rev && now - prev.at < this.OUTBOUND_DEDUPE_TTL_MS) {
+        return true;
+      }
+    }
+    this.recentOutboundBroadcasts.set(key, { rev, at: now });
+    this.trimMapIfNeeded(this.recentOutboundBroadcasts, 600);
+    return false;
+  }
 
   private static revMapKey(tenantId: string, id: string): string {
     return `${normalizeSwiftTenantId(tenantId)}:${id}`;
@@ -209,6 +272,7 @@ export class AcheSwiftSyncService {
     const prev = this.lastSeenRevByPatient.get(key) || 0;
     if (rev > prev) {
       this.lastSeenRevByPatient.set(key, rev);
+      this.trimMapIfNeeded(this.lastSeenRevByPatient);
     }
   }
 
@@ -263,6 +327,7 @@ export class AcheSwiftSyncService {
       }
 
       if (msg && msg.type) {
+        if (this.isDuplicateInboundMessage(msg)) return;
         this.notifyListeners(msg);
       }
     };
@@ -352,10 +417,20 @@ export class AcheSwiftSyncService {
   }
 
   public static broadcastPatientToAcheSwift(patient: Patient, rev?: number, rawTenantId?: string): void {
+    if (!patient?.id) return;
     this.initChannel();
     const ns = getAcheClinicNamespace(rawTenantId);
-    const asData = mediSwiftToAcheSwiftFormData(patient);
     const revision = rev ?? Date.now();
+    const action: 'update' | 'papelera' | 'purge' = patient.purgado
+      ? 'purge'
+      : isPatientDeletedOrPurged(patient)
+        ? 'papelera'
+        : 'update';
+    if (this.shouldSkipOutboundBroadcast(ns.tenantId, action, patient.id, revision)) {
+      return;
+    }
+
+    const asData = mediSwiftToAcheSwiftFormData(patient);
     this.markPatientRevSeen(patient.id, revision, ns.tenantId);
 
     const msg: AcheSwiftSyncMessage = {
@@ -368,41 +443,94 @@ export class AcheSwiftSyncService {
       syncedFrom: 'medi-swift',
     };
 
-    const lanMsg = {
-      type: 'SYNC_PATIENT_ENTRY',
+    // Emitir una sola vez por el canal canónico (ache_swift_mediswift_bridge) que escuchan
+    // AcheSwift y MediSwift; solo caer a canales legacy o localStorage si el canal principal no está disponible.
+    let deliveredViaChannel = false;
+    if (this.channel) {
+      try {
+        this.channel.postMessage(msg);
+        deliveredViaChannel = true;
+      } catch {}
+    }
+
+    if (!deliveredViaChannel && this.altChannel) {
+      try {
+        this.altChannel.postMessage(msg);
+        deliveredViaChannel = true;
+      } catch {}
+    }
+
+    if (!deliveredViaChannel && this.lanChannel) {
+      try {
+        this.lanChannel.postMessage({
+          type: 'SYNC_PATIENT_ENTRY',
+          folio: patient.id,
+          tenantId: ns.tenantId,
+          clinicId: ns.tenantId,
+          institutionId: ns.tenantId,
+          payload: asData,
+          timestamp: Date.now(),
+          rev: revision,
+        });
+        deliveredViaChannel = true;
+      } catch {}
+    }
+
+    if (!deliveredViaChannel) {
+      try {
+        const storage = createTenantStorage(ns.tenantId);
+        const payloadObj = {
+          ...asData,
+          papelera: Boolean(patient.anulado),
+          rev: revision,
+          clinicId: ns.tenantId,
+          tenantId: ns.tenantId,
+          institutionId: ns.tenantId,
+          syncedFrom: 'medi-swift',
+        };
+        storage.setJSON('ache_swift_patient_payload', payloadObj);
+        storage.setItem('ache_swift_last_sync', Date.now().toString());
+      } catch {}
+    }
+  }
+
+  private static buildAcheSwiftCloudPayload(
+    patient: Patient,
+    ns: AcheClinicNamespace,
+    revision: number,
+  ): Record<string, unknown> {
+    const asData = mediSwiftToAcheSwiftFormData(patient);
+    const isPurged = Boolean(patient.purgado);
+    const isAnulado = isPurged || Boolean(patient.anulado || patient.papelera || patient.deleted);
+    const delIso = isAnulado ? (patient.anuladoAt || patient.deletedAt || new Date().toISOString()) : null;
+    const purgedIso = isPurged ? (patient.purgedAt || new Date().toISOString()) : null;
+    const nowIso = new Date().toISOString();
+    return stripUndefined({
+      id: patient.id,
       folio: patient.id,
-      tenantId: ns.tenantId,
       clinicId: ns.tenantId,
       institutionId: ns.tenantId,
-      payload: asData,
-      timestamp: Date.now(),
+      nombre: patient.nombre,
+      edad: patient.edad,
+      genero: patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : '',
+      aseguradora: patient.aseguradora || 'Particular',
+      dx: patient.diagnostico || patient.historiaClinicaNom004?.diagnostico || '',
+      papelera: isAnulado,
+      anulado: isAnulado,
+      deleted: isAnulado,
+      purgado: isPurged,
+      purgedAt: purgedIso,
+      deletedAt: delIso,
+      anuladoAt: delIso,
+      deletedReason: isAnulado ? (patient.anuladoMotivo || 'Anulación lógica desde MediSwift') : null,
+      data: asData,
+      actualizado_server: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      guardado_local: nowIso,
+      lastModifiedAt: nowIso,
+      syncedFrom: 'medi-swift',
       rev: revision,
-    };
-
-    try {
-      this.channel?.postMessage(msg);
-    } catch {}
-    try {
-      this.lanChannel?.postMessage(lanMsg);
-    } catch {}
-    try {
-      this.altChannel?.postMessage(msg);
-    } catch {}
-
-    try {
-      const storage = createTenantStorage(ns.tenantId);
-      const payloadObj = {
-        ...asData,
-        papelera: Boolean(patient.anulado),
-        rev: revision,
-        clinicId: ns.tenantId,
-        tenantId: ns.tenantId,
-        institutionId: ns.tenantId,
-        syncedFrom: 'medi-swift',
-      };
-      storage.setJSON('ache_swift_patient_payload', payloadObj);
-      storage.setItem('ache_swift_last_sync', Date.now().toString());
-    } catch {}
+    });
   }
 
   public static async syncPatientToAcheSwiftCloud(
@@ -410,53 +538,25 @@ export class AcheSwiftSyncService {
     patient: Patient,
     rev?: number,
     rawTenantId?: string,
+    opts?: { skipPrimaryPatientsWrite?: boolean },
   ): Promise<void> {
     if (!db || !patient?.id) return;
     const ns = getAcheClinicNamespace(rawTenantId);
     try {
-      const asData = mediSwiftToAcheSwiftFormData(patient);
       const revision = rev ?? Date.now();
       const isPurged = Boolean(patient.purgado);
       const isAnulado = isPurged || Boolean(patient.anulado || patient.papelera || patient.deleted);
-      const delIso = isAnulado ? (patient.anuladoAt || patient.deletedAt || new Date().toISOString()) : null;
-      const purgedIso = isPurged ? (patient.purgedAt || new Date().toISOString()) : null;
-      const nowIso = new Date().toISOString();
-      const cloudPayload = stripUndefined({
-        id: patient.id,
-        folio: patient.id,
-        clinicId: ns.tenantId,
-        institutionId: ns.tenantId,
-        nombre: patient.nombre,
-        edad: patient.edad,
-        genero: patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : '',
-        aseguradora: patient.aseguradora || 'Particular',
-        dx: patient.diagnostico || patient.historiaClinicaNom004?.diagnostico || '',
-        papelera: isAnulado,
-        anulado: isAnulado,
-        deleted: isAnulado,
-        purgado: isPurged,
-        purgedAt: purgedIso,
-        deletedAt: delIso,
-        anuladoAt: delIso,
-        deletedReason: isAnulado ? (patient.anuladoMotivo || 'Anulación lógica desde MediSwift') : null,
-        data: asData,
-        actualizado_server: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        guardado_local: nowIso,
-        lastModifiedAt: nowIso,
-        syncedFrom: 'medi-swift',
-        rev: revision,
-      });
+      const cloudPayload = this.buildAcheSwiftCloudPayload(patient, ns, revision);
 
       const isUnified = ns.pacientesGlobalCol === ns.patientsCol;
       if (!isUnified) {
         await setDoc(doc(db, ns.pacientesGlobalCol, patient.id), cloudPayload, { merge: true });
-      } else {
+      } else if (!opts?.skipPrimaryPatientsWrite) {
         await setDoc(doc(db, ns.patientsCol, patient.id), cloudPayload, { merge: true });
       }
 
       const bridge = await getAcheSwiftBridge();
-      if (bridge?.db) {
+      if (bridge?.db && bridge.db !== db) {
         const bridgeDoc = stripUndefined({
           ...patient,
           ...cloudPayload,
@@ -487,8 +587,11 @@ export class AcheSwiftSyncService {
     const revision = rev ?? Date.now();
     const isPurged = Boolean(patient.purgado);
     const isAnulado = isPurged || Boolean(patient.anulado || patient.papelera || patient.deleted);
+    const isUnified = ns.pacientesGlobalCol === ns.patientsCol;
+    const cloudPayload = isUnified ? this.buildAcheSwiftCloudPayload(patient, ns, revision) : {};
     const sanitizedPatient = stripUndefined({
       ...patient,
+      ...cloudPayload,
       anulado: isAnulado,
       papelera: isAnulado,
       deleted: isAnulado,
@@ -503,7 +606,9 @@ export class AcheSwiftSyncService {
     try {
       const patientDocRef = doc(db, ns.patientsCol, patient.id);
       await setDoc(patientDocRef, sanitizedPatient, { merge: true });
-      await this.syncPatientToAcheSwiftCloud(db, patient, revision, ns.tenantId);
+      await this.syncPatientToAcheSwiftCloud(db, patient, revision, ns.tenantId, {
+        skipPrimaryPatientsWrite: isUnified,
+      });
     } catch (err) {
       console.error(`Error saving patient directly to Firestore (${ns.patientsCol}):`, err);
       throw err;
@@ -598,64 +703,80 @@ export class AcheSwiftSyncService {
       );
     }
 
-    const lifecyclePayload = {
-      id: patientId,
-      folio: patientId,
-      anulado: effectiveDeleted,
-      papelera: effectiveDeleted,
-      deleted: effectiveDeleted,
-      purgado: isPurged,
-      purgedAt: purgedIso,
-      deletedAt: effectiveDeleted ? nowIso : null,
-      anuladoAt: effectiveDeleted ? nowIso : null,
-      rev: revision,
-      institutionId: ns.tenantId,
-      tenantId: ns.tenantId,
-    };
+    const lifecycleAction: 'purge' | 'papelera' | 'restore' = isPurged
+      ? 'purge'
+      : effectiveDeleted
+        ? 'papelera'
+        : 'restore';
+    if (!this.shouldSkipOutboundBroadcast(ns.tenantId, lifecycleAction, patientId, revision)) {
+      this.initChannel();
+      const lifecyclePayload = {
+        id: patientId,
+        folio: patientId,
+        anulado: effectiveDeleted,
+        papelera: effectiveDeleted,
+        deleted: effectiveDeleted,
+        purgado: isPurged,
+        purgedAt: purgedIso,
+        deletedAt: effectiveDeleted ? nowIso : null,
+        anuladoAt: effectiveDeleted ? nowIso : null,
+        rev: revision,
+        institutionId: ns.tenantId,
+        tenantId: ns.tenantId,
+      };
 
-    const msgSaved: AcheSwiftSyncMessage = {
-      type: 'ACHE_SWIFT_DATA_SAVED',
-      patientId,
-      tenantId: ns.tenantId,
-      payload: lifecyclePayload as any,
-      timestamp: Date.now(),
-      rev: revision,
-      syncedFrom: 'medi-swift',
-    };
-    const msgMediUpdated: AcheSwiftSyncMessage = {
-      type: 'MEDISWIFT_PATIENT_UPDATED',
-      patientId,
-      tenantId: ns.tenantId,
-      payload: lifecyclePayload as any,
-      timestamp: Date.now(),
-      rev: revision,
-      syncedFrom: 'medi-swift',
-    };
-
-    const lanMsg = {
-      type: 'SYNC_PATIENT_ENTRY',
-      folio: patientId,
-      tenantId: ns.tenantId,
-      clinicId: ns.tenantId,
-      institutionId: ns.tenantId,
-      payload: lifecyclePayload,
-      timestamp: Date.now(),
-      rev: revision,
-    };
-
-    try { this.channel?.postMessage(msgMediUpdated); } catch {}
-    try { this.channel?.postMessage(msgSaved); } catch {}
-    try { this.lanChannel?.postMessage(lanMsg); } catch {}
-    try { this.altChannel?.postMessage(msgMediUpdated); } catch {}
-
-    try {
-      const storage = createTenantStorage(ns.tenantId);
-      storage.setJSON('ache_swift_patient_payload', {
-        ...lifecyclePayload,
-        clinicId: ns.tenantId,
+      const msgMediUpdated: AcheSwiftSyncMessage = {
+        type: 'MEDISWIFT_PATIENT_UPDATED',
+        patientId,
+        tenantId: ns.tenantId,
+        payload: lifecyclePayload as any,
+        timestamp: Date.now(),
+        rev: revision,
         syncedFrom: 'medi-swift',
-      });
-    } catch {}
+      };
+
+      let deliveredViaChannel = false;
+      if (this.channel) {
+        try {
+          this.channel.postMessage(msgMediUpdated);
+          deliveredViaChannel = true;
+        } catch {}
+      }
+
+      if (!deliveredViaChannel && this.altChannel) {
+        try {
+          this.altChannel.postMessage(msgMediUpdated);
+          deliveredViaChannel = true;
+        } catch {}
+      }
+
+      if (!deliveredViaChannel && this.lanChannel) {
+        try {
+          this.lanChannel.postMessage({
+            type: 'SYNC_PATIENT_ENTRY',
+            folio: patientId,
+            tenantId: ns.tenantId,
+            clinicId: ns.tenantId,
+            institutionId: ns.tenantId,
+            payload: lifecyclePayload,
+            timestamp: Date.now(),
+            rev: revision,
+          });
+          deliveredViaChannel = true;
+        } catch {}
+      }
+
+      if (!deliveredViaChannel) {
+        try {
+          const storage = createTenantStorage(ns.tenantId);
+          storage.setJSON('ache_swift_patient_payload', {
+            ...lifecyclePayload,
+            clinicId: ns.tenantId,
+            syncedFrom: 'medi-swift',
+          });
+        } catch {}
+      }
+    }
   }
 
   public static parseAcheSwiftCloudDoc(
@@ -823,6 +944,66 @@ export class AcheSwiftSyncService {
     let unsub: (() => void) | null = null;
     let cancelled = false;
 
+    const BATCH_CONCURRENCY = 4;
+    const pendingById = new Map<string, { id: string; raw: Record<string, unknown>; rev: number }>();
+    const inFlightIds = new Set<string>();
+    let pumping = false;
+    let pumpTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const schedulePump = (delayMs = 0) => {
+      if (cancelled || pumping || pumpTimer !== null) return;
+      pumpTimer = setTimeout(() => {
+        pumpTimer = null;
+        void pumpQueue();
+      }, delayMs);
+    };
+
+    const pumpQueue = async () => {
+      if (cancelled || pumping) return;
+      pumping = true;
+      try {
+        while (!cancelled && pendingById.size > 0) {
+          const batch: Array<{ id: string; raw: Record<string, unknown>; rev: number }> = [];
+          for (const [id, entry] of pendingById) {
+            if (inFlightIds.has(id)) continue;
+            batch.push(entry);
+            pendingById.delete(id);
+            inFlightIds.add(id);
+            if (batch.length >= BATCH_CONCURRENCY) break;
+          }
+          if (batch.length === 0) break;
+
+          await Promise.all(
+            batch.map(async (item) => {
+              try {
+                if (cancelled) return;
+                const patient = await this.ingestAcheSwiftCloudPayload(
+                  msDb,
+                  item.id,
+                  item.raw,
+                  getExisting(item.id) || null,
+                  ns.tenantId,
+                );
+                if (!cancelled && patient) onPatient(patient);
+              } finally {
+                inFlightIds.delete(item.id);
+              }
+            }),
+          );
+
+          // Ceder turno al hilo principal entre lotes para evitar Long Tasks en ráfagas iniciales
+          if (!cancelled && pendingById.size > 0) {
+            await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          }
+        }
+      } finally {
+        pumping = false;
+        if (!cancelled && pendingById.size > 0) {
+          schedulePump(16);
+        }
+      }
+    };
+
     void getAcheSwiftBridge().then((bridge) => {
       if (!bridge?.db || cancelled) return;
       try {
@@ -831,39 +1012,58 @@ export class AcheSwiftSyncService {
           (snapshot) => {
             if (cancelled) return;
             const isFromCache = Boolean(snapshot.metadata?.fromCache);
+            let enqueued = 0;
+
             snapshot.docChanges().forEach((change) => {
               const id = change.doc.id;
+              let raw: Record<string, unknown>;
               if (change.type === 'removed') {
                 if (isFromCache) return;
                 const removedIso = new Date().toISOString();
-                void this.ingestAcheSwiftCloudPayload(
-                  msDb,
+                raw = {
                   id,
-                  {
-                    id,
-                    anulado: true,
-                    papelera: true,
-                    deleted: true,
-                    purgado: true,
-                    purgedAt: removedIso,
-                    deletedAt: removedIso,
-                    rev: Date.now(),
-                    deletedReason: 'Eliminado definitivamente en servidor',
-                  },
-                  getExisting(id) || null,
-                  ns.tenantId,
-                ).then((patient) => {
-                  if (!cancelled && patient) onPatient(patient);
-                });
+                  anulado: true,
+                  papelera: true,
+                  deleted: true,
+                  purgado: true,
+                  purgedAt: removedIso,
+                  deletedAt: removedIso,
+                  rev: Date.now(),
+                  deletedReason: 'Eliminado definitivamente en servidor',
+                };
+              } else {
+                raw = change.doc.data() as Record<string, unknown>;
+                if (typeof raw.clinicId === 'string' && raw.clinicId.trim()) {
+                  if (normalizeSwiftTenantId(raw.clinicId) !== ns.tenantId) return;
+                }
+              }
+
+              const nestedRev = Number((raw.data as Record<string, unknown> | undefined)?.rev || 0);
+              const incomingRev = Math.max(nestedRev, Number(raw.rev || 0), getPatientEffectiveRev(raw));
+              const isDeleted = raw.purgado === true || isPatientDeletedOrPurged(raw);
+
+              // Pre-filtro rápido por (id, rev) antes de encolar/disparar lecturas Firestore
+              if (!isDeleted) {
+                if (incomingRev > 0 && this.hasSeenPatientRev(id, incomingRev, ns.tenantId)) {
+                  return;
+                }
+                const existing = getExisting(id);
+                if (existing && !existing.anulado && this.incomingRevIsStale(incomingRev, existing)) {
+                  return;
+                }
+              }
+
+              const prevQueued = pendingById.get(id);
+              if (prevQueued && prevQueued.rev > incomingRev && !(isDeleted && !isPatientDeletedOrPurged(prevQueued.raw))) {
                 return;
               }
-              const raw = change.doc.data() as Record<string, unknown>;
-              void this.ingestAcheSwiftCloudPayload(msDb, id, raw, getExisting(id) || null, ns.tenantId).then(
-                (patient) => {
-                  if (!cancelled && patient) onPatient(patient);
-                },
-              );
+              pendingById.set(id, { id, raw, rev: incomingRev });
+              enqueued += 1;
             });
+
+            if (enqueued > 0) {
+              schedulePump(0);
+            }
           },
           (err) => {
             console.warn(`Listener AcheSwift ${ns.patientsCol}:`, err);
@@ -876,6 +1076,11 @@ export class AcheSwiftSyncService {
 
     return () => {
       cancelled = true;
+      pendingById.clear();
+      if (pumpTimer !== null) {
+        clearTimeout(pumpTimer);
+        pumpTimer = null;
+      }
       try {
         unsub?.();
       } catch {
@@ -1040,9 +1245,14 @@ export class AcheSwiftSyncService {
         nameAmbiguous.add(nk);
       }
     };
+    const liveRawDocs: Array<{ id: string; raw: Record<string, unknown> }> = [];
     try {
       const live = await getDocs(collection(db, ns.patientsCol));
-      live.forEach((d) => indexPatient({ id: d.id, ...d.data() } as Patient));
+      live.forEach((d) => {
+        const raw = d.data() as Record<string, unknown>;
+        liveRawDocs.push({ id: d.id, raw });
+        indexPatient({ id: d.id, ...raw } as Patient);
+      });
     } catch (err) {
       console.warn(`Reconcile: no se pudieron leer /${ns.patientsCol}`, err);
     }
@@ -1126,62 +1336,78 @@ export class AcheSwiftSyncService {
       buckets.set(key, list);
     };
 
+    const processRemoteDocs = async (docsList: Array<{ id: string; raw: Record<string, unknown> }>) => {
+      for (const entry of docsList) {
+        const dId = entry.id;
+        const raw = entry.raw;
+        if (typeof raw.clinicId === 'string' && raw.clinicId.trim()) {
+          if (normalizeSwiftTenantId(raw.clinicId) !== ns.tenantId) continue;
+        }
+        if (isPatientDeletedOrPurged(raw)) {
+          const delRev = getPatientEffectiveRev(raw);
+          const purged = raw.purgado === true;
+          const delIso = String(raw.deletedAt || raw.anuladoAt || new Date().toISOString());
+          const purgedIso = purged ? String(raw.purgedAt || delIso) : null;
+          const prevRem = remoteDeletedById.get(dId);
+          if (!prevRem || delRev > prevRem.rev || (purged && !prevRem.purgado)) {
+            remoteDeletedById.set(dId, { rev: delRev, purgado: purged });
+          }
+          recordPatientTombstone(dId, { rev: delRev, purgado: purged, deletedAt: delIso, purgedAt: purgedIso, pendingSync: false }, ns.tenantId);
+          const curP = patientMap.get(dId);
+          if (curP && (!curP.anulado || (purged && !curP.purgado) || delRev > getPatientEffectiveRev(curP))) {
+            const delPatch = stripUndefined({
+              anulado: true,
+              papelera: true,
+              deleted: true,
+              purgado: purged,
+              purgedAt: purgedIso || undefined,
+              anuladoAt: delIso,
+              deletedAt: delIso,
+              rev: delRev || Date.now(),
+              updatedAt: serverTimestamp(),
+            });
+            await setDoc(doc(db, ns.patientsCol, dId), delPatch, { merge: true }).catch(() => {});
+            patientMap.set(dId, { ...curP, anulado: true, papelera: true, deleted: true, purgado: purged });
+          }
+          skipped += 1;
+          continue;
+        }
+        const nested = (raw.data as AcheSwiftFormData) || {};
+        const asFormData: AcheSwiftFormData = {
+          ...raw,
+          ...nested,
+          id: String(nested.id || raw.folio || raw.id || dId),
+          folio: String(nested.folio || raw.folio || raw.id || dId),
+          nombre: String(nested.nombre || raw.nombre || ''),
+        };
+        queue(asFormData, dId);
+      }
+    };
+
     const pullHcGlobal = async (source: Firestore | null | undefined) => {
       if (!source) return;
       try {
         const snap = await getDocs(collection(source, ns.pacientesGlobalCol));
-        for (const d of snap.docs) {
-          const raw = d.data() as Record<string, unknown>;
-          if (typeof raw.clinicId === 'string' && raw.clinicId.trim()) {
-            if (normalizeSwiftTenantId(raw.clinicId) !== ns.tenantId) continue;
-          }
-          if (isPatientDeletedOrPurged(raw)) {
-            const delRev = getPatientEffectiveRev(raw);
-            const purged = raw.purgado === true;
-            const delIso = String(raw.deletedAt || raw.anuladoAt || new Date().toISOString());
-            const purgedIso = purged ? String(raw.purgedAt || delIso) : null;
-            const prevRem = remoteDeletedById.get(d.id);
-            if (!prevRem || delRev > prevRem.rev || (purged && !prevRem.purgado)) {
-              remoteDeletedById.set(d.id, { rev: delRev, purgado: purged });
-            }
-            recordPatientTombstone(d.id, { rev: delRev, purgado: purged, deletedAt: delIso, purgedAt: purgedIso, pendingSync: false }, ns.tenantId);
-            const curP = patientMap.get(d.id);
-            if (curP && (!curP.anulado || (purged && !curP.purgado) || delRev > getPatientEffectiveRev(curP))) {
-              const delPatch = stripUndefined({
-                anulado: true,
-                papelera: true,
-                deleted: true,
-                purgado: purged,
-                purgedAt: purgedIso || undefined,
-                anuladoAt: delIso,
-                deletedAt: delIso,
-                rev: delRev || Date.now(),
-                updatedAt: serverTimestamp(),
-              });
-              await setDoc(doc(db, ns.patientsCol, d.id), delPatch, { merge: true }).catch(() => {});
-              patientMap.set(d.id, { ...curP, anulado: true, papelera: true, deleted: true, purgado: purged });
-            }
-            skipped += 1;
-            continue;
-          }
-          const nested = (raw.data as AcheSwiftFormData) || {};
-          const asFormData: AcheSwiftFormData = {
-            ...raw,
-            ...nested,
-            id: String(nested.id || raw.folio || raw.id || d.id),
-            folio: String(nested.folio || raw.folio || raw.id || d.id),
-            nombre: String(nested.nombre || raw.nombre || ''),
-          };
-          queue(asFormData, d.id);
-        }
+        const docsList = snap.docs.map((d) => ({
+          id: d.id,
+          raw: d.data() as Record<string, unknown>,
+        }));
+        await processRemoteDocs(docsList);
       } catch (err) {
         console.error(`Error during ${ns.pacientesGlobalCol} reconciliation:`, err);
       }
     };
 
-    await pullHcGlobal(db);
+    // Reutilizar los documentos ya descargados de db/patientsCol cuando la colección es unificada
+    if (ns.pacientesGlobalCol === ns.patientsCol) {
+      await processRemoteDocs(liveRawDocs);
+    } else {
+      await pullHcGlobal(db);
+    }
     const bridge = await getAcheSwiftBridge();
-    await pullHcGlobal(bridge?.db ?? null);
+    if (bridge?.db && bridge.db !== db) {
+      await pullHcGlobal(bridge.db);
+    }
 
     // Push pending local tombstones before pushing any active items (anti-zombie guarantee)
     const freshTombs = getPatientTombstones(ns.tenantId);

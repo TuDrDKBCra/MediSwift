@@ -321,6 +321,7 @@
 
   function resolveGroup(patientKey) {
     if (!patientKey) return null;
+    const keyStr = String(patientKey);
     const want = normKey(patientKey);
     let group = null;
 
@@ -330,55 +331,40 @@
         return x.key === patientKey ||
           normKey(x.key) === want ||
           normKey(x.nombre) === want ||
-          (x.docs && x.docs.some(function (d) { return String(d.id) === String(patientKey); }));
+          (x.docs && x.docs.some(function (d) { return String(d.id) === keyStr; }));
       });
       if (g) group = { key: g.key, nombre: g.nombre, items: (g.docs || g.items || []).slice() };
     } catch (e) {}
 
     if (!group || !group.items || !group.items.length) {
       try {
-        const fgroups = typeof global.getPacientesAgrupadosFiltrados === 'function' ? global.getPacientesAgrupadosFiltrados() : [];
-        const fg = fgroups.find(function (x) {
-          return x.key === patientKey ||
-            normKey(x.key) === want ||
-            normKey(x.nombre) === want ||
-            (x.items && x.items.some(function (d) { return String(d.id) === String(patientKey); }));
-        });
-        if (fg) group = { key: fg.key, nombre: fg.nombre, items: (fg.items || []).slice() };
-      } catch (eFiltrados) {}
-    }
-
-    if (!group || !group.items || !group.items.length) {
-      try {
         const hist = typeof global.getHistorial === 'function' ? global.getHistorial() : [];
-        const byDocId = hist.find(function (h) { return String(h.id) === String(patientKey); });
-        const targetNom = byDocId ? normKey(byDocId.nombre) : want;
-
-        const items = hist.filter(function (h) {
+        let byDocId = null;
+        const directMatches = [];
+        for (let i = 0; i < hist.length; i++) {
+          const h = hist[i];
+          if (!h) continue;
+          if (!byDocId && String(h.id) === keyStr) byDocId = h;
           const k = h.patientKey || (typeof global.patientKeyFromNombre === 'function' ? global.patientKeyFromNombre(h.nombre) : '');
-          return normKey(k) === targetNom ||
-            normKey(h.nombre) === targetNom ||
-            (byDocId && normKey(h.nombre) === normKey(byDocId.nombre));
-        });
-        items.sort(function (a, b) { return (Number(b.id) || 0) - (Number(a.id) || 0); });
-        if (items.length) {
-          group = { key: items[0].patientKey || patientKey, nombre: items[0].nombre, items: items };
+          if (normKey(k) === want || normKey(h.nombre) === want) {
+            directMatches.push(h);
+          }
         }
-      } catch (e2) {}
-    }
-
-    if (!group || !group.items || !group.items.length) {
-      try {
-        const hist = typeof global.getHistorial === 'function' ? global.getHistorial() : [];
-        const items = hist.filter(function (h) {
-          const nom = normKey(h.nombre);
-          return Boolean(want && nom === want);
-        });
+        let items = directMatches;
+        if (byDocId && !items.length) {
+          const targetNom = normKey(byDocId.nombre);
+          const targetKey = normKey(byDocId.patientKey || (typeof global.patientKeyFromNombre === 'function' ? global.patientKeyFromNombre(byDocId.nombre) : ''));
+          items = hist.filter(function (h) {
+            if (!h) return false;
+            const k = h.patientKey || (typeof global.patientKeyFromNombre === 'function' ? global.patientKeyFromNombre(h.nombre) : '');
+            return normKey(h.nombre) === targetNom || (targetKey && normKey(k) === targetKey);
+          });
+        }
         if (items.length) {
           items.sort(function (a, b) { return (Number(b.id) || 0) - (Number(a.id) || 0); });
           group = { key: items[0].patientKey || patientKey, nombre: items[0].nombre, items: items };
         }
-      } catch (e3) {}
+      } catch (e2) {}
     }
 
     if (group && group.items) {
@@ -667,20 +653,32 @@
     }
   }
 
+  var _activeHubKey = null;
+  var _activeHubLatestId = null;
+
   function bindHubEvents(modal, group) {
-    const key = group.key || modal.dataset.activeKey;
+    _activeHubKey = group.key || modal.dataset.activeKey;
+    _activeHubLatestId = (group && group.items && group.items[0] && group.items[0].id) || null;
 
-    modal.querySelectorAll('[data-quick]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const tipo = btn.getAttribute('data-quick');
-        startNewFromHub(key, tipo);
-      });
-    });
+    const body = document.getElementById('exp_hub_body');
+    if (!body || body._expHubDelegated) return;
+    body._expHubDelegated = true;
 
-    modal.querySelectorAll('[data-hub-cargo]').forEach(function (btn) {
-      btn.addEventListener('click', async function () {
-        const latest = group && group.items && group.items[0];
-        if (!latest) return;
+    body.addEventListener('click', async function (ev) {
+      const target = ev.target;
+      if (!target || !target.closest) return;
+
+      const quickBtn = target.closest('[data-quick]');
+      if (quickBtn && body.contains(quickBtn)) {
+        const tipo = quickBtn.getAttribute('data-quick');
+        if (_activeHubKey) startNewFromHub(_activeHubKey, tipo);
+        return;
+      }
+
+      const cargoBtn = target.closest('[data-hub-cargo]');
+      if (cargoBtn && body.contains(cargoBtn)) {
+        const latestId = _activeHubLatestId;
+        if (!latestId) return;
         const ask = typeof global.achePrompt === 'function' ? global.achePrompt : null;
         if (!ask) return;
         const concepto = await ask('Capture el concepto y el importe numérico separados por coma (formato: Concepto, Monto):', {
@@ -696,7 +694,7 @@
         const monto = parseFloat((parts[1] || '0').replace(/[^0-9.]/g, '')) || 0;
         try {
           const hist = typeof global.getHistorial === 'function' ? global.getHistorial() : [];
-          const idx = hist.findIndex(function (h) { return String(h.id) === String(latest.id); });
+          const idx = hist.findIndex(function (h) { return String(h.id) === String(latestId); });
           if (idx >= 0) {
             hist[idx].data = Object.assign({}, hist[idx].data || {});
             const prevCargos = Array.isArray(hist[idx].data.cargos_servicios) ? hist[idx].data.cargos_servicios.slice() : [];
@@ -710,37 +708,34 @@
         } catch (e) {
           console.error(e);
         }
-      });
-    });
+        return;
+      }
 
-    const lista = document.getElementById('exp_lista_slot');
-    if (!lista) return;
-
-    lista.querySelectorAll('[data-act]').forEach(function (btn) {
-      btn.addEventListener('click', function (ev) {
+      const actBtn = target.closest('[data-act]');
+      if (actBtn && body.contains(actBtn)) {
         ev.stopPropagation();
-        const act = btn.getAttribute('data-act');
-        const id = btn.getAttribute('data-id');
+        const act = actBtn.getAttribute('data-act');
+        const id = actBtn.getAttribute('data-id');
         if (act === 'open') {
           openDoc(id);
         } else if (act === 'print') {
           printDoc(id);
         } else if (act === 'addendum') {
           if (global.AcheHIS && typeof global.AcheHIS.agregarNotaAclaratoria === 'function') {
-            global.AcheHIS.agregarNotaAclaratoria(id).then(function () { openHub(key, { userInitiated: true }); });
+            const k = _activeHubKey;
+            global.AcheHIS.agregarNotaAclaratoria(id).then(function () { if (k) openHub(k, { userInitiated: true }); });
           }
         } else if (act === 'delete') {
-          deleteDocFromHub(id, key);
+          deleteDocFromHub(id, _activeHubKey);
         }
-      });
-    });
+        return;
+      }
 
-    lista.querySelectorAll('.exp-table-row').forEach(function (row) {
-      row.addEventListener('click', function (ev) {
-        if (ev.target && ev.target.closest('button')) return;
+      const row = target.closest('.exp-table-row');
+      if (row && body.contains(row) && !target.closest('button')) {
         const id = row.getAttribute('data-doc-id');
         if (id) openDoc(id);
-      });
+      }
     });
   }
 
@@ -896,6 +891,8 @@
 
   function closeHub() {
     _lastHubDismissedAt = Date.now();
+    _activeHubKey = null;
+    _activeHubLatestId = null;
     if (typeof global.setOverlayOpen === 'function') {
       global.setOverlayOpen('paciente_expedientes_modal', false);
     }
@@ -1251,20 +1248,92 @@
     } catch (e) {}
   }
 
+  const PRESERVED_DOC_FIELDS = {
+    med_nombre: 1,
+    med_cedula: 1,
+    med_universidad: 1,
+    med_caracter: 1,
+    med_firma: 1,
+    med_sello: 1,
+    med_estab: 1,
+    med_dom: 1,
+    med_clues: 1,
+    med_fecha: 1,
+    med_firmante_id: 1,
+    med_rfc: 1,
+    med_email: 1,
+    med_telefono: 1,
+    med_celular: 1
+  };
+
+  function clearClinicalPatientFieldsInPrintArea() {
+    const printArea = document.getElementById('print-area');
+    if (printArea) {
+      printArea.querySelectorAll('input, textarea, select').forEach(function (el) {
+        const name = el.name || '';
+        if (name && PRESERVED_DOC_FIELDS[name]) return;
+        const type = String(el.type || '').toLowerCase();
+        if (type === 'button' || type === 'submit' || type === 'reset') return;
+        if (type === 'checkbox' || type === 'radio') {
+          if (el.checked) el.checked = false;
+        } else if (el.value !== '') {
+          el.value = '';
+        }
+      });
+    }
+    try {
+      if (global.AcheIpas && typeof global.AcheIpas.reset === 'function') global.AcheIpas.reset();
+    } catch (e) {}
+    try {
+      if (typeof global.resetResumenPanelForPatient === 'function') global.resetResumenPanelForPatient();
+    } catch (e) {}
+  }
+
+  function applyActiveInstitutionBranding(force) {
+    try {
+      if (global.AcheInstituciones && typeof global.AcheInstituciones.getActive === 'function' && typeof global.AcheInstituciones.applyToDOM === 'function') {
+        const inst = global.AcheInstituciones.getActive();
+        if (inst) global.AcheInstituciones.applyToDOM(inst, false, force ? { force: true } : undefined);
+      }
+    } catch (e) {}
+  }
+
+  function ensureHiddenPatientMetaInputs(panel, values) {
+    if (!panel || !values) return;
+    ['expediente', 'fnac', 'curp', 'tel', 'folio'].forEach(function (fieldName) {
+      let inp = panel.querySelector('[name="' + fieldName + '"]');
+      if (!inp) {
+        inp = document.createElement('input');
+        inp.type = 'hidden';
+        inp.name = fieldName;
+        panel.appendChild(inp);
+      }
+      inp.value = values[fieldName] != null ? String(values[fieldName]) : '';
+    });
+  }
+
   async function startHospitalFormat(patientKey, formatId) {
     const group = resolveGroup(patientKey);
     if (!group) {
       toast('Paciente no encontrado');
       return;
     }
-    const latest = group.items[0];
-    try {
-      if (typeof global.abrirDocumentoPaciente === 'function') global.abrirDocumentoPaciente(latest.id, false);
-    } catch (e) {}
-    const keep = typeof global.getFormData === 'function' ? global.getFormData() : (latest.data || {});
+    const latest = group.items[0] || {};
+    const keep = Object.assign({
+      nombre: latest.nombre || group.nombre || '',
+      edad: latest.edad || '',
+      genero: latest.genero || '',
+      expediente: latest.aseguradora || '',
+      dx: latest.dx || ''
+    }, latest.data || {});
     keep._doc_tipo = formatId;
-    ensureHospitalFormatPanel(formatId, keep);
+
+    clearClinicalPatientFieldsInPrintArea();
+    const panel = ensureHospitalFormatPanel(formatId, keep);
+    ensureHiddenPatientMetaInputs(panel, keep);
     showOnlyHospitalFormatPanel(formatId);
+    applyActiveInstitutionBranding(false);
+
     global.currentDocHistorialId = null;
     global.selectedPatientKey = group.key || patientKey;
     if (typeof global.setFormReadonly === 'function') global.setFormReadonly(false);
@@ -1275,8 +1344,11 @@
   function openHospitalFormatEditor(entry) {
     const d = entry.data || {};
     const fmtId = d._doc_tipo || 'sol_indicaciones';
-    ensureHospitalFormatPanel(fmtId, d);
+    clearClinicalPatientFieldsInPrintArea();
+    const panel = ensureHospitalFormatPanel(fmtId, d);
+    ensureHiddenPatientMetaInputs(panel, Object.assign({ expediente: entry.aseguradora || '' }, d));
     showOnlyHospitalFormatPanel(fmtId);
+    applyActiveInstitutionBranding(false);
     global.currentDocHistorialId = entry.id;
     global.selectedPatientKey = entry.patientKey || '';
     if (typeof global.setFormReadonly === 'function') {
@@ -1314,8 +1386,9 @@
       data: Object.assign({}, curData, { creacionConfirmada: true })
     };
     try {
-      const hist = typeof global.getHistorial === 'function' ? global.getHistorial().slice() : [];
+      let hist = typeof global.getHistorial === 'function' ? global.getHistorial().slice() : [];
       hist.unshift(record);
+      if (hist.length > 400) hist = hist.slice(0, 400);
       if (typeof global.setHistorialActivo === 'function') global.setHistorialActivo(hist);
       if (typeof global.syncPatientToCloud === 'function') global.syncPatientToCloud(record, { silent: true }).catch(function () {});
       if (typeof global.refreshPatientPanel === 'function') global.refreshPatientPanel();
@@ -1339,25 +1412,19 @@
       toast('Paciente no encontrado');
       return;
     }
-    const latest = group.items[0];
-    try {
-      if (typeof global.abrirDocumentoPaciente === 'function') {
-        global.abrirDocumentoPaciente(latest.id, false);
-      }
-    } catch (e) {}
+    const latest = group.items[0] || {};
+    const keep = Object.assign({
+      nombre: latest.nombre || group.nombre || '',
+      edad: latest.edad || '',
+      genero: latest.genero || '',
+      expediente: latest.aseguradora || ''
+    }, latest.data || {});
 
-    const keep = typeof global.getFormData === 'function' ? global.getFormData() : (latest.data || {});
-    try {
-      if (typeof global.reiniciarSinConfirm === 'function') {
-        global._autosavePaused = true;
-        global.reiniciarSinConfirm();
-        global._autosavePaused = false;
-      }
-    } catch (e) {}
-
+    clearClinicalPatientFieldsInPrintArea();
     ensureConsentPanel();
     showOnlyConsentPanel();
     applyConsentTemplate(consentKind || 'consent_proc');
+    applyActiveInstitutionBranding(false);
 
     const med = typeof global.getMedicoSesion === 'function' ? global.getMedicoSesion() : {};
     const tpl = CONSENT_TEMPLATES_ACHE[consentKind || 'consent_proc'] || CONSENT_TEMPLATES_ACHE.consent_proc;
@@ -1374,6 +1441,7 @@
       curp: keep.curp || '',
       tel: keep.tel || '',
       expediente: keep.expediente || '',
+      folio: keep.folio || '',
       ci_tipo: consentKind || 'consent_proc',
       ci_titulo: tpl.title,
       ci_procedimiento: tpl.acto,
@@ -1399,9 +1467,9 @@
       restore.ci_fecha = now.toISOString().slice(0, 16);
     } catch (e) {}
 
-    if (typeof global.setFormData === 'function') global.setFormData(restore);
     const panel = document.getElementById('doc_consent');
     if (panel) {
+      ensureHiddenPatientMetaInputs(panel, restore);
       Object.keys(restore).forEach(function (k) {
         const el = panel.querySelector('[name="' + k + '"]');
         if (el && restore[k] != null) el.value = restore[k];

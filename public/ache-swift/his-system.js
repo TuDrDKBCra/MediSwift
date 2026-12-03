@@ -19,9 +19,10 @@
       alergias: 'hc_his_alergias_v1', // patientKey -> string[]
       meds: 'hc_his_meds_v1'
     },
-    ESTADOS: ['borrador', 'revision', 'firmado', 'publicado', 'impreso'],
+    ESTADOS: ['borrador', 'confirmado', 'revision', 'firmado', 'publicado', 'impreso'],
     ESTADOS_LABEL: {
       borrador: 'Borrador',
+      confirmado: 'Confirmado',
       revision: 'En revisión',
       firmado: 'Firmado',
       publicado: 'Publicado',
@@ -37,7 +38,7 @@
     ]
   };
 
-  /* ========== Storage helpers (aislados por clínica/institución activa) ========== */
+  /* ========== Storage helpers (aislados por clínica/institución activa + caché en memoria) ========== */
   const CLINIC_SCOPED_HIS_KEYS = {
     hc_his_episodios_v1: true,
     hc_his_audit_v1: true,
@@ -47,6 +48,12 @@
     hc_his_meds_v1: true,
     hc_historial: true
   };
+  const _memCache = Object.create(null); // resolvedKey -> { val, raw }
+  const _deferredWrites = Object.create(null); // resolvedKey -> { val, timer }
+  let _roleCache = null;
+  let _actorCache = null;
+  let _actorRawCache = null;
+
   function resolveHisStorageKey(key) {
     if (CLINIC_SCOPED_HIS_KEYS[key] && typeof global.getAcheClinicContext === 'function') {
       try {
@@ -55,22 +62,117 @@
     }
     return key;
   }
-  function lsGet(key, fallback) {
+
+  function cloneTop(val) {
+    if (Array.isArray(val)) return val.slice();
+    if (val && typeof val === 'object') return Object.assign({}, val);
+    return val;
+  }
+
+  function invalidateMemKey(rk) {
+    if (!rk) {
+      for (const k in _memCache) delete _memCache[k];
+      _roleCache = null;
+      _actorCache = null;
+      return;
+    }
+    delete _memCache[rk];
+    if (rk === HIS.KEYS.role) _roleCache = null;
+    if (rk === 'hc_nom004_defaults') _actorCache = null;
+  }
+
+  if (typeof global !== 'undefined' && typeof global.addEventListener === 'function') {
+    global.addEventListener('storage', (e) => {
+      if (!e || !e.key) {
+        invalidateMemKey(null);
+      } else {
+        invalidateMemKey(e.key);
+      }
+    });
+  }
+
+  function lsGet(key, fallback, opts) {
+    const rk = resolveHisStorageKey(key);
+    const noClone = opts && opts.noClone === true;
+    const hit = _memCache[rk];
+    if (hit !== undefined) {
+      if (hit.val === undefined) return fallback;
+      return noClone ? hit.val : cloneTop(hit.val);
+    }
     try {
-      const raw = localStorage.getItem(resolveHisStorageKey(key));
-      if (raw == null || raw === '') return fallback;
-      return JSON.parse(raw);
+      const raw = localStorage.getItem(rk);
+      if (raw == null || raw === '') {
+        _memCache[rk] = { val: undefined, raw: '' };
+        return fallback;
+      }
+      const parsed = JSON.parse(raw);
+      _memCache[rk] = { val: parsed, raw: raw };
+      return noClone ? parsed : cloneTop(parsed);
     } catch (e) {
       return fallback;
     }
   }
+
   function lsSet(key, val) {
+    const rk = resolveHisStorageKey(key);
+    if (_deferredWrites[rk]) {
+      clearTimeout(_deferredWrites[rk].timer);
+      delete _deferredWrites[rk];
+    }
     try {
-      localStorage.setItem(resolveHisStorageKey(key), JSON.stringify(val));
+      const str = JSON.stringify(val);
+      const prev = _memCache[rk];
+      if (prev && prev.raw === str) {
+        prev.val = cloneTop(val);
+        return true;
+      }
+      localStorage.setItem(rk, str);
+      _memCache[rk] = { val: cloneTop(val), raw: str };
       return true;
     } catch (e) {
       console.warn('[HIS] storage', e);
       return false;
+    }
+  }
+
+  function lsSetDeferred(key, val, delayMs) {
+    const rk = resolveHisStorageKey(key);
+    const snapshot = cloneTop(val);
+    _memCache[rk] = { val: snapshot, raw: null };
+    const prev = _deferredWrites[rk];
+    if (prev && prev.timer) clearTimeout(prev.timer);
+    const entry = {
+      val: snapshot,
+      timer: setTimeout(() => {
+        delete _deferredWrites[rk];
+        try {
+          const str = JSON.stringify(entry.val);
+          const cur = _memCache[rk];
+          if (cur && cur.raw === str) return;
+          localStorage.setItem(rk, str);
+          _memCache[rk] = { val: entry.val, raw: str };
+        } catch (e) {
+          console.warn('[HIS] storage deferred', e);
+        }
+      }, delayMs || 450)
+    };
+    _deferredWrites[rk] = entry;
+    return true;
+  }
+
+  function flushDeferredWrites() {
+    for (const rk in _deferredWrites) {
+      const entry = _deferredWrites[rk];
+      if (!entry) continue;
+      clearTimeout(entry.timer);
+      delete _deferredWrites[rk];
+      try {
+        const str = JSON.stringify(entry.val);
+        const cur = _memCache[rk];
+        if (cur && cur.raw === str) continue;
+        localStorage.setItem(rk, str);
+        _memCache[rk] = { val: entry.val, raw: str };
+      } catch (e) {}
     }
   }
 
@@ -85,7 +187,7 @@
         user: getActorName()
       });
       if (log.length > 500) log.length = 500;
-      lsSet(HIS.KEYS.audit, log);
+      lsSetDeferred(HIS.KEYS.audit, log, 500);
     } catch (e) {}
   }
 
@@ -94,20 +196,23 @@
       const m = lsGet(HIS.KEYS.metrics, {});
       m[name] = (m[name] || 0) + (n == null ? 1 : n);
       m._updated = Date.now();
-      lsSet(HIS.KEYS.metrics, m);
+      lsSetDeferred(HIS.KEYS.metrics, m, 500);
     } catch (e) {}
   }
 
   function getRole() {
+    if (_roleCache !== null) return _roleCache;
     try {
-      return localStorage.getItem(HIS.KEYS.role) || 'medico';
+      _roleCache = localStorage.getItem(HIS.KEYS.role) || 'medico';
+      return _roleCache;
     } catch (e) {
       return 'medico';
     }
   }
   function setRole(role) {
     const r = HIS.ROLES.includes(role) ? role : 'medico';
-    localStorage.setItem(HIS.KEYS.role, r);
+    _roleCache = r;
+    try { localStorage.setItem(HIS.KEYS.role, r); } catch (e) {}
     applyRoleToBody();
     audit('role_change', { role: r });
     toastHis('Rol: ' + r);
@@ -129,8 +234,12 @@
   }
   function getActorName() {
     try {
-      const pre = JSON.parse(localStorage.getItem('hc_nom004_defaults') || '{}');
-      return (pre.med_nombre || 'Usuario HC').trim();
+      const raw = localStorage.getItem('hc_nom004_defaults') || '';
+      if (_actorCache !== null && raw === _actorRawCache) return _actorCache;
+      const pre = raw ? JSON.parse(raw) : {};
+      _actorRawCache = raw;
+      _actorCache = (pre.med_nombre || 'Usuario HC').trim();
+      return _actorCache;
     } catch (e) {
       return 'Usuario HC';
     }
@@ -171,23 +280,28 @@
   }
   function cerrarEpisodio(epId) {
     const list = getEpisodios();
-    const ep = list.find(e => e.id === epId);
-    if (!ep) return false;
-    ep.estado = 'cerrado';
-    ep.cerradoAt = new Date().toISOString();
+    const idx = list.findIndex(e => e && e.id === epId);
+    if (idx < 0) return false;
+    list[idx] = Object.assign({}, list[idx], {
+      estado: 'cerrado',
+      cerradoAt: new Date().toISOString()
+    });
     saveEpisodios(list);
     audit('episodio_cerrado', { id: epId });
     return true;
   }
 
   /* ========== Document meta on historial entries ========== */
-  function normalizeDocMeta(entry) {
+  function normalizeDocMeta(entry, opts) {
     if (!entry) return entry;
-    if (!entry.estado || !HIS.ESTADOS.includes(entry.estado)) entry.estado = 'borrador';
+    const ensureEp = Boolean(opts && opts.ensureEpisodio === true);
+    if (!entry.estado || !HIS.ESTADOS.includes(entry.estado)) {
+      entry.estado = entry.creacionConfirmada === true ? 'confirmado' : 'borrador';
+    }
     if (entry.version == null) entry.version = 1;
     if (!Array.isArray(entry.versions)) entry.versions = [];
-    if (!entry.episodioId && entry.patientKey) {
-      const ep = ensureEpisodioForPatient(entry.patientKey);
+    if (ensureEp && !entry.episodioId && entry.patientKey) {
+      const ep = ensureEpisodioForPatient(entry.patientKey, { servicio: entry.servicio });
       if (ep) entry.episodioId = ep.id;
     }
     if (entry.locked == null) entry.locked = entry.estado === 'firmado' || entry.estado === 'publicado' || entry.estado === 'impreso';
@@ -208,28 +322,46 @@
     }
   }
 
-  function findEntry(id) {
-    return getHistorialSafe().find(h => String(h.id) === String(id));
+  function findEntry(id, histOpt) {
+    if (id == null || id === '') return null;
+    const sid = String(id);
+    const list = Array.isArray(histOpt) ? histOpt : getHistorialSafe();
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && String(list[i].id) === sid) return list[i];
+    }
+    return null;
   }
 
   function updateEntry(id, patch) {
-    const hist = getHistorialSafe();
-    const i = hist.findIndex(h => String(h.id) === String(id));
+    const hist = getHistorialSafe().slice();
+    const sid = String(id);
+    const i = hist.findIndex(h => h && String(h.id) === sid);
     if (i < 0) return null;
     hist[i] = Object.assign({}, hist[i], patch);
-    normalizeDocMeta(hist[i]);
+    normalizeDocMeta(hist[i], { ensureEpisodio: true });
     writeHistorial(hist);
     return hist[i];
   }
 
   /* ========== Alergias / meds por paciente ========== */
   function getPatientBag(mapKey, patientKey) {
-    const map = lsGet(mapKey, {});
-    return map[patientKey] || [];
+    const map = lsGet(mapKey, {}, { noClone: true });
+    const list = map && map[patientKey];
+    return Array.isArray(list) ? list.slice() : [];
   }
   function setPatientBag(mapKey, patientKey, arr) {
-    const map = lsGet(mapKey, {});
-    map[patientKey] = Array.isArray(arr) ? arr : [];
+    const nextArr = Array.isArray(arr) ? arr.slice() : [];
+    const curMap = lsGet(mapKey, {}, { noClone: true });
+    const prevArr = curMap && Array.isArray(curMap[patientKey]) ? curMap[patientKey] : null;
+    if (prevArr && prevArr.length === nextArr.length) {
+      let same = true;
+      for (let i = 0; i < prevArr.length; i++) {
+        if (prevArr[i] !== nextArr[i]) { same = false; break; }
+      }
+      if (same) return;
+    }
+    const map = Object.assign({}, curMap || {});
+    map[patientKey] = nextArr;
     lsSet(mapKey, map);
   }
 
@@ -276,13 +408,14 @@
     });
   }
 
-  function currentDocKind() {
+  function currentDocKind(dataOpt) {
     try {
       if (typeof global.docMode === 'string') {
         if (global.docMode === 'evol') return 'evol';
         if (global.docMode === 'interconsulta') return 'interconsulta';
+        if (global.docMode === 'hc' || global.docMode === 'hc_ped' || global.docMode === 'hc_rn') return 'hc';
       }
-      const data = typeof global.getFormData === 'function' ? global.getFormData() : {};
+      const data = dataOpt !== undefined ? (dataOpt || {}) : (typeof global.getFormData === 'function' ? global.getFormData() : {});
       if (data._doc_tipo === 'nota_evolucion') return 'evol';
       if (data._doc_tipo === 'interconsulta_medica') return 'interconsulta';
     } catch (e) {}
@@ -465,19 +598,22 @@
   }
 
   /* ========== Work queue / pendientes ========== */
-  function getMisPendientes() {
+  function getMisPendientes(histOpt) {
     const actor = getActorName().toLowerCase();
-    return getHistorialSafe()
-      .map(normalizeDocMeta)
-      .filter(h => {
-        const st = h.estado || 'borrador';
-        if (st === 'firmado' || st === 'publicado' || st === 'impreso') return false;
-        // pendientes del médico actual o sin médico
-        const med = ((h.data && h.data.med_nombre) || '').toLowerCase();
-        if (!med || !actor || actor === 'usuario hc') return true;
-        return med.includes(actor.slice(0, 12)) || actor.includes(med.slice(0, 12));
-      })
-      .slice(0, 40);
+    const actorPrefix = actor.slice(0, 12);
+    const list = Array.isArray(histOpt) ? histOpt : getHistorialSafe();
+    const out = [];
+    for (let i = 0; i < list.length && out.length < 40; i++) {
+      const h = list[i];
+      if (!h || h.papelera) continue;
+      const rawSt = h.estado || (h.creacionConfirmada === true ? 'confirmado' : 'borrador');
+      if (rawSt === 'confirmado' || rawSt === 'firmado' || rawSt === 'publicado' || rawSt === 'impreso') continue;
+      const med = ((h.data && h.data.med_nombre) || '').toLowerCase();
+      if (!med || !actor || actor === 'usuario hc' || med.includes(actorPrefix) || actor.includes(med.slice(0, 12))) {
+        out.push(h);
+      }
+    }
+    return out;
   }
 
   /* ========== Global search ========== */
@@ -550,28 +686,106 @@
     bumpMetric('macros_used');
   }
 
-  /* ========== Outbox offline ========== */
+  /* ========== Outbox offline (referencias compactas sin duplicar entry.data) ========== */
+  const OUTBOX_MAX = 100;
+
+  function compactOutboxItem(item) {
+    if (!item || typeof item !== 'object') return null;
+    const entry = item.entry && typeof item.entry === 'object' ? item.entry : null;
+    const rawId = entry && entry.id != null ? entry.id : (item.id != null ? item.id : item.patientId);
+    const id = rawId != null ? String(rawId).trim() : '';
+    const type = String(item.type || 'patient');
+    const isDeleted = Boolean(
+      (entry && (entry.papelera || entry.anulado || entry.deleted || entry.purgado)) ||
+      item.papelera || item.anulado || item.deleted || item.purgado
+    );
+    const isPurged = Boolean((entry && entry.purgado) || item.purgado);
+    const compact = {
+      t: Number(item.t) || Date.now(),
+      tries: Number(item.tries || 0),
+      type: type,
+      id: id,
+      patientId: id,
+      patientKey: (entry && entry.patientKey) || item.patientKey || '',
+      nombre: (entry && entry.nombre) || item.nombre || '',
+      docType: (entry && (entry.tipo || (entry.data && entry.data._doc_tipo))) || item.docType || 'HC',
+      rev: Number((entry && entry.rev) || item.rev || 0) || Date.now(),
+      synced: Boolean(item.synced)
+    };
+    if (isDeleted) {
+      compact.papelera = true;
+      compact.anulado = true;
+      compact.deleted = true;
+      compact.purgado = isPurged;
+      compact.deletedAt = (entry && (entry.deletedAt || entry.anuladoAt)) || item.deletedAt || null;
+      compact.purgedAt = (entry && entry.purgedAt) || item.purgedAt || null;
+      compact.purgeAt = (entry && entry.purgeAt) || item.purgeAt || null;
+      compact.guardado_local = (entry && entry.guardado_local) || item.guardado_local || compact.purgedAt || compact.deletedAt || null;
+    }
+    return compact;
+  }
+
+  function outboxDedupKey(item) {
+    if (!item) return '';
+    const id = item.id || (item.entry && item.entry.id != null ? String(item.entry.id) : '');
+    return id ? (String(item.type || 'patient') + ':' + String(id)) : '';
+  }
+
+  function getOutbox() {
+    const raw = lsGet(HIS.KEYS.outbox, []);
+    if (!Array.isArray(raw) || !raw.length) return [];
+    let needsCompact = raw.length > OUTBOX_MAX;
+    if (!needsCompact) {
+      for (let i = 0; i < raw.length; i++) {
+        if (raw[i] && (raw[i].entry || raw[i].synced === true)) {
+          needsCompact = true;
+          break;
+        }
+      }
+    }
+    if (!needsCompact) return raw;
+    // Compactar ítems legados pesados (entry.data) y podar sincronizados
+    const dedup = new Map();
+    for (let i = 0; i < raw.length; i++) {
+      const c = compactOutboxItem(raw[i]);
+      if (!c || c.synced) continue;
+      const dk = outboxDedupKey(c) || ('_idx_' + i);
+      dedup.set(dk, c);
+    }
+    let cleaned = Array.from(dedup.values());
+    if (cleaned.length > OUTBOX_MAX) {
+      cleaned.sort((a, b) => (b.t || 0) - (a.t || 0));
+      cleaned = cleaned.slice(0, OUTBOX_MAX);
+    }
+    lsSet(HIS.KEYS.outbox, cleaned);
+    return cleaned;
+  }
+
   function enqueueOutbox(item) {
-    const box = lsGet(HIS.KEYS.outbox, []);
-    const itemId = item && item.entry && item.entry.id ? String(item.entry.id) : '';
-    const dedupKey = itemId ? (String(item.type || 'patient') + ':' + itemId) : '';
-    const nextItem = Object.assign({ t: Date.now(), tries: 0 }, item);
+    const compact = compactOutboxItem(item);
+    if (!compact) return;
+    compact.t = Date.now();
+    compact.synced = false;
+    const box = getOutbox();
+    const dedupKey = outboxDedupKey(compact);
     if (dedupKey) {
-      const idx = box.findIndex(x => x && String(x.type || 'patient') + ':' + String(x.entry && x.entry.id || '') === dedupKey);
+      const idx = box.findIndex(x => outboxDedupKey(x) === dedupKey);
       if (idx >= 0) {
-        box[idx] = nextItem;
+        box[idx] = compact;
       } else {
-        box.push(nextItem);
+        box.push(compact);
       }
     } else {
-      box.push(nextItem);
+      box.push(compact);
+    }
+    if (box.length > OUTBOX_MAX) {
+      box.sort((a, b) => (b.t || 0) - (a.t || 0));
+      box.length = OUTBOX_MAX;
     }
     lsSet(HIS.KEYS.outbox, box);
     updateSyncBadge();
   }
-  function getOutbox() {
-    return lsGet(HIS.KEYS.outbox, []);
-  }
+
   async function flushOutbox() {
     let box = getOutbox();
     if (!box.length) {
@@ -582,21 +796,83 @@
       updateSyncBadge();
       return { ok: false, left: box.length, reason: 'offline' };
     }
+    // Indexar historial y papelera una sola vez para resolver referencias compactas por id
+    const histById = new Map();
+    const hist = getHistorialSafe();
+    for (let i = 0; i < hist.length; i++) {
+      if (hist[i] && hist[i].id != null) histById.set(String(hist[i].id), hist[i]);
+    }
+    let trashById = null;
+    const getTrashEntry = (id) => {
+      if (trashById === null) {
+        trashById = new Map();
+        try {
+          const trash = typeof global.getPapelera === 'function' ? (global.getPapelera() || []) : [];
+          for (let i = 0; i < trash.length; i++) {
+            if (trash[i] && trash[i].id != null) trashById.set(String(trash[i].id), trash[i]);
+          }
+        } catch (e) {}
+      }
+      return trashById.get(String(id)) || null;
+    };
+
     const remain = [];
     for (const item of box) {
       try {
-        if (item.type === 'patient' && typeof global.syncPatientToCloud === 'function' && item.entry) {
-          const res = await global.syncPatientToCloud(item.entry);
+        if (item.type === 'patient' && typeof global.syncPatientToCloud === 'function') {
+          const id = String(item.id || (item.entry && item.entry.id) || '').trim();
+          let payload = null;
+          let syncOpts = { silent: true };
+
+          if (item.purgado) {
+            payload = {
+              id: id,
+              nombre: item.nombre || '',
+              rev: item.rev || Date.now(),
+              papelera: true,
+              anulado: true,
+              deleted: true,
+              purgado: true,
+              deletedAt: item.deletedAt || new Date().toISOString(),
+              anuladoAt: item.deletedAt || new Date().toISOString(),
+              purgedAt: item.purgedAt || new Date().toISOString(),
+              guardado_local: item.guardado_local || item.purgedAt || new Date().toISOString()
+            };
+            syncOpts.tombstoneOnly = true;
+          } else if (item.deleted || item.papelera) {
+            payload = getTrashEntry(id) || {
+              id: id,
+              nombre: item.nombre || '',
+              rev: item.rev || Date.now(),
+              papelera: true,
+              anulado: true,
+              deleted: true,
+              purgado: false,
+              deletedAt: item.deletedAt || new Date().toISOString(),
+              anuladoAt: item.deletedAt || new Date().toISOString(),
+              purgeAt: item.purgeAt || null,
+              guardado_local: item.guardado_local || item.deletedAt || new Date().toISOString()
+            };
+          } else if (id) {
+            payload = histById.get(id) || getTrashEntry(id) || (item.entry && typeof item.entry === 'object' ? item.entry : null);
+          }
+
+          if (!payload) {
+            // Registro eliminado localmente: podar referencia huérfana del outbox
+            continue;
+          }
+
+          const res = await global.syncPatientToCloud(payload, syncOpts);
           if (!res || !res.ok) {
-            item.tries = (item.tries || 0) + 1;
-            if (item.tries < 8) remain.push(item);
+            const tries = (item.tries || 0) + 1;
+            if (tries < 8) remain.push(Object.assign({}, item, { tries }));
           }
         } else {
           remain.push(item);
         }
       } catch (e) {
-        item.tries = (item.tries || 0) + 1;
-        if (item.tries < 8) remain.push(item);
+        const tries = (item.tries || 0) + 1;
+        if (tries < 8) remain.push(Object.assign({}, item, { tries }));
       }
     }
     lsSet(HIS.KEYS.outbox, remain);
@@ -613,19 +889,23 @@
     const hasCloud = typeof global.isFirestoreConnected === 'function'
       ? global.isFirestoreConnected()
       : Boolean(global.fbDb);
+    let txt = '';
+    let cls = '';
     if (!online) {
-      el.textContent = 'Sin conexión' + (n ? ' · ' + n + ' en cola' : '');
-      el.className = 'his-sync-badge off';
+      txt = 'Sin conexión' + (n ? ' · ' + n + ' en cola' : '');
+      cls = 'his-sync-badge off';
     } else if (!hasCloud) {
-      el.textContent = 'Modo local' + (n ? ' · ' + n + ' pendiente(s)' : '');
-      el.className = 'his-sync-badge off';
+      txt = 'Modo local' + (n ? ' · ' + n + ' pendiente(s)' : '');
+      cls = 'his-sync-badge off';
     } else if (n) {
-      el.textContent = 'Sync · ' + n + ' pendiente(s)';
-      el.className = 'his-sync-badge pending';
+      txt = 'Sync · ' + n + ' pendiente(s)';
+      cls = 'his-sync-badge pending';
     } else {
-      el.textContent = 'Sincronizado';
-      el.className = 'his-sync-badge ok';
+      txt = 'Sincronizado';
+      cls = 'his-sync-badge ok';
     }
+    if (el.textContent !== txt) el.textContent = txt;
+    if (el.className !== cls) el.className = cls;
   }
 
   /* ========== Export FHIR-lite + patient package ========== */
@@ -726,12 +1006,89 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
+  /* ========== Render helpers (visibilidad, diff HTML, contexto compartido, delegación) ========== */
+  function isHostVisible(el) {
+    if (!el || !el.isConnected) return false;
+    if (el.closest) {
+      const details = el.closest('details');
+      if (details && !details.open) return false;
+      if (el.closest('[hidden]')) return false;
+      if (el.closest('.is-collapsed')) return false;
+    }
+    return true;
+  }
+
+  function setHtmlIfChanged(el, html) {
+    if (!el) return false;
+    if (el._lastHisHtml === html) return false;
+    el._lastHisHtml = html;
+    el.innerHTML = html;
+    return true;
+  }
+
+  function readPatientBarFormFields() {
+    const out = {};
+    try {
+      const panel = (typeof global.getActiveDocPanel === 'function' ? global.getActiveDocPanel() : null)
+        || document.querySelector('#print-area .doc-panel:not([hidden])')
+        || document.getElementById('doc_hc')
+        || document.getElementById('print-area');
+      if (!panel) return out;
+      const fields = ['nombre', 'apellido_paterno', 'apellido_materno', 'nombres', 'edad', 'expediente', 'aseguradora', 'med_nombre'];
+      for (let i = 0; i < fields.length; i++) {
+        const k = fields[i];
+        const el = panel.querySelector('[name="' + k + '"]');
+        if (el) out[k] = el.value || '';
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function createRenderContext(opts) {
+    opts = opts || {};
+    let _formData = opts.formData !== undefined ? opts.formData : null;
+    let _hist = opts.hist !== undefined ? opts.hist : null;
+    let _entryMap = null;
+    let _docKind = null;
+    return {
+      hasFormData: function () { return _formData !== null; },
+      getFormData: function () {
+        if (_formData === null) {
+          _formData = typeof global.getFormData === 'function' ? (global.getFormData() || {}) : {};
+        }
+        return _formData;
+      },
+      getHist: function () {
+        if (_hist === null) _hist = getHistorialSafe();
+        return _hist;
+      },
+      findEntry: function (id) {
+        if (id == null || id === '') return null;
+        if (!_entryMap) {
+          _entryMap = new Map();
+          const h = this.getHist();
+          for (let i = 0; i < h.length; i++) {
+            if (h[i] && h[i].id != null) _entryMap.set(String(h[i].id), h[i]);
+          }
+        }
+        return _entryMap.get(String(id)) || null;
+      },
+      getDocKind: function () {
+        if (_docKind === null) {
+          _docKind = currentDocKind(_formData !== null ? _formData : undefined);
+        }
+        return _docKind;
+      }
+    };
+  }
+
   /* ========== Delivery package checklist ========== */
-  function getDeliveryChecklist() {
+  function getDeliveryChecklist(ctx) {
     const id = global.currentDocHistorialId;
-    const entry = id ? findEntry(id) : null;
-    const data = typeof global.getFormData === 'function' ? global.getFormData() : {};
-    const checks = runChecklist(currentDocKind(), data);
+    const entry = id ? (ctx ? ctx.findEntry(id) : findEntry(id)) : null;
+    const data = ctx ? ctx.getFormData() : (typeof global.getFormData === 'function' ? global.getFormData() : {});
+    const kind = ctx ? ctx.getDocKind() : currentDocKind(data);
+    const checks = runChecklist(kind, data);
     return {
       clinico: checks,
       entrega: [
@@ -744,15 +1101,18 @@
   }
 
   /* ========== UI render ========== */
-  function renderChecklist(checks) {
+  function renderChecklist(checks, ctx, opts) {
     const host = document.getElementById('his_checklist');
     if (!host) return;
+    const force = Boolean((opts && opts.force) || checks);
+    if (!force && !isHostVisible(host)) return;
     if (!checks) {
-      const data = typeof global.getFormData === 'function' ? global.getFormData() : {};
-      checks = runChecklist(currentDocKind(), data);
+      const data = ctx ? ctx.getFormData() : (typeof global.getFormData === 'function' ? global.getFormData() : {});
+      const kind = ctx ? ctx.getDocKind() : currentDocKind(data);
+      checks = runChecklist(kind, data);
     }
     const pending = checks.filter(c => !c.ok).length;
-    host.innerHTML =
+    const html =
       '<div class="his-check-head">Completitud clínica ' +
       (pending ? '<span class="his-check-warn">' + pending + ' pendiente(s)</span>' : '<span class="his-check-ok">Listo para firmar</span>') +
       '</div><ul class="his-check-list">' +
@@ -762,20 +1122,51 @@
         '</li>'
       ).join('') +
       '</ul>';
+    setHtmlIfChanged(host, html);
   }
 
-  function renderTimeline() {
+  function ensureTimelineDelegation(host) {
+    if (!host || host._hisDelegated) return;
+    host._hisDelegated = true;
+    host.addEventListener('click', (ev) => {
+      const closeBtn = ev.target && ev.target.closest ? ev.target.closest('[data-ep-close]') : null;
+      if (closeBtn) {
+        ev.stopPropagation();
+        cerrarEpisodio(closeBtn.getAttribute('data-ep-close'));
+        renderTimeline(null, { force: true });
+        toastHis('Episodio cerrado');
+        return;
+      }
+      const li = ev.target && ev.target.closest ? ev.target.closest('[data-doc-id]') : null;
+      if (li) {
+        openDocById(li.getAttribute('data-doc-id'));
+      }
+    });
+    host.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      const li = ev.target && ev.target.closest ? ev.target.closest('[data-doc-id]') : null;
+      if (li) {
+        ev.preventDefault();
+        openDocById(li.getAttribute('data-doc-id'));
+      }
+    });
+  }
+
+  function renderTimeline(ctx, opts) {
     const host = document.getElementById('his_timeline');
     if (!host) return;
-    const key = global.selectedPatientKey || patientKeyFromForm();
+    ensureTimelineDelegation(host);
+    if (!(opts && opts.force) && !isHostVisible(host)) return;
+    const key = global.selectedPatientKey || patientKeyFromForm(ctx);
     if (!key) {
-      host.innerHTML = '<p class="his-muted">Seleccione o cargue un paciente para ver su línea de tiempo.</p>';
+      setHtmlIfChanged(host, '<p class="his-muted">Seleccione o cargue un paciente para ver su línea de tiempo.</p>');
       return;
     }
-    const docs = getHistorialSafe()
-      .filter(h => h.patientKey === key)
+    const hist = ctx ? ctx.getHist() : getHistorialSafe();
+    const docs = hist
+      .filter(h => h && h.patientKey === key)
       .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || (Number(b.id) - Number(a.id)));
-    const eps = getEpisodios().filter(e => e.patientKey === key);
+    const eps = getEpisodios().filter(e => e && e.patientKey === key);
 
     let html = '';
     if (eps.length) {
@@ -788,14 +1179,13 @@
     }
     if (!docs.length) {
       html += '<p class="his-muted">Sin documentos en el expediente.</p>';
-      host.innerHTML = html;
-      bindTimeline(host);
+      setHtmlIfChanged(host, html);
       return;
     }
     html += '<ul class="his-tl">' + docs.map(d => {
-      normalizeDocMeta(d);
-      const st = HIS.ESTADOS_LABEL[d.estado] || d.estado;
-      return '<li class="his-tl-item estado-' + (d.estado || 'borrador') + '" data-doc-id="' + d.id + '" role="button" tabindex="0">' +
+      const estado = (d.estado && HIS.ESTADOS.includes(d.estado)) ? d.estado : (d.creacionConfirmada === true ? 'confirmado' : 'borrador');
+      const st = HIS.ESTADOS_LABEL[estado] || estado;
+      return '<li class="his-tl-item estado-' + estado + '" data-doc-id="' + d.id + '" role="button" tabindex="0">' +
         '<div class="his-tl-dot"></div>' +
         '<div class="his-tl-body">' +
         '<div class="his-tl-top"><b>' + escapeHtml(d.tipo || 'Doc') + '</b> <span class="his-st">' + escapeHtml(st) + '</span></div>' +
@@ -803,32 +1193,7 @@
         (d.firmadoPor ? '<div class="his-tl-meta">Firmó: ' + escapeHtml(d.firmadoPor) + '</div>' : '') +
         '</div></li>';
     }).join('') + '</ul>';
-    host.innerHTML = html;
-    bindTimeline(host);
-  }
-
-  function bindTimeline(host) {
-    host.querySelectorAll('[data-doc-id]').forEach(li => {
-      const openItem = () => {
-        const id = li.getAttribute('data-doc-id');
-        openDocById(id);
-      };
-      li.addEventListener('click', openItem);
-      li.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          openItem();
-        }
-      });
-    });
-    host.querySelectorAll('[data-ep-close]').forEach(btn => {
-      btn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        cerrarEpisodio(btn.getAttribute('data-ep-close'));
-        renderTimeline();
-        toastHis('Episodio cerrado');
-      });
-    });
+    setHtmlIfChanged(host, html);
   }
 
   function openDocById(id) {
@@ -863,30 +1228,26 @@
     }
   }
 
-  function patientKeyFromForm() {
+  function patientKeyFromForm(ctx, dataOpt) {
     try {
       if (typeof global.patientKeyFromNombre === 'function') {
-        const data = global.getFormData ? global.getFormData() : {};
+        const data = dataOpt || (ctx && ctx.hasFormData() ? ctx.getFormData() : readPatientBarFormFields());
         const n = data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' ');
-        return global.patientKeyFromNombre(n);
+        if (n) return global.patientKeyFromNombre(n);
       }
     } catch (e) {}
     return global.selectedPatientKey || '';
   }
 
-  function renderPatientBar() {
+  function renderPatientBar(ctx, opts) {
     const hint = document.getElementById('lr_view_hint');
     const view = (document.body.className.match(/app-view-(\w+)/) || [])[1] || global.currentAppView || 'documento';
     if (hint) {
-      if (view === 'menu') {
-        hint.textContent = 'Listado · Nuevo documento o abra un expediente.';
-      } else if (view === 'recepcion') {
-        hint.textContent = 'Cola de impresión';
-      } else if (view === 'config') {
-        hint.textContent = 'Ajustes en el panel central.';
-      } else {
-        hint.textContent = 'Herramientas clínicas';
-      }
+      let hintTxt = 'Herramientas clínicas';
+      if (view === 'menu') hintTxt = 'Listado · Nuevo documento o abra un expediente.';
+      else if (view === 'recepcion') hintTxt = 'Cola de impresión';
+      else if (view === 'config') hintTxt = 'Ajustes en el panel central.';
+      if (hint.textContent !== hintTxt) hint.textContent = hintTxt;
     }
 
     // Nombre/estado del paciente: barra sobre el formulario (no en el rail izquierdo)
@@ -898,29 +1259,37 @@
     if (!bar || !nameEl) return;
 
     if (view !== 'documento') {
-      bar.setAttribute('hidden', '');
+      if (!bar.hasAttribute('hidden')) bar.setAttribute('hidden', '');
       return;
     }
-    bar.removeAttribute('hidden');
+    if (bar.hasAttribute('hidden')) bar.removeAttribute('hidden');
 
-    const data = typeof global.getFormData === 'function' ? global.getFormData() : {};
+    const data = (ctx && ctx.hasFormData()) ? ctx.getFormData() : readPatientBarFormFields();
     const nombre = (data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' ') || '').trim();
-    const key = global.selectedPatientKey || patientKeyFromForm();
-    const entry = global.currentDocHistorialId ? findEntry(global.currentDocHistorialId) : null;
-    if (entry) normalizeDocMeta(entry);
+    const key = global.selectedPatientKey || patientKeyFromForm(ctx, data);
+    const hist = ctx ? ctx.getHist() : getHistorialSafe();
+    const entry = global.currentDocHistorialId ? (ctx ? ctx.findEntry(global.currentDocHistorialId) : findEntry(global.currentDocHistorialId, hist)) : null;
+    const estado = entry ? ((entry.estado && HIS.ESTADOS.includes(entry.estado)) ? entry.estado : (entry.creacionConfirmada === true ? 'confirmado' : 'borrador')) : '';
     const edadRaw = String(data.edad || '').trim();
     const edad = edadRaw ? (/^\d+$/.test(edadRaw) ? (edadRaw + ' años') : edadRaw) : '';
     const exp = data.expediente || data.aseguradora || '';
-    const st = entry ? (HIS.ESTADOS_LABEL[entry.estado] || entry.estado) : 'Sin guardar';
-    const stClass = entry ? (entry.estado || 'borrador') : 'none';
+    const st = entry ? (HIS.ESTADOS_LABEL[estado] || estado) : 'Sin guardar';
+    const stClass = entry ? (estado || 'borrador') : 'none';
     const al = key ? getPatientBag(HIS.KEYS.alergias, key) : [];
-    const nDocs = key ? getHistorialSafe().filter(h => h.patientKey === key).length : 0;
+    let nDocs = 0;
+    if (key) {
+      for (let i = 0; i < hist.length; i++) {
+        if (hist[i] && hist[i].patientKey === key) nDocs++;
+      }
+    }
 
-    nameEl.textContent = nombre || 'Sin paciente cargado';
+    const displayName = nombre || 'Sin paciente cargado';
+    if (nameEl.textContent !== displayName) nameEl.textContent = displayName;
     nameEl.classList.toggle('dcb-empty', !nombre);
     const mobileDocTitle = document.getElementById('mobile_doc_title');
     if (mobileDocTitle) {
-      mobileDocTitle.textContent = nombre || 'Nuevo documento';
+      const mTxt = nombre || 'Nuevo documento';
+      if (mobileDocTitle.textContent !== mTxt) mobileDocTitle.textContent = mTxt;
     }
     if (metaEl) {
       const bits = [];
@@ -928,12 +1297,14 @@
       if (exp) bits.push(String(exp));
       if (nDocs) bits.push(nDocs + ' doc(s)');
       if (data.med_nombre) bits.push(data.med_nombre);
-      metaEl.textContent = bits.join(' · ') || 'Complete la ficha o abra un expediente del listado';
+      const metaTxt = bits.join(' · ') || 'Complete la ficha o abra un expediente del listado';
+      if (metaEl.textContent !== metaTxt) metaEl.textContent = metaTxt;
     }
     if (stateEl) {
-      stateEl.textContent = st;
-      stateEl.className = 'dcb-state estado-' + stClass;
-      stateEl.dataset.docEstado = st;
+      const stCls = 'dcb-state estado-' + stClass;
+      if (stateEl.textContent !== st) stateEl.textContent = st;
+      if (stateEl.className !== stCls) stateEl.className = stCls;
+      if (stateEl.dataset.docEstado !== st) stateEl.dataset.docEstado = st;
     }
     const pillEl = document.getElementById('as_autosave_indicator');
     if (pillEl) {
@@ -945,138 +1316,204 @@
       const hasPatient = Boolean(nombre || key);
       btnPrevia.disabled = !hasPatient;
       btnPrevia.hidden = !hasPatient;
-      btnPrevia.title = hasPatient
+      const prevTitle = hasPatient
         ? ('Ver atenciones previas de ' + (nombre || 'este paciente') + (nDocs ? (' (' + nDocs + ')') : ''))
         : 'Cargue un paciente para ver atenciones previas';
+      if (btnPrevia.title !== prevTitle) btnPrevia.title = prevTitle;
     }
     if (alEl) {
       if (al.length) {
-        alEl.hidden = false;
-        alEl.textContent = 'Alergias: ' + al.join(', ');
+        const alTxt = 'Alergias: ' + al.join(', ');
+        if (alEl.hidden) alEl.hidden = false;
+        if (alEl.textContent !== alTxt) alEl.textContent = alTxt;
       } else {
-        alEl.hidden = true;
-        alEl.textContent = '';
+        if (!alEl.hidden) alEl.hidden = true;
+        if (alEl.textContent !== '') alEl.textContent = '';
       }
     }
-    updateEstadoSelect();
+    if (!(opts && opts.skipEstadoSelect)) {
+      updateEstadoSelect(ctx);
+    }
   }
 
-  function renderPendientes() {
-    const host = document.getElementById('his_pendientes');
-    const badge = document.getElementById('menu_pend_badge');
-    const list = getMisPendientes();
-    const n = list.length;
-    if (badge) {
-      badge.textContent = String(n);
-      badge.classList.toggle('has-items', n > 0);
-      badge.classList.toggle('warn', n >= 5);
-      badge.title = n ? (n + ' documento(s) sin firmar') : 'Sin pendientes';
-    }
-    if (!host) return;
-    if (!list.length) {
-      host.innerHTML = '<p class="his-muted">No hay documentos pendientes de firma.</p>';
-      return;
-    }
-    host.innerHTML = '<ul class="his-pend-list">' + list.map(h =>
-      '<li data-doc-id="' + h.id + '" role="button" tabindex="0">' +
-      '<b>' + escapeHtml(h.nombre || '') + '</b> · ' + escapeHtml(h.tipo || '') +
-      '<div class="his-tl-meta">' + escapeHtml(h.fecha || '') + ' · ' + escapeHtml(HIS.ESTADOS_LABEL[h.estado] || 'borrador') +
-      (h.dx ? ' · ' + escapeHtml(String(h.dx).slice(0, 50)) : '') + '</div></li>'
-    ).join('') + '</ul>';
-    host.querySelectorAll('[data-doc-id]').forEach(li => {
-      const openItem = () => openDocById(li.getAttribute('data-doc-id'));
-      li.addEventListener('click', openItem);
-      li.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          openItem();
-        }
-      });
+  function ensurePendientesDelegation(host) {
+    if (!host || host._hisDelegated) return;
+    host._hisDelegated = true;
+    host.addEventListener('click', (ev) => {
+      const li = ev.target && ev.target.closest ? ev.target.closest('[data-doc-id]') : null;
+      if (li) openDocById(li.getAttribute('data-doc-id'));
+    });
+    host.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      const li = ev.target && ev.target.closest ? ev.target.closest('[data-doc-id]') : null;
+      if (li) {
+        ev.preventDefault();
+        openDocById(li.getAttribute('data-doc-id'));
+      }
     });
   }
 
-  function renderMacros() {
+  function renderPendientes(ctx, opts) {
+    const host = document.getElementById('his_pendientes');
+    const badge = document.getElementById('menu_pend_badge');
+    const hist = ctx ? ctx.getHist() : getHistorialSafe();
+    const list = getMisPendientes(hist);
+    const n = list.length;
+    if (badge) {
+      const nStr = String(n);
+      if (badge.textContent !== nStr) badge.textContent = nStr;
+      badge.classList.toggle('has-items', n > 0);
+      badge.classList.toggle('warn', n >= 5);
+      const bTitle = n ? (n + ' documento(s) sin firmar') : 'Sin pendientes';
+      if (badge.title !== bTitle) badge.title = bTitle;
+    }
+    if (!host) return;
+    ensurePendientesDelegation(host);
+    if (!(opts && opts.force) && !isHostVisible(host)) return;
+    if (!list.length) {
+      setHtmlIfChanged(host, '<p class="his-muted">No hay documentos pendientes de firma.</p>');
+      return;
+    }
+    const html = '<ul class="his-pend-list">' + list.map(h =>
+      '<li data-doc-id="' + h.id + '" role="button" tabindex="0">' +
+      '<b>' + escapeHtml(h.nombre || '') + '</b> · ' + escapeHtml(h.tipo || '') +
+      '<div class="his-tl-meta">' + escapeHtml(h.fecha || '') + ' · ' + escapeHtml(HIS.ESTADOS_LABEL[h.estado] || 'Borrador') +
+      (h.dx ? ' · ' + escapeHtml(String(h.dx).slice(0, 50)) : '') + '</div></li>'
+    ).join('') + '</ul>';
+    setHtmlIfChanged(host, html);
+  }
+
+  function ensureMacrosDelegation(host) {
+    if (!host || host._hisDelegated) return;
+    host._hisDelegated = true;
+    host.addEventListener('click', (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('[data-macro]') : null;
+      if (!btn) return;
+      const m = getMacros().find(x => x.id === btn.getAttribute('data-macro'));
+      if (m) insertMacro(m.text);
+    });
+  }
+
+  function renderMacros(opts) {
     const host = document.getElementById('his_macros');
     if (!host) return;
+    ensureMacrosDelegation(host);
+    if (!(opts && opts.force) && !isHostVisible(host)) return;
     const macros = getMacros();
-    host.innerHTML = macros.map(m =>
+    const html = macros.map(m =>
       '<button type="button" class="his-macro-chip" data-macro="' + escapeHtml(m.id) + '" title="' + escapeHtml(m.text) + '">' +
       escapeHtml(m.label) + '</button>'
     ).join('');
-    host.querySelectorAll('[data-macro]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const m = getMacros().find(x => x.id === btn.getAttribute('data-macro'));
-        if (m) insertMacro(m.text);
-      });
-    });
+    setHtmlIfChanged(host, html);
   }
 
-  function renderDelivery() {
+  function renderDelivery(ctx, opts) {
     const host = document.getElementById('his_delivery');
     if (!host) return;
-    const pack = getDeliveryChecklist();
+    if (!(opts && opts.force) && !isHostVisible(host)) return;
+    const pack = getDeliveryChecklist(ctx);
     const all = pack.entrega.concat(pack.clinico.map(c => ({ label: c.label, ok: c.ok })));
-    host.innerHTML = '<ul class="his-check-list compact">' + all.map(c =>
+    const html = '<ul class="his-check-list compact">' + all.map(c =>
       '<li class="' + (c.ok ? 'ok' : 'miss') + '"><span class="his-check-ico">' + (c.ok ? '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:middle;"><polyline points="20 6 9 17 4 12"/></svg>' : '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="vertical-align:middle;"><circle cx="12" cy="12" r="9"/></svg>') + '</span> ' + escapeHtml(c.label) + '</li>'
     ).join('') + '</ul>';
+    setHtmlIfChanged(host, html);
   }
 
-  function renderMetrics() {
+  function renderMetrics(ctx) {
     const host = document.getElementById('his_metrics');
     if (!host) return;
-    const m = lsGet(HIS.KEYS.metrics, {});
-    const hist = getHistorialSafe();
-    const firmados = hist.filter(h => h.estado === 'firmado' || h.estado === 'publicado').length;
-    host.innerHTML =
+    if (!isHostVisible(host)) return;
+    const m = lsGet(HIS.KEYS.metrics, {}, { noClone: true });
+    const hist = ctx ? ctx.getHist() : getHistorialSafe();
+    let firmados = 0;
+    for (let i = 0; i < hist.length; i++) {
+      const st = hist[i] && hist[i].estado;
+      if (st === 'firmado' || st === 'publicado') firmados++;
+    }
+    const html =
       '<div class="his-metric"><b>' + hist.length + '</b><span>Docs</span></div>' +
       '<div class="his-metric"><b>' + firmados + '</b><span>Firmados</span></div>' +
       '<div class="his-metric"><b>' + (m.firmas || 0) + '</b><span>Firmas sesión</span></div>' +
       '<div class="his-metric"><b>' + getOutbox().length + '</b><span>Cola sync</span></div>' +
       '<div class="his-metric"><b>' + (m.exports || 0) + '</b><span>Exports</span></div>';
+    setHtmlIfChanged(host, html);
   }
 
-  function refreshHisChrome() {
+  let _hisFormTimer = null;
+  function scheduleFormChromeUpdate(delayMs) {
+    clearTimeout(_hisFormTimer);
+    _hisFormTimer = setTimeout(() => {
+      _hisFormTimer = null;
+      if (typeof document !== 'undefined' && document.body && !document.body.classList.contains('app-view-documento')) {
+        return;
+      }
+      const ctx = createRenderContext();
+      try { renderPatientBar(ctx, { skipEstadoSelect: true }); } catch (e) {}
+      try { renderChecklist(null, ctx); } catch (e) {}
+      try { renderDelivery(ctx); } catch (e) {}
+      try { updateEstadoSelect(ctx); } catch (e) {}
+    }, typeof delayMs === 'number' ? delayMs : 280);
+  }
+
+  let _hisRefreshTimer = null;
+  function scheduleRefreshHisChrome(delayMs) {
+    clearTimeout(_hisRefreshTimer);
+    _hisRefreshTimer = setTimeout(() => {
+      _hisRefreshTimer = null;
+      refreshHisChrome();
+    }, typeof delayMs === 'number' ? delayMs : 120);
+  }
+
+  function refreshHisChrome(opts) {
+    const ctx = createRenderContext();
     if (typeof document !== 'undefined' && document.body) {
       if (document.body.classList.contains('app-view-menu') || document.body.classList.contains('app-view-config')) {
-        try { renderPendientes(); } catch (e) {}
+        try { renderPendientes(ctx, opts); } catch (e) {}
         try { updateSyncBadge(); } catch (e) {}
         return;
       }
     }
-    try { renderPatientBar(); } catch (e) {}
-    try { renderChecklist(); } catch (e) {}
-    try { renderTimeline(); } catch (e) {}
-    try { renderPendientes(); } catch (e) {}
-    try { renderMacros(); } catch (e) {}
-    try { renderDelivery(); } catch (e) {}
-    try { renderMetrics(); } catch (e) {}
+    try { renderPatientBar(ctx, { skipEstadoSelect: true }); } catch (e) {}
+    try { renderChecklist(null, ctx, opts); } catch (e) {}
+    try { renderTimeline(ctx, opts); } catch (e) {}
+    try { renderPendientes(ctx, opts); } catch (e) {}
+    try { renderMacros(opts); } catch (e) {}
+    try { renderDelivery(ctx, opts); } catch (e) {}
+    try { renderMetrics(ctx); } catch (e) {}
     try { updateSyncBadge(); } catch (e) {}
-    try { updateEstadoSelect(); } catch (e) {}
+    try { updateEstadoSelect(ctx); } catch (e) {}
   }
 
-  function updateEstadoSelect() {
+  function updateEstadoSelect(ctx) {
     const sel = document.getElementById('his_estado_select');
     const btnFirmar = document.getElementById('his_btn_firmar');
     const btnReopen = document.getElementById('his_btn_reopen');
-    const entry = global.currentDocHistorialId ? findEntry(global.currentDocHistorialId) : null;
-    if (entry) normalizeDocMeta(entry);
-    const isLocked = Boolean(entry && (entry.locked || entry.estado === 'firmado' || entry.estado === 'publicado'));
+    if (!sel && !btnFirmar && !btnReopen) return;
+    const entry = global.currentDocHistorialId
+      ? (ctx ? ctx.findEntry(global.currentDocHistorialId) : findEntry(global.currentDocHistorialId))
+      : null;
+    const estado = entry
+      ? ((entry.estado && HIS.ESTADOS.includes(entry.estado)) ? entry.estado : (entry.creacionConfirmada === true ? 'confirmado' : 'borrador'))
+      : 'borrador';
+    const isLocked = Boolean(entry && (entry.locked || estado === 'firmado' || estado === 'publicado'));
     const isAdmin = getRole() === 'admin';
     if (sel) {
-      sel.value = entry ? (entry.estado || 'borrador') : 'borrador';
+      if (sel.value !== estado) sel.value = estado;
       sel.disabled = !entry || (isLocked && !isAdmin);
     }
     if (btnFirmar) {
       btnFirmar.hidden = isLocked;
       btnFirmar.disabled = !entry || !canEdit();
-      btnFirmar.title = !entry ? 'Guarde el documento antes de firmar' : 'Firmar y bloquear el documento actual';
+      const t = !entry ? 'Guarde el documento antes de firmar' : 'Firmar y bloquear el documento actual';
+      if (btnFirmar.title !== t) btnFirmar.title = t;
     }
     if (btnReopen) {
       btnReopen.hidden = !isLocked;
       if (isLocked) {
         const signedAtMs = entry.firmadoAt ? new Date(entry.firmadoAt).getTime() : 0;
         const elapsedMin = signedAtMs ? (Date.now() - signedAtMs) / 60000 : 999;
-        btnReopen.textContent = (elapsedMin <= 30 || isAdmin) ? 'Reabrir' : 'Aclaratoria';
+        const txt = (elapsedMin <= 30 || isAdmin) ? 'Reabrir' : 'Aclaratoria';
+        if (btnReopen.textContent !== txt) btnReopen.textContent = txt;
       }
     }
   }
@@ -1096,53 +1533,70 @@
   function closeHisSearch() {
     document.getElementById('his_search_backdrop')?.classList.remove('show');
   }
+  function ensureSearchDelegation(list) {
+    if (!list || list._hisDelegated) return;
+    list._hisDelegated = true;
+    list.addEventListener('click', (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('[data-hi]') : null;
+      if (!btn) return;
+      const arr = list._hisSearchHits || [];
+      const h = arr[parseInt(btn.getAttribute('data-hi'), 10)];
+      closeHisSearch();
+      if (!h) return;
+      if (h.kind === 'doc') openDocById(h.id);
+      else if (h.patientKey) {
+        global.selectedPatientKey = h.patientKey;
+        if (typeof global.setAppView === 'function') global.setAppView('documento');
+        refreshHisChrome();
+      }
+    });
+  }
   function renderHisSearchResults(q) {
     const list = document.getElementById('his_search_list');
     if (!list) return;
+    ensureSearchDelegation(list);
     const hits = searchGlobal(q);
+    list._hisSearchHits = hits;
     if (!hits.length) {
-      list.innerHTML = '<div class="cmd-empty">Sin resultados. Pruebe nombre, diagnóstico, fecha o CURP.</div>';
+      setHtmlIfChanged(list, '<div class="cmd-empty">Sin resultados. Pruebe nombre, diagnóstico, fecha o CURP.</div>');
       return;
     }
-    list.innerHTML = hits.map((h, i) =>
+    const html = hits.map((h, i) =>
       '<button type="button" class="cmd-item" data-hi="' + i + '">' +
       '<span><b>' + escapeHtml(h.title) + '</b><br><small style="color:#64748b">' + escapeHtml(h.sub) +
       (h.dx ? ' · ' + escapeHtml(String(h.dx).slice(0, 40)) : '') + '</small></span>' +
       '<kbd>' + escapeHtml(h.kind) + '</kbd></button>'
     ).join('');
-    const arr = hits;
-    list.querySelectorAll('[data-hi]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const h = arr[parseInt(btn.getAttribute('data-hi'), 10)];
-        closeHisSearch();
-        if (!h) return;
-        if (h.kind === 'doc') openDocById(h.id);
-        else if (h.patientKey) {
-          global.selectedPatientKey = h.patientKey;
-          if (typeof global.setAppView === 'function') global.setAppView('documento');
-          refreshHisChrome();
-        }
-      });
-    });
+    setHtmlIfChanged(list, html);
   }
 
   /* ========== Hooks into existing save pipeline ========== */
+  function markEntryEnhanced(entry) {
+    if (!entry || typeof entry !== 'object') return;
+    try {
+      Object.defineProperty(entry, '_hisEnhanced', {
+        value: true,
+        writable: true,
+        configurable: true,
+        enumerable: false
+      });
+    } catch (e) {
+      entry._hisEnhanced = true;
+    }
+  }
+
   function enhanceEntryOnSave(entry) {
     if (!entry) return entry;
-    normalizeDocMeta(entry);
-    if (!entry.estado) entry.estado = 'borrador';
-    if (!entry.episodioId && entry.patientKey) {
-      const ep = ensureEpisodioForPatient(entry.patientKey, {
-        servicio: entry.servicio || document.getElementById('his_servicio_select')?.value || 'consulta'
-      });
-      if (ep) entry.episodioId = ep.id;
-    }
+    const servicio = entry.servicio || document.getElementById('his_servicio_select')?.value || 'consulta';
+    entry.servicio = servicio;
+    normalizeDocMeta(entry, { ensureEpisodio: true });
+    if (!entry.estado) entry.estado = entry.creacionConfirmada === true ? 'confirmado' : 'borrador';
     // version bump on content change if already had versions
     if (!entry.locked) {
       entry.updatedAt = new Date().toISOString();
       entry.updatedBy = getActorName();
     }
-    // persist alergias from form field if present
+    // persist alergias from form field if present (omite escritura si no cambió)
     try {
       const data = entry.data || {};
       if (data.alergias_lista && entry.patientKey) {
@@ -1150,8 +1604,15 @@
         setPatientBag(HIS.KEYS.alergias, entry.patientKey, arr);
       }
     } catch (e) {}
+    markEntryEnhanced(entry);
     return entry;
   }
+
+  // Hook pre-persistencia invocado por index.html antes del único setHistorialActivo(hist)
+  global._acheHisEnhanceEntry = function (entry, hist) {
+    void hist;
+    return enhanceEntryOnSave(entry);
+  };
 
   function installHooks() {
     // Wrap saveToHistorial
@@ -1172,22 +1633,27 @@
         }
         const entry = orig.apply(this, arguments);
         if (entry) {
-          enhanceEntryOnSave(entry);
-          // rewrite with meta
-          const hist = getHistorialSafe();
-          const i = hist.findIndex(h => String(h.id) === String(entry.id));
-          if (i >= 0) {
-            hist[i] = Object.assign({}, hist[i], entry);
-            normalizeDocMeta(hist[i]);
-            writeHistorial(hist);
+          let finalEntry = entry;
+          // Solo reescribir hc_historial como fallback si index.html no pasó por _acheHisEnhanceEntry
+          if (!entry._hisEnhanced) {
+            enhanceEntryOnSave(entry);
+            const hist = getHistorialSafe().slice();
+            const i = hist.findIndex(h => h && String(h.id) === String(entry.id));
+            if (i >= 0) {
+              hist[i] = Object.assign({}, hist[i], entry);
+              normalizeDocMeta(hist[i], { ensureEpisodio: true });
+              markEntryEnhanced(hist[i]);
+              writeHistorial(hist);
+              finalEntry = hist[i];
+            }
           }
-          audit('save', { id: entry.id, patientKey: entry.patientKey, estado: entry.estado });
+          audit('save', { id: finalEntry.id, patientKey: finalEntry.patientKey, estado: finalEntry.estado });
           bumpMetric('saves');
-          // outbox if offline cloud fail path is separate
+          // outbox compacto si está offline
           if (!navigator.onLine) {
-            enqueueOutbox({ type: 'patient', entry: hist[i] || entry });
+            enqueueOutbox({ type: 'patient', entry: finalEntry });
           }
-          setTimeout(refreshHisChrome, 50);
+          scheduleRefreshHisChrome(120);
         }
         return entry;
       };
@@ -1260,7 +1726,7 @@
                   if (el && el.classList.contains('is-collapsed')) global.toggleMenuSection('pendientes');
                 }
               } catch (e) {}
-              renderPendientes();
+              renderPendientes(null, { force: true });
               try {
                 const p = document.getElementById('his_work_panel');
                 if (p) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1275,14 +1741,40 @@
       global.getCommandCatalog._his = true;
     }
 
-    // Disable old % progress updater noise — hide element
+    // Disable old % progress updater noise — hide element & consolidate with debounced updater
     const prog = document.getElementById('hc_progress_wrap');
     if (prog) prog.style.display = 'none';
     if (typeof global.updateFormCompleteness === 'function') {
       global.updateFormCompleteness = function () {
-        try { renderChecklist(); } catch (e) {}
-        try { renderDelivery(); } catch (e) {}
+        scheduleFormChromeUpdate(280);
       };
+    }
+
+    // Renderizar #his_pendientes inmediatamente al expandir programáticamente la sección 'pendientes'
+    if (typeof global.applyMenuSectionCollapsed === 'function' && !global.applyMenuSectionCollapsed._hisWrapped) {
+      const origApplySec = global.applyMenuSectionCollapsed;
+      global.applyMenuSectionCollapsed = function (key, collapsed) {
+        const res = origApplySec.apply(this, arguments);
+        if (key === 'pendientes' && !collapsed) {
+          try { renderPendientes(null, { force: true }); } catch (e) {}
+        }
+        return res;
+      };
+      global.applyMenuSectionCollapsed._hisWrapped = true;
+    }
+    if (typeof global.toggleMenuSection === 'function' && !global.toggleMenuSection._hisWrapped) {
+      const origToggleSec = global.toggleMenuSection;
+      global.toggleMenuSection = function (key) {
+        const res = origToggleSec.apply(this, arguments);
+        if (key === 'pendientes') {
+          try {
+            const host = document.getElementById('his_pendientes');
+            if (host && isHostVisible(host)) renderPendientes(null, { force: true });
+          } catch (e) {}
+        }
+        return res;
+      };
+      global.toggleMenuSection._hisWrapped = true;
     }
   }
 
@@ -1296,6 +1788,14 @@
     }
     const estSel = document.getElementById('his_estado_select');
     if (estSel) {
+      if (!estSel.querySelector('option[value="confirmado"]')) {
+        const opt = document.createElement('option');
+        opt.value = 'confirmado';
+        opt.textContent = 'Confirmado';
+        const first = estSel.querySelector('option[value="borrador"]');
+        if (first && first.nextSibling) estSel.insertBefore(opt, first.nextSibling);
+        else estSel.appendChild(opt);
+      }
       estSel.onchange = () => {
         const id = global.currentDocHistorialId;
         const st = estSel.value;
@@ -1319,46 +1819,81 @@
         if (!key) return;
         const ep = ensureEpisodioForPatient(key, { servicio: serv.value });
         if (ep) {
-          ep.servicio = serv.value;
           const list = getEpisodios();
-          const i = list.findIndex(e => e.id === ep.id);
+          const i = list.findIndex(e => e && e.id === ep.id);
           if (i >= 0) {
-            list[i].servicio = serv.value;
+            list[i] = Object.assign({}, list[i], { servicio: serv.value });
             saveEpisodios(list);
           }
         }
         refreshHisChrome();
       };
     }
+    // Render bajo demanda al abrir <details> HIS o expandir sección Pendientes
+    const checkHost = document.getElementById('his_checklist');
+    const hisDetails = checkHost && checkHost.closest ? checkHost.closest('details') : null;
+    if (hisDetails && !hisDetails._hisToggleBound) {
+      hisDetails._hisToggleBound = true;
+      hisDetails.addEventListener('toggle', () => {
+        if (hisDetails.open) {
+          const ctx = createRenderContext();
+          try { renderChecklist(null, ctx, { force: true }); } catch (e) {}
+          try { renderTimeline(ctx, { force: true }); } catch (e) {}
+          try { renderMacros({ force: true }); } catch (e) {}
+          try { renderDelivery(ctx, { force: true }); } catch (e) {}
+        }
+      });
+    }
+    const pendToggle = document.getElementById('btn_toggle_sec_pendientes');
+    if (pendToggle && !pendToggle._hisPendBound) {
+      pendToggle._hisPendBound = true;
+      pendToggle.addEventListener('click', () => {
+        setTimeout(() => {
+          const host = document.getElementById('his_pendientes');
+          if (host && isHostVisible(host)) renderPendientes(null, { force: true });
+        }, 0);
+      });
+    }
     const searchInp = document.getElementById('his_search_input');
-    if (searchInp) {
+    if (searchInp && !searchInp._hisSearchBound) {
+      searchInp._hisSearchBound = true;
       searchInp.addEventListener('input', () => renderHisSearchResults(searchInp.value));
       searchInp.addEventListener('keydown', (ev) => {
         if (ev.key === 'Escape') closeHisSearch();
       });
     }
-    document.getElementById('his_search_backdrop')?.addEventListener('click', (e) => {
-      if (e.target.id === 'his_search_backdrop') closeHisSearch();
-    });
-    document.getElementById('his_btn_add_alergia')?.addEventListener('click', () => {
-      const key = global.selectedPatientKey || patientKeyFromForm();
-      if (!key) {
-        toastHis('Cargue un paciente');
-        return;
-      }
-      const v = prompt('Indique sustancia, medicamento o alimento al que presenta alergia:');
-      if (!v) return;
-      const arr = getPatientBag(HIS.KEYS.alergias, key);
-      arr.push(v.trim());
-      setPatientBag(HIS.KEYS.alergias, key, arr);
-      refreshHisChrome();
-    });
+    const searchBd = document.getElementById('his_search_backdrop');
+    if (searchBd && !searchBd._hisBdBound) {
+      searchBd._hisBdBound = true;
+      searchBd.addEventListener('click', (e) => {
+        if (e.target.id === 'his_search_backdrop') closeHisSearch();
+      });
+    }
+    const addAlBtn = document.getElementById('his_btn_add_alergia');
+    if (addAlBtn && !addAlBtn._hisAlBound) {
+      addAlBtn._hisAlBound = true;
+      addAlBtn.addEventListener('click', () => {
+        const key = global.selectedPatientKey || patientKeyFromForm();
+        if (!key) {
+          toastHis('Cargue un paciente');
+          return;
+        }
+        const v = prompt('Indique sustancia, medicamento o alimento al que presenta alergia:');
+        if (!v) return;
+        const arr = getPatientBag(HIS.KEYS.alergias, key);
+        arr.push(v.trim());
+        setPatientBag(HIS.KEYS.alergias, key, arr);
+        refreshHisChrome();
+      });
+    }
     const reopenEl = document.getElementById('his_btn_reopen');
-    if (reopenEl && !reopenEl.getAttribute('onclick')) {
+    if (reopenEl && !reopenEl.getAttribute('onclick') && !reopenEl._hisReopenBound) {
+      reopenEl._hisReopenBound = true;
       reopenEl.addEventListener('click', reabrirDocumentoActual);
     }
     const flushEl = document.getElementById('his_btn_flush');
-    if (flushEl && !flushEl.getAttribute('onclick')) {
+    if (flushEl && !flushEl.getAttribute('onclick') && !flushEl._hisFlushBound) {
+      flushEl._hisFlushBound = true;
       flushEl.addEventListener('click', () => {
         flushOutbox().then(r => toastHis(r.left ? r.left + ' en cola' : 'Sincronización al día'));
       });
@@ -1367,19 +1902,22 @@
 
   function migrateHistorialMeta() {
     try {
-      const hist = getHistorialSafe();
+      const hist = getHistorialSafe().slice();
       let changed = false;
-      hist.forEach(h => {
-        if (!h.estado) {
-          normalizeDocMeta(h);
+      for (let i = 0; i < hist.length; i++) {
+        const h = hist[i];
+        if (h && !h.estado) {
+          normalizeDocMeta(h, { ensureEpisodio: false });
           changed = true;
         }
-      });
+      }
       if (changed) writeHistorial(hist);
     } catch (e) {}
   }
 
   function boot() {
+    if (boot._booted) return;
+    boot._booted = true;
     applyRoleToBody();
     migrateHistorialMeta();
     installHooks();
@@ -1391,16 +1929,15 @@
       updateSyncBadge();
     });
     window.addEventListener('offline', updateSyncBadge);
+    window.addEventListener('pagehide', flushDeferredWrites);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushDeferredWrites();
+    });
     document.addEventListener('input', (ev) => {
       if (!document.body.classList.contains('app-view-documento')) return;
       const t = ev && ev.target;
       if (!t || !t.closest || !t.closest('#print-area')) return;
-      clearTimeout(global._hisCheckT);
-      global._hisCheckT = setTimeout(() => {
-        try { renderChecklist(); } catch (e) {}
-        try { renderPatientBar(); } catch (e) {}
-        try { renderDelivery(); } catch (e) {}
-      }, 300);
+      scheduleFormChromeUpdate(280);
     }, true);
     // keyboard
     window.addEventListener('keydown', (ev) => {

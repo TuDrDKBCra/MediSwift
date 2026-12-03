@@ -20,12 +20,55 @@
   };
 
   const PRIMARY_ID = 'primary';
+  let _bootstrapped = false;
+  const _c4Cache = Object.create(null);
+
+  function isCacheableC4Key(k) {
+    return (
+      k === KEYS.session ||
+      k === KEYS.users ||
+      k === KEYS.defaultProfile ||
+      k === KEYS.legacyMigrated ||
+      String(k || '').indexOf(KEYS.profilePrefix) === 0
+    );
+  }
+
+  function invalidateC4Cache(key) {
+    if (!key) {
+      Object.keys(_c4Cache).forEach(function (k) { delete _c4Cache[k]; });
+      _bootstrapped = false;
+      return;
+    }
+    delete _c4Cache[key];
+    if (key === KEYS.legacyMigrated || key === KEYS.users || key === KEYS.session || key === KEYS.defaultProfile) {
+      _bootstrapped = false;
+    }
+  }
+
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('storage', function (ev) {
+      if (!ev || !ev.key) {
+        invalidateC4Cache();
+      } else if (isCacheableC4Key(ev.key)) {
+        invalidateC4Cache(ev.key);
+      }
+    });
+  }
 
   function lsGet(k, fallback) {
+    if (isCacheableC4Key(k) && Object.prototype.hasOwnProperty.call(_c4Cache, k)) {
+      const cached = _c4Cache[k];
+      return cached === undefined ? fallback : cached;
+    }
     try {
       const raw = localStorage.getItem(k);
-      if (raw == null || raw === '') return fallback;
-      return JSON.parse(raw);
+      if (raw == null || raw === '') {
+        if (isCacheableC4Key(k)) _c4Cache[k] = undefined;
+        return fallback;
+      }
+      const parsed = JSON.parse(raw);
+      if (isCacheableC4Key(k)) _c4Cache[k] = parsed;
+      return parsed;
     } catch (e) {
       return fallback;
     }
@@ -34,6 +77,7 @@
   function lsSet(k, val) {
     try {
       localStorage.setItem(k, JSON.stringify(val));
+      if (isCacheableC4Key(k)) _c4Cache[k] = val;
       return true;
     } catch (e) {
       console.warn('[C4] lsSet', k, e);
@@ -42,7 +86,14 @@
   }
 
   function lsGetRaw(k) {
-    try { return localStorage.getItem(k); } catch (e) { return null; }
+    if (k === KEYS.legacyMigrated && Object.prototype.hasOwnProperty.call(_c4Cache, k)) {
+      return _c4Cache[k];
+    }
+    try {
+      const raw = localStorage.getItem(k);
+      if (k === KEYS.legacyMigrated) _c4Cache[k] = raw;
+      return raw;
+    } catch (e) { return null; }
   }
 
   function toast(msg) {
@@ -64,7 +115,9 @@
 
   function getUsers() {
     const list = lsGet(KEYS.users, null);
-    if (Array.isArray(list) && list.length) return list;
+    if (Array.isArray(list) && list.length) {
+      return list.map(function (u) { return Object.assign({}, u); });
+    }
     return [{
       id: PRIMARY_ID,
       nombre: 'Usuario principal',
@@ -455,6 +508,7 @@
   }
 
   function ensureBootstrap() {
+    if (_bootstrapped) return;
     // Usuarios
     let users = lsGet(KEYS.users, null);
     if (!Array.isArray(users) || !users.length) {
@@ -491,13 +545,17 @@
       if (!lsGet(KEYS.defaultProfile, null)) {
         saveDefaultProfile(buildDefaultFromCurrent({ includeShortcuts: false }));
       }
-      try { localStorage.setItem(KEYS.legacyMigrated, '1'); } catch (e) {}
+      try {
+        localStorage.setItem(KEYS.legacyMigrated, '1');
+        _c4Cache[KEYS.legacyMigrated] = '1';
+      } catch (e) {}
     }
 
     // Default profile always exists
     if (!lsGet(KEYS.defaultProfile, null)) {
       saveDefaultProfile(emptyDefaultProfile());
     }
+    _bootstrapped = true;
   }
 
   function getStatusSummary() {

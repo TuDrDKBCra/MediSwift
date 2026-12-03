@@ -370,6 +370,37 @@
     if (kind) el.classList.add(kind);
   }
 
+  const MAX_RESUMEN_DRAFTS = 20;
+
+  function pruneResumenDraftsInStorage(keepKey) {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      const entries = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || k.indexOf('hc_resumen_draft_v2_') === -1) continue;
+        let ts = 0;
+        if (keepKey && k === keepKey) {
+          ts = Number.MAX_SAFE_INTEGER;
+        } else {
+          try {
+            const raw = localStorage.getItem(k);
+            const parsed = raw ? JSON.parse(raw) : null;
+            ts = parsed && typeof parsed.t === 'number' ? parsed.t : 0;
+          } catch (eParse) {
+            ts = 0;
+          }
+        }
+        entries.push({ key: k, t: ts });
+      }
+      if (entries.length <= MAX_RESUMEN_DRAFTS) return;
+      entries.sort((a, b) => b.t - a.t);
+      for (let i = MAX_RESUMEN_DRAFTS; i < entries.length; i++) {
+        try { localStorage.removeItem(entries[i].key); } catch (eRm) {}
+      }
+    } catch (e) {}
+  }
+
   function saveResumenDraftNow(text, silent) {
     const pk = currentResumenPatientKey();
     if (!pk || pk === 'general') return false;
@@ -378,14 +409,17 @@
       t: Date.now(),
       patientKey: pk
     };
+    const key = draftStorageKey(pk);
     try {
-      localStorage.setItem(draftStorageKey(pk), JSON.stringify(payload));
+      localStorage.setItem(key, JSON.stringify(payload));
+      pruneResumenDraftsInStorage(key);
       const hh = new Date(payload.t);
       const stamp = hh.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       setAutosaveStatus('Autoguardado · ' + stamp, 'saved');
       if (!silent) { /* quiet by default */ }
       return true;
     } catch (e) {
+      pruneResumenDraftsInStorage(key);
       setAutosaveStatus('No se pudo autoguardar', 'saving');
       return false;
     }
@@ -1214,6 +1248,7 @@
 
     if (typeof global.html2pdf !== 'function') {
       toast('html2pdf no cargó; abriendo vista previa');
+      if (target) target.innerHTML = '';
       if (host) host.hidden = true;
       openResumenPreviewWindow(texto);
       return;
@@ -1256,6 +1291,7 @@
       console.error(err);
       toast('Error al generar PDF del resumen');
     }).finally(() => {
+      if (target) target.innerHTML = '';
       if (host) host.hidden = true;
     });
   }
@@ -1263,6 +1299,7 @@
   function boot() {
     installGenerarResumenPatch();
     bindResumenAutosave();
+    pruneResumenDraftsInStorage();
     // Escape cierra vista dual
     window.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Escape') return;

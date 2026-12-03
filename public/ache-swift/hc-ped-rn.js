@@ -489,28 +489,52 @@
     const needPed = !targetMode || targetMode === 'hc_ped' || targetMode === 'all';
     const needRn = !targetMode || targetMode === 'hc_rn' || targetMode === 'all';
     if (!needPed && !needRn) return true;
+    const addedPanels = [];
     if (needPed && !document.getElementById('doc_hc_ped')) {
       area.insertAdjacentHTML('beforeend', buildPedHtml());
+      const pPed = document.getElementById('doc_hc_ped');
+      if (pPed) addedPanels.push(pPed);
     }
     if (needRn && !document.getElementById('doc_hc_rn')) {
       area.insertAdjacentHTML('beforeend', buildRnHtml());
+      const pRn = document.getElementById('doc_hc_rn');
+      if (pRn) addedPanels.push(pRn);
     }
+    if (!addedPanels.length) return true;
     syncAsegSelects();
     try {
-      if (typeof global.initAutoGrow === 'function') global.initAutoGrow();
+      addedPanels.forEach(function (panel) {
+        panel.querySelectorAll('textarea').forEach(function (ta) {
+          ta.classList.add('auto-grow');
+          if (!ta.getAttribute('rows') || Number(ta.getAttribute('rows')) > 1) {
+            ta.setAttribute('rows', '1');
+          }
+          if (typeof global.autoGrowTextarea === 'function') {
+            global.autoGrowTextarea(ta, true);
+          }
+          if (ta.dataset.autoGrowBound !== '1') {
+            ta.dataset.autoGrowBound = '1';
+            ta.addEventListener('input', function () {
+              if (typeof global.autoGrowTextarea === 'function') global.autoGrowTextarea(ta, false);
+            });
+          }
+        });
+      });
     } catch (e) {}
     try {
       if (global.AcheMedicos && typeof global.AcheMedicos.ensureInjected === 'function') {
-        global.AcheMedicos.ensureInjected({ preferSession: true });
+        global.AcheMedicos.ensureInjected({ preferSession: true, panels: addedPanels });
       }
     } catch (e) {}
-    // Wire selects of ped/RN panels
-    document.querySelectorAll('#doc_hc_ped [name="med_firmante_id"], #doc_hc_rn [name="med_firmante_id"]').forEach(function (sel) {
-      if (sel._medWired) return;
-      sel._medWired = true;
-      sel.addEventListener('change', function () {
-        if (!sel.value || !global.AcheMedicos) return;
-        global.AcheMedicos.applyMedicoById(sel.value, sel.closest('.doc-panel'));
+    // Wire selects of newly added ped/RN panels
+    addedPanels.forEach(function (panel) {
+      panel.querySelectorAll('[name="med_firmante_id"]').forEach(function (sel) {
+        if (sel._medWired) return;
+        sel._medWired = true;
+        sel.addEventListener('change', function () {
+          if (!sel.value || !global.AcheMedicos) return;
+          global.AcheMedicos.applyMedicoById(sel.value, sel.closest('.doc-panel'));
+        });
       });
     });
     return true;

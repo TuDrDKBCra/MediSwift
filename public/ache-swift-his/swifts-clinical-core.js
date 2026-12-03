@@ -173,6 +173,27 @@
     }
   ];
 
+  // Pre-compilar expresiones regulares una sola vez al cargar el módulo
+  var DRUG_FAMILIES_COMPILED = DRUG_FAMILIES.map(function (group) {
+    return {
+      family: group.family,
+      allergyKeywords: group.allergyKeywords,
+      drugMatchers: group.drugKeywords.map(function (drug) {
+        return { drug: drug, rx: new RegExp('\\b' + drug, 'i') };
+      })
+    };
+  });
+  var NSAID_MATCHERS = [
+    'ketorolaco', 'ibuprofeno', 'naproxeno', 'diclofenaco', 'meloxicam',
+    'celecoxib', 'indometacina', 'dexketoprofeno', 'etoricoxib'
+  ].map(function (d) {
+    return { drug: d, rx: new RegExp('\\b' + d, 'i') };
+  });
+  var NEGATED_ALLERGY_RX = /^(negad[oa]s?|ningun[oa]|sin alergias|no refiere|n\/a|-)$/i;
+  var CUSTOM_ALLERGY_PREFIX_RX = /alergi[ca]o?\s+a\s+/g;
+  var CUSTOM_ALLERGY_SKIP = { negado: 1, negados: 1, ninguna: 1, ninguno: 1, polvo: 1, polen: 1, alimentos: 1, humo: 1, mariscos: 1 };
+  var _customTokenRxCache = Object.create(null);
+
   function normalizeText(str) {
     return String(str || '')
       .toLowerCase()
@@ -297,16 +318,25 @@
     var plan = normalizeText(planRaw);
     if (!plan || plan.length < 3) return alerts;
 
-    var isNegated = !alergias || /^(negad[oa]s?|ningun[oa]|sin alergias|no refiere|n\/a|-)$/i.test(alergias.trim());
+    var isNegated = !alergias || NEGATED_ALLERGY_RX.test(alergias.trim());
 
     if (!isNegated) {
-      for (var i = 0; i < DRUG_FAMILIES.length; i++) {
-        var group = DRUG_FAMILIES[i];
-        var hasAllergy = group.allergyKeywords.some(function (kw) { return alergias.indexOf(kw) !== -1; });
+      for (var i = 0; i < DRUG_FAMILIES_COMPILED.length; i++) {
+        var group = DRUG_FAMILIES_COMPILED[i];
+        var hasAllergy = false;
+        for (var ak = 0; ak < group.allergyKeywords.length; ak++) {
+          if (alergias.indexOf(group.allergyKeywords[ak]) !== -1) {
+            hasAllergy = true;
+            break;
+          }
+        }
         if (hasAllergy) {
-          var matched = group.drugKeywords.filter(function (drug) {
-            return new RegExp('\\b' + drug, 'i').test(plan);
-          });
+          var matched = [];
+          for (var dm = 0; dm < group.drugMatchers.length; dm++) {
+            if (group.drugMatchers[dm].rx.test(plan)) {
+              matched.push(group.drugMatchers[dm].drug);
+            }
+          }
           if (matched.length > 0) {
             alerts.push({
               level: 'critical',
@@ -320,15 +350,19 @@
       // Cruce directo por token de alergia personalizada (ej. "Tramadol", "Metronidazol", "Vancomicina", "Clindamicina", "Paracetamol")
       var customTokens = alergias
         .split(/[,;./\n]+/)
-        .map(function (s) { return s.replace(/alergi[ca]o?\s+a\s+/g, '').trim(); })
+        .map(function (s) { return s.replace(CUSTOM_ALLERGY_PREFIX_RX, '').trim(); })
         .filter(function (s) {
-          return s.length >= 4 && ['negado', 'negados', 'ninguna', 'ninguno', 'polvo', 'polen', 'alimentos', 'humo', 'mariscos'].indexOf(s) === -1;
+          return s.length >= 4 && !CUSTOM_ALLERGY_SKIP[s];
         });
 
       for (var k = 0; k < customTokens.length; k++) {
         var token = customTokens[k];
-        var safeToken = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        var tokenRx = new RegExp('\\b' + safeToken, 'i');
+        var tokenRx = _customTokenRxCache[token];
+        if (!tokenRx) {
+          var safeToken = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          tokenRx = new RegExp('\\b' + safeToken, 'i');
+          _customTokenRxCache[token] = tokenRx;
+        }
         var alreadyReported = alerts.some(function (a) {
           return normalizeText(a.detail).indexOf(token) !== -1;
         });
@@ -342,8 +376,12 @@
       }
     }
 
-    var nsaidList = ['ketorolaco', 'ibuprofeno', 'naproxeno', 'diclofenaco', 'meloxicam', 'celecoxib', 'indometacina', 'dexketoprofeno', 'etoricoxib'];
-    var foundNsaids = nsaidList.filter(function (d) { return new RegExp('\\b' + d, 'i').test(plan); });
+    var foundNsaids = [];
+    for (var ni = 0; ni < NSAID_MATCHERS.length; ni++) {
+      if (NSAID_MATCHERS[ni].rx.test(plan)) {
+        foundNsaids.push(NSAID_MATCHERS[ni].drug);
+      }
+    }
     if (foundNsaids.length >= 2) {
       alerts.push({
         level: 'warning',
@@ -364,6 +402,22 @@
     return document.getElementById('doc_hc') || document;
   }
 
+  var _prevVitalsCache = {
+    fullName: '',
+    curId: '',
+    histLen: -1,
+    firstId: '',
+    data: null
+  };
+
+  function invalidatePrevVitalsCache() {
+    _prevVitalsCache.histLen = -1;
+    _prevVitalsCache.fullName = '';
+    _prevVitalsCache.curId = '';
+    _prevVitalsCache.firstId = '';
+    _prevVitalsCache.data = null;
+  }
+
   function getPreviousVisitVitalsForActivePatient() {
     try {
       var panel = getActiveClinicalPanel();
@@ -380,6 +434,16 @@
       var curId = global.currentDocHistorialId != null
         ? String(global.currentDocHistorialId)
         : (global.currentEditingId != null ? String(global.currentEditingId) : '');
+      var firstId = hist.length && hist[0] ? String(hist[0].id || '') : '';
+      if (
+        _prevVitalsCache.histLen === hist.length &&
+        _prevVitalsCache.fullName === fullName &&
+        _prevVitalsCache.curId === curId &&
+        _prevVitalsCache.firstId === firstId
+      ) {
+        return _prevVitalsCache.data;
+      }
+      var foundData = null;
       for (var i = 0; i < hist.length; i++) {
         var h = hist[i];
         if (!h || h.papelera) continue;
@@ -389,9 +453,16 @@
           || String(h.nombre || '').trim().toLowerCase();
         // NOM-024: Coincidencia exacta obligatoria. Prohibido préstamo de datos por substring entre homónimos o pacientes con 1 apellido.
         if (hName && hName === fullName) {
-          return h.data || null;
+          foundData = h.data || null;
+          break;
         }
       }
+      _prevVitalsCache.fullName = fullName;
+      _prevVitalsCache.curId = curId;
+      _prevVitalsCache.histLen = hist.length;
+      _prevVitalsCache.firstId = firstId;
+      _prevVitalsCache.data = foundData;
+      return foundData;
     } catch (e) {}
     return null;
   }
@@ -489,10 +560,12 @@
       }
     }
 
-    if (badges.length === 0) {
-      bar.innerHTML = '<span style="font-weight:700;color:#475569;">Escalas Clínicas en Vivo (PAM · NEWS2 · qSOFA · IMC):</span> <span style="color:#64748b;">Capture signos vitales para calcular escalas de alerta temprana automáticamente.</span>';
-    } else {
-      bar.innerHTML = '<strong style="color:#0B2F64;margin-right:4px;">Escalas en Vivo:</strong>' + badges.join('');
+    var nextHtml = badges.length === 0
+      ? '<span style="font-weight:700;color:#475569;">Escalas Clínicas en Vivo (PAM · NEWS2 · qSOFA · IMC):</span> <span style="color:#64748b;">Capture signos vitales para calcular escalas de alerta temprana automáticamente.</span>'
+      : '<strong style="color:#0B2F64;margin-right:4px;">Escalas en Vivo:</strong>' + badges.join('');
+    if (bar._lastHtml !== nextHtml) {
+      bar._lastHtml = nextHtml;
+      bar.innerHTML = nextHtml;
     }
   }
 
@@ -522,13 +595,15 @@
 
     var alerts = checkMedicationSafety(alergiasRaw, planRaw);
     if (alerts.length === 0) {
-      box.innerHTML = '';
-      box.style.display = 'none';
+      if (box._lastHtml !== '') {
+        box._lastHtml = '';
+        box.innerHTML = '';
+        box.style.display = 'none';
+      }
       return;
     }
 
-    box.style.display = 'block';
-    box.innerHTML = alerts.map(function (a) {
+    var nextBoxHtml = alerts.map(function (a) {
       var isCrit = a.level === 'critical';
       var bg = isCrit ? '#fef2f2' : '#fffbeb';
       var border = isCrit ? '#ef4444' : '#f59e0b';
@@ -538,6 +613,11 @@
         '<div style="margin-top:2px;">' + a.detail + '</div>' +
         '</div>';
     }).join('');
+    if (box._lastHtml !== nextBoxHtml) {
+      box._lastHtml = nextBoxHtml;
+      box.style.display = 'block';
+      box.innerHTML = nextBoxHtml;
+    }
   }
 
   function applySpecialtyTemplateInAcheSwift(templateId) {
@@ -675,6 +755,27 @@
     });
   }
 
+  var VITALS_FIELD_SET = { peso: 1, talla: 1, imc: 1, pa: 1, fc: 1, fr: 1, temp: 1, sato2: 1 };
+  var SAFETY_FIELD_SET = { plan: 1, alergias_lista: 1, app_alergias_det: 1 };
+  var _vitalsDebounceT = null;
+  var _safetyDebounceT = null;
+
+  function scheduleVitalsBarRender() {
+    clearTimeout(_vitalsDebounceT);
+    _vitalsDebounceT = setTimeout(function () {
+      _vitalsDebounceT = null;
+      renderAcheSwiftVitalsBar();
+    }, 180);
+  }
+
+  function scheduleMedicationSafetyRender() {
+    clearTimeout(_safetyDebounceT);
+    _safetyDebounceT = setTimeout(function () {
+      _safetyDebounceT = null;
+      renderAcheSwiftMedicationSafety();
+    }, 220);
+  }
+
   function initAcheSwiftEnhancements() {
     if (typeof document === 'undefined') return;
     global.mostrarModalSnippets = openUnifiedMacrosModal;
@@ -682,21 +783,23 @@
     document.addEventListener('input', function (e) {
       var t = e.target;
       if (!t || !t.name) return;
-      if (['peso', 'talla', 'imc', 'pa', 'fc', 'fr', 'temp', 'sato2'].indexOf(t.name) !== -1) {
-        renderAcheSwiftVitalsBar();
-      }
-      if (['plan', 'alergias_lista', 'app_alergias_det'].indexOf(t.name) !== -1) {
-        renderAcheSwiftMedicationSafety();
+      if (VITALS_FIELD_SET[t.name]) {
+        scheduleVitalsBarRender();
+      } else if (SAFETY_FIELD_SET[t.name]) {
+        scheduleMedicationSafetyRender();
       }
     });
 
     document.addEventListener('change', function (e) {
       var t = e.target;
       if (!t || !t.name) return;
-      if (['peso', 'talla', 'imc', 'pa', 'fc', 'fr', 'temp', 'sato2'].indexOf(t.name) !== -1) {
+      if (VITALS_FIELD_SET[t.name]) {
+        clearTimeout(_vitalsDebounceT);
+        _vitalsDebounceT = null;
         renderAcheSwiftVitalsBar();
-      }
-      if (['plan', 'alergias_lista', 'app_alergias_det'].indexOf(t.name) !== -1) {
+      } else if (SAFETY_FIELD_SET[t.name]) {
+        clearTimeout(_safetyDebounceT);
+        _safetyDebounceT = null;
         renderAcheSwiftMedicationSafety();
       }
     });
@@ -714,7 +817,11 @@
     evaluateVitalsScores: evaluateVitalsScores,
     checkMedicationSafety: checkMedicationSafety,
     applySpecialtyTemplateInAcheSwift: applySpecialtyTemplateInAcheSwift,
+    invalidateVitalsCache: invalidatePrevVitalsCache,
     refreshClinicalPanels: function () {
+      invalidatePrevVitalsCache();
+      clearTimeout(_vitalsDebounceT);
+      clearTimeout(_safetyDebounceT);
       renderAcheSwiftVitalsBar();
       renderAcheSwiftMedicationSafety();
     }

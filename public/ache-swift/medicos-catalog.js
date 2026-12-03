@@ -45,12 +45,44 @@
     return 'med_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
   }
 
+  let _listCacheKey = null;
+  let _listCache = null;
+  let _catalogSig = '';
+
+  function computeCatalogSig(list) {
+    if (!Array.isArray(list) || !list.length) return '0';
+    return list.map(function (m) {
+      return [m && m.id, m && m.nombre, m && m.cedula, m && m.activo !== false ? '1' : '0'].join('|');
+    }).join('~');
+  }
+
+  function invalidateMedicosCache() {
+    _listCacheKey = null;
+    _listCache = null;
+    _catalogSig = '';
+  }
+
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('storage', function (ev) {
+      if (!ev || !ev.key || String(ev.key).indexOf(KEY) !== -1) {
+        invalidateMedicosCache();
+      }
+    });
+  }
+
   function loadList() {
+    const storageKey = getCatalogStorageKey();
+    if (_listCache !== null && _listCacheKey === storageKey) {
+      return _listCache.map(function (m) { return Object.assign({}, m); });
+    }
     try {
-      const raw = localStorage.getItem(getCatalogStorageKey());
-      if (!raw) return [];
-      const arr = JSON.parse(raw);
-      return Array.isArray(arr) ? arr : [];
+      const raw = localStorage.getItem(storageKey);
+      const arr = raw ? JSON.parse(raw) : [];
+      const clean = Array.isArray(arr) ? arr : [];
+      _listCacheKey = storageKey;
+      _listCache = clean;
+      _catalogSig = computeCatalogSig(clean);
+      return clean.map(function (m) { return Object.assign({}, m); });
     } catch (e) {
       return [];
     }
@@ -58,8 +90,13 @@
 
   function saveList(list, opts) {
     opts = opts || {};
+    const safeList = Array.isArray(list) ? list : [];
+    const storageKey = getCatalogStorageKey();
     try {
-      localStorage.setItem(getCatalogStorageKey(), JSON.stringify(list || []));
+      localStorage.setItem(storageKey, JSON.stringify(safeList));
+      _listCacheKey = storageKey;
+      _listCache = safeList.map(function (m) { return Object.assign({}, m); });
+      _catalogSig = computeCatalogSig(_listCache);
     } catch (e) {
       toast('No se pudo guardar el catálogo de médicos');
       return false;
@@ -67,7 +104,7 @@
     if (!opts.fromCloud) {
       try {
         if (typeof global.pushSharedSetting === 'function') {
-          global.pushSharedSetting(getCloudMedicosDocId(), { list: list || [] }).catch(function () {});
+          global.pushSharedSetting(getCloudMedicosDocId(), { list: safeList }).catch(function () {});
         }
       } catch (e) {}
     }
@@ -276,14 +313,21 @@
     renderGestorLista();
   }
 
-  function applyMedicoToPanel(panel, med) {
+  function applyMedicoToPanel(panel, med, opts) {
     if (!panel || !med) return;
+    opts = opts || {};
+    const isHidden = panel.hasAttribute('hidden') || panel.style.display === 'none';
+    const shouldEmit = opts.silent ? false : (!isHidden && opts.emitEvents !== false);
     function set(name, val) {
+      const nextVal = val != null ? String(val) : '';
       panel.querySelectorAll('[name="' + name + '"]').forEach(function (el) {
         if (el.type === 'checkbox' || el.type === 'radio') return;
-        el.value = val != null ? val : '';
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
+        if (el.value === nextVal) return;
+        el.value = nextVal;
+        if (shouldEmit) {
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
       });
     }
     set('med_nombre', med.nombre || '');
@@ -291,7 +335,9 @@
     if (med.caracter) set('med_caracter', med.caracter);
     set('med_universidad', med.universidad || '');
     // La línea de firma queda limpia para firma manuscrita/rúbrica (el nombre ya figura arriba)
-    try { localStorage.setItem(getLastFirmanteStorageKey(), med.id); } catch (e) {}
+    if (opts.persistLast !== false && !opts.silent) {
+      try { localStorage.setItem(getLastFirmanteStorageKey(), med.id); } catch (e) {}
+    }
   }
 
   function applyMedicoById(id, panel) {
@@ -301,16 +347,16 @@
       return;
     }
     const p = panel || document.querySelector('#print-area .doc-panel:not([hidden])') || document.getElementById('print-area');
-    applyMedicoToPanel(p, med);
-    // También rellenar en todos los paneles compartidos (nombre/cédula)
+    applyMedicoToPanel(p, med, { silent: false, persistLast: true });
+    // También rellenar en paneles ocultos/secundarios sin detonar cascadas de eventos
     document.querySelectorAll('#print-area .doc-panel').forEach(function (pl) {
-      if (pl !== p) applyMedicoToPanel(pl, med);
+      if (pl !== p) applyMedicoToPanel(pl, med, { silent: true, persistLast: false });
     });
     toast('Firmante: ' + med.nombre);
   }
 
-  function buildSelectHtml(selectedId) {
-    const list = getMedicos(true);
+  function buildSelectHtml(selectedId, cachedList) {
+    const list = cachedList || getMedicos(true);
     let html = '<option value="">— Seleccione médico firmante —</option>';
     list.forEach(function (m) {
       const lab = (m.nombre || 'Médico') + (m.cedula ? ' · Céd. ' + m.cedula : '');
@@ -321,16 +367,18 @@
     return html;
   }
 
-  function injectSelectorIntoPanel(panel) {
+  function injectSelectorIntoPanel(panel, activeList, sig) {
     if (!panel) return;
     const nameInput = panel.querySelector('[name="med_nombre"]');
     if (!nameInput) return;
+    const list = activeList || getMedicos(true);
+    const currentSig = sig != null ? sig : (_catalogSig || computeCatalogSig(list));
     if (panel.querySelector('.med-firmante-select, [name="med_firmante_id"]')) {
-      // solo refrescar opciones
       const sel = panel.querySelector('[name="med_firmante_id"]');
-      if (sel) {
+      if (sel && (sel.dataset.medCatalogSig !== currentSig || sel.options.length <= 1)) {
         const cur = sel.value;
-        sel.innerHTML = buildSelectHtml(cur);
+        sel.innerHTML = buildSelectHtml(cur, list);
+        sel.dataset.medCatalogSig = currentSig;
         if (cur) sel.value = cur;
       }
       return;
@@ -344,7 +392,7 @@
       'Médico / Médica que firma</label>' +
       '<select name="med_firmante_id" class="med-firmante-select" ' +
       'style="width:100%;padding:8px 10px;border:1.5px solid #93c5fd;border-radius:8px;font-size:12.5px;font-weight:700;color:#0f172a;background:#f0f9ff;box-sizing:border-box;">' +
-      buildSelectHtml('') +
+      buildSelectHtml('', list) +
       '</select>' +
       '<div style="font-size:10px;color:#64748b;margin-top:4px;line-height:1.35;">' +
       'Catálogo en Configuración · Médicos firmantes</div>';
@@ -382,16 +430,33 @@
     }
 
     const sel = wrap.querySelector('select');
-    sel.addEventListener('change', function () {
-      if (!sel.value) return;
-      applyMedicoById(sel.value, panel);
-    });
+    if (sel) {
+      sel.dataset.medCatalogSig = currentSig;
+      sel.addEventListener('change', function () {
+        if (!sel.value) return;
+        applyMedicoById(sel.value, panel);
+      });
+    }
   }
 
-  function refreshAllSelectors() {
-    document.querySelectorAll('#print-area .doc-panel, #print-area').forEach(function (panel) {
-      if (panel.querySelector('[name="med_nombre"]')) injectSelectorIntoPanel(panel);
-    });
+  function refreshAllSelectors(targetPanels) {
+    const activeList = getMedicos(true);
+    const sig = _catalogSig || computeCatalogSig(activeList);
+    const panels = targetPanels && targetPanels.length
+      ? targetPanels
+      : document.querySelectorAll('#print-area .doc-panel');
+    if (panels && panels.length) {
+      panels.forEach(function (panel) {
+        if (panel && panel.querySelector('[name="med_nombre"]')) {
+          injectSelectorIntoPanel(panel, activeList, sig);
+        }
+      });
+      return;
+    }
+    const pa = document.getElementById('print-area');
+    if (pa && pa.querySelector('[name="med_nombre"]')) {
+      injectSelectorIntoPanel(pa, activeList, sig);
+    }
   }
 
   /**
@@ -402,29 +467,31 @@
   function ensureInjected(opts) {
     opts = opts || {};
     seedFromSesionIfEmpty();
-    try { ensureSesionInCatalog(); } catch (e) {}
-    refreshAllSelectors();
-    // Autoseleccionar médico en sesión (o último / primero) en paneles HC
+    const targetPanels = Array.isArray(opts.panels) && opts.panels.length ? opts.panels : null;
     try {
       const defId = resolveDefaultFirmanteId({ preferSession: opts.preferSession !== false });
+      refreshAllSelectors(targetPanels);
       if (!defId) return;
-      const panels = document.querySelectorAll(
+      const activeList = getMedicos(true);
+      const currentSig = _catalogSig || computeCatalogSig(activeList);
+      const defMed = activeList.find(function (m) { return String(m.id) === String(defId); }) || getById(defId);
+      const panels = targetPanels || document.querySelectorAll(
         '#print-area .doc-panel, #doc_hc, #doc_evol, #doc_interconsulta, #doc_hc_ped, #doc_hc_rn'
       );
       const seen = new Set();
       panels.forEach(function (panel) {
         if (!panel || seen.has(panel)) return;
         seen.add(panel);
-        if (!panel.querySelector('[name="med_nombre"]')) return;
         const nombre = panel.querySelector('[name="med_nombre"]');
-        const empty = !nombre || !String(nombre.value || '').trim();
+        if (!nombre) return;
+        const empty = !String(nombre.value || '').trim();
         if (!empty && !opts.forceApply) {
           // Solo alinear el select si hay match por nombre/cédula
           const sel = panel.querySelector('[name="med_firmante_id"]');
           if (sel && !sel.value) {
             const curNom = String(nombre.value || '').trim().toLowerCase();
             const curCed = String((panel.querySelector('[name="med_cedula"]') || {}).value || '').trim();
-            const match = getMedicos(true).find(function (m) {
+            const match = activeList.find(function (m) {
               return (curCed && m.cedula === curCed) ||
                 (curNom && String(m.nombre || '').trim().toLowerCase() === curNom);
             });
@@ -435,16 +502,17 @@
         const sel = panel.querySelector('[name="med_firmante_id"]');
         if (sel) {
           sel.value = defId;
-          if (sel.value === defId) {
-            applyMedicoToPanel(panel, getById(defId));
-          } else {
+          if (sel.value !== defId) {
             // id no en opciones (catálogo desactualizado): rellenar HTML y reintentar
-            sel.innerHTML = buildSelectHtml(defId);
+            sel.innerHTML = buildSelectHtml(defId, activeList);
+            sel.dataset.medCatalogSig = currentSig;
             sel.value = defId;
-            if (sel.value === defId) applyMedicoToPanel(panel, getById(defId));
           }
-        } else {
-          applyMedicoToPanel(panel, getById(defId));
+          if (sel.value === defId && defMed) {
+            applyMedicoToPanel(panel, defMed, { silent: true, persistLast: false });
+          }
+        } else if (defMed) {
+          applyMedicoToPanel(panel, defMed, { silent: true, persistLast: false });
         }
       });
     } catch (e) {
@@ -597,6 +665,7 @@
   }
 
   function reloadForActiveClinic() {
+    invalidateMedicosCache();
     refreshAllSelectors();
     refreshConfigSummary();
   }

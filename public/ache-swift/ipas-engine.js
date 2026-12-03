@@ -308,9 +308,20 @@
       return a.originalIdx - b.originalIdx;
     });
 
+    var orderChanged = false;
+    for (var i = 0; i < scored.length; i++) {
+      if (scored[i].row !== rows[i]) {
+        orderChanged = true;
+        break;
+      }
+    }
+    if (!orderChanged) return;
+
+    var frag = document.createDocumentFragment();
     scored.forEach(function (item) {
-      rowsContainer.appendChild(item.row);
+      frag.appendChild(item.row);
     });
+    rowsContainer.appendChild(frag);
   }
 
   function initIpasEngine() {
@@ -402,9 +413,12 @@
 
     function resetIpas() {
       var rowsContainer = container.querySelector('#ipas-rows-container') || container;
+      var currentRows = Array.from(rowsContainer.querySelectorAll('.row-sys[data-sys-id]'));
+      var desiredRows = [];
       SYSTEMS.forEach(function (sys) {
         var row = container.querySelector('.row-sys[data-sys-id="' + sys.id + '"]');
         if (!row) return;
+        desiredRows.push(row);
         row.classList.remove('subfocus-active');
         row.querySelectorAll('input[type="checkbox"]').forEach(function (chk) { chk.checked = false; });
         var panel = row.querySelector('.sys-positives-panel');
@@ -417,10 +431,15 @@
           badge.textContent = '';
           badge.style.display = 'none';
         }
-        if (rowsContainer && row.parentNode === rowsContainer) {
-          rowsContainer.appendChild(row);
-        }
       });
+      var needsReorder = desiredRows.length === currentRows.length && desiredRows.some(function (r, idx) { return r !== currentRows[idx]; });
+      if (needsReorder && rowsContainer) {
+        var frag = document.createDocumentFragment();
+        desiredRows.forEach(function (row) {
+          if (row.parentNode === rowsContainer) frag.appendChild(row);
+        });
+        rowsContainer.appendChild(frag);
+      }
       var indicator = document.getElementById('ipas-focus-indicator');
       if (indicator) indicator.style.display = 'none';
     }
