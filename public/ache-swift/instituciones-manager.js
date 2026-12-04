@@ -1252,18 +1252,30 @@
         };
         var manifestJson = JSON.stringify(manifestObj);
         var manifestLink = document.querySelector('link[rel="manifest"]');
-        if (pwaCache && navigator.serviceWorker && navigator.serviceWorker.controller) {
+        if (pwaCache) {
           await pwaCache.put(
             manifestPath,
             new Response(manifestJson, { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' } })
           );
+        }
+        if (pwaCache && navigator.serviceWorker && navigator.serviceWorker.controller) {
           if (manifestLink) manifestLink.setAttribute('href', manifestPath + '?v=' + Date.now());
-        } else if (manifestLink) {
-          manifestLink.setAttribute('href', 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(manifestJson));
         }
       } catch (eMan) {}
     })();
   }
+
+  try {
+    var _reSyncAchePwaManifest = function () {
+      _lastAcheIconSyncSig = '';
+      var cur = getActiveInstitution();
+      if (cur) syncAcheBrowserIconsAndPwaManifest(cur);
+    };
+    window.addEventListener('mediswift_sw_ready', _reSyncAchePwaManifest);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('controllerchange', _reSyncAchePwaManifest);
+    }
+  } catch (eSwBind) {}
 
   function applyInstitutionToDOM(inst, applyTemplate, opts) {
     if (!inst) return;
@@ -1495,6 +1507,10 @@
           '<span id="ache_inst_tpl_badge" style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#f1f5f9;color:#334155;border:1px solid #e2e8f0;font-family:monospace;"></span>' +
           '</div>' +
           '<div style="display:flex;align-items:center;gap:6px;">' +
+          '<button type="button" id="ache_bar_btn_install_pwa" onclick="if(typeof window.instalarAcheSwiftPWA===\'function\')window.instalarAcheSwiftPWA();" style="display:' + ((window.navigator && window.navigator.standalone) || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ? 'none' : 'inline-flex') + ';align-items:center;gap:5px;padding:5px 10px;border-radius:7px;border:1px solid #bae6fd;background:#e0f2fe;color:#0369a1;font-size:11px;font-weight:700;cursor:pointer;" title="Descargar e instalar esta institución como Web App en PC o celular">' +
+          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>' +
+          '<span>Instalar App</span>' +
+          '</button>' +
           '<button type="button" id="ache_btn_open_format_hub" style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:7px;border:none;background:#0B2F64;color:#ffffff;font-size:11.5px;font-weight:700;cursor:pointer;">' +
           '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>' +
           '<span>Formato y Membrete</span>' +

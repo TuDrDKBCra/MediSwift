@@ -17,6 +17,8 @@ import { useBrandingAssets } from '../../hooks/useBrandingAssets';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { importImageFromWeb, tryFetchFavicon } from '../../services/brandingStorageService';
 import { slugifyHospitalId, validateBrandingFile } from '../../utils/brandingImageValidation';
+import { isOriginLockedToSingleTenant, normalizeSwiftTenantId } from '../../utils/bootBrandingSync';
+import { useTenant } from '../../hooks/useTenant';
 import { BRANDING_PHASE_LOAD_NOTE } from '../../constants/brandingPhase';
 
 interface Props {
@@ -272,6 +274,8 @@ function EmptyPlaceholderSlot({
 
 export function BrandingUploadsSection({ theme, active, canEdit = false }: Props) {
   const { config } = useAppConfig();
+  const { activeTenant } = useTenant();
+  const originLocked = isOriginLockedToSingleTenant();
   const branding = useBrandingAssets(active);
   const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -326,10 +330,22 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
     });
   };
 
-  const hospitals: HospitalLogoEntry[] =
-    branding.catalog.hospitalLogos.length > 0
-      ? branding.catalog.hospitalLogos
-      : [];
+  const hospitals: HospitalLogoEntry[] = (() => {
+    const raw = branding.catalog.hospitalLogos.length > 0 ? branding.catalog.hospitalLogos : [];
+    if (!originLocked) return raw;
+    const normActive = normalizeSwiftTenantId(activeTenant.id);
+    const matching = raw.filter(
+      (h) => normalizeSwiftTenantId(h.hospitalId) === normActive,
+    );
+    if (matching.length > 0) return matching;
+    return [
+      {
+        hospitalId: normActive,
+        hospitalName: config.hospitalDisplayName || activeTenant.name || normActive,
+        logo: null,
+      },
+    ];
+  })();
 
   const handleLogoFiles = (entry: HospitalLogoEntry, files: FileList) => {
     if (!canEdit) return;
@@ -608,6 +624,7 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
         </div>
         <p className={`text-xs ${theme.muted}`}>Identidad principal en encabezado y membrete de notas médicas e impresión.</p>
 
+        {!originLocked && (
         <div className="flex flex-col sm:flex-row gap-2">
           <label htmlFor={hospitalNameId} className="sr-only">
             Nombre del hospital
@@ -630,6 +647,7 @@ export function BrandingUploadsSection({ theme, active, canEdit = false }: Props
             Agregar hospital
           </button>
         </div>
+        )}
 
         {hospitals.length === 0 && (
           <div className="space-y-2">

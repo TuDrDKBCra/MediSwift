@@ -85,9 +85,10 @@
             }
           } catch (_) {}
 
-          var lockedOriginTenant = metaLockedTenant || pathLockedTenant || domainMappedTenant || null;
           var params = new URLSearchParams(window.location.search);
           var urlT = params.get('tenant') || params.get('clinic') || params.get('hospital');
+          var queryLockedTenant = urlT ? normTenant(urlT) : null;
+          var lockedOriginTenant = metaLockedTenant || pathLockedTenant || queryLockedTenant || domainMappedTenant || null;
           var activeTenantId = 'mediswift-flagship';
           if (lockedOriginTenant) {
             activeTenantId = lockedOriginTenant;

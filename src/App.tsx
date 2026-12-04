@@ -60,6 +60,7 @@ import { AcheSwiftSyncService } from './services/acheSwiftSyncService';
 import { useUserAccessibility } from './hooks/useUserAccessibility';
 import { publishAndroidWidgetSnapshot } from './utils/androidWidgetBridge';
 import { isKioskRoute, isPortalRoute } from './utils/kioskSanitizer';
+import { isOriginLockedToSingleTenant } from './utils/bootBrandingSync';
 import { PublicKioskView } from './views/PublicKioskView';
 import { PublicPortalView } from './views/PublicPortalView';
 import { VisualInspectorTool } from './components/ui/VisualInspectorTool';
@@ -126,9 +127,13 @@ export default function App() {
   const { rolePreview, isAdminAccount, effectiveRole, uiProfile, senderName, applyRolePreview, allowedSections: rawAllowedSections, permissions } = roleSim;
 
   // Filtrado de módulos según la matriz habilitada para el hospital / inquilino activo
+  const originLocked = isOriginLockedToSingleTenant();
   const allowedSections = useMemo(() => {
     return rawAllowedSections.filter((sec) => {
-      if (sec === 'inicio' || sec === 'comunicacion' || sec === 'usuarios' || sec === 'apariencia' || sec === 'configuracion' || sec === 'ceo_console') {
+      if (sec === 'ceo_console') {
+        return !originLocked;
+      }
+      if (sec === 'inicio' || sec === 'comunicacion' || sec === 'usuarios' || sec === 'apariencia' || sec === 'configuracion') {
         return true;
       }
       if (sec === 'urgencias') return activeTenant.modules.urgencias !== false;
@@ -142,7 +147,7 @@ export default function App() {
       if (sec === 'reportes') return activeTenant.modules.reportes !== false;
       return true;
     });
-  }, [rawAllowedSections, activeTenant.modules]);
+  }, [rawAllowedSections, activeTenant.modules, originLocked]);
 
   // Routing, filtering, search & patient selection
   const nav = useAppNavigation({

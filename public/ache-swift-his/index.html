@@ -26119,6 +26119,7 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     if (!hadController) {
       hadController = true;
+      try { window.dispatchEvent(new Event('mediswift_sw_ready')); } catch (e) {}
       return;
     }
     applySafeOtaReload();
@@ -26131,7 +26132,7 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
   }
 
   window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
+    navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).then(function (reg) {
       activeReg = reg;
       if (reg.waiting) {
         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
@@ -26163,34 +26164,49 @@ window.abrirCustomizadorTema = abrirCustomizadorTema;
   }, 5 * 60 * 1000);
 
   var deferredPrompt = null;
+  function toggleInstallButtons(show) {
+    ['btn_instalar_pwa', 'ache_bar_btn_install_pwa'].forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (btn) btn.style.display = show ? '' : 'none';
+    });
+  }
+  function isStandaloneApp() {
+    return Boolean(window.navigator && window.navigator.standalone) ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  }
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferredPrompt = e;
-    var btn = document.getElementById('btn_instalar_pwa');
-    if (btn) btn.style.display = '';
+    window.__ACHE_DEFERRED_INSTALL__ = e;
+    if (!isStandaloneApp()) toggleInstallButtons(true);
   });
 
   window.addEventListener('appinstalled', function () {
     deferredPrompt = null;
-    var btn = document.getElementById('btn_instalar_pwa');
-    if (btn) btn.style.display = 'none';
-    if (typeof toast === 'function') toast('Ache-Swift instalada en este dispositivo');
+    window.__ACHE_DEFERRED_INSTALL__ = null;
+    toggleInstallButtons(false);
+    var instName = (window.AcheInstituciones && window.AcheInstituciones.getActiveInstitution && window.AcheInstituciones.getActiveInstitution().name) || 'Aplicación';
+    if (typeof toast === 'function') toast(instName + ' instalada como Web App en este dispositivo');
   });
 
   window.instalarAcheSwiftPWA = async function () {
-    if (!deferredPrompt) {
-      var msg = 'Para instalar: abra el menú del navegador y elija Instalar aplicación o Agregar a pantalla de inicio.';
+    var promptEv = deferredPrompt || window.__ACHE_DEFERRED_INSTALL__;
+    if (!promptEv) {
+      var isIos = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      var msg = isIos
+        ? 'En Safari toque el botón Compartir y elija "Agregar a pantalla de inicio" para descargar esta Web App.'
+        : 'Para descargar como Web App: haga clic en el icono de instalar en la barra de direcciones o en el menú del navegador > Instalar aplicación.';
       if (typeof toast === 'function') toast(msg);
       else alert(msg);
       return;
     }
-    deferredPrompt.prompt();
-    var choice = await deferredPrompt.userChoice;
+    promptEv.prompt();
+    var choice = await promptEv.userChoice;
     deferredPrompt = null;
-    var btn = document.getElementById('btn_instalar_pwa');
-    if (btn) btn.style.display = 'none';
+    window.__ACHE_DEFERRED_INSTALL__ = null;
+    toggleInstallButtons(false);
     if (typeof toast === 'function') {
-      toast(choice.outcome === 'accepted' ? 'Instalación iniciada' : 'Instalación cancelada');
+      toast(choice.outcome === 'accepted' ? 'Descarga de Web App iniciada' : 'Instalación cancelada');
     }
   };
 })();

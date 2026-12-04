@@ -373,6 +373,11 @@ class ClinicAgentClientService {
     shortName?: string;
     tagline?: string;
     logoUrl?: string;
+    faviconUrl?: string;
+    appIconUrl?: string;
+    appIcon192Url?: string;
+    appIcon512Url?: string;
+    appleTouchIconUrl?: string;
     primary?: string;
     accent?: string;
     hosting?: TenantHostingConfig;

@@ -16,6 +16,8 @@ import type { Notification } from '../../types';
 import type { RolePreviewState } from '../AdminRolePreviewModal';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
+import { usePwaInstall } from '../../hooks/usePwaInstall';
+import { isOriginLockedToSingleTenant } from '../../utils/bootBrandingSync';
 import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
 import { OverlayPortal } from '../ui/OverlayPortal';
 import { Search } from '../../constants/icons';
@@ -44,6 +46,7 @@ import {
   Wallet,
   DollarSign,
   FileText,
+  Download,
 } from 'lucide-react';
 
 interface Props {
@@ -167,6 +170,9 @@ export function Header({
 }: Props) {
   const { config: appConfig } = useAppConfig();
   const { activeTenant, fleet, switchTenant } = useTenant();
+  const { canInstall, install, installed, isIos } = usePwaInstall();
+  const originLocked = isOriginLockedToSingleTenant();
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const [tenantMenuOpen, setTenantMenuOpen] = useState(false);
   const tenantMenuRef = useRef<HTMLDivElement>(null);
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false);
@@ -402,7 +408,21 @@ export function Header({
           <BrandLogo className="h-8 sm:h-9 md:h-10 max-w-[min(38vw,10rem)] lg:max-w-[12rem] shrink-0 object-contain drop-shadow-xs" alt="" onDark />
         </button>
 
-        {/* Conmutador Rápido de Sede / Hospital */}
+        {/* Conmutador Rápido de Sede / Hospital (bloqueado y sin selector en URLs exclusivas de institución) */}
+        {originLocked ? (
+          <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/5 border border-white/10 text-left min-h-[38px] min-w-0">
+            <div className="flex flex-col justify-center leading-tight min-w-0">
+              <span className="text-xs font-bold text-white tracking-tight truncate max-w-[14rem]">
+                {institutionShort}
+              </span>
+              {institutionLocation ? (
+                <span className="text-[8.5px] font-medium text-slate-300 tracking-wider truncate">
+                  {institutionLocation}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : (
         <div className="relative flex items-center min-w-0 shrink" ref={tenantMenuRef}>
           <button
             type="button"
@@ -557,6 +577,7 @@ export function Header({
             </>
           )}
         </div>
+        )}
       </div>
 
       {/* BLOQUE CENTRAL: MENÚ PRINCIPAL HORIZONTAL CON SUBMÓDULOS */}
@@ -959,6 +980,59 @@ export function Header({
             <SlidersHorizontal className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
             <span className="hidden 2xl:inline">Accesibilidad</span>
           </button>
+        )}
+
+        {/* Botón Descargar Web App (PC / Celular) para cualquier subpágina institucional */}
+        {!installed && (
+          <div className="relative flex items-center shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (canInstall) {
+                  void install();
+                } else {
+                  setInstallHelpOpen((v) => !v);
+                }
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-100 hover:text-white transition min-h-[38px] text-xs font-bold shrink-0 cursor-pointer shadow-xs"
+              title={`Descargar ${institutionShort} como Web App en PC o celular`}
+              aria-label={`Descargar ${institutionShort} como Web App`}
+            >
+              <Download className="w-3.5 h-3.5 text-sky-300 shrink-0" aria-hidden />
+              <span className="hidden xl:inline">Instalar App</span>
+            </button>
+            {installHelpOpen && !canInstall && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setInstallHelpOpen(false)}
+                  aria-hidden="true"
+                />
+                <div
+                  role="dialog"
+                  aria-label="Cómo instalar esta Web App"
+                  className="absolute right-0 top-full mt-2 z-[120] w-72 rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl p-3.5 text-xs text-slate-100 space-y-2"
+                >
+                  <p className="font-bold text-white flex items-center gap-1.5">
+                    <Download className="w-4 h-4 text-sky-400 shrink-0" />
+                    Instalar {institutionShort}
+                  </p>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    {isIos
+                      ? 'En Safari toque el botón Compartir y seleccione "Agregar a pantalla de inicio". Se guardará con el icono exclusivo de esta institución.'
+                      : 'En Chrome o Edge haga clic en el icono de instalar en la barra de direcciones (arriba a la derecha) o en Menú > Guardar y compartir > Instalar página como aplicación.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setInstallHelpOpen(false)}
+                    className="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer"
+                  >
+                    Entendido
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         )}
 
         {onOpenUniversalSearch && (

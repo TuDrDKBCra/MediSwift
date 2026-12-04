@@ -6,7 +6,12 @@ import { ACHE_SWIFT_CHANNEL_NAME } from './acheSwiftSyncService';
 import { cleanFirestoreData } from './persistentSettingsService';
 import { tenantService } from './tenantService';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
-import { normalizeSwiftTenantId, persistBootBrandingSnapshot } from '../utils/bootBrandingSync';
+import {
+  getLockedOriginTenantId,
+  isOriginLockedToSingleTenant,
+  normalizeSwiftTenantId,
+  persistBootBrandingSnapshot,
+} from '../utils/bootBrandingSync';
 import type { TenantProfile } from '../types/tenant';
 import { tenantDatabaseBridge } from './tenantDatabaseBridge';
 import { createTenantStorage, normalizeInstitutionId } from './tenantStorage';
@@ -197,6 +202,19 @@ class ClinicalInstitutionService {
             this.isHandlingBroadcast = true;
             try {
               if (data.type === 'ACHE_SWIFT_INSTITUTION_UPDATED') {
+                if (isOriginLockedToSingleTenant()) {
+                  const lockedId = getLockedOriginTenantId();
+                  if (lockedId && Array.isArray(data.institutions)) {
+                    const own = data.institutions.find(
+                      (x: ClinicalInstitution) => x && normalizeInstitutionId(x.id) === normalizeInstitutionId(lockedId),
+                    );
+                    if (own) {
+                      createTenantStorage(lockedId).setJSON('institutions', [own]);
+                    }
+                  }
+                  window.dispatchEvent(new CustomEvent(INSTITUTION_CHANGED_EVENT, { detail: data }));
+                  return;
+                }
                 if (Array.isArray(data.institutions)) {
                   try {
                     localStorage.setItem(INSTITUTIONS_STORAGE_KEY, JSON.stringify(data.institutions));
@@ -343,7 +361,10 @@ class ClinicalInstitutionService {
       }
     });
 
-    // 2. Suscribir a Firestore Cloud para persistencia entre sesiones y equipos (solo con sesión autenticada)
+    // 2. Suscribir a Firestore Cloud para persistencia entre sesiones y equipos (solo en Hub compartido; nunca mezclar en URL exclusiva)
+    if (isOriginLockedToSingleTenant()) {
+      return;
+    }
     try {
       let unsubCloud: (() => void) | null = null;
       onAuthStateChanged(auth, (user) => {
@@ -625,6 +646,39 @@ class ClinicalInstitutionService {
   }
 
   public getInstitutions(): ClinicalInstitution[] {
+    const lockedId = getLockedOriginTenantId();
+    if (lockedId && isOriginLockedToSingleTenant()) {
+      const normLocked = normalizeInstitutionId(lockedId);
+      const t = tenantService.getActiveTenant();
+      const targetId = normLocked === 'mediswift-flagship' ? 'mediswift-general' : normLocked;
+      const scopedList = createTenantStorage(normLocked).getJSON<ClinicalInstitution[]>('institutions') || [];
+      const fromScoped = scopedList.find(
+        (i) => i && (i.id === targetId || normalizeInstitutionId(i.id) === normLocked),
+      );
+      const isFlag = normLocked === 'mediswift-flagship';
+      const single: ClinicalInstitution = {
+        ...(fromScoped || {}),
+        id: targetId,
+        name: t.name || fromScoped?.name || (isFlag ? 'MediSwift Clinical Platform' : normLocked),
+        logoUrl:
+          cleanImageSource(t.logoUrl || fromScoped?.logoUrl || '') || (isFlag ? '/logo-mediswift.png' : ''),
+        templateId: fromScoped?.templateId || 'hc',
+        address: t.address || fromScoped?.address || '',
+        phone: t.phone || fromScoped?.phone || '',
+        tagline: t.tagline || fromScoped?.tagline || '',
+        clues: t.clues || fromScoped?.clues,
+        oid: t.oid || fromScoped?.oid,
+        licenciaSanitaria: t.licenciaSanitaria || fromScoped?.licenciaSanitaria,
+        responsableSanitario: t.responsableSanitario || fromScoped?.responsableSanitario,
+        cedulaResponsable: t.cedulaResponsable || fromScoped?.cedulaResponsable,
+        rfc: t.rfc || fromScoped?.rfc,
+        emailContacto: t.emailContacto || fromScoped?.emailContacto,
+        primaryColor: t.theme?.primary || fromScoped?.primaryColor,
+        fontFamily: fromScoped?.fontFamily || t.theme?.fontFamily,
+        updatedAt: t.updatedAt || fromScoped?.updatedAt || new Date().toISOString(),
+      };
+      return [single];
+    }
     const deletedIds = this.getDeletedIds();
     const activeTenantId = normalizeInstitutionId(tenantService.getActiveTenant()?.id || 'mediswift-flagship');
     const storage = createTenantStorage(activeTenantId);

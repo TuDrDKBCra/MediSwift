@@ -61,6 +61,11 @@ export interface AppConfig {
   hospitalPhone: string;
   hospitalLocation: string;
   hospitalLogoUrl: string;
+  hospitalFaviconUrl?: string;
+  hospitalAppIconUrl?: string;
+  hospitalAppIcon192Url?: string;
+  hospitalAppIcon512Url?: string;
+  hospitalAppleTouchIconUrl?: string;
   hospitalClues?: string;
   hospitalOid?: string;
   hospitalLicenciaSanitaria?: string;
@@ -227,6 +232,11 @@ export const DEFAULT_CONFIG: AppConfig = {
   hospitalPhone: '',
   hospitalLocation: '',
   hospitalLogoUrl: '',
+  hospitalFaviconUrl: '',
+  hospitalAppIconUrl: '',
+  hospitalAppIcon192Url: '',
+  hospitalAppIcon512Url: '',
+  hospitalAppleTouchIconUrl: '',
   hospitalClues: '',
   hospitalOid: '',
   hospitalLicenciaSanitaria: '',
@@ -292,6 +302,11 @@ export function getDefaultConfigForTenant(tenantId?: string): AppConfig {
       tenant.logoUrl && tenant.logoUrl !== '/logo-mediswift.png' && tenant.logoUrl !== '/mediswift-logo.png'
         ? tenant.logoUrl
         : '',
+    hospitalFaviconUrl: tenant.faviconUrl || '',
+    hospitalAppIconUrl: tenant.appIconUrl || '',
+    hospitalAppIcon192Url: tenant.appIcon192Url || '',
+    hospitalAppIcon512Url: tenant.appIcon512Url || '',
+    hospitalAppleTouchIconUrl: tenant.appleTouchIconUrl || '',
     hospitalClues: sanitizeLegacy(tenant.clues),
     hospitalOid: sanitizeLegacy(tenant.oid),
     hospitalLicenciaSanitaria: sanitizeLegacy(tenant.licenciaSanitaria),
@@ -440,6 +455,26 @@ export function normalizeAppConfig(
     raw?.hospitalLogoUrl !== undefined
       ? (typeof raw.hospitalLogoUrl === 'string' ? raw.hospitalLogoUrl.trim() : '')
       : baseDefaults.hospitalLogoUrl;
+  const hospitalFaviconUrl =
+    raw?.hospitalFaviconUrl !== undefined
+      ? (typeof raw.hospitalFaviconUrl === 'string' ? raw.hospitalFaviconUrl.trim() : '')
+      : (baseDefaults.hospitalFaviconUrl || '');
+  const hospitalAppIconUrl =
+    raw?.hospitalAppIconUrl !== undefined
+      ? (typeof raw.hospitalAppIconUrl === 'string' ? raw.hospitalAppIconUrl.trim() : '')
+      : (baseDefaults.hospitalAppIconUrl || '');
+  const hospitalAppIcon192Url =
+    raw?.hospitalAppIcon192Url !== undefined
+      ? (typeof raw.hospitalAppIcon192Url === 'string' ? raw.hospitalAppIcon192Url.trim() : '')
+      : (baseDefaults.hospitalAppIcon192Url || '');
+  const hospitalAppIcon512Url =
+    raw?.hospitalAppIcon512Url !== undefined
+      ? (typeof raw.hospitalAppIcon512Url === 'string' ? raw.hospitalAppIcon512Url.trim() : '')
+      : (baseDefaults.hospitalAppIcon512Url || '');
+  const hospitalAppleTouchIconUrl =
+    raw?.hospitalAppleTouchIconUrl !== undefined
+      ? (typeof raw.hospitalAppleTouchIconUrl === 'string' ? raw.hospitalAppleTouchIconUrl.trim() : '')
+      : (baseDefaults.hospitalAppleTouchIconUrl || '');
   const hospitalClues =
     raw?.hospitalClues !== undefined
       ? sanitizeVal(raw.hospitalClues)
@@ -498,6 +533,11 @@ export function normalizeAppConfig(
     hospitalPhone,
     hospitalLocation,
     hospitalLogoUrl,
+    hospitalFaviconUrl,
+    hospitalAppIconUrl,
+    hospitalAppIcon192Url,
+    hospitalAppIcon512Url,
+    hospitalAppleTouchIconUrl,
     hospitalClues,
     hospitalOid,
     hospitalLicenciaSanitaria,
@@ -614,6 +654,11 @@ export function applyAppConfigToDom(config: AppConfig): void {
       displayName: config.hospitalDisplayName,
       tagline: config.hospitalTagline,
       logoUrl: config.hospitalLogoUrl,
+      faviconUrl: config.hospitalFaviconUrl,
+      appIconUrl: config.hospitalAppIconUrl,
+      appIcon192Url: config.hospitalAppIcon192Url,
+      appIcon512Url: config.hospitalAppIcon512Url,
+      appleTouchIconUrl: config.hospitalAppleTouchIconUrl,
       primary: effectivePrimary,
       navy: effectiveNavy,
       accent: effectiveAccent,
@@ -696,6 +741,11 @@ export async function saveAppConfig(
   if (partialConfig.hospitalDisplayName !== undefined) designPatch.displayName = partialConfig.hospitalDisplayName;
   if (partialConfig.hospitalTagline !== undefined) designPatch.tagline = partialConfig.hospitalTagline;
   if (partialConfig.hospitalLogoUrl !== undefined) designPatch.logoUrl = partialConfig.hospitalLogoUrl;
+  if (partialConfig.hospitalFaviconUrl !== undefined) designPatch.faviconUrl = partialConfig.hospitalFaviconUrl;
+  if (partialConfig.hospitalAppIconUrl !== undefined) designPatch.appIconUrl = partialConfig.hospitalAppIconUrl;
+  if (partialConfig.hospitalAppIcon192Url !== undefined) designPatch.appIcon192Url = partialConfig.hospitalAppIcon192Url;
+  if (partialConfig.hospitalAppIcon512Url !== undefined) designPatch.appIcon512Url = partialConfig.hospitalAppIcon512Url;
+  if (partialConfig.hospitalAppleTouchIconUrl !== undefined) designPatch.appleTouchIconUrl = partialConfig.hospitalAppleTouchIconUrl;
   if (partialConfig.shellPrimary !== undefined) designPatch.primary = partialConfig.shellPrimary;
   if (partialConfig.shellNavy !== undefined) designPatch.navy = partialConfig.shellNavy;
   if (partialConfig.shellAccent !== undefined) designPatch.accent = partialConfig.shellAccent;
@@ -741,6 +791,11 @@ export async function saveAppConfig(
           id: tenantId,
           ...(partialConfig.hospitalDisplayName !== undefined ? { name: partialConfig.hospitalDisplayName } : {}),
           ...(partialConfig.hospitalLogoUrl !== undefined ? { logoUrl: partialConfig.hospitalLogoUrl } : {}),
+          ...(partialConfig.hospitalFaviconUrl !== undefined ? { faviconUrl: partialConfig.hospitalFaviconUrl } : {}),
+          ...(partialConfig.hospitalAppIconUrl !== undefined ? { appIconUrl: partialConfig.hospitalAppIconUrl } : {}),
+          ...(partialConfig.hospitalAppIcon192Url !== undefined ? { appIcon192Url: partialConfig.hospitalAppIcon192Url } : {}),
+          ...(partialConfig.hospitalAppIcon512Url !== undefined ? { appIcon512Url: partialConfig.hospitalAppIcon512Url } : {}),
+          ...(partialConfig.hospitalAppleTouchIconUrl !== undefined ? { appleTouchIconUrl: partialConfig.hospitalAppleTouchIconUrl } : {}),
           updatedAt: now,
         }),
         { merge: true },
@@ -816,6 +871,11 @@ export function useAppConfig() {
                 hospitalDisplayName: (designData.displayName as string) || (designData.name as string) || base.hospitalDisplayName,
                 hospitalTagline: (designData.tagline as string) ?? base.hospitalTagline,
                 hospitalLogoUrl: (designData.logoUrl as string) ?? base.hospitalLogoUrl,
+                hospitalFaviconUrl: (designData.faviconUrl as string) ?? base.hospitalFaviconUrl,
+                hospitalAppIconUrl: (designData.appIconUrl as string) ?? base.hospitalAppIconUrl,
+                hospitalAppIcon192Url: (designData.appIcon192Url as string) ?? base.hospitalAppIcon192Url,
+                hospitalAppIcon512Url: (designData.appIcon512Url as string) ?? base.hospitalAppIcon512Url,
+                hospitalAppleTouchIconUrl: (designData.appleTouchIconUrl as string) ?? base.hospitalAppleTouchIconUrl,
                 shellPrimary: (designData.primary as string) ?? base.shellPrimary,
                 shellNavy: (designData.navy as string) ?? base.shellNavy,
                 shellAccent: (designData.accent as string) ?? base.shellAccent,

@@ -424,6 +424,11 @@ class TenantService {
       phone: merged.phone,
       clues: merged.clues,
       logoUrl: merged.logoUrl,
+      faviconUrl: merged.faviconUrl,
+      appIconUrl: merged.appIconUrl,
+      appIcon192Url: merged.appIcon192Url,
+      appIcon512Url: merged.appIcon512Url,
+      appleTouchIconUrl: merged.appleTouchIconUrl,
       primary: merged.theme.primary,
       navy: merged.theme.navy,
       accent: merged.theme.accent,
@@ -652,7 +657,10 @@ class TenantService {
       this.markHydrated();
     })();
 
-    // 3. Listener de flota legado para compatibilidad hasta migrar a SuperAdminConsoleView
+    // 3. Listener de flota legado: JAMÁS suscribir en URLs exclusivas de un solo hospital
+    if (isOriginLockedToSingleTenant()) {
+      return;
+    }
     try {
       const ref = doc(db, 'settings', FIRESTORE_FLEET_DOC_ID);
       onSnapshot(
@@ -819,6 +827,43 @@ class TenantService {
   }
 
   public getRegistry(): TenantProfile[] {
+    const lockedId = getLockedOriginTenantId();
+    if (lockedId && isOriginLockedToSingleTenant()) {
+      const normLocked = normalizeInstitutionId(lockedId);
+      if (this.activeTenant && normalizeInstitutionId(this.activeTenant.id) === normLocked) {
+        return [this.activeTenant];
+      }
+      let fromLocal: TenantProfile | null = null;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_REGISTRY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            fromLocal =
+              (parsed.find((t: TenantProfile) => t && normalizeInstitutionId(t.id) === normLocked) as TenantProfile) ||
+              null;
+          }
+        }
+      } catch {}
+      const base =
+        fromLocal ||
+        (normLocked === 'mediswift-flagship'
+          ? FLAGSHIP_TENANT
+          : {
+              ...FLAGSHIP_TENANT,
+              id: normLocked,
+              name: '',
+              shortName: '',
+              logoUrl: '',
+              isNeutral: false,
+              database: {
+                mode: 'isolated' as const,
+                firestorePrefix: `/institutions/${normLocked}`,
+                lastBackup: new Date().toISOString(),
+              },
+            });
+      return [this.hydrateTenantWithPartitionedStorage(base)];
+    }
     try {
       const raw = localStorage.getItem(STORAGE_KEY_REGISTRY);
       if (raw) {
@@ -1009,6 +1054,11 @@ class TenantService {
             shortName: updated.shortName,
             tagline: updated.tagline || '',
             logoUrl: updated.logoUrl || '',
+            faviconUrl: updated.faviconUrl || undefined,
+            appIconUrl: updated.appIconUrl || undefined,
+            appIcon192Url: updated.appIcon192Url || undefined,
+            appIcon512Url: updated.appIcon512Url || undefined,
+            appleTouchIconUrl: updated.appleTouchIconUrl || undefined,
             hosting: updated.hosting,
             updatedAt: updated.updatedAt,
           }),
@@ -1120,6 +1170,11 @@ class TenantService {
           shortName: finalTenant.shortName,
           tagline: finalTenant.tagline || '',
           logoUrl: finalTenant.logoUrl || '',
+          faviconUrl: finalTenant.faviconUrl || undefined,
+          appIconUrl: finalTenant.appIconUrl || undefined,
+          appIcon192Url: finalTenant.appIcon192Url || undefined,
+          appIcon512Url: finalTenant.appIcon512Url || undefined,
+          appleTouchIconUrl: finalTenant.appleTouchIconUrl || undefined,
           hosting: finalTenant.hosting,
           status: (finalTenant as any).status || 'active',
           updatedAt: nowIso,
@@ -1145,6 +1200,11 @@ class TenantService {
       shortName: finalTenant.shortName,
       tagline: finalTenant.tagline,
       logoUrl: finalTenant.logoUrl,
+      faviconUrl: finalTenant.faviconUrl,
+      appIconUrl: finalTenant.appIconUrl,
+      appIcon192Url: finalTenant.appIcon192Url,
+      appIcon512Url: finalTenant.appIcon512Url,
+      appleTouchIconUrl: finalTenant.appleTouchIconUrl,
       primary: finalTenant.theme.primary,
       accent: finalTenant.theme.accent,
       hosting: finalTenant.hosting,
@@ -1166,6 +1226,11 @@ class TenantService {
       phone: finalTenant.phone,
       clues: finalTenant.clues,
       logoUrl: finalTenant.logoUrl,
+      faviconUrl: finalTenant.faviconUrl,
+      appIconUrl: finalTenant.appIconUrl,
+      appIcon192Url: finalTenant.appIcon192Url,
+      appIcon512Url: finalTenant.appIcon512Url,
+      appleTouchIconUrl: finalTenant.appleTouchIconUrl,
       primary: finalTenant.theme.primary,
       navy: finalTenant.theme.navy,
       accent: finalTenant.theme.accent,
@@ -1215,6 +1280,11 @@ class TenantService {
       clues: draft.clues || '',
       oid: draft.oid || '',
       logoUrl: draft.logoUrl || '',
+      faviconUrl: draft.faviconUrl || '',
+      appIconUrl: draft.appIconUrl || '',
+      appIcon192Url: draft.appIcon192Url || '',
+      appIcon512Url: draft.appIcon512Url || '',
+      appleTouchIconUrl: draft.appleTouchIconUrl || '',
       isNeutral: false,
       theme: draft.theme || {
         primary: '#0B2F64',
@@ -1289,6 +1359,11 @@ class TenantService {
         surfaceDark: tenant.theme.surfaceDark,
         fontFamily: tenant.theme.fontFamily,
         logoUrl: tenant.logoUrl,
+        faviconUrl: tenant.faviconUrl,
+        appIconUrl: tenant.appIconUrl,
+        appIcon192Url: tenant.appIcon192Url,
+        appIcon512Url: tenant.appIcon512Url,
+        appleTouchIconUrl: tenant.appleTouchIconUrl,
       },
       tenant.id,
     );

@@ -30,7 +30,7 @@ import {
   cleanImageSource,
   pasteImageOrUrlFromClipboard,
 } from '../../utils/imageInputHelper';
-import { normalizeSwiftTenantId } from '../../utils/bootBrandingSync';
+import { isOriginLockedToSingleTenant, normalizeSwiftTenantId } from '../../utils/bootBrandingSync';
 
 interface Props {
   activeInstitution: ClinicalInstitution;
@@ -261,6 +261,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
     setFeedback('Dimensiones de formato y tipografía restablecidas a valores predeterminados.');
   };
 
+  const originLocked = isOriginLockedToSingleTenant();
   const isFlagshipInstitution =
     editingId !== null && normalizeSwiftTenantId(editingId) === 'mediswift-flagship';
   const previewLogoSrc = logoUrl.trim() || (isFlagshipInstitution ? '/logo-mediswift.png' : '');
@@ -273,20 +274,26 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
           Hospital / Institución:
         </span>
 
-        <select
-          value={activeInstitution.id}
-          onChange={handleSelectChange}
-          disabled={readOnly}
-          aria-label="Seleccionar hospital o institución para la historia clínica"
-          className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold text-xs focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer max-w-xs truncate"
-        >
-          {institutions.map((inst) => (
-            <option key={inst.id} value={inst.id}>
-              {inst.name} {inst.templateId ? `[Plantilla: ${inst.templateId}]` : ''}
-            </option>
-          ))}
-          {!readOnly && <option value="__new__">+ Agregar otra institución u hospital…</option>}
-        </select>
+        {originLocked ? (
+          <span className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold text-xs max-w-xs truncate">
+            {activeInstitution.name}
+          </span>
+        ) : (
+          <select
+            value={activeInstitution.id}
+            onChange={handleSelectChange}
+            disabled={readOnly}
+            aria-label="Seleccionar hospital o institución para la historia clínica"
+            className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold text-xs focus:outline-none focus:ring-1 focus:ring-sky-500 cursor-pointer max-w-xs truncate"
+          >
+            {institutions.map((inst) => (
+              <option key={inst.id} value={inst.id}>
+                {inst.name} {inst.templateId ? `[Plantilla: ${inst.templateId}]` : ''}
+              </option>
+            ))}
+            {!readOnly && <option value="__new__">+ Agregar otra institución u hospital…</option>}
+          </select>
+        )}
 
         {activeInstitution.templateId && (
           <span className="px-1.5 py-0.2 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 border border-sky-300 dark:border-sky-700 font-mono text-[9.5px] font-bold">

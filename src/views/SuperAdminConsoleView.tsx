@@ -31,6 +31,7 @@ import {
   normalizeHostingSlug,
 } from '../utils/hospitalHosting';
 import { isOriginLockedToSingleTenant } from '../utils/bootBrandingSync';
+import { InstitutionImageSlotPicker } from '../components/settings/InstitutionImageSlotPicker';
 import {
   clinicAgentClient,
   getAgentsEdgeBaseDomain,
@@ -156,6 +157,11 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
   const [newInstPrimaryColor, setNewInstPrimaryColor] = useState('#0284c7');
   const [newInstAccentColor, setNewInstAccentColor] = useState('#0d9488');
   const [newInstLogoUrl, setNewInstLogoUrl] = useState('');
+  const [newInstFaviconUrl, setNewInstFaviconUrl] = useState('');
+  const [newInstAppIconUrl, setNewInstAppIconUrl] = useState('');
+  const [newInstAppIcon192Url, setNewInstAppIcon192Url] = useState('');
+  const [newInstAppIcon512Url, setNewInstAppIcon512Url] = useState('');
+  const [newInstAppleTouchIconUrl, setNewInstAppleTouchIconUrl] = useState('');
   const [newInstIndependentSite, setNewInstIndependentSite] = useState(true);
   const [newInstCustomDomainMs, setNewInstCustomDomainMs] = useState('');
   const [newInstCustomDomainAs, setNewInstCustomDomainAs] = useState('');
@@ -169,6 +175,11 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
     shortName: string;
     tagline: string;
     logoUrl: string;
+    faviconUrl: string;
+    appIconUrl: string;
+    appIcon192Url: string;
+    appIcon512Url: string;
+    appleTouchIconUrl: string;
     primary: string;
     accent: string;
     fontFamily: string;
@@ -190,6 +201,11 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
     shortName: '',
     tagline: '',
     logoUrl: '',
+    faviconUrl: '',
+    appIconUrl: '',
+    appIcon192Url: '',
+    appIcon512Url: '',
+    appleTouchIconUrl: '',
     primary: '#0B2F64',
     accent: '#0284c7',
     fontFamily: 'plus-jakarta',
@@ -397,6 +413,11 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
           name: newInstName.trim(),
           tagline: newInstTagline.trim() || '',
           logoUrl: newInstLogoUrl.trim() || '',
+          ...(newInstFaviconUrl.trim() ? { faviconUrl: newInstFaviconUrl.trim() } : {}),
+          ...(newInstAppIconUrl.trim() ? { appIconUrl: newInstAppIconUrl.trim() } : {}),
+          ...(newInstAppIcon192Url.trim() ? { appIcon192Url: newInstAppIcon192Url.trim() } : {}),
+          ...(newInstAppIcon512Url.trim() ? { appIcon512Url: newInstAppIcon512Url.trim() } : {}),
+          ...(newInstAppleTouchIconUrl.trim() ? { appleTouchIconUrl: newInstAppleTouchIconUrl.trim() } : {}),
           ...(hostingCfg ? { hosting: hostingCfg } : {}),
           status: 'active',
           createdAt: now,
@@ -422,6 +443,11 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
         mode: 'system',
         contrast: 'standard',
         logoUrl: newInstLogoUrl.trim() || undefined,
+        ...(newInstFaviconUrl.trim() ? { faviconUrl: newInstFaviconUrl.trim() } : {}),
+        ...(newInstAppIconUrl.trim() ? { appIconUrl: newInstAppIconUrl.trim() } : {}),
+        ...(newInstAppIcon192Url.trim() ? { appIcon192Url: newInstAppIcon192Url.trim() } : {}),
+        ...(newInstAppIcon512Url.trim() ? { appIcon512Url: newInstAppIcon512Url.trim() } : {}),
+        ...(newInstAppleTouchIconUrl.trim() ? { appleTouchIconUrl: newInstAppleTouchIconUrl.trim() } : {}),
         updatedAt: nowIso,
       };
       await setDoc(
@@ -478,6 +504,11 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
         phone: '',
         location: '',
         logoUrl: newInstLogoUrl.trim(),
+        faviconUrl: newInstFaviconUrl.trim() || undefined,
+        appIconUrl: newInstAppIconUrl.trim() || undefined,
+        appIcon192Url: newInstAppIcon192Url.trim() || undefined,
+        appIcon512Url: newInstAppIcon512Url.trim() || undefined,
+        appleTouchIconUrl: newInstAppleTouchIconUrl.trim() || undefined,
         isNeutral: false,
         theme: {
           primary: newInstPrimaryColor,
@@ -537,6 +568,11 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
       setNewInstName('');
       setNewInstTagline('');
       setNewInstLogoUrl('');
+      setNewInstFaviconUrl('');
+      setNewInstAppIconUrl('');
+      setNewInstAppIcon192Url('');
+      setNewInstAppIcon512Url('');
+      setNewInstAppleTouchIconUrl('');
       setNewInstCustomDomainMs('');
       setNewInstCustomDomainAs('');
       await Promise.all([loadInstitutions(), loadDomainRoutes()]);
@@ -607,6 +643,11 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
           shortName: d.shortName || base.shortName,
           tagline: d.tagline ?? base.tagline,
           logoUrl: d.logoUrl ?? base.logoUrl,
+          faviconUrl: d.faviconUrl ?? base.faviconUrl,
+          appIconUrl: d.appIconUrl ?? base.appIconUrl,
+          appIcon192Url: d.appIcon192Url ?? base.appIcon192Url,
+          appIcon512Url: d.appIcon512Url ?? base.appIcon512Url,
+          appleTouchIconUrl: d.appleTouchIconUrl ?? base.appleTouchIconUrl,
           theme: {
             ...base.theme,
             primary: d.primary || base.theme.primary,
@@ -643,6 +684,11 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
       shortName: base.shortName || '',
       tagline: base.tagline || '',
       logoUrl: base.logoUrl || '',
+      faviconUrl: base.faviconUrl || '',
+      appIconUrl: base.appIconUrl || '',
+      appIcon192Url: base.appIcon192Url || '',
+      appIcon512Url: base.appIcon512Url || '',
+      appleTouchIconUrl: base.appleTouchIconUrl || '',
       primary: base.theme?.primary || '#0B2F64',
       accent: base.theme?.accent || '#0284c7',
       fontFamily: base.theme?.fontFamily || 'plus-jakarta',
@@ -677,6 +723,11 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
           shortName: editForm.shortName.trim() || editForm.name.trim().slice(0, 30),
           tagline: editForm.tagline.trim(),
           logoUrl: editForm.logoUrl.trim(),
+          faviconUrl: editForm.faviconUrl.trim(),
+          appIconUrl: editForm.appIconUrl.trim(),
+          appIcon192Url: editForm.appIcon192Url.trim(),
+          appIcon512Url: editForm.appIcon512Url.trim(),
+          appleTouchIconUrl: editForm.appleTouchIconUrl.trim(),
           primary: editForm.primary || editingTenant.theme.primary,
           accent: editForm.accent || editingTenant.theme.accent,
           fontFamily: editForm.fontFamily || editingTenant.theme.fontFamily,
@@ -1307,15 +1358,57 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                 </div>
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
-                  URL del Logotipo (Transparente)
-                </label>
-                <input
-                  placeholder="Enlace directo al archivo de logotipo"
+              <div className="space-y-2.5">
+                <InstitutionImageSlotPicker
+                  theme={theme}
+                  institutionId={newInstId || newInstName || 'nueva-institucion'}
+                  slot="logo"
+                  title="1. Logotipo Principal (App y Membrete)"
+                  description="Se muestra en encabezado, acceso y documentos clínicos oficiales."
                   value={newInstLogoUrl}
-                  onChange={(e) => setNewInstLogoUrl(e.target.value)}
-                  className={`w-full px-3 py-2 border rounded-lg text-xs ${theme.input}`}
+                  hospitalName={newInstName}
+                  compact
+                  onChange={(res) => setNewInstLogoUrl(res.url)}
+                  onClear={() => setNewInstLogoUrl('')}
+                  onNotify={notify}
+                />
+                <InstitutionImageSlotPicker
+                  theme={theme}
+                  institutionId={newInstId || newInstName || 'nueva-institucion'}
+                  slot="favicon"
+                  title="2. Icono de Pestaña Superior Web (Favicon)"
+                  description="Se muestra en las pestañas del navegador al navegar por la web y dentro de la app."
+                  value={newInstFaviconUrl}
+                  fallbackPreview={newInstAppIconUrl || newInstLogoUrl}
+                  hospitalName={newInstName}
+                  compact
+                  onChange={(res) => setNewInstFaviconUrl(res.url)}
+                  onClear={() => setNewInstFaviconUrl('')}
+                  onNotify={notify}
+                />
+                <InstitutionImageSlotPicker
+                  theme={theme}
+                  institutionId={newInstId || newInstName || 'nueva-institucion'}
+                  slot="appIcon"
+                  title="3. Icono de Escritorio PC / Menú y Celulares"
+                  description="Se usa al descargar esta subpágina como Web App en PC, Android e iOS."
+                  value={newInstAppIconUrl}
+                  fallbackPreview={newInstFaviconUrl || newInstLogoUrl}
+                  hospitalName={newInstName}
+                  compact
+                  onChange={(res) => {
+                    setNewInstAppIconUrl(res.url);
+                    setNewInstAppIcon192Url(res.icon192Url || '');
+                    setNewInstAppIcon512Url(res.icon512Url || '');
+                    setNewInstAppleTouchIconUrl(res.appleTouchIconUrl || '');
+                  }}
+                  onClear={() => {
+                    setNewInstAppIconUrl('');
+                    setNewInstAppIcon192Url('');
+                    setNewInstAppIcon512Url('');
+                    setNewInstAppleTouchIconUrl('');
+                  }}
+                  onNotify={notify}
                 />
               </div>
 
@@ -2040,15 +2133,66 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
-                      URL de Logotipo (Transparente)
-                    </label>
-                    <input
+                  <div className="space-y-2.5">
+                    <InstitutionImageSlotPicker
+                      theme={theme}
+                      institutionId={editingTenant.id}
+                      slot="logo"
+                      title="1. Logotipo Principal (App y Membrete)"
+                      description="Encabezado, login y membrete oficial de documentos."
                       value={editForm.logoUrl}
-                      onChange={(e) => setEditForm((prev) => ({ ...prev, logoUrl: e.target.value }))}
-                      className={`w-full px-3 py-2 border rounded-lg text-xs font-mono ${theme.input}`}
+                      hospitalName={editForm.name}
+                      compact
+                      onChange={(res) => setEditForm((prev) => ({ ...prev, logoUrl: res.url }))}
+                      onClear={() => setEditForm((prev) => ({ ...prev, logoUrl: '' }))}
+                      onNotify={notify}
                     />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <InstitutionImageSlotPicker
+                        theme={theme}
+                        institutionId={editingTenant.id}
+                        slot="favicon"
+                        title="2. Icono Pestaña Web"
+                        description="Pestañas del navegador web."
+                        value={editForm.faviconUrl}
+                        fallbackPreview={editForm.appIconUrl || editForm.logoUrl}
+                        hospitalName={editForm.shortName || editForm.name}
+                        compact
+                        onChange={(res) => setEditForm((prev) => ({ ...prev, faviconUrl: res.url }))}
+                        onClear={() => setEditForm((prev) => ({ ...prev, faviconUrl: '' }))}
+                        onNotify={notify}
+                      />
+                      <InstitutionImageSlotPicker
+                        theme={theme}
+                        institutionId={editingTenant.id}
+                        slot="appIcon"
+                        title="3. Icono Escritorio / Móvil"
+                        description="Acceso directo PC, Android e iOS."
+                        value={editForm.appIconUrl}
+                        fallbackPreview={editForm.faviconUrl || editForm.logoUrl}
+                        hospitalName={editForm.shortName || editForm.name}
+                        compact
+                        onChange={(res) =>
+                          setEditForm((prev) => ({
+                            ...prev,
+                            appIconUrl: res.url,
+                            appIcon192Url: res.icon192Url || '',
+                            appIcon512Url: res.icon512Url || '',
+                            appleTouchIconUrl: res.appleTouchIconUrl || '',
+                          }))
+                        }
+                        onClear={() =>
+                          setEditForm((prev) => ({
+                            ...prev,
+                            appIconUrl: '',
+                            appIcon192Url: '',
+                            appIcon512Url: '',
+                            appleTouchIconUrl: '',
+                          }))
+                        }
+                        onNotify={notify}
+                      />
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

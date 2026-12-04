@@ -293,13 +293,17 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
             </button>
           </form>
 
-          {!installed && (canInstall || isIos) && (
+          {!installed && (
             <div className="pt-3 border-t border-slate-800">
-              <p className="text-sm text-slate-200 font-semibold mb-1">Usar como app</p>
+              <p className="text-sm text-slate-200 font-semibold mb-1">
+                Descargar {activeTenant.shortName || activeTenant.name || 'esta app'} como Web App
+              </p>
               <p className="text-xs text-slate-400 mb-3 leading-relaxed">
                 {canInstall
-                  ? 'Instálela en la pantalla de inicio. Se abre a pantalla completa, como una app.'
-                  : 'En Safari: toque Compartir y luego Agregar a pantalla de inicio.'}
+                  ? 'Instálela en el escritorio de su PC o en la pantalla de inicio de su celular con el icono exclusivo de esta institución.'
+                  : isIos
+                    ? 'En Safari: toque Compartir y luego Agregar a pantalla de inicio.'
+                    : 'Desde Chrome o Edge: haga clic en el icono de instalar en la barra de direcciones (o Menú > Instalar aplicación).'}
               </p>
               {canInstall ? (
                 <button
@@ -308,14 +312,14 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   className="w-full border border-blue-500/40 hover:border-blue-400 bg-blue-500/5 hover:bg-blue-500/10 text-blue-300 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-2 min-h-[40px] cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />
-                  Instalar en este dispositivo
+                  Descargar e instalar Web App
                 </button>
-              ) : (
+              ) : isIos ? (
                 <p className="text-blue-400 text-xs font-semibold inline-flex items-center justify-center gap-2 w-full">
                   <Share2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />
                   Compartir &gt; Agregar a inicio
                 </p>
-              )}
+              ) : null}
             </div>
           )}
 
@@ -334,10 +338,12 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
             </div>
           )}
 
-          {/* MediSwift oficial en el interior del login (siempre el logotipo con letras completas) */}
-          <div className="pt-3 border-t border-slate-800/80 flex items-center justify-center">
-            <MediSwiftLogo height={26} onDark variant="full" alt="MediSwift Clinical Platform" />
-          </div>
+          {/* Marca MediSwift solo en la plataforma matriz (nunca en URLs exclusivas de otros hospitales) */}
+          {(!isOriginLockedToSingleTenant() || activeTenant.isNeutral) && (
+            <div className="pt-3 border-t border-slate-800/80 flex items-center justify-center">
+              <MediSwiftLogo height={26} onDark variant="full" alt="MediSwift Clinical Platform" />
+            </div>
+          )}
         </div>
       </main>
 

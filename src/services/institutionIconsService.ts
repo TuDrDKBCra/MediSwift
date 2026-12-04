@@ -32,6 +32,20 @@ const TRANSPARENT_1PX =
   'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 let lastSyncSignature = '';
+let lastSyncInput: DocumentIconsSyncInput | null = null;
+let swListenerBound = false;
+
+function ensureSwReadyReSync(): void {
+  if (swListenerBound || typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  swListenerBound = true;
+  const reSync = () => {
+    if (!lastSyncInput) return;
+    lastSyncSignature = '';
+    syncDocumentIconsAndPwaManifest(lastSyncInput);
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', reSync);
+  window.addEventListener('mediswift_sw_ready', reSync);
+}
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -264,6 +278,8 @@ function resolveHospitalStartUrlAndScope(institutionId: string): { startUrl: str
  */
 export function syncDocumentIconsAndPwaManifest(input: DocumentIconsSyncInput): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  ensureSwReadyReSync();
+  lastSyncInput = { ...input };
 
   const cleanId = normalizeInstitutionId(input.institutionId || 'mediswift-flagship');
   const isFlagship = cleanId === 'mediswift-flagship';
@@ -471,7 +487,7 @@ export function syncDocumentIconsAndPwaManifest(input: DocumentIconsSyncInput): 
 
       const manifestJson = JSON.stringify(manifestPayload);
       const manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-      if (pwaCache && navigator.serviceWorker?.controller) {
+      if (pwaCache) {
         await pwaCache.put(
           manifestPath,
           new Response(manifestJson, {
@@ -481,13 +497,11 @@ export function syncDocumentIconsAndPwaManifest(input: DocumentIconsSyncInput): 
             },
           }),
         );
+      }
+      if (pwaCache && navigator.serviceWorker?.controller) {
         const manifestHref = `${manifestPath}?v=${Date.now()}`;
         if (manifestLink) manifestLink.setAttribute('href', manifestHref);
         else setOrCreateLink('link[rel="manifest"]', { rel: 'manifest', href: manifestHref });
-      } else {
-        const dataHref = `data:application/manifest+json;charset=utf-8,${encodeURIComponent(manifestJson)}`;
-        if (manifestLink) manifestLink.setAttribute('href', dataHref);
-        else setOrCreateLink('link[rel="manifest"]', { rel: 'manifest', href: dataHref });
       }
     } catch {
       // Silencioso en caso de restricción CORS o entorno sin caches

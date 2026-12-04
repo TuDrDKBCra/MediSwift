@@ -245,7 +245,23 @@ export function buildProvisionCommand(tenant: Pick<TenantProfile, 'id' | 'name' 
 /** Construye el documento `/domain_routes/{hostname}` cumpliendo estrictamente con firestore.rules. */
 export function buildDomainRoutePayload(
   rawHostname: string,
-  tenant: Pick<TenantProfile, 'id' | 'name' | 'shortName' | 'tagline' | 'address' | 'phone' | 'clues' | 'logoUrl' | 'theme'>,
+  tenant: Pick<
+    TenantProfile,
+    | 'id'
+    | 'name'
+    | 'shortName'
+    | 'tagline'
+    | 'address'
+    | 'phone'
+    | 'clues'
+    | 'logoUrl'
+    | 'faviconUrl'
+    | 'appIconUrl'
+    | 'appIcon192Url'
+    | 'appIcon512Url'
+    | 'appleTouchIconUrl'
+    | 'theme'
+  >,
   opts?: {
     isPrimary?: boolean;
     status?: 'active' | 'disabled' | 'pending_dns';
@@ -282,6 +298,11 @@ export function buildDomainRoutePayload(
       shortName: tenant.shortName || tenant.name || '',
       tagline: tenant.tagline || '',
       logoUrl: tenant.logoUrl || '',
+      faviconUrl: tenant.faviconUrl || '',
+      appIconUrl: tenant.appIconUrl || '',
+      appIcon192Url: tenant.appIcon192Url || '',
+      appIcon512Url: tenant.appIcon512Url || '',
+      appleTouchIconUrl: tenant.appleTouchIconUrl || '',
       isCustomLogo: Boolean(tenant.logoUrl && !tenant.logoUrl.includes('mediswift-logo')),
       primary: tenant.theme?.primary || '#0B2F64',
       navy: tenant.theme?.navy || tenant.theme?.primary || '#071527',

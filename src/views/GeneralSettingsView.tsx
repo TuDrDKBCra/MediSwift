@@ -70,6 +70,7 @@ import { useBedContext } from '../contexts/BedContext';
 import { BedFormModal } from '../components/census/BedModals';
 import { BrandLogo } from '../components/BrandLogo';
 import { HospitalPrintFormatDesigner } from '../components/admin/HospitalPrintFormatDesigner';
+import { InstitutionImageSlotPicker } from '../components/settings/InstitutionImageSlotPicker';
 import { Nom024AuditViewer } from '../components/admin/Nom024AuditViewer';
 import { Printer, ShieldCheck } from 'lucide-react';
 import {
@@ -521,6 +522,11 @@ export function GeneralSettingsView({
         folioPrefix: cleanedLocal.recipeFolioPrefix !== undefined ? cleanedLocal.recipeFolioPrefix : '',
         rentNotice: cleanedLocal.hospitalRentNotice !== undefined ? cleanedLocal.hospitalRentNotice : '',
         logoUrl: cleanedLocal.hospitalLogoUrl || currentTenant.logoUrl,
+        faviconUrl: cleanedLocal.hospitalFaviconUrl !== undefined ? cleanedLocal.hospitalFaviconUrl : currentTenant.faviconUrl,
+        appIconUrl: cleanedLocal.hospitalAppIconUrl !== undefined ? cleanedLocal.hospitalAppIconUrl : currentTenant.appIconUrl,
+        appIcon192Url: cleanedLocal.hospitalAppIcon192Url !== undefined ? cleanedLocal.hospitalAppIcon192Url : currentTenant.appIcon192Url,
+        appIcon512Url: cleanedLocal.hospitalAppIcon512Url !== undefined ? cleanedLocal.hospitalAppIcon512Url : currentTenant.appIcon512Url,
+        appleTouchIconUrl: cleanedLocal.hospitalAppleTouchIconUrl !== undefined ? cleanedLocal.hospitalAppleTouchIconUrl : currentTenant.appleTouchIconUrl,
         ...(nextHosting ? { hosting: nextHosting } : {}),
         theme: {
           ...currentTenant.theme,
@@ -607,6 +613,11 @@ export function GeneralSettingsView({
               shortName: updatedTenant.shortName,
               tagline: cleanedLocal.hospitalTagline ?? '',
               logoUrl: cleanedLocal.hospitalLogoUrl || updatedTenant.logoUrl || '',
+              faviconUrl: cleanedLocal.hospitalFaviconUrl || '',
+              appIconUrl: cleanedLocal.hospitalAppIconUrl || '',
+              appIcon192Url: cleanedLocal.hospitalAppIcon192Url || '',
+              appIcon512Url: cleanedLocal.hospitalAppIcon512Url || '',
+              appleTouchIconUrl: cleanedLocal.hospitalAppleTouchIconUrl || '',
               primary: updatedTenant.theme.primary,
               navy: updatedTenant.theme.navy,
               accent: updatedTenant.theme.accent,
@@ -1337,6 +1348,50 @@ export function GeneralSettingsView({
                         title="Puedes presionar Ctrl+V aquí para pegar una imagen directa o URL"
                       />
                     </div>
+                  </div>
+
+                  {/* Icono de Pestaña Superior Web e Icono de Escritorio / Celular (Web App) */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                    <InstitutionImageSlotPicker
+                      theme={theme}
+                      institutionId={activeTenantId}
+                      slot="favicon"
+                      title="Icono de Pestaña Superior Web (Favicon)"
+                      description="Se muestra arriba en la pestaña del navegador al navegar por la web y dentro de la app."
+                      value={local.hospitalFaviconUrl || ''}
+                      fallbackPreview={local.hospitalAppIconUrl || local.hospitalLogoUrl}
+                      hospitalName={local.hospitalDisplayName || tenantService.getActiveTenant().shortName}
+                      onChange={(res) => patch({ hospitalFaviconUrl: res.url })}
+                      onClear={() => patch({ hospitalFaviconUrl: '' })}
+                      onNotify={onNotify}
+                    />
+                    <InstitutionImageSlotPicker
+                      theme={theme}
+                      institutionId={activeTenantId}
+                      slot="appIcon"
+                      title="Icono de Escritorio PC / Menú y Celulares"
+                      description="Imagen que se usa como icono al descargar esta página como Web App en PC, Android o iPhone/iPad."
+                      value={local.hospitalAppIconUrl || ''}
+                      fallbackPreview={local.hospitalFaviconUrl || local.hospitalLogoUrl}
+                      hospitalName={local.hospitalDisplayName || tenantService.getActiveTenant().shortName}
+                      onChange={(res) =>
+                        patch({
+                          hospitalAppIconUrl: res.url,
+                          hospitalAppIcon192Url: res.icon192Url || '',
+                          hospitalAppIcon512Url: res.icon512Url || '',
+                          hospitalAppleTouchIconUrl: res.appleTouchIconUrl || '',
+                        })
+                      }
+                      onClear={() =>
+                        patch({
+                          hospitalAppIconUrl: '',
+                          hospitalAppIcon192Url: '',
+                          hospitalAppIcon512Url: '',
+                          hospitalAppleTouchIconUrl: '',
+                        })
+                      }
+                      onNotify={onNotify}
+                    />
                   </div>
                 </div>
 

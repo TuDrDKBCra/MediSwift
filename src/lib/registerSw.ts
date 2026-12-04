@@ -53,6 +53,7 @@ export function registerServiceWorker() {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController) {
       hadController = true;
+      window.dispatchEvent(new Event('mediswift_sw_ready'));
       return;
     }
     applySafeOtaReload();
