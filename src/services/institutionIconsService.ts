@@ -1,7 +1,10 @@
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '../lib/firebase';
 import { normalizeInstitutionId } from './tenantStorage';
-import { getLockedOriginTenantId, isCustomHospitalLogoUrl } from '../utils/bootBrandingSync';
+import {
+  getCachedInstitutionForHostname,
+  isCustomHospitalLogoUrl,
+} from '../utils/bootBrandingSync';
 
 export type InstitutionBrandSlot = 'logo' | 'favicon' | 'appIcon';
 
@@ -252,6 +255,49 @@ function setOrCreateMeta(name: string, content: string): void {
   el.content = content;
 }
 
+function renderMonogramPng(
+  size: number,
+  displayName: string,
+  bgColor: string,
+): Promise<{ dataUrl: string; blob: Blob | null }> {
+  return new Promise((resolve) => {
+    if (typeof document === 'undefined') {
+      resolve({ dataUrl: '', blob: null });
+      return;
+    }
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve({ dataUrl: '', blob: null });
+        return;
+      }
+      ctx.fillStyle = bgColor || '#0B1F3A';
+      ctx.fillRect(0, 0, size, size);
+      const words = String(displayName || 'H')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      const initials = (
+        words.length >= 2
+          ? `${words[0][0]}${words[1][0]}`
+          : (words[0] || 'H').slice(0, 2)
+      ).toUpperCase();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${Math.round(size * 0.42)}px "Plus Jakarta Sans", system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(initials, size / 2, size / 2 + size * 0.03);
+      const dataUrl = canvas.toDataURL('image/png');
+      canvas.toBlob((blob) => resolve({ dataUrl, blob }), 'image/png');
+    } catch {
+      resolve({ dataUrl: '', blob: null });
+    }
+  });
+}
+
 function resolveHospitalStartUrlAndScope(institutionId: string): { startUrl: string; scope: string } {
   const cleanId = normalizeInstitutionId(institutionId);
   const path = typeof window !== 'undefined' ? window.location.pathname || '/' : '/';
@@ -259,9 +305,12 @@ function resolveHospitalStartUrlAndScope(institutionId: string): { startUrl: str
   if (pathMatch && pathMatch[1]) {
     return { startUrl: pathMatch[1], scope: pathMatch[1] };
   }
-  const locked = getLockedOriginTenantId();
-  if (locked) {
-    // Dominio propio dedicado o meta bloqueado -> la raíz del dominio ya es exclusiva del hospital
+  const metaLocked =
+    typeof document !== 'undefined' &&
+    Boolean((document.querySelector('meta[name="ms-locked-tenant"]') as HTMLMetaElement | null)?.content?.trim());
+  const dedicatedHost = Boolean(getCachedInstitutionForHostname());
+  if (metaLocked || dedicatedHost) {
+    // Dominio propio dedicado o sitio aprovisionado -> la raíz del origen ya es exclusiva del hospital
     return { startUrl: '/', scope: '/' };
   }
   if (cleanId !== 'mediswift-flagship') {
@@ -377,16 +426,20 @@ export function syncDocumentIconsAndPwaManifest(input: DocumentIconsSyncInput): 
       if (desktopMobileBaseHref) {
         if (!icon192Src) {
           const r192 = await renderSquarePng(desktopMobileBaseHref, 192, null, 0.06);
-          icon192Src = r192.dataUrl;
+          icon192Src = r192.blob ? r192.dataUrl : (await renderMonogramPng(192, displayName, themeColor)).dataUrl;
         }
         if (!icon512Src) {
           const r512 = await renderSquarePng(desktopMobileBaseHref, 512, null, 0.06);
-          icon512Src = r512.dataUrl;
+          icon512Src = r512.blob ? r512.dataUrl : (await renderMonogramPng(512, displayName, themeColor)).dataUrl;
         }
         if (!apple180Src) {
           const r180 = await renderSquarePng(desktopMobileBaseHref, 180, '#ffffff', 0.08);
-          apple180Src = r180.dataUrl;
+          apple180Src = r180.blob ? r180.dataUrl : (await renderMonogramPng(180, displayName, themeColor)).dataUrl;
         }
+      } else if (!isFlagship) {
+        if (!icon192Src) icon192Src = (await renderMonogramPng(192, displayName, themeColor)).dataUrl;
+        if (!icon512Src) icon512Src = (await renderMonogramPng(512, displayName, themeColor)).dataUrl;
+        if (!apple180Src) apple180Src = (await renderMonogramPng(180, displayName, themeColor)).dataUrl;
       }
 
       if (apple180Src) {

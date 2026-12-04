@@ -18,6 +18,7 @@ import { buildDashboardWorklist } from '../../utils/dashboardWorklist';
 import { localDateISO } from '../../utils/datetime';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
+import { isOriginLockedToSingleTenant } from '../../utils/bootBrandingSync';
 import { BRAND_NAME } from '../../constants/brandMeta';
 
 const AgendaCalendar = lazy(() =>
@@ -252,7 +253,9 @@ export function HomeDashboard({
 
       {/* PIE DE PÁGINA OFICIAL */}
       <footer className="mt-auto py-3 text-center text-[11.5px] font-medium text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800 shrink-0 select-none">
-        MediSwift por Dr.JFSF impulsado por Antigravity · SIRES / NOM-024-SSA3-2012 (ECE)
+        {isOriginLockedToSingleTenant() && !activeTenant.isNeutral
+          ? `${institutionTitle} · Expediente Clínico Electrónico`
+          : 'MediSwift · Sistema Hospitalario y Expediente Clínico Electrónico'}
       </footer>
     </div>
   );

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { Theme } from '../../types';
 import { tenantService } from '../../services/tenantService';
+import { isOriginLockedToSingleTenant } from '../../utils/bootBrandingSync';
 import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
 import {
   getHospitalPrintConfig,
@@ -334,6 +335,8 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
   };
 
   const tenants = tenantService.getRegistry();
+  const originLocked = isOriginLockedToSingleTenant();
+  const activeTenantObj = tenants.find((t) => t.id === activeTenantId) || tenantService.getActiveTenant();
 
   return (
     <div className="space-y-6">
@@ -353,21 +356,27 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
           </div>
         </div>
 
-        {/* Selector de Hospital / Tenant */}
+        {/* Selector de Hospital / Tenant (bloqueado en URLs exclusivas) */}
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700">
             <Building2 className="w-4 h-4 text-slate-500 ml-1.5" />
-            <select
-              value={activeTenantId}
-              onChange={(e) => setActiveTenantId(e.target.value)}
-              className="bg-transparent text-xs font-bold text-slate-800 dark:text-slate-200 outline-none cursor-pointer pr-2"
-            >
-              {tenants.map((t) => (
-                <option key={t.id} value={t.id} className="dark:bg-slate-800">
-                  {t.name || 'MediSwift Clinical Platform'}
-                </option>
-              ))}
-            </select>
+            {originLocked ? (
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200 pr-2">
+                {activeTenantObj.name || activeTenantId}
+              </span>
+            ) : (
+              <select
+                value={activeTenantId}
+                onChange={(e) => setActiveTenantId(e.target.value)}
+                className="bg-transparent text-xs font-bold text-slate-800 dark:text-slate-200 outline-none cursor-pointer pr-2"
+              >
+                {tenants.map((t) => (
+                  <option key={t.id} value={t.id} className="dark:bg-slate-800">
+                    {t.name || 'MediSwift Clinical Platform'}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <button
