@@ -57,3 +57,14 @@ jobs:
         firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MEDISWIFT }}
         channelId: live
         projectId: mediswift-hospital
+
+    - name: Deploy Firestore Rules, Indexes & Storage Rules
+      env:
+        FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MEDISWIFT }}
+      run: |
+        SA_FILE="${RUNNER_TEMP}/firebase-sa.json"
+        trap 'rm -f "${SA_FILE}"' EXIT
+        printf '%s' "${FIREBASE_SA}" > "${SA_FILE}"
+        chmod 600 "${SA_FILE}"
+        export GOOGLE_APPLICATION_CREDENTIALS="${SA_FILE}"
+        npx -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes,storage --project mediswift-hospital --non-interactive
