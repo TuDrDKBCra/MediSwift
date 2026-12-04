@@ -11194,29 +11194,66 @@ function updateDocConfirmationUI() {
 }
 window.updateDocConfirmationUI = updateDocConfirmationUI;
 
+async function resolveSpecialDocSaveAndPrint(opts) {
+  opts = opts || {};
+  const hospPanel = document.getElementById('doc_formato_hosp');
+  const hospOpen = !!(hospPanel && !hospPanel.hasAttribute('hidden'));
+  const fallbackMode = hospOpen
+    ? (hospPanel.dataset.formatId || 'sol_indicaciones')
+    : ((typeof docMode !== 'undefined' && docMode) ? docMode : 'hc');
+  const mode = opts.panelMode || fallbackMode;
+  const isHosp = (window.AcheExpediente && typeof AcheExpediente.isHospitalFormatTipo === 'function' && AcheExpediente.isHospitalFormatTipo(mode)) ||
+    String(mode).indexOf('sol_') === 0 ||
+    (!opts.panelMode && hospOpen);
+
+  if (mode === 'lab' && typeof guardarYEmitirSolicitudLab === 'function') {
+    guardarYEmitirSolicitudLab();
+    return { handled: true, mode };
+  }
+  if (mode === 'imagen' && typeof guardarYEmitirSolicitudImagen === 'function') {
+    guardarYEmitirSolicitudImagen();
+    return { handled: true, mode };
+  }
+  if (mode === 'consent' && window.AcheExpediente && typeof AcheExpediente.saveAndPrintConsent === 'function') {
+    await AcheExpediente.saveAndPrintConsent();
+    return { handled: true, mode };
+  }
+  if (isHosp && window.AcheExpediente && typeof AcheExpediente.saveAndPrintHospitalFormat === 'function') {
+    await AcheExpediente.saveAndPrintHospitalFormat();
+    return { handled: true, mode };
+  }
+  return { handled: false, mode };
+}
+
+function validateAndGetRxPresence(mode, data) {
+  if (mode !== 'receta') return true;
+  const rxItems = (window.AcheFarmacia && typeof AcheFarmacia.getRecetaItemsFromDom === 'function')
+    ? AcheFarmacia.getRecetaItemsFromDom()
+    : [];
+  const rxText = String(data.rx_medicamentos || data.prescripcion || data.receta || data.rx_indicaciones_generales || '').trim();
+  return Boolean(rxText || rxItems.length > 0);
+}
+
+function openPrintPopupAfterSave(entry) {
+  const lrChk = document.getElementById('lr_doc_confirm_chk');
+  const sbChk = document.getElementById('sb_doc_confirm_chk');
+  if (lrChk) lrChk.checked = true;
+  if (sbChk) sbChk.checked = true;
+  if (typeof updateDocConfirmationUI === 'function') updateDocConfirmationUI();
+  if (typeof vistaPreviaHC === 'function') {
+    vistaPreviaHC({ createdAt: (entry && entry.id) || Date.now() });
+  }
+}
+
 async function confirmarCreacionDocumentoActual(opts) {
   opts = opts || {};
   if (typeof esPcRecepcion === 'function' && esPcRecepcion()) {
     toast('No disponible en recepción');
     return false;
   }
-  const mode = opts.panelMode || (typeof docMode !== 'undefined' && docMode ? docMode : 'hc');
-  if (mode === 'lab' && typeof guardarYEmitirSolicitudLab === 'function') {
-    guardarYEmitirSolicitudLab();
-    return true;
-  }
-  if (mode === 'imagen' && typeof guardarYEmitirSolicitudImagen === 'function') {
-    guardarYEmitirSolicitudImagen();
-    return true;
-  }
-  if (mode === 'consent' && window.AcheExpediente && typeof AcheExpediente.saveAndPrintConsent === 'function') {
-    await AcheExpediente.saveAndPrintConsent();
-    return true;
-  }
-  if (mode && String(mode).indexOf('sol_') === 0 && window.AcheExpediente && typeof AcheExpediente.saveAndPrintHospitalFormat === 'function') {
-    await AcheExpediente.saveAndPrintHospitalFormat();
-    return true;
-  }
+  const special = await resolveSpecialDocSaveAndPrint(opts);
+  if (special.handled) return true;
+
   syncNombreCompleto();
   const data = getFormData();
   const nombre = (data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' ')).trim();
@@ -11224,18 +11261,15 @@ async function confirmarCreacionDocumentoActual(opts) {
     toast('Capture primero el nombre del paciente para confirmar la creación');
     return false;
   }
-  if (mode === 'receta') {
-    const rxText = (data.rx_medicamentos || '').trim();
-    if (!rxText) {
-      toast('Capture al menos un medicamento o indicación antes de confirmar la receta');
-      return false;
-    }
+  if (!validateAndGetRxPresence(special.mode, data)) {
+    toast('Capture al menos un medicamento o indicación antes de confirmar la receta');
+    return false;
   }
-  const res = await guardarYSincronizarNube({ silent: false, explicitConfirm: true });
-  const lrChk = document.getElementById('lr_doc_confirm_chk');
-  const sbChk = document.getElementById('sb_doc_confirm_chk');
-  if (lrChk) lrChk.checked = true;
-  if (sbChk) sbChk.checked = true;
+  const res = await guardarYSincronizarNube({
+    silent: false,
+    explicitConfirm: true,
+    onBeforeCloudSync: openPrintPopupAfterSave
+  });
   updateDocConfirmationUI();
   if (res && res.entry) {
     setAutosaveStatus('Creación confirmada', 'saved');
@@ -11852,10 +11886,22 @@ function getUltimoFormKey() {
 
 async function guardarLocal() {
   try {
+    const special = await resolveSpecialDocSaveAndPrint();
+    if (special.handled) return;
+
     syncNombreCompleto();
-    storageSet(getUltimoFormKey(), JSON.stringify(getFormData()));
-    // Guardado explícito por acción directa del usuario: confirma creación si era nuevo
-    await guardarYSincronizarNube({ silent: false, explicitConfirm: true });
+    const data = getFormData();
+    if (!validateAndGetRxPresence(special.mode, data)) {
+      toast('Capture al menos un medicamento o indicación antes de guardar la receta');
+      return;
+    }
+    storageSet(getUltimoFormKey(), JSON.stringify(data));
+    // Guardado explícito por acción directa del usuario: confirma creación y abre formato listo para imprimir
+    await guardarYSincronizarNube({
+      silent: false,
+      explicitConfirm: true,
+      onBeforeCloudSync: openPrintPopupAfterSave
+    });
     if (typeof updateDocConfirmationUI === 'function') updateDocConfirmationUI();
   } catch (e) {
     alert('No se pudo guardar: ' + (e.message || e));
@@ -17772,6 +17818,12 @@ async function guardarYSincronizarNube(opts) {
   try {
     storageSet(getUltimoFormKey(), JSON.stringify(entry.data || getFormData()));
   } catch (e) {}
+
+  if (typeof opts.onBeforeCloudSync === 'function') {
+    try { opts.onBeforeCloudSync(entry); } catch (ePre) { console.warn('[Ache-Swift onBeforeCloudSync]', ePre); }
+  } else if (opts.openPrintPreview && typeof vistaPreviaHC === 'function') {
+    try { vistaPreviaHC({ createdAt: entry.id || Date.now() }); } catch (ePre) { console.warn('[Ache-Swift vistaPreviaHC]', ePre); }
+  }
 
   if (!silent) toast('Guardando paciente en la nube…');
   const res = await syncPatientToCloud(entry);

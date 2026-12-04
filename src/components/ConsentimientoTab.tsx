@@ -134,6 +134,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
         medicoCedula: profile?.cedulaProfesional || form.medicoCedula,
         medicoUid: profile?.uid || form.medicoUid,
       };
+      openConsentWindow(payload, activeTemplate.documentTitle);
       await saveConsentimiento(payload);
       if (status === 'cerrada') {
         const ev = makeClinicalEvent({

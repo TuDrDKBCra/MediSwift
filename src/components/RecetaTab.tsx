@@ -193,6 +193,31 @@ export const RecetaTab = ({
     }
   };
 
+  const openRecetaPreview = (
+    rxData: string | RecetaItem[] = structuredItems.length ? structuredItems : receta,
+    rxTextVal = receta.trim() || recetaToString(structuredItems),
+    patientOverrides?: Partial<Patient>,
+  ) => {
+    const targetPatient: Patient = {
+      ...patient,
+      ...(patientOverrides || {}),
+      receta: rxData,
+    };
+    const rxBody = rxTextVal.trim() || 'Sin medicamentos prescritos.';
+    printRecetaMedica(
+      targetPatient,
+      {
+        prescripcion: rxBody,
+        alergias:
+          targetPatient.historiaClinicaNom004?.alergias ||
+          ((targetPatient.acheSwift?.data as Record<string, unknown> | undefined)
+            ?.alergias_lista as string | undefined),
+      },
+      logoUrl,
+      physician,
+    );
+  };
+
   const handleSave = async () => {
     const rxValue = structuredItems.length ? structuredItems : receta;
     const rxText = recetaToString(rxValue);
@@ -228,6 +253,7 @@ export const RecetaTab = ({
       bitacora: updatedBitacora,
       ...(updatedNom004 ? { historiaClinicaNom004: updatedNom004 } : {}),
     };
+    openRecetaPreview(rxValue, rxText, payload);
     await onSave(payload);
 
     // Despacho y descuento inmediato de inventario de farmacia
@@ -383,24 +409,7 @@ export const RecetaTab = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        const rxBody =
-                          receta.trim() ||
-                          recetaToString(structuredItems) ||
-                          'Sin medicamentos prescritos.';
-                        printRecetaMedica(
-                          { ...patient, receta: structuredItems.length ? structuredItems : rxBody },
-                          {
-                            prescripcion: rxBody,
-                            alergias:
-                              patient.historiaClinicaNom004?.alergias ||
-                              ((patient.acheSwift?.data as Record<string, unknown> | undefined)
-                                ?.alergias_lista as string | undefined),
-                          },
-                          logoUrl,
-                          physician,
-                        );
-                      }}
+                      onClick={() => openRecetaPreview()}
                       className="his-btn-print flex items-center gap-1.5 min-h-[44px]"
                       title="Imprimir receta médica membretada oficial"
                     >

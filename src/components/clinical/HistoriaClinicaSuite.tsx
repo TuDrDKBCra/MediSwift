@@ -88,7 +88,13 @@ import { ListTree } from 'lucide-react';
 import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
 import { Nom004AuditBadge } from './Nom004AuditBadge';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
-import { printOfficialByTemplateId, printAcheSwiftHistoriaClinica, printNativeAcheSwiftSheet } from '../../utils/clinicalPrint';
+import {
+  printOfficialByTemplateId,
+  printAcheSwiftHistoriaClinica,
+  printAcheSwiftHcPed,
+  printAcheSwiftHcRn,
+  printNativeAcheSwiftSheet,
+} from '../../utils/clinicalPrint';
 import {
   makeClinicalEvent,
   appendClinicalEvent,
@@ -1527,7 +1533,7 @@ export function HistoriaClinicaSuite(props: Props) {
   };
 
   const handleSave = async () => {
-    if (faltaNotaClinica()) return;
+    if (isManualSaving || faltaNotaClinica()) return;
     setIsManualSaving(true);
     setAutosaveStatus('saving');
     try {
@@ -1607,6 +1613,12 @@ export function HistoriaClinicaSuite(props: Props) {
           source: patient.acheSwift?.source || 'medi-swift',
         }),
       };
+
+      const mergedPatientForPrint: Patient = {
+        ...patient,
+        ...updatedPatient,
+      };
+      printDocumentWithData(mergedPatientForPrint, payload);
 
       await onSavePatient(updatedPatient);
 
@@ -1711,20 +1723,39 @@ export function HistoriaClinicaSuite(props: Props) {
     return true;
   };
 
-  const handlePrintCurrentDocument = () => {
-    if (faltaNotaClinica()) return;
+  const printDocumentWithData = (
+    overridePatient?: Patient,
+    overrideNota?: NotaMedicaNom004,
+  ) => {
+    if (!overrideNota && faltaNotaClinica()) return;
+    const targetPatient = overridePatient || patient;
+    const targetNota = overrideNota || nota;
+    const printFallbackByModalidad = () => {
+      if (modalidad === 'pediatrico') {
+        printAcheSwiftHcPed(targetPatient, targetNota, profile);
+      } else if (modalidad === 'rn') {
+        printAcheSwiftHcRn(targetPatient, targetNota, profile);
+      } else {
+        printAcheSwiftHistoriaClinica(targetPatient, targetNota, profile);
+      }
+    };
+
     if (activeDocumentId && activeDocumentId !== 'hc') {
       const currentVals = customFormatValues[activeDocumentId] || {};
-      const success = printOfficialByTemplateId(patient, activeDocumentId, currentVals, {
+      const success = printOfficialByTemplateId(targetPatient, activeDocumentId, currentVals, {
         profile,
-        nota,
+        nota: targetNota,
       });
-      if (!success && !printNativeAcheSwiftSheet({ title: `Historia Clínica — ${patient.nombre || 'Paciente'}` })) {
-        printAcheSwiftHistoriaClinica(patient, nota, profile);
+      if (!success && !printNativeAcheSwiftSheet({ title: `Historia Clínica — ${targetPatient.nombre || 'Paciente'}` })) {
+        printFallbackByModalidad();
       }
-    } else if (!printNativeAcheSwiftSheet({ title: `Historia Clínica — ${patient.nombre || 'Paciente'}` })) {
-      printAcheSwiftHistoriaClinica(patient, nota, profile);
+    } else if (!printNativeAcheSwiftSheet({ title: `Historia Clínica — ${targetPatient.nombre || 'Paciente'}` })) {
+      printFallbackByModalidad();
     }
+  };
+
+  const handlePrintCurrentDocument = () => {
+    printDocumentWithData();
   };
 
   const handleSaveActiveFormat = () => {

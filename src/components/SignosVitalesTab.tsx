@@ -54,8 +54,8 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
       (patient.acheSwift?.data || {}) as Record<string, unknown>,
       acheSwiftVitalsFromSignos(signos),
     );
-    onSave({
-      id: patient.id,
+    const nextPatient: Patient = {
+      ...patient,
       signosVitales: signos,
       acheSwift: {
         data: asData,
@@ -63,8 +63,14 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
         savedAt: new Date(savedAt).toISOString(),
         source: patient.acheSwift?.source || 'medi-swift',
       },
+    };
+    onSave({
+      id: patient.id,
+      signosVitales: nextPatient.signosVitales,
+      acheSwift: nextPatient.acheSwift,
     });
     lock.lock();
+    printTriageSheet(nextPatient, logoUrl, physician);
   };
 
   const handleCancel = () => {

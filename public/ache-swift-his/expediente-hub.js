@@ -1156,16 +1156,6 @@
   }
 
   async function saveAndPrintConsent() {
-    try {
-      const pChk = document.querySelector('#doc_consent [data-confirm-chk="consent"]');
-      if (pChk) pChk.checked = true;
-      if (typeof global.guardarYSincronizarNube === 'function') {
-        await global.guardarYSincronizarNube({ silent: true, explicitConfirm: true });
-      } else if (typeof global.saveToHistorial === 'function') {
-        global.saveToHistorial({ explicitConfirm: true });
-      }
-      if (typeof global.updateDocConfirmationUI === 'function') global.updateDocConfirmationUI();
-    } catch (e) {}
     const data = typeof global.getFormData === 'function' ? global.getFormData() : {};
     const panel = document.getElementById('doc_consent');
     if (panel) {
@@ -1173,20 +1163,43 @@
         if (el.name) data[el.name] = el.value;
       });
     }
-    if (typeof global.AchePrintConsentimiento === 'function') {
-      global.AchePrintConsentimiento({
-        patient: {
-          id: global.selectedPatientKey || data.folio || '',
-          nombre: data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' '),
-          edad: data.edad,
-          genero: data.genero,
-          expediente: data.expediente
-        },
-        data: data
-      });
-    } else {
-      window.print();
+    let printed = false;
+    function openConsentPopup() {
+      if (printed) return;
+      printed = true;
+      if (typeof global.AchePrintConsentimiento === 'function') {
+        global.AchePrintConsentimiento({
+          patient: {
+            id: global.selectedPatientKey || data.folio || '',
+            nombre: data.nombre || [data.apellido_paterno, data.apellido_materno, data.nombres].filter(Boolean).join(' '),
+            edad: data.edad,
+            genero: data.genero,
+            expediente: data.expediente
+          },
+          data: data
+        });
+      } else {
+        window.print();
+      }
     }
+    try {
+      const pChk = document.querySelector('#doc_consent [data-confirm-chk="consent"]');
+      if (pChk) pChk.checked = true;
+      if (typeof global.guardarYSincronizarNube === 'function') {
+        await global.guardarYSincronizarNube({
+          silent: true,
+          explicitConfirm: true,
+          onBeforeCloudSync: function () {
+            if (typeof global.updateDocConfirmationUI === 'function') global.updateDocConfirmationUI();
+            openConsentPopup();
+          }
+        });
+      } else if (typeof global.saveToHistorial === 'function') {
+        global.saveToHistorial({ explicitConfirm: true });
+      }
+      if (typeof global.updateDocConfirmationUI === 'function') global.updateDocConfirmationUI();
+    } catch (e) {}
+    openConsentPopup();
   }
 
   function ensureHospitalFormatPanel(formatId, existingData) {
@@ -1659,6 +1672,7 @@
     applyConsentTemplate: applyConsentTemplate,
     saveAndPrintConsent: saveAndPrintConsent,
     ensureHospitalFormatPanel: ensureHospitalFormatPanel,
+    isHospitalFormatTipo: isHospitalFormatTipo,
     saveAndPrintHospitalFormat: saveAndPrintHospitalFormat,
     startNew: startNewFromHub,
     savePatientLocal: savePatientLocal,

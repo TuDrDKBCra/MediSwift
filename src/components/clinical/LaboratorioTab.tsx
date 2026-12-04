@@ -122,13 +122,27 @@ export function LaboratorioTab({ patient, onSave, theme, readOnly, profile }: Pr
       );
     } catch {}
 
+    const nextSolicitudes = updatedSolicitudes;
     onSave({
       id: patient.id,
-      solicitudes: updatedSolicitudes,
+      solicitudes: nextSolicitudes,
       eventosClinicos: updatedEvents,
       bitacora: updatedBitacora,
     });
     lock.lock();
+    printSolicitudLaboratorio(
+      { ...patient, solicitudes: nextSolicitudes, eventosClinicos: updatedEvents },
+      {
+        estudios: nextSolicitudes.lab || '',
+        diagnostico: patient.diagnostico || '',
+        indicacionesMuestra:
+          nextSolicitudes.labNotas ||
+          indicacionesMuestra ||
+          'Ayuno mínimo de 8 horas si aplica.',
+      },
+      undefined,
+      physicianFromProfile(profile),
+    );
   };
 
   const QUICK_LAB_STUDIES = [
@@ -152,19 +166,6 @@ export function LaboratorioTab({ patient, onSave, theme, readOnly, profile }: Pr
 
   const handleGuardarImprimir = () => {
     handleSave();
-    printSolicitudLaboratorio(
-      patient,
-      {
-        estudios: solicitudes.lab || '',
-        diagnostico: patient.diagnostico || '',
-        indicacionesMuestra:
-          solicitudes.labNotas ||
-          indicacionesMuestra ||
-          'Ayuno mínimo de 8 horas si aplica.',
-      },
-      undefined,
-      physicianFromProfile(profile),
-    );
   };
 
   return (

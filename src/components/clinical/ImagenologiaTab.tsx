@@ -136,6 +136,20 @@ export function ImagenologiaTab({ patient, onSave, theme, readOnly, profile }: P
       bitacora: updatedBitacora,
     });
     lock.lock();
+    printSolicitudImagenologia(
+      { ...patient, solicitudes: updatedSolicitudes, eventosClinicos: updatedEvents },
+      {
+        estudios: updatedSolicitudes.imaging || '',
+        regionAnatomica: regionAnatomica || 'Según indicación clínica',
+        diagnosticoPresuntivo: patient.diagnostico || '',
+        indicacionesPreparacion:
+          updatedSolicitudes.imagingNotas ||
+          indicacionesPreparacion ||
+          'Retirar objetos metálicos.',
+      },
+      undefined,
+      physicianFromProfile(profile),
+    );
   };
 
   const QUICK_IMAGING_STUDIES = [
@@ -158,20 +172,6 @@ export function ImagenologiaTab({ patient, onSave, theme, readOnly, profile }: P
 
   const handleGuardarImprimir = () => {
     handleSave();
-    printSolicitudImagenologia(
-      patient,
-      {
-        estudios: solicitudes.imaging || '',
-        regionAnatomica: regionAnatomica || 'Según indicación clínica',
-        diagnosticoPresuntivo: patient.diagnostico || '',
-        indicacionesPreparacion:
-          solicitudes.imagingNotas ||
-          indicacionesPreparacion ||
-          'Retirar objetos metálicos.',
-      },
-      undefined,
-      physicianFromProfile(profile),
-    );
   };
 
   return (

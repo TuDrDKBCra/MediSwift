@@ -11,6 +11,8 @@ export {
   printOfficialByTemplateId,
 } from './printOfficialClinical';
 export { printAcheSwiftHistoriaClinica, printNativeAcheSwiftSheet } from './printAcheSwiftHc';
+export { printAcheSwiftHcPed } from './printAcheSwiftHcPed';
+export { printAcheSwiftHcRn } from './printAcheSwiftHcRn';
 export {
   escapeHtml,
   buildPrintToolbar,

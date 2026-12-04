@@ -47,12 +47,8 @@ export function InterconsultasTab({ patient, onSave, theme, readOnly, profile }:
       solicitudes,
     });
     lock.lock();
-  };
-
-  const handleGuardarImprimir = () => {
-    handleSave();
     printNotaInterconsulta(
-      patient,
+      { ...patient, solicitudes },
       {
         servicioConsultado: solicitudes.especialidad || '',
         resumenClinico: solicitudes.motivoInterconsulta || '',
@@ -62,6 +58,10 @@ export function InterconsultasTab({ patient, onSave, theme, readOnly, profile }:
       undefined,
       physicianFromProfile(profile),
     );
+  };
+
+  const handleGuardarImprimir = () => {
+    handleSave();
   };
 
   return (

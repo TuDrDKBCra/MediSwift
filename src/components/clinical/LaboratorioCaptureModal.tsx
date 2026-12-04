@@ -995,7 +995,7 @@ export function LaboratorioCaptureModal({
             <button
               type="button"
               disabled={isSaving}
-              onClick={() => handleSave(false)}
+              onClick={() => handleSave(true)}
               className="px-5 py-2 text-xs font-bold text-white bg-[#0B2F64] hover:bg-[#1F4E79] dark:bg-sky-600 dark:hover:bg-sky-500 rounded-lg shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {isSaving ? (

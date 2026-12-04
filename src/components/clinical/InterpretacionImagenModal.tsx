@@ -136,25 +136,6 @@ export function InterpretacionImagenModal({
     fechaInterpretacion: new Date().toISOString(),
   });
 
-  const handleSaveOnly = async () => {
-    if (!validateInterpretation()) return;
-    setIsSaving(true);
-    try {
-      const interp = buildInterpretationObject();
-      await onSave(interp, request || undefined);
-      onClose();
-    } catch (err) {
-      console.error('Error guardando interpretación radiológica:', err);
-      setValidationError(
-        err instanceof Error
-          ? `No se pudo guardar la interpretación: ${err.message}`
-          : 'No se pudo guardar la interpretación radiológica.',
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
   const handleSaveAndPrint = async () => {
     if (!validateInterpretation()) return;
     setIsSaving(true);
@@ -182,6 +163,8 @@ export function InterpretacionImagenModal({
       setIsSaving(false);
     }
   };
+
+  const handleSaveOnly = () => handleSaveAndPrint();
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
