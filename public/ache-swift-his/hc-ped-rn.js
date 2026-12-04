@@ -580,7 +580,13 @@
     if (mode === 'lab') return 'Laboratorio';
     if (mode === 'imagen') return 'Imagenología';
     if (mode === 'consent') return 'Consentimiento';
-    if (mode === 'resumen_medico') return 'Resumen';
+    if (mode === 'resumen_medico' || mode === 'resumen') return 'Resumen';
+    if (mode === 'nota_egreso') return 'Nota de egreso / alta';
+    if (mode === 'nota_ingreso') return 'Nota de ingreso';
+    if (mode === 'nota_quirurgica') return 'Nota quirúrgica';
+    if (mode === 'nota_triage') return 'Evaluación de Triage';
+    if (mode === 'sol_indicaciones') return 'Indicaciones médicas';
+    if (mode === 'sol_enfermeria') return 'Hoja de enfermería';
     return 'HC';
   }
 
@@ -593,6 +599,17 @@
     if (mode === 'lab') return 'solicitud_laboratorio';
     if (mode === 'imagen') return 'solicitud_imagenologia';
     if (mode === 'consent') return 'consentimiento_informado';
+    if (mode === 'resumen') return 'resumen_medico';
+    if (
+      mode === 'nota_egreso' ||
+      mode === 'nota_ingreso' ||
+      mode === 'nota_quirurgica' ||
+      mode === 'nota_triage' ||
+      mode === 'sol_indicaciones' ||
+      mode === 'sol_enfermeria'
+    ) {
+      return mode;
+    }
     return 'historia_clinica';
   }
 

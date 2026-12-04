@@ -1215,7 +1215,11 @@
       printArea.appendChild(panel);
     }
     panel.dataset.formatId = formatId;
-    const cur = existingData || (typeof global.getFormData === 'function' ? global.getFormData() : {});
+    const rawCur = existingData || (typeof global.getFormData === 'function' ? global.getFormData() : {});
+    const cur = Object.assign({}, rawCur);
+    if (!cur.nombre) {
+      cur.nombre = [cur.apellido_paterno, cur.apellido_materno, cur.nombres].filter(Boolean).join(' ').trim();
+    }
     const med = typeof global.getMedicoSesion === 'function' ? global.getMedicoSesion() : {};
     const fieldsHtml = tpl.fields.map(function (f) {
       const val = (cur[f.name] != null && String(cur[f.name]).trim() !== '') ? cur[f.name] : f.def;
@@ -1249,6 +1253,7 @@
   }
 
   function showOnlyHospitalFormatPanel(formatId) {
+    const resolvedId = HOSPITAL_TEMPLATES_ACHE[formatId] ? formatId : 'sol_indicaciones';
     const ids = ['doc_hc', 'doc_evol', 'doc_interconsulta', 'doc_hc_ped', 'doc_hc_rn', 'doc_receta', 'doc_lab', 'doc_imagen', 'doc_consent', 'doc_formato_hosp'];
     ids.forEach(function (id) {
       const el = document.getElementById(id);
@@ -1257,8 +1262,52 @@
       else el.setAttribute('hidden', '');
     });
     try {
-      if (typeof global.docMode !== 'undefined') global.docMode = formatId || 'sol_indicaciones';
+      if (typeof global.docMode !== 'undefined') global.docMode = resolvedId;
+      ['doc-evol', 'doc-interconsulta', 'doc-hc-ped', 'doc-hc-rn', 'doc-consent', 'doc-receta', 'doc-lab', 'doc-imagen'].forEach(function (cls) {
+        document.body.classList.remove(cls);
+      });
+      const tpl = HOSPITAL_TEMPLATES_ACHE[resolvedId];
+      const titleEl = document.getElementById('print_running_title');
+      if (titleEl && tpl) titleEl.textContent = tpl.title;
+      if (typeof global.currentAppView !== 'undefined' && global.currentAppView === 'documento') {
+        const targetSub = (resolvedId === 'sol_indicaciones' || resolvedId === 'sol_enfermeria') ? 'ordenes' : 'notas';
+        global.currentPatientSubTab = targetSub;
+        ['resumen', 'notas', 'ordenes', 'resultados', 'seguros'].forEach(function (t) {
+          const b = document.getElementById('as_tab_' + t);
+          if (b) {
+            const active = (t === targetSub);
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+          }
+        });
+        const resView = document.getElementById('as_resumen_tab_view');
+        const wrap = document.querySelector('.wrap');
+        if (resView) resView.setAttribute('hidden', '');
+        if (wrap) wrap.style.display = '';
+      }
+      if (typeof global.syncLeftRailTipoDocSelect === 'function') global.syncLeftRailTipoDocSelect();
+      if (typeof global.updateContextualUiForDocMode === 'function') global.updateContextualUiForDocMode(resolvedId);
+      if (typeof global.updateDocConfirmationUI === 'function') global.updateDocConfirmationUI();
     } catch (e) {}
+  }
+
+  function showHospitalFormatInWorkspace(formatId, silent) {
+    const resolvedId = HOSPITAL_TEMPLATES_ACHE[formatId] ? formatId : 'sol_indicaciones';
+    if (typeof global.syncNombreCompleto === 'function') global.syncNombreCompleto();
+    const cur = typeof global.getFormData === 'function' ? Object.assign({}, global.getFormData()) : {};
+    if (!cur.nombre) {
+      cur.nombre = [cur.apellido_paterno, cur.apellido_materno, cur.nombres].filter(Boolean).join(' ').trim();
+    }
+    cur._doc_tipo = resolvedId;
+    const panel = ensureHospitalFormatPanel(resolvedId, cur);
+    if (!panel) return;
+    ensureHiddenPatientMetaInputs(panel, cur);
+    showOnlyHospitalFormatPanel(resolvedId);
+    applyActiveInstitutionBranding(false);
+    panel.querySelectorAll('textarea').forEach(function (ta) {
+      if (typeof global.autoGrowTextarea === 'function') global.autoGrowTextarea(ta);
+    });
+    if (!silent) toast(labelForTipo(resolvedId));
   }
 
   const PRESERVED_DOC_FIELDS = {
@@ -1672,6 +1721,7 @@
     applyConsentTemplate: applyConsentTemplate,
     saveAndPrintConsent: saveAndPrintConsent,
     ensureHospitalFormatPanel: ensureHospitalFormatPanel,
+    showHospitalFormatInWorkspace: showHospitalFormatInWorkspace,
     isHospitalFormatTipo: isHospitalFormatTipo,
     saveAndPrintHospitalFormat: saveAndPrintHospitalFormat,
     startNew: startNewFromHub,

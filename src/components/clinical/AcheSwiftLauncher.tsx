@@ -16,10 +16,22 @@ interface Props {
 
 export const ACHE_SWIFT_NOTE_TYPES = [
   { id: 'hc', label: 'Historia Clínica Adulto' },
+  { id: 'evol', label: 'Nota de Evolución Médica (SOAP)' },
+  { id: 'nota_egreso', label: 'Nota de Egreso / Alta Hospitalaria' },
   { id: 'hc_ped', label: 'Historia Clínica Pediátrica' },
   { id: 'hc_rn', label: 'Historia Clínica Recién Nacido' },
-  { id: 'evol', label: 'Nota de Evolución Médica (SOAP)' },
+  { id: 'nota_ingreso', label: 'Nota de Ingreso Hospitalario' },
+  { id: 'nota_quirurgica', label: 'Nota Quirúrgica / Procedimientos' },
+  { id: 'nota_triage', label: 'Evaluación Clínica de Triage' },
+  { id: 'resumen', label: 'Resumen Médico' },
+  { id: 'receta', label: 'Receta Médica' },
+  { id: 'lab', label: 'Solicitud de Laboratorio Clínico' },
+  { id: 'imagen', label: 'Solicitud de Imagenología' },
   { id: 'interconsulta', label: 'Nota de Interconsulta Médica' },
+  { id: 'sol_indicaciones', label: 'Indicaciones Médicas Hospitalarias' },
+  { id: 'sol_enfermeria', label: 'Hoja de Enfermería (Kardex)' },
+  { id: 'consent', label: 'Consentimiento Informado' },
+  { id: 'consent_alta_voluntaria', label: 'Alta Voluntaria / Egreso' },
 ] as const;
 
 /**

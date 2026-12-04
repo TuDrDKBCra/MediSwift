@@ -5748,13 +5748,28 @@
       <div class="lr-select-confirm-row">
         <select id="lr_sel_tipo_doc" class="lr-tipo-select" aria-label="Tipo de documento" onchange="onLeftRailTipoDocChange(this.value)">
           <option value="hc">Historia clínica</option>
-          <option value="hc_ped">HC pediátrica</option>
-          <option value="hc_rn">HC recién nacido</option>
           <option value="evol">Nota de evolución</option>
-          <option value="interconsulta">Interconsulta</option>
-          <option value="receta">Receta médica</option>
-          <option value="lab">Solicitud de laboratorio</option>
-          <option value="imagen">Solicitud de imagenología</option>
+          <option value="nota_egreso">Nota de egreso / alta</option>
+          <optgroup label="Historias clínicas">
+            <option value="hc_ped">HC pediátrica</option>
+            <option value="hc_rn">HC recién nacido</option>
+          </optgroup>
+          <optgroup label="Notas médicas">
+            <option value="nota_ingreso">Nota de ingreso</option>
+            <option value="nota_quirurgica">Nota quirúrgica</option>
+            <option value="nota_triage">Evaluación de Triage</option>
+            <option value="resumen">Resumen médico</option>
+          </optgroup>
+          <optgroup label="Solicitudes y órdenes">
+            <option value="receta">Receta médica</option>
+            <option value="lab">Solicitud de laboratorio</option>
+            <option value="imagen">Solicitud de imagenología</option>
+            <option value="interconsulta">Interconsulta</option>
+            <option value="sol_indicaciones">Indicaciones médicas</option>
+            <option value="sol_enfermeria">Hoja de enfermería</option>
+            <option value="consent">Consentimiento informado</option>
+            <option value="consent_alta_voluntaria">Alta voluntaria / egreso</option>
+          </optgroup>
         </select>
         <div id="lr_doc_confirm_box" class="lr-confirm-recuadro" title="Recuadro para confirmar creación del documento">
           <input type="checkbox" id="lr_doc_confirm_chk" aria-label="Confirmar creación del documento" onchange="onDocConfirmCheckboxChange(this)" style="margin:0;cursor:pointer;">
@@ -7845,13 +7860,28 @@
       <div style="display:flex;gap:6px;align-items:stretch;flex-wrap:wrap;">
         <select id="sel_tipo_nota" aria-label="Tipo de documento o nota" onchange="onSidebarTipoNotaChange(this.value)" style="flex:1 1 115px;min-width:0;margin:0;padding:4px 6px;font-size:11px;min-height:32px;border-radius:6px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;">
           <option value="hc">Historia clínica</option>
-          <option value="hc_ped">HC pediátrica</option>
-          <option value="hc_rn">HC recién nacido</option>
-          <option value="evol">Evolución</option>
-          <option value="interconsulta">Interconsulta</option>
-          <option value="receta">Receta médica</option>
-          <option value="lab">Solicitud laboratorio</option>
-          <option value="imagen">Solicitud imagenología</option>
+          <option value="evol">Nota de evolución</option>
+          <option value="nota_egreso">Nota de egreso / alta</option>
+          <optgroup label="Historias clínicas">
+            <option value="hc_ped">HC pediátrica</option>
+            <option value="hc_rn">HC recién nacido</option>
+          </optgroup>
+          <optgroup label="Notas médicas">
+            <option value="nota_ingreso">Nota de ingreso</option>
+            <option value="nota_quirurgica">Nota quirúrgica</option>
+            <option value="nota_triage">Evaluación de Triage</option>
+            <option value="resumen">Resumen médico</option>
+          </optgroup>
+          <optgroup label="Solicitudes y órdenes">
+            <option value="receta">Receta médica</option>
+            <option value="lab">Solicitud laboratorio</option>
+            <option value="imagen">Solicitud imagenología</option>
+            <option value="interconsulta">Interconsulta</option>
+            <option value="sol_indicaciones">Indicaciones médicas</option>
+            <option value="sol_enfermeria">Hoja de enfermería</option>
+            <option value="consent">Consentimiento informado</option>
+            <option value="consent_alta_voluntaria">Alta voluntaria / egreso</option>
+          </optgroup>
         </select>
         <div id="sb_doc_confirm_box" class="sb-confirm-recuadro" title="Recuadro para confirmar creación del documento">
           <label style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;cursor:pointer;margin:0;">
@@ -9928,6 +9958,8 @@ function getFormData() {
   if (docMode === 'consent' || (active && active.id === 'doc_consent')) {
     data._doc_tipo = 'consentimiento_informado';
     data._consent_kind = data.ci_tipo || data._consent_kind || 'consent_proc';
+  } else if (active && active.id === 'doc_formato_hosp') {
+    data._doc_tipo = active.dataset.formatId || docMode || 'sol_indicaciones';
   } else if (window.AchePedRN && typeof AchePedRN.docTipoFromMode === 'function') {
     data._doc_tipo = AchePedRN.docTipoFromMode(docMode);
   } else {
@@ -10887,7 +10919,19 @@ function ensureLazyDocPanel(mode) {
 }
 window.ensureLazyDocPanel = ensureLazyDocPanel;
 
+function isHospitalDocMode(m) {
+  const k = String(m || '').trim();
+  if (window.AcheExpediente && typeof AcheExpediente.isHospitalFormatTipo === 'function' && AcheExpediente.isHospitalFormatTipo(k)) {
+    return true;
+  }
+  return ['sol_indicaciones', 'sol_enfermeria', 'nota_ingreso', 'nota_egreso', 'nota_quirurgica', 'nota_triage'].indexOf(k) !== -1;
+}
+
 function setDocMode(mode, silent) {
+  if (isHospitalDocMode(mode) && window.AcheExpediente && typeof AcheExpediente.showHospitalFormatInWorkspace === 'function') {
+    AcheExpediente.showHospitalFormatInWorkspace(mode, silent);
+    return;
+  }
   try {
     if (window.AchePedRN && typeof AchePedRN.ensurePanels === 'function') AchePedRN.ensurePanels(mode);
   } catch (e) {}
@@ -11101,7 +11145,11 @@ function resolveExpectedTipoDocForMode(mode) {
   if (m === 'lab') return 'Laboratorio';
   if (m === 'imagen') return 'Imagenología';
   if (m === 'consent') return 'Consentimiento informado';
+  if (m === 'consent_alta_voluntaria') return 'Alta voluntaria / egreso';
   if (m === 'resumen') return 'Resumen';
+  if (isHospitalDocMode(m) && window.AcheExpediente && typeof AcheExpediente.labelForTipo === 'function') {
+    return AcheExpediente.labelForTipo(m);
+  }
   return 'HC';
 }
 
@@ -11115,7 +11163,8 @@ function getCurrentDocConfirmationState() {
     }
     const hist = typeof getHistorial === 'function' ? getHistorial() : [];
     const prev = hist.find(h => String(h.id) === String(id)) || null;
-    if (!prev || prev.tipo !== expectedTipo || prev.creacionConfirmada === false) {
+    const prevHospMatch = isHospitalDocMode(mode) && prev && prev.data && prev.data._doc_tipo === mode;
+    if (!prev || (!prevHospMatch && prev.tipo !== expectedTipo) || prev.creacionConfirmada === false) {
       return { confirmed: false, entry: prev, mode: mode, expectedTipo: expectedTipo };
     }
     return { confirmed: true, entry: prev, mode: mode, expectedTipo: expectedTipo };
@@ -11283,16 +11332,59 @@ window.confirmarCreacionDocumentoActual = confirmarCreacionDocumentoActual;
 function onLeftRailTipoDocChange(val) {
   const map = {
     hc: 'hc',
+    nota_hc: 'hc',
     hc_ped: 'hc_ped',
+    nota_hc_ped: 'hc_ped',
     hc_rn: 'hc_rn',
+    nota_hc_rn: 'hc_rn',
     evol: 'evol',
+    nota_evolucion: 'evol',
     interconsulta: 'interconsulta',
+    sol_interconsulta: 'interconsulta',
     receta: 'receta',
+    nota_receta: 'receta',
     lab: 'lab',
+    sol_lab: 'lab',
     imagen: 'imagen',
-    consent: 'consent'
+    sol_imagen: 'imagen',
+    consent: 'consent',
+    sol_consentimiento: 'consent',
+    consent_alta_voluntaria: 'consent_alta_voluntaria',
+    nota_egreso: 'nota_egreso',
+    alta: 'nota_egreso',
+    egreso: 'nota_egreso',
+    nota_ingreso: 'nota_ingreso',
+    nota_quirurgica: 'nota_quirurgica',
+    nota_triage: 'nota_triage',
+    sol_indicaciones: 'sol_indicaciones',
+    sol_enfermeria: 'sol_enfermeria',
+    resumen: 'resumen',
+    nota_resumen: 'resumen'
   };
-  const mode = map[val] || 'hc';
+  const resolved = map[val] || 'hc';
+  if (resolved === 'resumen') {
+    if (typeof currentAppView !== 'undefined' && currentAppView !== 'documento' && typeof setAppView === 'function') {
+      setAppView('documento');
+    }
+    if (typeof abrirEditorResumen === 'function') abrirEditorResumen('auto');
+    else if (typeof generarResumenMedico === 'function') generarResumenMedico('preview');
+    return;
+  }
+  if (resolved === 'consent_alta_voluntaria') {
+    if (typeof setDocMode === 'function') setDocMode('consent', false);
+    try {
+      const panel = document.getElementById('doc_consent');
+      const selCi = panel ? panel.querySelector('[name="ci_tipo"]') : null;
+      if (selCi) selCi.value = 'consent_alta_voluntaria';
+      if (window.AcheExpediente && typeof AcheExpediente.applyConsentTemplate === 'function') {
+        AcheExpediente.applyConsentTemplate('consent_alta_voluntaria');
+      }
+    } catch (e) {}
+    syncLeftRailTipoDocSelect();
+    updateDocConfirmationUI();
+    return;
+  }
+  const mode = resolved;
   if (typeof setDocMode === 'function') setDocMode(mode, false);
   if (mode === 'evol' || mode === 'interconsulta') {
     try {
@@ -11312,7 +11404,15 @@ function syncLeftRailTipoDocSelect() {
   const sel = document.getElementById('lr_sel_tipo_doc');
   const sbSel = document.getElementById('sel_tipo_nota');
   if (typeof docMode === 'undefined') return;
-  const v = docMode || 'hc';
+  let v = docMode || 'hc';
+  const hosp = document.getElementById('doc_formato_hosp');
+  if (hosp && !hosp.hasAttribute('hidden') && hosp.dataset && hosp.dataset.formatId) {
+    v = hosp.dataset.formatId;
+  } else if (v === 'consent') {
+    const cPanel = document.getElementById('doc_consent');
+    const ciTipo = cPanel && cPanel.querySelector('[name="ci_tipo"]')?.value;
+    if (ciTipo === 'consent_alta_voluntaria') v = 'consent_alta_voluntaria';
+  }
   if (sel && Array.from(sel.options).some(o => o.value === v)) sel.value = v;
   if (sbSel && Array.from(sbSel.options).some(o => o.value === v)) sbSel.value = v;
   document.querySelectorAll('[data-doc-tipo]').forEach(function(b) {
@@ -17682,6 +17782,8 @@ function saveToHistorial(opts) {
       tipoDoc = (window.AcheExpediente && typeof AcheExpediente.tipoLabelForSave === 'function')
         ? (AcheExpediente.tipoLabelForSave(data) || 'Consentimiento informado')
         : 'Consentimiento informado';
+    } else if (window.AcheExpediente && typeof AcheExpediente.isHospitalFormatTipo === 'function' && AcheExpediente.isHospitalFormatTipo(data._doc_tipo)) {
+      tipoDoc = (typeof AcheExpediente.tipoLabelForSave === 'function' ? AcheExpediente.tipoLabelForSave(data) : '') || data._doc_tipo;
     }
     const embedFolio = (document.documentElement.classList.contains('embed-hc')
       ? (new URLSearchParams(location.search).get('folio') || '')
@@ -18485,7 +18587,18 @@ async function crearNotaDesdePanel() {
   setFormData(restore);
   currentDocHistorialId = null;
   _ultimoPacienteSubidoKey = '';
-  const validModes = { hc: 1, hc_ped: 1, hc_rn: 1, evol: 1, interconsulta: 1, receta: 1, lab: 1, imagen: 1 };
+  const validModes = {
+    hc: 1, hc_ped: 1, hc_rn: 1, evol: 1, interconsulta: 1, receta: 1, lab: 1, imagen: 1,
+    consent: 1, consent_alta_voluntaria: 1,
+    nota_egreso: 1, nota_ingreso: 1, nota_quirurgica: 1, nota_triage: 1, sol_indicaciones: 1, sol_enfermeria: 1
+  };
+  if (tipo === 'consent_alta_voluntaria') {
+    onLeftRailTipoDocChange('consent_alta_voluntaria');
+    setFormReadonly(false);
+    setAppView('documento');
+    refreshPatientPanel();
+    return;
+  }
   const modeOk = validModes[tipo] ? tipo : 'hc';
   setDocMode(modeOk, true);
   setFormReadonly(false);
