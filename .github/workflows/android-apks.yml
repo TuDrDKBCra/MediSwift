@@ -1,0 +1,112 @@
+name: Build Android APKs (OTA)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "android/**"
+      - "capacitor.config.ts"
+      - ".github/workflows/android-apks.yml"
+
+concurrency:
+  group: android-apks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-apks:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Use Node.js 22.x
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22.x
+        cache: npm
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "17"
+
+    - name: Install dependencies & sync Capacitor plugins
+      run: |
+        npm ci
+        mkdir -p dist
+        npx cap sync android
+        chmod +x android/gradlew
+
+    - name: Ensure Java 17 compatibility in Capacitor Gradle files
+      run: |
+        for f in android/app/capacitor.build.gradle android/capacitor-cordova-android-plugins/build.gradle node_modules/@capacitor/android/capacitor/build.gradle; do
+          if [ -f "$f" ]; then
+            sed -i 's/VERSION_21/VERSION_17/g' "$f"
+          fi
+        done
+
+    - name: Build AcheSwift.apk and MediSwift.apk (OTA)
+      run: |
+        mkdir -p apk-out
+        node -e '
+        const fs = require("fs");
+        const path = require("path");
+        const { execSync } = require("child_process");
+
+        const targets = [
+          {
+            apkName: "AcheSwift.apk",
+            appId: "com.mediswift.acheswift",
+            appName: "AcheSwift",
+            webDir: "public",
+            url: "https://ache-swift.web.app",
+            favicon: "public/ache-swift/favicon.png",
+            allowNavigation: ["ache-swift.web.app", "ache-swift.firebaseapp.com", "mediswift-hospital.web.app", "mediswift-hospital.firebaseapp.com"],
+          },
+          {
+            apkName: "MediSwift.apk",
+            appId: "com.mediswift.hospital",
+            appName: "MediSwift",
+            webDir: "dist",
+            url: "https://mediswift-hospital.web.app",
+            favicon: "public/favicon.png",
+            allowNavigation: ["mediswift-hospital.web.app", "mediswift-hospital.firebaseapp.com", "ache-swift.web.app", "ache-swift.firebaseapp.com"],
+          },
+        ];
+
+        const buildGradlePath = "android/app/build.gradle";
+        const rawGradle = fs.readFileSync(buildGradlePath, "utf8");
+
+        for (const t of targets) {
+          const pubDir = "android/app/src/main/assets/public";
+          fs.rmSync(pubDir, { recursive: true, force: true });
+          fs.mkdirSync(pubDir, { recursive: true });
+          if (fs.existsSync(t.favicon)) fs.copyFileSync(t.favicon, path.join(pubDir, "favicon.png"));
+
+          const offlineHtml = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${t.appName}</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#f8fafc;font-family:system-ui,sans-serif;padding:24px;text-align:center}.card{max-width:360px;background:#1e293b;border:1px solid #334155;border-radius:16px;padding:24px}button{margin-top:16px;width:100%;padding:12px;border:0;border-radius:10px;background:#0284c7;color:#fff;font-weight:600}</style></head><body><div class="card"><h2>Sin conexión de red</h2><p>${t.appName} se reconectará en cuanto vuelva la señal.</p><button onclick="location.replace(\x27${t.url}\x27)">Reintentar</button></div><script>window.addEventListener("online",()=>location.replace("${t.url}"))</script></body></html>`;
+          fs.writeFileSync(path.join(pubDir, "offline.html"), offlineHtml);
+
+          fs.writeFileSync("android/app/src/main/assets/capacitor.config.json", JSON.stringify({
+            appId: t.appId,
+            appName: t.appName,
+            webDir: t.webDir,
+            server: { url: t.url, cleartext: false, errorPath: "offline.html", allowNavigation: t.allowNavigation },
+          }, null, 2));
+
+          fs.writeFileSync("android/app/src/main/res/values/strings.xml", `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n  <string name="app_name">${t.appName}</string>\n  <string name="title_activity_main">${t.appName}</string>\n  <string name="package_name">${t.appId}</string>\n  <string name="custom_url_scheme">${t.appId}</string>\n</resources>\n`);
+
+          fs.writeFileSync(buildGradlePath, rawGradle.replace(/applicationId\s+"com\.mediswift\.[^"]+"/, `applicationId "${t.appId}"`));
+          fs.rmSync("android/app/build", { recursive: true, force: true });
+          execSync("./gradlew :app:assembleDebug --no-daemon", { cwd: "android", stdio: "inherit" });
+          fs.copyFileSync("android/app/build/outputs/apk/debug/app-debug.apk", path.join("apk-out", t.apkName));
+        }
+        '
+
+    - name: Upload Android APKs
+      uses: actions/upload-artifact@v4
+      with:
+        name: swifts-apks
+        path: apk-out/*.apk
+        retention-days: 14

@@ -1,4 +1,4 @@
-name: NodeJS with Webpack
+name: CI & Deploy MediSwift
 
 on:
   push:
@@ -7,32 +7,12 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+concurrency:
+  group: deploy-mediswift-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
-    runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [20.x, 22.x]
-
-    steps:
-    - uses: actions/checkout@v4
-
-    - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v4
-      with:
-        node-version: ${{ matrix.node-version }}
-        cache: npm
-
-    - name: Build
-      run: |
-        npm ci
-        npm run build
-
-  # Solo publica si alguien lanza el flujo a mano desde Actions, en la rama main.
-  deploy:
-    needs: build
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     steps:
@@ -49,6 +29,38 @@ jobs:
 
     - name: Build (Vite -> dist)
       run: npm run build
+
+    - name: Upload dist artifact
+      if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+      uses: actions/upload-artifact@v4
+      with:
+        name: mediswift-dist
+        path: dist
+        retention-days: 1
+
+  # Publica automáticamente en cada push a main (y permite ejecución manual).
+  deploy:
+    needs: build
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Use Node.js 20.x
+      uses: actions/setup-node@v4
+      with:
+        node-version: 20.x
+        cache: npm
+
+    - name: Download dist artifact
+      uses: actions/download-artifact@v4
+      with:
+        name: mediswift-dist
+        path: dist
 
     - name: Deploy to Firebase Hosting (live)
       uses: FirebaseExtended/action-hosting-deploy@v0
