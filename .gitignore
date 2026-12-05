@@ -58,6 +58,9 @@ fix-*.mjs
 add-*.cjs
 
 
+# Worktrees aislados de desarrollo
+.worktrees/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
