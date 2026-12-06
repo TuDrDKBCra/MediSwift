@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import type { Patient, Theme, Solicitudes } from '../../types';
 import { SectionLockActions } from '../SectionLockActions';
 import { useSectionLock } from '../../hooks/useSectionLock';
@@ -32,13 +32,14 @@ export function ImagenologiaTab({ patient, onSave, theme, readOnly, profile }: P
   const fieldsLocked = lock.isLocked || (!lock.editing && lock.canEdit);
 
   const [solicitudes, setSolicitudes] = useState<Solicitudes>(patient.solicitudes || {});
+  const [prevPatient, setPrevPatient] = useState(patient);
+  if (prevPatient !== patient) {
+    setPrevPatient(patient);
+    setSolicitudes(patient.solicitudes || {});
+  }
   const [regionAnatomica, setRegionAnatomica] = useState<string>('');
   const [indicacionesPreparacion, setIndicacionesPreparacion] = useState<string>('');
   const [showFormatEditor, setShowFormatEditor] = useState(false);
-
-  useEffect(() => {
-    setSolicitudes(patient.solicitudes || {});
-  }, [patient]);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>,
@@ -127,7 +128,9 @@ export function ImagenologiaTab({ patient, onSave, theme, readOnly, profile }: P
         `mediswift_patient_formato_${patient.id}_sol_imagen`,
         JSON.stringify(bodyPayload),
       );
-    } catch {}
+    } catch {
+      /* ignore localStorage quota errors */
+    }
 
     onSave({
       id: patient.id,
@@ -189,14 +192,14 @@ export function ImagenologiaTab({ patient, onSave, theme, readOnly, profile }: P
             <button
               type="button"
               onClick={handleGuardarImprimir}
-              className="text-xs bg-[#0B2F64] hover:bg-[#1F4E79] text-white px-3.5 py-2 min-h-[44px] rounded-lg font-bold transition flex items-center gap-2 cursor-pointer"
+              className="his-btn-primary text-sm px-4 py-2 min-h-[44px] flex items-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Confirmar creación e Imprimir Oficial
             </button>
             <button
               type="button"
               onClick={() => setShowFormatEditor(true)}
-              className="text-xs border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3 py-2 min-h-[44px] rounded-lg font-semibold transition cursor-pointer"
+              className="his-btn-secondary text-sm px-3.5 py-2 min-h-[44px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Editor Avanzado
             </button>
@@ -207,17 +210,25 @@ export function ImagenologiaTab({ patient, onSave, theme, readOnly, profile }: P
       <HisPanel title="Solicitud de Imagenología">
         <div className="p-4 space-y-4">
           {!fieldsLocked && (
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+            <div className="space-y-2">
+              <div
+                className="text-xs font-semibold uppercase tracking-wider"
+                style={{ color: 'var(--ms-muted)' }}
+              >
                 Estudios de gabinete rápidos
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {QUICK_IMAGING_STUDIES.map((st) => (
                   <button
                     key={st.value}
                     type="button"
                     onClick={() => handleQuickAddImaging(st.value)}
-                    className="px-3 py-2 min-h-[44px] rounded-lg text-xs font-semibold bg-slate-100 hover:bg-blue-50 text-slate-800 hover:text-blue-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 transition cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--ms-surface-alt)',
+                      borderColor: 'var(--ms-border)',
+                      color: 'var(--ms-text)',
+                    }}
+                    className="px-3.5 py-2 min-h-[44px] rounded-xl text-sm font-medium border hover:opacity-90 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {st.label}
                   </button>
@@ -249,11 +260,20 @@ export function ImagenologiaTab({ patient, onSave, theme, readOnly, profile }: P
           />
 
           {solicitudes.imaging && (
-            <div className="text-xs bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-3">
-              <span className={`font-bold ${theme.text}`}>
+            <div
+              style={{
+                backgroundColor: 'var(--ms-surface-alt)',
+                borderColor: 'var(--ms-border)',
+              }}
+              className="text-sm border rounded-xl p-3.5"
+            >
+              <span className="font-semibold" style={{ color: 'var(--ms-text)' }}>
                 Vista previa de lo que se imprimirá en el formato:
               </span>
-              <pre className={`mt-1 whitespace-pre-wrap font-sans ${theme.muted}`}>
+              <pre
+                className="mt-1.5 whitespace-pre-wrap font-sans text-sm"
+                style={{ color: 'var(--ms-muted)' }}
+              >
                 {solicitudes.imaging}
               </pre>
             </div>
