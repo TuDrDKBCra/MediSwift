@@ -19,9 +19,9 @@ const HOSP_AREAS = new Set(['piso', 'uci']);
 
 const STATUS_DOT: Record<string, string> = {
   disponible: 'bg-emerald-500',
-  ocupada: 'bg-red-500',
+  ocupada: 'bg-rose-500',
   limpieza: 'bg-amber-400',
-  mantenimiento: 'bg-slate-500',
+  mantenimiento: 'bg-slate-400',
   reservada: 'bg-violet-500',
 };
 
@@ -63,15 +63,19 @@ function BedChip({
       onClick={() => {
         if (bed.patientId) onSelectPatient(bed.patientId);
       }}
-      className={`min-h-[44px] min-w-[4.5rem] px-2 py-1.5 rounded-lg border text-left ${
-        occupied ? 'border-red-400/40 bg-red-500/10' : 'border-slate-200 dark:border-slate-700'
+      className={`min-h-[44px] min-w-[4.75rem] px-2.5 py-1.5 rounded-xl border text-left transition ${
+        occupied
+          ? 'border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/15 cursor-pointer'
+          : 'border-[var(--ms-border)] bg-[var(--ms-surface-alt)] hover:border-[var(--ms-border-strong)]'
       }`}
     >
       <span className="flex items-center gap-1.5">
-        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${color}`} aria-hidden />
-        <span className="text-[11px] font-mono font-bold">{bed.code}</span>
+        <span className={`w-2 h-2 rounded-full shrink-0 ${color}`} aria-hidden />
+        <span className="text-xs font-mono font-medium tabular-nums text-[var(--ms-text)]">
+          {bed.code}
+        </span>
       </span>
-      <span className="block text-[10px] truncate text-slate-500">
+      <span className="block text-[11px] truncate text-[var(--ms-muted)] mt-0.5">
         {occupied ? bed.patientNombre : STATUS_LABEL[bed.status] || bed.status}
       </span>
     </button>
@@ -90,15 +94,17 @@ function AreaBoard({
   const free = beds.filter((b) => b.status === 'disponible').length;
   const busy = beds.filter((b) => b.status === 'ocupada').length;
   return (
-    <div>
-      <div className="flex items-baseline justify-between gap-2 mb-2">
-        <h3 className="text-xs font-black uppercase tracking-wide">{title}</h3>
-        <p className="text-[11px] text-slate-500">
+    <div className="space-y-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-xs font-medium uppercase tracking-wider text-[var(--ms-muted)]">
+          {title}
+        </h3>
+        <p className="text-xs text-[var(--ms-muted)] tabular-nums">
           {free} libres · {busy} ocupadas · {beds.length} total
         </p>
       </div>
       {beds.length === 0 ? (
-        <p className="text-xs text-slate-500">Sin camas en esta área.</p>
+        <p className="text-xs text-[var(--ms-muted)]">Sin camas registradas en esta área.</p>
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {beds.map((bed) => (
@@ -118,6 +124,7 @@ export function UrgenciasCensusPanel({
   showBeds = true,
   showConsult = true,
 }: Props) {
+  void theme;
   const { beds } = useBedContext();
   const [bedFilter, setBedFilter] = useState<'all' | 'disponible' | 'ocupada'>('all');
 
@@ -126,12 +133,21 @@ export function UrgenciasCensusPanel({
     if (bedFilter !== 'all') list = list.filter((b) => b.status === bedFilter);
     return list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.code.localeCompare(b.code));
   }, [beds, bedFilter]);
-  
+
   const hospBeds = useMemo(() => {
     let list = beds.filter((b) => HOSP_AREAS.has(b.areaId));
     if (bedFilter !== 'all') list = list.filter((b) => b.status === bedFilter);
     return list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.code.localeCompare(b.code));
   }, [beds, bedFilter]);
+
+  const totals = useMemo(() => {
+    const tracked = beds.filter((b) => URGENCIAS_AREAS.has(b.areaId) || HOSP_AREAS.has(b.areaId));
+    return {
+      free: tracked.filter((b) => b.status === 'disponible').length,
+      busy: tracked.filter((b) => b.status === 'ocupada').length,
+      total: tracked.length,
+    };
+  }, [beds]);
 
   const inConsult = useMemo(
     () =>
@@ -144,70 +160,88 @@ export function UrgenciasCensusPanel({
   );
 
   return (
-    <section className={`rounded-2xl border p-3 space-y-2 ${theme.panel}`} aria-label="Camas y consulta">
+    <section
+      className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-4 space-y-3"
+      aria-label="Camas y disponibilidad"
+    >
       {showBeds && (
         <>
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <h2 className={`text-sm font-black ${theme.text}`}>Camas · disponibilidad</h2>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="text-sm font-semibold text-[var(--ms-text)]">
+                  Camas y disponibilidad
+                </h2>
+                <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-[var(--ms-muted)] tabular-nums">
+                  {totals.free} libres · {totals.busy} ocupadas
+                </span>
+              </div>
               {!compact && (
-                <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => setBedFilter('all')}
-                    className={`px-2 py-1 text-[10px] font-bold rounded-md transition ${bedFilter === 'all' ? 'bg-mdc-blue text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
-                  >
-                    Todas
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBedFilter('disponible')}
-                    className={`px-2 py-1 text-[10px] font-bold rounded-md transition ${bedFilter === 'disponible' ? 'bg-emerald-500 text-white shadow-sm' : 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/30'}`}
-                  >
-                    Libres
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBedFilter('ocupada')}
-                    className={`px-2 py-1 text-[10px] font-bold rounded-md transition ${bedFilter === 'ocupada' ? 'bg-red-500 text-white shadow-sm' : 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30'}`}
-                  >
-                    Ocupadas
-                  </button>
+                <div className="inline-flex items-center gap-1 bg-[var(--ms-bg-canvas)] p-1 rounded-full border border-[var(--ms-border)]">
+                  {(
+                    [
+                      { id: 'all', label: 'Todas' },
+                      { id: 'disponible', label: 'Libres' },
+                      { id: 'ocupada', label: 'Ocupadas' },
+                    ] as const
+                  ).map((opt) => {
+                    const active = bedFilter === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setBedFilter(opt.id)}
+                        className={`px-2.5 py-1 min-h-[44px] lg:min-h-[32px] text-xs font-medium rounded-full transition cursor-pointer ${
+                          active
+                            ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 font-semibold'
+                            : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
             {!compact && (
-              <p className={`text-[11px] ${theme.muted}`}>
+              <p className="text-xs text-[var(--ms-muted)]">
                 Verde libre · rojo ocupada · ámbar limpieza · violeta reservada · gris mantenimiento
               </p>
             )}
           </div>
-          <AreaBoard title="Urgencias" beds={urgBeds} onSelectPatient={onSelectPatient} />
-          <AreaBoard title="Hospitalización" beds={hospBeds} onSelectPatient={onSelectPatient} />
+          <div className="space-y-3 pt-1 border-t border-[var(--ms-border)]">
+            <AreaBoard title="Urgencias" beds={urgBeds} onSelectPatient={onSelectPatient} />
+            <AreaBoard title="Hospitalización" beds={hospBeds} onSelectPatient={onSelectPatient} />
+          </div>
         </>
       )}
 
       {showConsult && (
-        <div>
-          <h3 className={`text-xs font-black uppercase tracking-wide mb-2 ${theme.text}`}>
+        <div className={showBeds ? 'pt-3 border-t border-[var(--ms-border)]' : ''}>
+          <h3 className="text-xs font-medium uppercase tracking-wider text-[var(--ms-muted)] mb-2 tabular-nums">
             En consulta · {inConsult.length}
           </h3>
           {inConsult.length === 0 ? (
-            <p className={`text-xs ${theme.muted}`}>Nadie en consulta en este momento.</p>
+            <p className="text-xs text-[var(--ms-muted)]">Nadie en consulta en este momento.</p>
           ) : (
-            <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+            <ul className="divide-y divide-[var(--ms-border)]">
               {inConsult.map((p) => (
                 <li key={p.id}>
                   <button
                     type="button"
                     onClick={() => onSelectPatient(p.id)}
-                    className="w-full text-left py-2 min-h-[44px] flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60 rounded-lg px-1"
+                    className="w-full text-left py-2.5 min-h-[44px] flex items-center justify-between gap-3 hover:bg-[var(--ms-surface-alt)] rounded-xl px-2 transition cursor-pointer"
                   >
                     <span className="min-w-0">
-                      <span className={`block text-sm font-bold truncate ${theme.text}`}>{p.nombre}</span>
-                      <span className={`block text-[11px] font-mono ${theme.muted}`}>{displayFolio(p)}</span>
+                      <span className="block text-sm font-medium truncate text-[var(--ms-text)]">
+                        {p.nombre}
+                      </span>
+                      <span className="block text-xs font-mono tabular-nums text-[var(--ms-muted)]">
+                        {displayFolio(p)}
+                      </span>
                     </span>
-                    <span className="text-xs font-semibold text-mdc-teal shrink-0 text-right">
+                    <span className="text-xs font-medium text-[var(--ms-muted)] shrink-0 text-right">
                       {attendingName(p)}
                     </span>
                   </button>

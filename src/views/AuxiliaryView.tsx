@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import type { Patient, Theme } from '../types';
 import { useAuth } from '../hooks/useAuth';
 import { useAuxiliaryRequests } from '../hooks/useAuxiliaryRequests';
@@ -54,7 +54,11 @@ function minimalPatientFromRequest(req: AuxiliaryRequest): Patient {
   } as unknown as Patient;
 }
 
-export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) => {
+export const AuxiliaryView: React.FC<Props> = (props) => (
+  <AuxiliaryViewContent key={props.type} {...props} />
+);
+
+const AuxiliaryViewContent: React.FC<Props> = ({ theme, type, onTypeChange }) => {
   const { profile, verifiedUser } = useAuth();
   const { requests, loading, completeRequest, cancelRequest } = useAuxiliaryRequests(
     undefined,
@@ -72,18 +76,6 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [feedback, setFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(null);
-
-  // Limpiar selección y estado al alternar Laboratorio <-> Imagenología
-  useEffect(() => {
-    setSelectedReq(null);
-    setResultsText('');
-    setFileUrl('');
-    setFileName('');
-    setConfirmCancel(false);
-    setCancelReason('');
-    setExpandedHistoryId(null);
-    setFeedback(null);
-  }, [type]);
 
   const title = type === 'laboratorio' ? 'Laboratorio Clínico' : 'Imagenología';
   const Icon = type === 'laboratorio' ? FlaskConical : Stethoscope;
@@ -184,7 +176,7 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
     setUploading(true);
     try {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
-      const safeName = file.name.replace(/[^\w.\-]+/g, '_');
+      const safeName = file.name.replace(/[^\w.-]+/g, '_');
       const targetPatientId = selectedReq.patientId || 'general';
       const path = isDicomOrZip
         ? tenantDatabaseBridge.getStorageDicomPath(instId, `${targetPatientId}/${Date.now()}_${safeName}`)
@@ -245,48 +237,65 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
     }
   };
 
+  const pendingRequests = requests.filter((r) => r.status === 'pendiente');
+  const completedRequests = requests.filter((r) => r.status === 'completado').slice(0, 10);
+
   return (
-    <div className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 space-y-6 relative">
+    <div className="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-6 space-y-5 relative">
       {viewingDicomUrl && (
         <DicomViewer url={viewingDicomUrl} onClose={() => setViewingDicomUrl(null)} />
       )}
+
       {type === 'imagenologia' && <BandejaRadiografias theme={theme} />}
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className={`p-3 rounded-xl ${theme.panel} ${theme.border} border shadow-sm`}>
-            <Icon className="w-6 h-6 text-mdc-teal" />
+
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="p-2.5 rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)] shrink-0">
+            <Icon className="w-5 h-5 text-[var(--ms-primary)] dark:text-sky-300" aria-hidden />
           </div>
-          <div>
-            <h1 className={`text-2xl font-black ${theme.text}`}>{title}</h1>
-            <p className={theme.muted}>Gestión de solicitudes y captura de resultados.</p>
+          <div className="min-w-0">
+            <h1 className="text-xl font-semibold tracking-tight text-[var(--ms-text)] truncate">
+              {title}
+            </h1>
+            <p className="text-xs text-[var(--ms-muted)] mt-0.5">
+              Gestión de solicitudes y captura de resultados.
+            </p>
           </div>
         </div>
 
         {onTypeChange && (
-          <div className="flex bg-slate-200/80 dark:bg-slate-800 p-1 rounded-xl border border-slate-300 dark:border-slate-700 shadow-xs">
+          <div
+            className="inline-flex bg-[var(--ms-surface)] p-1 rounded-full border border-[var(--ms-border)]"
+            role="tablist"
+            aria-label="Cambiar servicio auxiliar"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={type === 'laboratorio'}
               onClick={() => onTypeChange('laboratorio')}
-              className={`flex items-center gap-2 px-3 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] lg:min-h-[34px] text-xs font-medium rounded-full transition cursor-pointer ${
                 type === 'laboratorio'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 font-semibold'
+                  : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
               }`}
             >
-              <FlaskConical className="w-3.5 h-3.5" />
-              Laboratorio
+              <FlaskConical className="w-3.5 h-3.5" aria-hidden />
+              <span>Laboratorio</span>
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={type === 'imagenologia'}
               onClick={() => onTypeChange('imagenologia')}
-              className={`flex items-center gap-2 px-3 py-1.5 text-xs font-bold rounded-lg transition cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] lg:min-h-[34px] text-xs font-medium rounded-full transition cursor-pointer ${
                 type === 'imagenologia'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 font-semibold'
+                  : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
               }`}
             >
-              <ImageIcon className="w-3.5 h-3.5" />
-              Imagenología
+              <ImageIcon className="w-3.5 h-3.5" aria-hidden />
+              <span>Imagenología</span>
             </button>
           </div>
         )}
@@ -294,24 +303,24 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
 
       {feedback && (
         <div
-          className={`p-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 ${
+          className={`p-3 rounded-xl border text-xs font-medium flex items-center justify-between gap-2 ${
             feedback.kind === 'error'
-              ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200'
-              : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+              ? 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-200'
+              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-200'
           }`}
         >
           <span className="flex items-center gap-2">
             {feedback.kind === 'error' ? (
-              <AlertCircle className="w-4 h-4 shrink-0" />
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden />
             ) : (
-              <CheckCircle className="w-4 h-4 shrink-0" />
+              <CheckCircle className="w-4 h-4 shrink-0" aria-hidden />
             )}
             <span>{feedback.message}</span>
           </span>
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="text-xs underline opacity-80 hover:opacity-100 cursor-pointer"
+            className="px-2 py-1 min-h-[44px] lg:min-h-[32px] text-xs underline opacity-85 hover:opacity-100 cursor-pointer"
           >
             Cerrar
           </button>
@@ -319,97 +328,124 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
       )}
 
       {loading ? (
-        <div className={`text-sm ${theme.muted}`}>Cargando solicitudes...</div>
+        <div className="text-xs text-[var(--ms-muted)]">Cargando solicitudes…</div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-1 space-y-4">
-            <h2 className={`font-bold ${theme.text}`}>Solicitudes Pendientes</h2>
-            {requests.filter(r => r.status === 'pendiente').map(req => (
-              <div
-                key={req.id}
-                className={`p-4 rounded-xl border cursor-pointer transition ${theme.panel} ${
-                  selectedReq?.id === req.id ? 'border-mdc-teal ring-1 ring-mdc-teal shadow-md' : theme.border
-                }`}
-                onClick={() => {
-                  setSelectedReq(req);
-                  setResultsText('');
-                  setFileUrl('');
-                  setFileName('');
-                  setConfirmCancel(false);
-                  setCancelReason('');
-                  setFeedback(null);
-                }}
-              >
-                <div className="flex justify-between items-start mb-2">
-                  <h3 className={`font-bold text-sm ${theme.text}`}>{req.patientNombre}</h3>
-                  <span className="text-xs bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full font-bold">
-                    Pendiente
-                  </span>
-                </div>
-                <div className="text-xs space-y-1 mb-2">
-                  <p className={theme.muted}>Solicitado por: <span className={theme.text}>{req.requestedBy}</span></p>
-                  <p className={theme.muted}>
-                    <Clock className="inline w-3 h-3 mr-1" />
-                    {formatSafeDateTime(req.requestedAt)}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1 mt-2">
-                  {req.studies.map(s => (
-                    <span key={s} className={`text-[10px] px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 ${theme.text}`}>
-                      {s}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Columna izquierda: Solicitudes pendientes */}
+          <div className="lg:col-span-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[var(--ms-text)]">
+                Solicitudes pendientes
+              </h2>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--ms-surface)] border border-[var(--ms-border)] text-[var(--ms-muted)] tabular-nums">
+                {pendingRequests.length}
+              </span>
+            </div>
+
+            {pendingRequests.map((req) => {
+              const isSelected = selectedReq?.id === req.id;
+              return (
+                <button
+                  key={req.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedReq(req);
+                    setResultsText('');
+                    setFileUrl('');
+                    setFileName('');
+                    setConfirmCancel(false);
+                    setCancelReason('');
+                    setFeedback(null);
+                  }}
+                  className={`w-full text-left p-4 rounded-2xl border bg-[var(--ms-surface)] cursor-pointer transition space-y-2 ${
+                    isSelected
+                      ? 'border-[var(--ms-primary)] ring-1 ring-[var(--ms-primary)] dark:border-sky-400 dark:ring-sky-400/50'
+                      : 'border-[var(--ms-border)] hover:border-[var(--ms-border-strong)]'
+                  }`}
+                >
+                  <div className="flex justify-between items-start gap-2">
+                    <h3 className="font-semibold text-sm text-[var(--ms-text)] leading-snug">
+                      {req.patientNombre}
+                    </h3>
+                    <span className="text-[11px] bg-amber-500/15 text-amber-800 dark:text-amber-300 px-2.5 py-0.5 rounded-full font-medium shrink-0">
+                      Pendiente
                     </span>
-                  ))}
-                </div>
-              </div>
-            ))}
-            {requests.filter(r => r.status === 'pendiente').length === 0 && (
-              <p className={`text-sm ${theme.muted} p-4 border rounded-xl border-dashed ${theme.border}`}>
+                  </div>
+                  <div className="text-xs space-y-1 text-[var(--ms-muted)]">
+                    <p>
+                      Solicitado por:{' '}
+                      <span className="text-[var(--ms-text)] font-medium">{req.requestedBy}</span>
+                    </p>
+                    <p className="flex items-center gap-1 tabular-nums">
+                      <Clock className="w-3 h-3 shrink-0" aria-hidden />
+                      <span>{formatSafeDateTime(req.requestedAt)}</span>
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {req.studies.map((s) => (
+                      <span
+                        key={s}
+                        className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-[var(--ms-text)]"
+                      >
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
+
+            {pendingRequests.length === 0 && (
+              <p className="text-xs text-[var(--ms-muted)] p-4 border rounded-2xl border-dashed border-[var(--ms-border)] bg-[var(--ms-surface)]">
                 No hay solicitudes pendientes.
               </p>
             )}
           </div>
 
-          <div className="lg:col-span-2">
+          {/* Columna derecha: Captura de resultados e historial reciente */}
+          <div className="lg:col-span-8 space-y-6">
             {selectedReq ? (
               <HisPanel title={`Reportar Resultados: ${selectedReq.patientNombre}`}>
-                <div className="space-y-4 p-4">
-                  <div>
-                    <h4 className={`text-xs font-bold uppercase tracking-wider ${theme.muted} mb-2`}>
-                      Estudios Solicitados
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-medium uppercase tracking-wider text-[var(--ms-muted)]">
+                      Estudios solicitados
                     </h4>
-                    <ul className={`list-disc list-inside text-sm ${theme.text}`}>
-                      {selectedReq.studies.map(s => <li key={s}>{s}</li>)}
+                    <ul className="list-disc list-inside text-sm text-[var(--ms-text)] space-y-0.5">
+                      {selectedReq.studies.map((s) => (
+                        <li key={s}>{s}</li>
+                      ))}
                     </ul>
                     {selectedReq.notes && (
-                      <div className="mt-2 p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg text-sm border border-slate-200 dark:border-slate-700">
-                        <strong className="text-slate-600 dark:text-slate-400">Notas del médico:</strong><br />
-                        <span className={theme.text}>{selectedReq.notes}</span>
+                      <div className="mt-2 p-3 bg-[var(--ms-surface-alt)] rounded-xl text-xs border border-[var(--ms-border)] space-y-1">
+                        <div className="font-medium text-[var(--ms-muted)]">Notas del médico:</div>
+                        <p className="text-[var(--ms-text)] leading-relaxed">{selectedReq.notes}</p>
                       </div>
                     )}
                   </div>
 
-                  <hr className={`border-dashed ${theme.border}`} />
+                  <hr className="border-[var(--ms-border)]" />
 
-                  <div>
-                    <TextArea
-                      label="Interpretación / Valores de Resultados"
-                      name="resultsText"
-                      value={resultsText}
-                      onChange={(e) => setResultsText(e.target.value)}
-                      placeholder="Escribe la interpretación clínica o los valores obtenidos..."
-                      theme={theme}
-                      rows={6}
-                    />
-                  </div>
+                  <TextArea
+                    label="Interpretación / Valores de Resultados"
+                    name="resultsText"
+                    value={resultsText}
+                    onChange={(e) => setResultsText(e.target.value)}
+                    placeholder="Escribe la interpretación clínica o los valores obtenidos…"
+                    theme={theme}
+                    rows={6}
+                  />
 
-                  <div>
-                    <label className={`block text-xs font-bold uppercase tracking-wider ${theme.muted} mb-2`}>
+                  <div className="space-y-2">
+                    <label className="block text-xs font-medium uppercase tracking-wider text-[var(--ms-muted)]">
                       Adjuntar Archivo (PDF, Imagen o DICOM/ZIP)
                     </label>
                     <div className="flex flex-wrap items-center gap-3">
-                      <label className="cursor-pointer bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 transition flex items-center gap-2">
-                        <Upload className="w-4 h-4" />
-                        <span className={`text-sm font-semibold ${theme.text}`}>{uploading ? 'Subiendo...' : 'Seleccionar archivo'}</span>
+                      <label className="cursor-pointer bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] px-4 py-2 min-h-[44px] lg:min-h-[38px] rounded-xl border border-[var(--ms-border)] transition inline-flex items-center gap-2">
+                        <Upload className="w-4 h-4 text-[var(--ms-muted)]" aria-hidden />
+                        <span className="text-xs font-medium text-[var(--ms-text)]">
+                          {uploading ? 'Subiendo…' : 'Seleccionar archivo'}
+                        </span>
                         <input
                           type="file"
                           className="hidden"
@@ -419,17 +455,19 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
                         />
                       </label>
                       {fileUrl && (
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm text-mdc-teal font-bold flex items-center gap-1">
-                            <CheckCircle className="w-4 h-4" /> {fileName || 'Archivo adjuntado'}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs text-emerald-700 dark:text-emerald-300 font-medium inline-flex items-center gap-1">
+                            <CheckCircle className="w-4 h-4" aria-hidden />
+                            <span>{fileName || 'Archivo adjuntado'}</span>
                           </span>
                           {type === 'imagenologia' && (
                             <button
                               type="button"
                               onClick={() => setViewingDicomUrl(fileUrl)}
-                              className="ml-2 text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300 px-3 py-1 rounded-full flex items-center gap-1 hover:bg-indigo-200 transition cursor-pointer"
+                              className="min-h-[44px] lg:min-h-[34px] text-xs font-medium bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 px-3 py-1 rounded-full inline-flex items-center gap-1 transition cursor-pointer"
                             >
-                              <ImageIcon className="w-3 h-3" /> Ver DICOM
+                              <ImageIcon className="w-3.5 h-3.5" aria-hidden />
+                              <span>Ver DICOM</span>
                             </button>
                           )}
                         </div>
@@ -438,16 +476,16 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
                   </div>
 
                   {confirmCancel && (
-                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/35 border border-rose-200 dark:border-rose-800 space-y-2">
-                      <p className="text-xs font-bold text-rose-800 dark:text-rose-200">
+                    <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-2.5">
+                      <p className="text-xs font-medium text-rose-700 dark:text-rose-200">
                         ¿Confirmas anular esta solicitud de {selectedReq.patientNombre}?
                       </p>
                       <input
                         type="text"
                         value={cancelReason}
                         onChange={(e) => setCancelReason(e.target.value)}
-                        placeholder="Motivo de anulación (opcional)..."
-                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                        placeholder="Motivo de anulación (opcional)…"
+                        className="w-full px-3 py-2 min-h-[44px] lg:min-h-[36px] text-xs rounded-xl border border-rose-500/35 bg-[var(--ms-surface)] text-[var(--ms-text)]"
                       />
                       <div className="flex items-center justify-end gap-2">
                         <button
@@ -457,7 +495,7 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
                             setCancelReason('');
                           }}
                           disabled={saving}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 cursor-pointer"
+                          className="px-3 py-1.5 min-h-[44px] lg:min-h-[34px] rounded-xl text-xs font-medium bg-[var(--ms-surface)] text-[var(--ms-text)] border border-[var(--ms-border)] cursor-pointer"
                         >
                           Cancelar
                         </button>
@@ -465,22 +503,22 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
                           type="button"
                           onClick={handleCancelRequest}
                           disabled={saving}
-                          className="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                          className="px-3.5 py-1.5 min-h-[44px] lg:min-h-[34px] rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
                         >
-                          {saving ? 'Anulando...' : 'Confirmar Anulación'}
+                          {saving ? 'Anulando…' : 'Confirmar Anulación'}
                         </button>
                       </div>
                     </div>
                   )}
 
-                  <div className="pt-4 flex flex-wrap items-center justify-between gap-2">
+                  <div className="pt-3 border-t border-[var(--ms-border)] flex flex-wrap items-center justify-between gap-2.5">
                     <button
                       type="button"
                       onClick={() => setConfirmCancel((prev) => !prev)}
                       disabled={uploading || saving}
-                      className="px-3.5 py-2 rounded-lg text-xs font-bold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-800 flex items-center gap-1.5 transition cursor-pointer"
+                      className="px-3.5 py-2 min-h-[44px] lg:min-h-[38px] rounded-xl text-xs font-medium text-rose-700 dark:text-rose-300 bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/30 flex items-center gap-1.5 transition cursor-pointer"
                     >
-                      <Ban className="w-3.5 h-3.5" />
+                      <Ban className="w-3.5 h-3.5" aria-hidden />
                       <span>Anular solicitud</span>
                     </button>
 
@@ -488,105 +526,141 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
                       type="button"
                       onClick={handleComplete}
                       disabled={uploading || saving || (!resultsText.trim() && !fileUrl)}
-                      className="his-btn-primary flex items-center gap-2 cursor-pointer"
+                      className="his-btn-primary !min-h-[44px] lg:!min-h-[38px] !text-xs !rounded-xl flex items-center gap-2 cursor-pointer disabled:opacity-50"
                     >
-                      <CheckCircle className="w-4 h-4" />
-                      {saving ? 'Guardando...' : 'Marcar como Completado'}
+                      <CheckCircle className="w-4 h-4" aria-hidden />
+                      <span>{saving ? 'Guardando…' : 'Marcar como Completado'}</span>
                     </button>
                   </div>
                 </div>
               </HisPanel>
             ) : (
-              <div className={`p-12 text-center border rounded-2xl border-dashed ${theme.border}`}>
-                <FileText className={`w-12 h-12 mx-auto mb-4 ${theme.muted} opacity-50`} />
-                <h3 className={`text-lg font-bold ${theme.text}`}>Seleccione una solicitud</h3>
-                <p className={theme.muted}>Elija una solicitud de la lista izquierda para capturar sus resultados.</p>
+              <div className="p-10 text-center border border-dashed border-[var(--ms-border)] rounded-2xl bg-[var(--ms-surface)] space-y-2">
+                <FileText className="w-10 h-10 mx-auto text-[var(--ms-muted)] opacity-50" aria-hidden />
+                <h3 className="text-base font-semibold text-[var(--ms-text)]">
+                  Seleccione una solicitud
+                </h3>
+                <p className="text-xs text-[var(--ms-muted)]">
+                  Elija una solicitud de la lista izquierda para capturar sus resultados.
+                </p>
               </div>
             )}
 
-            <div className="mt-8">
-              <h2 className={`font-bold mb-4 ${theme.text}`}>Historial Reciente (Completados)</h2>
-              <div className="space-y-3">
-                {requests.filter(r => r.status === 'completado').slice(0, 10).map(req => {
+            <section className="space-y-3" aria-label="Historial reciente">
+              <h2 className="text-sm font-semibold text-[var(--ms-text)]">
+                Historial Reciente (Completados)
+              </h2>
+              <div className="space-y-2.5">
+                {completedRequests.map((req) => {
                   const isExpanded = expandedHistoryId === req.id;
                   return (
-                    <div
+                    <article
                       key={req.id}
-                      className={`p-3 rounded-lg border bg-slate-50 dark:bg-slate-900/50 ${theme.border} space-y-2`}
+                      className="p-3.5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] space-y-2.5"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h4 className={`font-bold text-sm ${theme.text}`}>{req.patientNombre}</h4>
-                          <p className={`text-xs ${theme.muted}`}>
-                            {req.studies.join(', ')} · Completado el {formatSafeDateTime(req.completedAt || req.requestedAt)} por {req.completedBy || 'Personal'}
+                      <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <h4 className="font-semibold text-sm text-[var(--ms-text)]">
+                            {req.patientNombre}
+                          </h4>
+                          <p className="text-xs text-[var(--ms-muted)] tabular-nums mt-0.5">
+                            {req.studies.join(', ')} · Completado el{' '}
+                            {formatSafeDateTime(req.completedAt || req.requestedAt)} por{' '}
+                            {req.completedBy || 'Personal'}
                           </p>
                         </div>
+
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-xs bg-teal-100 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
-                            <CheckCircle className="w-3 h-3" /> Completado
+                          <span className="text-[11px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-2.5 py-0.5 rounded-full font-medium inline-flex items-center gap-1">
+                            <CheckCircle className="w-3 h-3" aria-hidden />
+                            <span>Completado</span>
                           </span>
+
                           <button
                             type="button"
                             onClick={() => setExpandedHistoryId(isExpanded ? null : req.id)}
-                            className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center gap-1 cursor-pointer"
+                            className="text-xs font-medium px-2.5 py-1.5 min-h-[44px] lg:min-h-[34px] rounded-xl bg-[var(--ms-bg-canvas)] border border-[var(--ms-border)] text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] inline-flex items-center gap-1 cursor-pointer"
                           >
-                            <Eye className="w-3 h-3" />
+                            <Eye className="w-3.5 h-3.5 text-[var(--ms-muted)]" aria-hidden />
                             <span>{isExpanded ? 'Ocultar' : 'Ver resultado'}</span>
                           </button>
+
                           {(req.type === 'laboratorio' || req.interpretacion) && (
                             <button
                               type="button"
                               onClick={() => handlePrintCompleted(req)}
-                              className="text-xs font-bold px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/60 flex items-center gap-1 cursor-pointer"
+                              className="text-xs font-medium px-2.5 py-1.5 min-h-[44px] lg:min-h-[34px] rounded-xl bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/15 dark:text-sky-200 border border-[var(--ms-border)] inline-flex items-center gap-1 cursor-pointer"
                             >
-                              <Printer className="w-3 h-3" />
+                              <Printer className="w-3.5 h-3.5" aria-hidden />
                               <span>Imprimir</span>
                             </button>
                           )}
-                          {req.resultAttachments && req.resultAttachments.length > 0 && type === 'imagenologia' && (
-                            <button
-                              type="button"
-                              onClick={() => setViewingDicomUrl(req.resultAttachments![0].url)}
-                              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 flex items-center gap-1 underline cursor-pointer"
-                            >
-                              <ImageIcon className="w-3 h-3" /> Ver DICOM
-                            </button>
-                          )}
+
+                          {req.resultAttachments &&
+                            req.resultAttachments.length > 0 &&
+                            type === 'imagenologia' && (
+                              <button
+                                type="button"
+                                onClick={() => setViewingDicomUrl(req.resultAttachments![0].url)}
+                                className="text-xs font-medium px-2.5 py-1.5 min-h-[44px] lg:min-h-[34px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <ImageIcon className="w-3.5 h-3.5 text-[var(--ms-muted)]" aria-hidden />
+                                <span>Ver DICOM</span>
+                              </button>
+                            )}
                         </div>
                       </div>
 
                       {isExpanded && (
-                        <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-2 text-xs">
+                        <div className="pt-2.5 border-t border-[var(--ms-border)] space-y-2.5 text-xs">
                           {req.parametricData && req.parametricData.length > 0 ? (
-                            <div className="overflow-x-auto rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
-                              <table className="w-full text-left text-[11px]">
+                            <div className="overflow-x-auto rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)]">
+                              <table className="w-full text-left text-xs">
                                 <thead>
-                                  <tr className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
-                                    <th className="py-1 px-2">Parámetro</th>
-                                    <th className="py-1 px-2 text-right">Resultado</th>
-                                    <th className="py-1 px-2">Unidades</th>
-                                    <th className="py-1 px-2">Referencia</th>
+                                  <tr className="bg-[var(--ms-surface-alt)] text-[12px] font-medium text-[var(--ms-muted)] border-b border-[var(--ms-border)]">
+                                    <th className="py-2 px-3 font-medium">Parámetro</th>
+                                    <th className="py-2 px-3 font-medium text-right">Resultado</th>
+                                    <th className="py-2 px-3 font-medium">Unidades</th>
+                                    <th className="py-2 px-3 font-medium">Referencia</th>
                                   </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                <tbody className="divide-y divide-[var(--ms-border)]">
                                   {req.parametricData.map((item, idx) => (
-                                    <tr key={idx} className={item.esFueraDeRango ? 'bg-rose-50/70 dark:bg-rose-950/35' : ''}>
-                                      <td className="py-1 px-2 text-slate-800 dark:text-slate-100">{item.parametro}</td>
-                                      <td className={`py-1 px-2 text-right font-bold ${item.esFueraDeRango ? 'text-rose-700 dark:text-rose-300' : 'text-slate-900 dark:text-white'}`}>{item.resultado}</td>
-                                      <td className="py-1 px-2 text-slate-500 dark:text-slate-400">{item.unidades}</td>
-                                      <td className="py-1 px-2 text-slate-500 dark:text-slate-400">{item.referencia}</td>
+                                    <tr
+                                      key={idx}
+                                      className={item.esFueraDeRango ? 'bg-rose-500/10' : ''}
+                                    >
+                                      <td className="py-2 px-3 text-[var(--ms-text)]">
+                                        {item.parametro}
+                                      </td>
+                                      <td
+                                        className={`py-2 px-3 text-right tabular-nums font-medium ${
+                                          item.esFueraDeRango
+                                            ? 'text-rose-700 dark:text-rose-300'
+                                            : 'text-[var(--ms-text)]'
+                                        }`}
+                                      >
+                                        {item.resultado}
+                                      </td>
+                                      <td className="py-2 px-3 text-[var(--ms-muted)]">
+                                        {item.unidades}
+                                      </td>
+                                      <td className="py-2 px-3 text-[var(--ms-muted)]">
+                                        {item.referencia}
+                                      </td>
                                     </tr>
                                   ))}
                                 </tbody>
                               </table>
                             </div>
                           ) : (
-                            <p className={`whitespace-pre-wrap font-mono p-2.5 rounded bg-white dark:bg-slate-900 border ${theme.border} ${theme.text}`}>
+                            <p className="whitespace-pre-wrap font-mono p-3 rounded-xl bg-[var(--ms-bg-canvas)] border border-[var(--ms-border)] text-[var(--ms-text)]">
                               {req.interpretacion
                                 ? `${req.interpretacion.hallazgos}\n\nConclusión: ${req.interpretacion.conclusion}`
                                 : req.resultsText || 'Sin texto registrado.'}
                             </p>
                           )}
+
                           {req.resultAttachments && req.resultAttachments.length > 0 && (
                             <div className="flex flex-wrap gap-2">
                               {req.resultAttachments.map((att, idx) => (
@@ -595,9 +669,9 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
                                   href={att.url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sky-700 dark:text-sky-300 font-semibold hover:underline"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] lg:min-h-[34px] rounded-xl bg-[var(--ms-bg-canvas)] border border-[var(--ms-border)] text-[var(--ms-text)] font-medium hover:bg-[var(--ms-surface-alt)]"
                                 >
-                                  <ExternalLink className="w-3 h-3" />
+                                  <ExternalLink className="w-3.5 h-3.5 text-[var(--ms-muted)]" aria-hidden />
                                   <span>{att.name}</span>
                                 </a>
                               ))}
@@ -605,11 +679,11 @@ export const AuxiliaryView: React.FC<Props> = ({ theme, type, onTypeChange }) =>
                           )}
                         </div>
                       )}
-                    </div>
+                    </article>
                   );
                 })}
               </div>
-            </div>
+            </section>
           </div>
         </div>
       )}

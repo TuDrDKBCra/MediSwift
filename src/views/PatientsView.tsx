@@ -3,13 +3,21 @@ import { OverlayPortal } from '../components/ui/OverlayPortal';
 import { useExclusiveOverlay } from '../hooks/useExclusiveOverlay';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { Patient, Theme } from '../types';
-import { HisPanel } from '../components/ui/HisPanel';
 import { formatBirthDate, formatReceptionDateTime } from '../utils/datetime';
 import { DateValue } from '../components/ui/DateValue';
 import { ageLabel } from '../utils/patientAge';
-import { prioridadStyles } from '../theme/hospitalTheme';
-import { STATUS_CONFIG } from '../constants/patientStatus';
-import { Users, Trash2, AlertTriangle, X, Bed, Download, RotateCcw, Eye, ArrowRight, MoreHorizontal } from '../constants/icons';
+import {
+  Users,
+  Trash2,
+  AlertTriangle,
+  X,
+  Bed,
+  Download,
+  RotateCcw,
+  Eye,
+  ArrowRight,
+  MoreHorizontal,
+} from '../constants/icons';
 import { insurerDisplayName } from '../utils/insurerDisplay';
 import { HospitalBedMap } from '../components/census/HospitalBedMap';
 import { PatientSearchFilters } from '../components/patients/PatientSearchFilters';
@@ -35,14 +43,55 @@ const EN_CURSO = new Set([
   'Ambulatorio',
 ]);
 
+const TRIAGE_BADGE: Record<Patient['prioridad'], { chip: string; dot: string }> = {
+  Rojo: {
+    chip: 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+    dot: 'bg-rose-500',
+  },
+  Naranja: {
+    chip: 'bg-orange-500/12 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300',
+    dot: 'bg-orange-500',
+  },
+  Amarillo: {
+    chip: 'bg-amber-500/15 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+    dot: 'bg-amber-500',
+  },
+  Verde: {
+    chip: 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+    dot: 'bg-emerald-500',
+  },
+  Azul: {
+    chip: 'bg-sky-500/12 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+    dot: 'bg-sky-500',
+  },
+};
+
+function statusBadgeClass(estado: Patient['estado']): string {
+  if (estado === 'Alta') {
+    return 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-500/20';
+  }
+  if (estado === 'En consulta' || estado === 'En Consulta') {
+    return 'bg-sky-500/12 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 border-sky-500/20';
+  }
+  if (estado === 'Pendiente de autorización' || estado === 'Espera Aseguradora') {
+    return 'bg-amber-500/12 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 border-amber-500/20';
+  }
+  if (estado === 'Hospitalizado') {
+    return 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 border-rose-500/20';
+  }
+  return 'bg-[var(--ms-surface-alt)] text-[var(--ms-text)] border-[var(--ms-border)]';
+}
+
 function esDeHoy(patient: Patient): boolean {
   const raw = patient.fechaIngreso || '';
   const parsed = new Date(raw);
   const hoy = new Date();
   if (!Number.isNaN(parsed.getTime()) && raw.length > 8) {
-    return parsed.getFullYear() === hoy.getFullYear()
-      && parsed.getMonth() === hoy.getMonth()
-      && parsed.getDate() === hoy.getDate();
+    return (
+      parsed.getFullYear() === hoy.getFullYear() &&
+      parsed.getMonth() === hoy.getMonth() &&
+      parsed.getDate() === hoy.getDate()
+    );
   }
   const dia = String(hoy.getDate()).padStart(2, '0');
   const mes = String(hoy.getMonth() + 1).padStart(2, '0');
@@ -89,6 +138,7 @@ export function PatientsView({
       window.removeEventListener('mediswift:open-bed-census', handleOpenBedCensus);
     };
   }, []);
+
   const [filters, setFilters] = useState<PatientFilterState>(EMPTY_PATIENT_FILTERS);
   const { profile } = useAuth();
   const [filterScope, setFilterScope] = useState<'hoy' | 'mis_pacientes' | 'todos'>('todos');
@@ -102,14 +152,17 @@ export function PatientsView({
   useExclusiveOverlay('patient-row-menu', menuOpen, closePatientMenu);
   useFocusTrap(menuOpen, menuPanelRef, { onEscape: closePatientMenu });
 
-  const openPatientMenu = useCallback((patientId: string, btn: HTMLButtonElement | null) => {
-    if (activeMenuPatientId === patientId) {
-      setActiveMenuPatientId(null);
-      return;
-    }
-    menuBtnRef.current = btn;
-    setActiveMenuPatientId(patientId);
-  }, [activeMenuPatientId]);
+  const openPatientMenu = useCallback(
+    (patientId: string, btn: HTMLButtonElement | null) => {
+      if (activeMenuPatientId === patientId) {
+        setActiveMenuPatientId(null);
+        return;
+      }
+      menuBtnRef.current = btn;
+      setActiveMenuPatientId(patientId);
+    },
+    [activeMenuPatientId],
+  );
 
   useLayoutEffect(() => {
     if (!menuOpen) return;
@@ -148,39 +201,33 @@ export function PatientsView({
       return list.filter((p) => {
         const docName = (p.medicoAtencion || '').toLowerCase();
         const enfName = (p.enfermeraAtencion || '').toLowerCase();
-        return (myName && (docName.includes(myName) || enfName.includes(myName))) || (!p.medicoAtencion && EN_CURSO.has(p.estado));
+        return (
+          (myName && (docName.includes(myName) || enfName.includes(myName))) ||
+          (!p.medicoAtencion && EN_CURSO.has(p.estado))
+        );
       });
     }
     return list;
   }, [patients, filters, viewMode, filterScope, profile]);
 
-  // Manejo de multiselección
   const allFilteredSelected =
-    filteredPatients.length > 0 &&
-    filteredPatients.every((p) => selectedIds.has(p.id));
+    filteredPatients.length > 0 && filteredPatients.every((p) => selectedIds.has(p.id));
 
   const handleToggleSelectAll = () => {
+    const next = new Set(selectedIds);
     if (allFilteredSelected) {
-      // Deseleccionar los filtrados
-      const next = new Set(selectedIds);
       filteredPatients.forEach((p) => next.delete(p.id));
-      setSelectedIds(next);
     } else {
-      // Seleccionar todos los filtrados
-      const next = new Set(selectedIds);
       filteredPatients.forEach((p) => next.add(p.id));
-      setSelectedIds(next);
     }
+    setSelectedIds(next);
   };
 
   const handleToggleSelectPatient = (id: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     const next = new Set(selectedIds);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
-      next.add(id);
-    }
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
     setSelectedIds(next);
   };
 
@@ -219,182 +266,194 @@ export function PatientsView({
     }
   };
 
-  const selectedPatientsList = useMemo(() => {
-    return patients.filter((p) => selectedIds.has(p.id));
-  }, [patients, selectedIds]);
+  const selectedPatientsList = useMemo(
+    () => patients.filter((p) => selectedIds.has(p.id)),
+    [patients, selectedIds],
+  );
 
   const openFromList = (id: string) => {
     if (viewMode === 'papelera') return;
     onSelect(id);
   };
 
+  const scopeCountLabel =
+    viewMode === 'papelera'
+      ? `${filteredPatients.length} en papelera`
+      : filterScope === 'hoy'
+        ? `${filteredPatients.length} pacientes de hoy, en atención`
+        : filterScope === 'mis_pacientes'
+          ? `${filteredPatients.length} pacientes de tu guardia`
+          : `${filteredPatients.length} expedientes registrados`;
+
   return (
-    <div className="space-y-6">
-      {/* Encabezado Superior con selector de vista */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-4">
+      {/* Encabezado limpio con selector segmentado de vista */}
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-            Pacientes
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--ms-text)]">
+            Pacientes y Expedientes
           </h1>
-          <p className={`text-xs ${theme.muted}`}>
+          <p className="text-xs text-[var(--ms-muted)] tabular-nums mt-0.5">
             {viewMode === 'directorio' && filterScope === 'hoy'
               ? `${filteredPatients.length} en curso hoy`
-              : `${patients.filter((p) => !p.anulado).length} expedientes`}
+              : `${patients.filter((p) => !p.anulado && !p.purgado).length} expedientes activos`}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start">
-        {onImportAcheSwift && (
-          <button
-            type="button"
-            disabled={importingAche}
-            onClick={async () => {
-              setImportingAche(true);
-              try {
-                await onImportAcheSwift();
-              } finally {
-                setImportingAche(false);
-              }
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-mdc-teal/15 text-mdc-teal border border-mdc-teal/40 hover:bg-mdc-teal/25 disabled:opacity-60"
-          >
-            <Download className="w-4 h-4" strokeWidth={1.75} />
-            {importingAche ? 'Importando…' : 'Importar historias clínicas'}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {onImportAcheSwift && (
+            <button
+              type="button"
+              disabled={importingAche}
+              onClick={async () => {
+                setImportingAche(true);
+                try {
+                  await onImportAcheSwift();
+                } finally {
+                  setImportingAche(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] lg:min-h-[38px] rounded-xl text-xs font-medium border border-[var(--ms-border)] bg-[var(--ms-surface)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] disabled:opacity-60 transition cursor-pointer"
+            >
+              <Download className="w-4 h-4 text-[var(--ms-muted)]" strokeWidth={1.75} aria-hidden />
+              <span>{importingAche ? 'Importando…' : 'Importar historias clínicas'}</span>
+            </button>
+          )}
 
-        <div className="inline-flex rounded-xl bg-slate-200 dark:bg-slate-800 p-1 border border-slate-300 dark:border-slate-700">
-          <button
-            type="button"
-            onClick={() => setViewMode('directorio')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              viewMode === 'directorio'
-                ? 'bg-mdc-blue text-white shadow'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
+          <div
+            className="inline-flex rounded-full bg-[var(--ms-surface)] p-1 border border-[var(--ms-border)]"
+            role="tablist"
+            aria-label="Modo de vista de pacientes"
           >
-            <Users className="w-4 h-4" />
-            <span>Directorio e Historial</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('camas')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              viewMode === 'camas'
-                ? 'bg-mdc-blue text-white shadow'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Bed className="w-4 h-4" />
-            <span>Mapa de Camas</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('papelera')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              viewMode === 'papelera'
-                ? 'bg-amber-700 text-white shadow'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Trash2 className="w-4 h-4" />
-            <span>Papelera</span>
-          </button>
+            {(
+              [
+                { id: 'directorio', label: 'Directorio', icon: Users },
+                { id: 'camas', label: 'Mapa de Camas', icon: Bed },
+                { id: 'papelera', label: 'Papelera', icon: Trash2 },
+              ] as const
+            ).map((mode) => {
+              const Icon = mode.icon;
+              const active = viewMode === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setViewMode(mode.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] lg:min-h-[34px] rounded-full text-xs font-medium transition cursor-pointer ${
+                    active
+                      ? mode.id === 'papelera'
+                        ? 'bg-amber-600 text-white font-semibold'
+                        : 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 font-semibold'
+                      : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" aria-hidden />
+                  <span>{mode.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-        </div>
-      </div>
+      </header>
 
       {viewMode === 'camas' ? (
-        <HospitalBedMap patients={patients.filter((p) => !p.anulado && !p.purgado)} theme={theme} canDelete={canDelete} onSelectPatient={onSelect} />
+        <HospitalBedMap
+          patients={patients.filter((p) => !p.anulado && !p.purgado)}
+          theme={theme}
+          canDelete={canDelete}
+          onSelectPatient={onSelect}
+        />
       ) : (
-        <HisPanel
-          title="Directorio e Historial de Pacientes"
-          subtitle={
-            filterScope === 'hoy'
-              ? `${filteredPatients.length} pacientes de hoy, todavía en atención`
-              : filterScope === 'mis_pacientes'
-              ? `${filteredPatients.length} pacientes de tu guardia`
-              : `${filteredPatients.length} registros en total`
-          }
-          actions={
-            viewMode === 'directorio' ? (
-              <div className="inline-flex rounded-xl bg-slate-200 dark:bg-slate-800 p-0.5 border border-slate-300 dark:border-slate-700 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setFilterScope('hoy')}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition ${
-                    filterScope === 'hoy'
-                      ? 'bg-white dark:bg-slate-900 text-mdc-blue dark:text-cyan-400 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  Hoy
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFilterScope('mis_pacientes')}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition ${
-                    filterScope === 'mis_pacientes'
-                      ? 'bg-white dark:bg-slate-900 text-mdc-blue dark:text-cyan-400 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  Mis Pacientes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFilterScope('todos')}
-                  className={`px-2.5 py-1 rounded-lg font-bold transition ${
-                    filterScope === 'todos'
-                      ? 'bg-white dark:bg-slate-900 text-mdc-blue dark:text-cyan-400 shadow-xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  Todos
-                </button>
-              </div>
-            ) : undefined
-          }
-        >
-          <div className="mb-4 space-y-3">
-            <PatientSearchFilters theme={theme} filters={filters} insurers={insurers} onChange={setFilters} />
-            <div className="flex items-center gap-2">
-              {canDelete && filteredPatients.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleToggleSelectAll}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                    allFilteredSelected
-                      ? 'bg-blue-500/15 text-mdc-blue border-blue-500/40 dark:text-teal-400 dark:border-teal-500/40'
-                      : 'border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                  title={allFilteredSelected ? 'Deseleccionar todos' : 'Seleccionar todos los visibles'}
-                >
-                  <input
-                    type="checkbox"
-                    checked={allFilteredSelected}
-                    onChange={() => {}}
-                    className="w-3.5 h-3.5 rounded text-mdc-blue pointer-events-none"
-                  />
-                  <span>{allFilteredSelected ? 'Deseleccionar' : 'Seleccionar Todo'}</span>
-                </button>
-              )}
-            </div>
-          </div>
+        <div className="space-y-4">
+          {/* Tarjeta única de búsqueda y filtros (sin contenedores dobles) */}
+          <section
+            className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-3.5 sm:p-4 space-y-3"
+            aria-label="Filtros de directorio"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <span className="text-xs font-medium text-[var(--ms-muted)] tabular-nums">
+                {scopeCountLabel}
+              </span>
 
-          {/* Barra Flotante de Acciones en Lote (Multiselección) */}
+              <div className="flex flex-wrap items-center gap-2">
+                {viewMode === 'directorio' && (
+                  <div
+                    className="inline-flex rounded-full bg-[var(--ms-bg-canvas)] p-0.5 border border-[var(--ms-border)] text-xs"
+                    role="group"
+                    aria-label="Alcance del directorio"
+                  >
+                    {(
+                      [
+                        { id: 'hoy', label: 'Hoy' },
+                        { id: 'mis_pacientes', label: 'Mis Pacientes' },
+                        { id: 'todos', label: 'Todos' },
+                      ] as const
+                    ).map((sc) => {
+                      const active = filterScope === sc.id;
+                      return (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() => setFilterScope(sc.id)}
+                          className={`px-3 py-1 min-h-[44px] lg:min-h-[32px] rounded-full text-xs font-medium transition cursor-pointer ${
+                            active
+                              ? 'bg-[var(--ms-surface)] text-[var(--ms-text)] border border-[var(--ms-border)] font-semibold'
+                              : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
+                          }`}
+                        >
+                          {sc.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {canDelete && filteredPatients.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleToggleSelectAll}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 min-h-[44px] lg:min-h-[34px] rounded-xl text-xs font-medium border transition cursor-pointer ${
+                      allFilteredSelected
+                        ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] border-[var(--ms-primary)] dark:bg-sky-500/15 dark:text-sky-200 dark:border-sky-400/40'
+                        : 'border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
+                    }`}
+                    title={allFilteredSelected ? 'Deseleccionar todos' : 'Seleccionar todos los visibles'}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={allFilteredSelected}
+                      onChange={() => {}}
+                      className="w-3.5 h-3.5 rounded pointer-events-none"
+                    />
+                    <span>{allFilteredSelected ? 'Deseleccionar' : 'Seleccionar todo'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <PatientSearchFilters
+              theme={theme}
+              filters={filters}
+              insurers={insurers}
+              onChange={setFilters}
+            />
+          </section>
+
+          {/* Barra de Acciones en Lote (Multiselección) */}
           {canDelete && selectedIds.size > 0 && (
-            <div className="mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-red-600/15 via-red-500/10 to-amber-500/15 border border-red-500/40 flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-150">
-              <div className="flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-red-600 text-white font-bold text-xs flex items-center justify-center min-w-[24px]">
+            <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/35 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="px-2 py-1 rounded-lg bg-rose-600 text-white font-semibold tabular-nums text-xs">
                   {selectedIds.size}
                 </span>
                 <div>
-                  <h4 className="text-xs font-black text-slate-900 dark:text-white">
+                  <h4 className="text-xs font-semibold text-[var(--ms-text)]">
                     {selectedIds.size} paciente(s) seleccionado(s)
                   </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Privilegio de Administrador: anulación simultánea (papelera, no se destruyen)
+                  <p className="text-xs text-[var(--ms-muted)]">
+                    Anulación simultánea hacia papelera con rastro de auditoría.
                   </p>
                 </div>
               </div>
@@ -403,106 +462,123 @@ export function PatientsView({
                 <button
                   type="button"
                   onClick={() => setSelectedIds(new Set())}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 transition"
+                  className="px-3 py-1.5 min-h-[44px] lg:min-h-[36px] rounded-xl text-xs font-medium border border-[var(--ms-border)] bg-[var(--ms-surface)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] transition cursor-pointer"
                 >
-                  Cancelar Selección
+                  Cancelar selección
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowBulkDeleteModal(true)}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-red-600 hover:bg-red-700 active:bg-red-800 text-white shadow-md transition flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 min-h-[44px] lg:min-h-[36px] rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden />
                   <span>Anular seleccionados ({selectedIds.size})</span>
                 </button>
               </div>
             </div>
           )}
 
-          {/* Vista de Tarjetas Táctiles para Móvil */}
-          <div className="block md:hidden space-y-3">
+          {/* Vista de Tarjetas Planas para Móvil (< 768px) */}
+          <div className="block md:hidden space-y-2.5">
             {filteredPatients.map((p) => {
               const { hora, fecha } = formatReceptionDateTime(p.fechaIngreso, p.horaRecepcion);
               const isSelected = selectedIds.has(p.id);
+              const triage = TRIAGE_BADGE[p.prioridad];
+              const snap = financeSnapshot(p);
 
               return (
-                <div
+                <article
                   key={p.id}
                   onClick={() => openFromList(p.id)}
-                  className={`p-3.5 rounded-2xl border ${theme.border} ${theme.panelAlt} shadow-xs hover:border-mdc-teal transition cursor-pointer space-y-2 relative ${
-                    isSelected ? 'ring-2 ring-red-500 bg-red-50/20 dark:bg-red-950/20' : ''
+                  className={`p-4 rounded-2xl border bg-[var(--ms-surface)] transition cursor-pointer space-y-3 ${
+                    isSelected
+                      ? 'border-rose-500 ring-1 ring-rose-500/40'
+                      : 'border-[var(--ms-border)] hover:border-[var(--ms-border-strong)]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                    <div className="flex items-start gap-2 min-w-0 flex-1">
                       {canDelete && (
                         <div
                           onClick={(e) => handleToggleSelectPatient(p.id, e)}
-                          className="pt-0.5 cursor-pointer"
+                          className="min-h-[44px] min-w-[44px] -ml-2 -mt-2 flex items-center justify-center cursor-pointer shrink-0"
                         >
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => {}}
-                            className="w-4 h-4 rounded text-red-600 focus:ring-red-500 cursor-pointer"
+                            aria-label={`Seleccionar a ${p.nombre}`}
+                            className="w-4 h-4 rounded cursor-pointer"
                           />
                         </div>
                       )}
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-mono text-[11px] font-bold text-mdc-blue dark:text-teal-400 bg-blue-500/10 dark:bg-teal-500/10 px-1.5 py-0.5 rounded">
-                            {p.id}
+                          <span className="font-mono text-xs tabular-nums text-[var(--ms-muted)]">
+                            {displayFolio(p)}
                           </span>
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${prioridadStyles[p.prioridad]}`}>
-                            {p.prioridad}
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${triage.chip}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${triage.dot}`} aria-hidden />
+                            <span>{p.prioridad}</span>
                           </span>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${STATUS_CONFIG[p.estado]?.badgeClass || 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}>
+                          <span
+                            className={`text-xs font-medium px-2.5 py-0.5 rounded-full border ${statusBadgeClass(p.estado)}`}
+                          >
                             {p.estado}
                           </span>
                           {p.camaLabel && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/30 flex items-center gap-1">
-                              <Bed className="w-3 h-3" />
+                            <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--ms-surface-alt)] text-[var(--ms-text)] border border-[var(--ms-border)] inline-flex items-center gap-1">
+                              <Bed className="w-3 h-3 text-[var(--ms-muted)]" aria-hidden />
                               <span>{p.camaLabel}</span>
                             </span>
                           )}
                         </div>
-                        <h4 className="text-sm font-extrabold text-slate-900 dark:text-white mt-1 leading-snug">
+                        <h4 className="text-sm font-semibold text-[var(--ms-text)] leading-snug">
                           {p.nombre}
                         </h4>
                       </div>
                     </div>
-
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] pt-1 border-t border-slate-200 dark:border-slate-800">
+                  <div className="grid grid-cols-2 gap-2.5 text-xs pt-2.5 border-t border-[var(--ms-border)]">
                     <div>
-                      <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Edad</span>
-                      <span className="font-semibold">{ageLabel(p)}</span>
+                      <span className="block text-[11px] font-medium text-[var(--ms-muted)]">Edad</span>
+                      <span className="font-medium text-[var(--ms-text)] tabular-nums">{ageLabel(p)}</span>
                     </div>
                     <div>
-                      <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Recepción</span>
-                      <span className="font-bold text-mdc-gold"><DateValue value={hora} /></span>
-                      <span className={`block text-[9px] ${theme.muted}`}><DateValue value={fecha} /></span>
+                      <span className="block text-[11px] font-medium text-[var(--ms-muted)]">Recepción</span>
+                      <span className="font-medium text-[var(--ms-text)] tabular-nums">
+                        <DateValue value={hora} />
+                      </span>
+                      <span className="block text-[11px] text-[var(--ms-muted)] tabular-nums">
+                        <DateValue value={fecha} />
+                      </span>
                     </div>
                     <div>
-                      <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Aseguradora</span>
-                      <span className="font-semibold truncate block">{insurerDisplayName(p.aseguradora)}</span>
+                      <span className="block text-[11px] font-medium text-[var(--ms-muted)]">Aseguradora</span>
+                      <span className="font-medium text-[var(--ms-text)] truncate block">
+                        {insurerDisplayName(p.aseguradora)}
+                      </span>
                     </div>
                     <div>
-                      <span className={`block text-[9px] uppercase font-bold ${theme.muted}`}>Cobro</span>
-                      {(() => {
-                        const snap = financeSnapshot(p);
-                        if (!snap.hasAccount) return <span className={theme.muted}>Sin cuenta</span>;
-                        if (snap.pending) {
-                          return <span className="font-bold text-amber-700">Pendiente {formatMoneyMx(snap.saldoPorPagar)}</span>;
-                        }
-                        return <span className="font-semibold text-emerald-700">Al corriente</span>;
-                      })()}
+                      <span className="block text-[11px] font-medium text-[var(--ms-muted)]">Cobro</span>
+                      {!snap.hasAccount ? (
+                        <span className="text-[var(--ms-muted)]">Sin cuenta</span>
+                      ) : snap.pending ? (
+                        <span className="font-medium tabular-nums text-amber-700 dark:text-amber-300">
+                          Pendiente {formatMoneyMx(snap.saldoPorPagar)}
+                        </span>
+                      ) : (
+                        <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                          Al corriente
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  {/* Acción principal clara en móvil */}
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--ms-border)]">
                     {viewMode !== 'papelera' ? (
                       <button
                         type="button"
@@ -510,11 +586,11 @@ export function PatientsView({
                           e.stopPropagation();
                           openFromList(p.id);
                         }}
-                        className="flex-1 py-2 px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
+                        className="his-btn-primary !min-h-[44px] flex-1 !py-2 !px-3.5 !rounded-xl !text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                       >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Abrir Expediente</span>
-                        <ArrowRight className="w-3.5 h-3.5 ml-0.5" />
+                        <Eye className="w-3.5 h-3.5" aria-hidden />
+                        <span>Abrir expediente</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden />
                       </button>
                     ) : (
                       <div className="flex-1 flex items-center gap-2">
@@ -525,9 +601,9 @@ export function PatientsView({
                               e.stopPropagation();
                               void onRestorePatient(p.id);
                             }}
-                            className="flex-1 py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
+                            className="flex-1 min-h-[44px] py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
                           >
-                            <RotateCcw className="w-3.5 h-3.5" />
+                            <RotateCcw className="w-3.5 h-3.5" aria-hidden />
                             <span>Restaurar</span>
                           </button>
                         )}
@@ -538,150 +614,182 @@ export function PatientsView({
                               e.stopPropagation();
                               setPurgingPatient(p);
                             }}
-                            className="py-2 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
+                            className="min-h-[44px] py-2 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden />
                             <span>Eliminar definitivo</span>
                           </button>
                         )}
                       </div>
                     )}
                     {viewMode !== 'papelera' && canDelete && (
-                      <div className="relative">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openPatientMenu(p.id, e.currentTarget);
-                          }}
-                          className="p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition"
-                          title="Más opciones"
-                          aria-label="Más opciones"
-                          aria-haspopup="menu"
-                          aria-expanded={activeMenuPatientId === p.id}
-                        >
-                          <MoreHorizontal className="w-4 h-4" aria-hidden />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openPatientMenu(p.id, e.currentTarget);
+                        }}
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] transition cursor-pointer"
+                        title="Más opciones"
+                        aria-label="Más opciones"
+                        aria-haspopup="menu"
+                        aria-expanded={activeMenuPatientId === p.id}
+                      >
+                        <MoreHorizontal className="w-4 h-4" aria-hidden />
+                      </button>
                     )}
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
 
-          {/* Vista de Tabla Completa para Escritorio y Tablets */}
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-sm">
+          {/* Vista de Tabla Limpia para Escritorio y Tablets (>= 768px) */}
+          <div className="hidden md:block rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className={`text-left text-[10px] uppercase ${theme.muted} border-b ${theme.border}`}>
+                <tr className="border-b border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-[12px] font-medium text-[var(--ms-muted)]">
                   {canDelete && (
-                    <th className="py-2.5 pr-2 w-8 text-center">
+                    <th className="py-3 pl-3 pr-2 w-10 text-center font-medium">
                       <input
                         type="checkbox"
                         checked={allFilteredSelected}
                         onChange={handleToggleSelectAll}
-                        className="w-4 h-4 rounded text-red-600 focus:ring-red-500 cursor-pointer"
+                        className="w-4 h-4 rounded cursor-pointer"
                         title="Seleccionar / Deseleccionar todos"
+                        aria-label="Seleccionar todos los pacientes visibles"
                       />
                     </th>
                   )}
-                  <th className="py-2.5 pr-3">Folio</th>
-                  <th className="py-2.5 pr-3">Nombre</th>
-                  <th className="py-2.5 pr-3">Edad</th>
-                  <th className="py-2.5 pr-3 hidden xl:table-cell">Nacimiento</th>
-                  <th className="py-2.5 pr-3">Hora recepción</th>
-                  <th className="py-2.5 pr-3">Triage</th>
-                  <th className="py-2.5 pr-3 hidden lg:table-cell">Cama</th>
-                  <th className="py-2.5 pr-3">Estado</th>
-                  <th className="py-2.5 pr-3">Aseguradora</th>
-                  <th className="py-2.5 pr-3">Cobro</th>
-                  <th className="py-2.5 text-right">Acciones</th>
+                  <th className="py-3 px-3 font-medium">Folio</th>
+                  <th className="py-3 px-3 font-medium">Paciente</th>
+                  <th className="py-3 px-3 font-medium">Edad</th>
+                  <th className="py-3 px-3 font-medium hidden xl:table-cell">Nacimiento</th>
+                  <th className="py-3 px-3 font-medium">Recepción</th>
+                  <th className="py-3 px-3 font-medium">Triage</th>
+                  <th className="py-3 px-3 font-medium hidden lg:table-cell">Cama</th>
+                  <th className="py-3 px-3 font-medium">Estado</th>
+                  <th className="py-3 px-3 font-medium">Aseguradora</th>
+                  <th className="py-3 px-3 font-medium">Cobro</th>
+                  <th className="py-3 px-3 font-medium text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredPatients.map((p) => {
                   const { hora, fecha } = formatReceptionDateTime(p.fechaIngreso, p.horaRecepcion);
                   const isSelected = selectedIds.has(p.id);
+                  const triage = TRIAGE_BADGE[p.prioridad];
+                  const snap = financeSnapshot(p);
 
                   return (
                     <tr
                       key={p.id}
-                      className={`border-b ${theme.border} hover:bg-blue-50/50 dark:hover:bg-slate-800/50 transition ${
-                        isSelected ? 'bg-red-50/30 dark:bg-red-950/20' : ''
+                      className={`border-b border-[var(--ms-border)] last:border-b-0 hover:bg-[var(--ms-surface-alt)]/60 transition ${
+                        isSelected ? 'bg-rose-500/10' : ''
                       }`}
                     >
                       {canDelete && (
-                        <td className="py-2.5 pr-2 text-center" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-3 pl-3 pr-2 text-center" onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             checked={isSelected}
-                            onChange={(e) => handleToggleSelectPatient(p.id, e as unknown as React.MouseEvent)}
-                            className="w-4 h-4 rounded text-red-600 focus:ring-red-500 cursor-pointer"
+                            onChange={(e) =>
+                              handleToggleSelectPatient(p.id, e as unknown as React.MouseEvent)
+                            }
+                            aria-label={`Seleccionar a ${p.nombre}`}
+                            className="w-4 h-4 rounded cursor-pointer"
                           />
                         </td>
                       )}
                       <td
                         onClick={() => openFromList(p.id)}
-                        className="py-2.5 pr-3 font-mono text-mdc-blue dark:text-teal-400 font-bold text-xs cursor-pointer"
+                        className="py-3 px-3 font-mono text-xs tabular-nums text-[var(--ms-muted)] cursor-pointer whitespace-nowrap"
                       >
                         {displayFolio(p)}
                       </td>
                       <td
                         onClick={() => openFromList(p.id)}
-                        className="py-2.5 pr-3 font-bold text-slate-900 dark:text-white cursor-pointer"
+                        className="py-3 px-3 text-sm font-medium text-[var(--ms-text)] cursor-pointer"
                       >
                         {p.nombre}
                       </td>
-                      <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer">
+                      <td
+                        onClick={() => openFromList(p.id)}
+                        className="py-3 px-3 text-xs text-[var(--ms-text)] tabular-nums cursor-pointer whitespace-nowrap"
+                      >
                         {ageLabel(p)}
                       </td>
-                      <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 text-xs cursor-pointer hidden xl:table-cell">
+                      <td
+                        onClick={() => openFromList(p.id)}
+                        className="py-3 px-3 text-xs text-[var(--ms-muted)] tabular-nums cursor-pointer hidden xl:table-cell whitespace-nowrap"
+                      >
                         <DateValue value={formatBirthDate(p.fechaNacimiento)} />
                       </td>
-                      <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer">
-                        <span className="font-bold text-mdc-gold"><DateValue value={hora} /></span>
-                        <span className={`text-xs block ${theme.muted}`}><DateValue value={fecha} /></span>
-                      </td>
-                      <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer">
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-black shadow-sm ${prioridadStyles[p.prioridad]}`}>
-                          {p.prioridad}
+                      <td
+                        onClick={() => openFromList(p.id)}
+                        className="py-3 px-3 cursor-pointer whitespace-nowrap"
+                      >
+                        <span className="text-xs font-medium text-[var(--ms-text)] tabular-nums">
+                          <DateValue value={hora} />
+                        </span>
+                        <span className="text-[11px] block text-[var(--ms-muted)] tabular-nums">
+                          <DateValue value={fecha} />
                         </span>
                       </td>
-                      <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer text-xs hidden lg:table-cell">
+                      <td onClick={() => openFromList(p.id)} className="py-3 px-3 cursor-pointer">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${triage.chip}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${triage.dot}`} aria-hidden />
+                          <span>{p.prioridad}</span>
+                        </span>
+                      </td>
+                      <td
+                        onClick={() => openFromList(p.id)}
+                        className="py-3 px-3 cursor-pointer text-xs hidden lg:table-cell whitespace-nowrap"
+                      >
                         {p.camaLabel ? (
-                          <span className="font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1">
-                            <Bed className="w-3.5 h-3.5" />
+                          <span className="font-medium text-[var(--ms-text)] inline-flex items-center gap-1">
+                            <Bed className="w-3.5 h-3.5 text-[var(--ms-muted)]" aria-hidden />
                             <span>{p.camaLabel}</span>
-                            {p.habitacion && <span className={`text-[10px] ${theme.muted}`}>({p.habitacion})</span>}
+                            {p.habitacion && (
+                              <span className="text-[11px] text-[var(--ms-muted)]">({p.habitacion})</span>
+                            )}
                           </span>
                         ) : (
-                          <span className={`text-[11px] italic ${theme.muted}`}>Sin cama</span>
+                          <span className="text-xs text-[var(--ms-muted)]">Sin cama</span>
                         )}
                       </td>
-                      <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer">
-                        <span className={`text-xs font-bold px-2 py-0.5 rounded-lg border ${STATUS_CONFIG[p.estado]?.badgeClass || 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}>
+                      <td onClick={() => openFromList(p.id)} className="py-3 px-3 cursor-pointer">
+                        <span
+                          className={`text-xs font-medium px-2.5 py-0.5 rounded-full border whitespace-nowrap ${statusBadgeClass(p.estado)}`}
+                        >
                           {p.estado}
                         </span>
                       </td>
-                      <td onClick={() => openFromList(p.id)} className={`py-2.5 pr-3 text-xs font-medium cursor-pointer ${theme.muted}`}>
+                      <td
+                        onClick={() => openFromList(p.id)}
+                        className="py-3 px-3 text-xs text-[var(--ms-muted)] cursor-pointer"
+                      >
                         {insurerDisplayName(p.aseguradora)}
                       </td>
-                      <td onClick={() => openFromList(p.id)} className="py-2.5 pr-3 cursor-pointer text-xs">
-                        {(() => {
-                          const snap = financeSnapshot(p);
-                          if (!snap.hasAccount) return <span className={theme.muted}>Sin cuenta</span>;
-                          if (snap.pending) {
-                            return (
-                              <span className="font-bold text-amber-700 dark:text-amber-300">
-                                Pendiente {formatMoneyMx(snap.saldoPorPagar)}
-                              </span>
-                            );
-                          }
-                          return <span className="font-semibold text-emerald-700 dark:text-emerald-400">Al corriente</span>;
-                        })()}
+                      <td
+                        onClick={() => openFromList(p.id)}
+                        className="py-3 px-3 cursor-pointer text-xs whitespace-nowrap"
+                      >
+                        {!snap.hasAccount ? (
+                          <span className="text-[var(--ms-muted)]">Sin cuenta</span>
+                        ) : snap.pending ? (
+                          <span className="font-medium tabular-nums text-amber-700 dark:text-amber-300">
+                            Pendiente {formatMoneyMx(snap.saldoPorPagar)}
+                          </span>
+                        ) : (
+                          <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                            Al corriente
+                          </span>
+                        )}
                       </td>
-                      <td className="py-2.5 text-right">
+                      <td className="py-3 px-3 text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           {viewMode !== 'papelera' && (
                             <button
@@ -690,11 +798,11 @@ export function PatientsView({
                                 e.stopPropagation();
                                 openFromList(p.id);
                               }}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-xs transition cursor-pointer whitespace-nowrap min-h-[40px]"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[var(--ms-text)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] transition cursor-pointer whitespace-nowrap min-h-[44px] lg:min-h-[36px]"
                               title={`Abrir expediente clínico de ${p.nombre}`}
                             >
-                              <Eye className="w-4 h-4" strokeWidth={2} />
-                              <span>Abrir Expediente</span>
+                              <Eye className="w-3.5 h-3.5 text-[var(--ms-muted)]" strokeWidth={1.8} aria-hidden />
+                              <span>Abrir expediente</span>
                             </button>
                           )}
                           {viewMode === 'papelera' ? (
@@ -706,10 +814,10 @@ export function PatientsView({
                                     e.stopPropagation();
                                     void onRestorePatient(p.id);
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-xs transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[44px] lg:min-h-[36px] rounded-xl text-xs font-medium text-white bg-teal-600 hover:bg-teal-700 transition cursor-pointer"
                                   title={`Restaurar expediente de ${p.nombre}`}
                                 >
-                                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={2} />
+                                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden />
                                   <span>Restaurar</span>
                                 </button>
                               )}
@@ -720,32 +828,30 @@ export function PatientsView({
                                     e.stopPropagation();
                                     setPurgingPatient(p);
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-700 shadow-xs transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[44px] lg:min-h-[36px] rounded-xl text-xs font-medium text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer"
                                   title={`Eliminar definitivamente el expediente de ${p.nombre}`}
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" strokeWidth={2} />
+                                  <Trash2 className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden />
                                   <span>Eliminar definitivo</span>
                                 </button>
                               )}
                             </div>
                           ) : (
                             canDelete && (
-                              <div className="relative inline-block text-left">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openPatientMenu(p.id, e.currentTarget);
-                                  }}
-                                  className="p-2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
-                                  title="Opciones del paciente"
-                                  aria-label="Opciones del paciente"
-                                  aria-haspopup="menu"
-                                  aria-expanded={activeMenuPatientId === p.id}
-                                >
-                                  <MoreHorizontal className="w-4 h-4" aria-hidden />
-                                </button>
-                              </div>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openPatientMenu(p.id, e.currentTarget);
+                                }}
+                                className="p-2 min-h-[44px] min-w-[44px] lg:min-h-[36px] lg:min-w-[36px] inline-flex items-center justify-center rounded-xl text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] transition cursor-pointer"
+                                title="Opciones del paciente"
+                                aria-label="Opciones del paciente"
+                                aria-haspopup="menu"
+                                aria-expanded={activeMenuPatientId === p.id}
+                              >
+                                <MoreHorizontal className="w-4 h-4" aria-hidden />
+                              </button>
                             )
                           )}
                         </div>
@@ -758,294 +864,317 @@ export function PatientsView({
           </div>
 
           {filteredPatients.length === 0 && (
-            <p className={`text-center py-8 ${theme.muted}`}>
-              <Users className="w-10 h-10 mx-auto mb-2 opacity-30" />
-              No se encontraron pacientes que coincidan con la búsqueda o filtro.
-            </p>
+            <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-center py-10 px-4">
+              <Users className="w-9 h-9 mx-auto mb-2 text-[var(--ms-muted)] opacity-50" aria-hidden />
+              <p className="text-sm font-medium text-[var(--ms-text)]">
+                No se encontraron pacientes que coincidan con la búsqueda o filtro.
+              </p>
+            </div>
           )}
+        </div>
+      )}
 
-          <OverlayPortal open={menuOpen}>
+      {/* Menú contextual de fila */}
+      <OverlayPortal open={menuOpen}>
+        <button
+          type="button"
+          className="fixed inset-0 z-[70] bg-transparent"
+          aria-label="Cerrar opciones del paciente"
+          onClick={closePatientMenu}
+        />
+        <div
+          ref={menuPanelRef}
+          tabIndex={-1}
+          role="menu"
+          aria-label="Opciones del paciente"
+          className="fixed z-[80] w-52 rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)] shadow-xl py-1"
+          style={{ top: menuCoords.top, left: menuCoords.left }}
+        >
+          {activeMenuPatientId && viewMode !== 'papelera' && (
             <button
               type="button"
-              className="fixed inset-0 z-[70] bg-transparent"
-              aria-label="Cerrar opciones del paciente"
-              onClick={closePatientMenu}
-            />
-            <div
-              ref={menuPanelRef}
-              tabIndex={-1}
-              role="menu"
-              aria-label="Opciones del paciente"
-              className="fixed z-[80] w-52 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-1 animate-in fade-in"
-              style={{ top: menuCoords.top, left: menuCoords.left }}
+              role="menuitem"
+              onClick={(e) => {
+                e.stopPropagation();
+                const id = activeMenuPatientId;
+                closePatientMenu();
+                onSelect(id);
+              }}
+              className="w-full px-3 py-2.5 min-h-[44px] text-left text-xs font-medium text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] flex items-center gap-2 cursor-pointer"
             >
-              {activeMenuPatientId && viewMode !== 'papelera' && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const id = activeMenuPatientId;
-                    closePatientMenu();
-                    onSelect(id);
-                  }}
-                  className="w-full px-3 py-2.5 min-h-[44px] text-left text-xs font-bold text-slate-700 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2"
-                >
-                  <Eye className="w-3.5 h-3.5" aria-hidden />
-                  <span>Abrir expediente</span>
-                </button>
-              )}
-              {activeMenuPatientId && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const id = activeMenuPatientId;
-                    const patient = filteredPatients.find((x) => x.id === id) || patients.find((x) => x.id === id);
-                    closePatientMenu();
-                    if (patient) setDeletingPatient(patient);
-                  }}
-                  className="w-full px-3 py-2.5 min-h-[44px] text-left text-xs font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center gap-2"
-                >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden />
-                  <span>Anular expediente</span>
-                </button>
-              )}
+              <Eye className="w-3.5 h-3.5 text-[var(--ms-muted)]" aria-hidden />
+              <span>Abrir expediente</span>
+            </button>
+          )}
+          {activeMenuPatientId && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={(e) => {
+                e.stopPropagation();
+                const id = activeMenuPatientId;
+                const patient =
+                  filteredPatients.find((x) => x.id === id) ||
+                  patients.find((x) => x.id === id);
+                closePatientMenu();
+                if (patient) setDeletingPatient(patient);
+              }}
+              className="w-full px-3 py-2.5 min-h-[44px] text-left text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 flex items-center gap-2 cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" aria-hidden />
+              <span>Anular expediente</span>
+            </button>
+          )}
+        </div>
+      </OverlayPortal>
+
+      {/* Modal de Confirmación de Eliminación Individual */}
+      {deletingPatient && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-patient-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] shadow-2xl overflow-hidden p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="p-3 rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
+                <AlertTriangle className="w-6 h-6" aria-hidden />
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeletingPatient(null)}
+                className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] cursor-pointer"
+                aria-label="Cerrar"
+              >
+                <X className="w-5 h-5" aria-hidden />
+              </button>
             </div>
-          </OverlayPortal>
 
-          {/* Modal de Confirmación de Eliminación Individual */}
-          {deletingPatient && (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="delete-patient-title"
-            >
-              <div className={`w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden p-6 space-y-4 ${theme.panel}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="p-3 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600">
-                    <AlertTriangle className="w-6 h-6" />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setDeletingPatient(null)}
-                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
+            <div className="space-y-1">
+              <h3 id="delete-patient-title" className="text-base font-semibold text-[var(--ms-text)]">
+                ¿Anular este expediente?
+              </h3>
+              <p className="text-xs text-[var(--ms-muted)]">
+                No se destruye. Pasa a papelera con fecha, quién lo anuló y el resto de la bitácora de auditoría. Se puede restaurar después.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-xs space-y-1.5 text-[var(--ms-text)]">
+              <div>
+                <span className="font-medium text-[var(--ms-muted)]">Paciente:</span>{' '}
+                <span className="font-medium">{deletingPatient.nombre}</span>
+              </div>
+              <div>
+                <span className="font-medium text-[var(--ms-muted)]">Folio:</span>{' '}
+                <span className="font-mono tabular-nums">{displayFolio(deletingPatient)}</span>
+              </div>
+              <div>
+                <span className="font-medium text-[var(--ms-muted)]">Triage / Estado:</span>{' '}
+                {deletingPatient.prioridad} · {deletingPatient.estado}
+              </div>
+              <div>
+                <span className="font-medium text-[var(--ms-muted)]">Aseguradora:</span>{' '}
+                {deletingPatient.aseguradora || 'Particular'}
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeletingPatient(null)}
+                className="his-btn-secondary text-xs px-4 py-2 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmSingleDelete}
+                className="px-4 py-2 min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden />
+                <span>{isDeleting ? 'Anulando…' : 'Sí, anular expediente'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmación de Eliminación Definitiva desde Papelera */}
+      {purgingPatient && onPurgePatient && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="purge-patient-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] shadow-2xl overflow-hidden p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="p-3 rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
+                <AlertTriangle className="w-6 h-6" aria-hidden />
+              </div>
+              <button
+                type="button"
+                disabled={isPurging}
+                onClick={() => setPurgingPatient(null)}
+                className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] cursor-pointer"
+                aria-label="Cerrar"
+              >
+                <X className="w-5 h-5" aria-hidden />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <h3 id="purge-patient-title" className="text-base font-semibold text-[var(--ms-text)]">
+                ¿Eliminar definitivamente este expediente?
+              </h3>
+              <p className="text-xs text-[var(--ms-muted)]">
+                Desaparecerá de la lista y papelera en MediSwift y Ache-Swift, y no volverá a aparecer al recargar la página.
+              </p>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-xs space-y-1.5 text-[var(--ms-text)]">
+              <div>
+                <span className="font-medium text-[var(--ms-muted)]">Paciente:</span>{' '}
+                <span className="font-medium">{purgingPatient.nombre}</span>
+              </div>
+              <div>
+                <span className="font-medium text-[var(--ms-muted)]">Folio:</span>{' '}
+                <span className="font-mono tabular-nums">{displayFolio(purgingPatient)}</span>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={isPurging}
+                onClick={() => setPurgingPatient(null)}
+                className="his-btn-secondary text-xs px-4 py-2 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={isPurging}
+                onClick={async () => {
+                  if (!purgingPatient || !onPurgePatient) return;
+                  setIsPurging(true);
+                  try {
+                    await onPurgePatient(purgingPatient.id);
+                    setSelectedIds((prev) => {
+                      const next = new Set(prev);
+                      next.delete(purgingPatient.id);
+                      return next;
+                    });
+                    setPurgingPatient(null);
+                  } finally {
+                    setIsPurging(false);
+                  }
+                }}
+                className="px-4 py-2 min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden />
+                <span>{isPurging ? 'Eliminando…' : 'Sí, eliminar definitivo'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmación de Eliminación Masiva */}
+      {showBulkDeleteModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="bulk-delete-title"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] shadow-2xl overflow-hidden p-6 space-y-4 max-h-[90vh] flex flex-col">
+            <div className="flex items-start justify-between gap-3 border-b pb-3 border-[var(--ms-border)]">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2.5 rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
+                  <AlertTriangle className="w-6 h-6" aria-hidden />
                 </div>
-
-                <div className="space-y-1">
-                  <h3 id="delete-patient-title" className="text-base font-black text-slate-900 dark:text-white">
-                    ¿Anular este expediente?
+                <div>
+                  <h3 id="bulk-delete-title" className="text-base font-semibold text-[var(--ms-text)]">
+                    ¿Anular {selectedIds.size} expedientes?
                   </h3>
-                  <p className={`text-xs ${theme.muted}`}>
-                    No se destruye. Pasa a papelera con fecha, quién lo anuló y el resto de la bitácora de auditoría. Se puede restaurar después.
+                  <p className="text-xs text-[var(--ms-muted)]">
+                    Van a papelera con rastro de auditoría. No se destruyen.
                   </p>
                 </div>
-
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs space-y-1.5">
-                  <div>
-                    <strong>Paciente:</strong> {deletingPatient.nombre}
-                  </div>
-                  <div>
-                    <strong>Folio:</strong> <span className="font-mono text-mdc-blue dark:text-teal-400 font-bold">{deletingPatient.id}</span>
-                  </div>
-                  <div>
-                    <strong>Triage / Estado:</strong> {deletingPatient.prioridad} · {deletingPatient.estado}
-                  </div>
-                  <div>
-                    <strong>Aseguradora:</strong> {deletingPatient.aseguradora || 'Particular'}
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    disabled={isDeleting}
-                    onClick={() => setDeletingPatient(null)}
-                    className="his-btn-secondary text-xs px-4 py-2"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isDeleting}
-                    onClick={handleConfirmSingleDelete}
-                    className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold text-xs shadow transition flex items-center gap-1.5"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    <span>{isDeleting ? 'Anulando…' : 'Sí, anular expediente'}</span>
-                  </button>
-                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowBulkDeleteModal(false)}
+                className="p-2 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] cursor-pointer"
+                aria-label="Cerrar"
+              >
+                <X className="w-5 h-5" aria-hidden />
+              </button>
             </div>
-          )}
 
-          {/* Modal de Confirmación de Eliminación Definitiva desde Papelera */}
-          {purgingPatient && onPurgePatient && (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="purge-patient-title"
-            >
-              <div className={`w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden p-6 space-y-4 ${theme.panel}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="p-3 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600">
-                    <AlertTriangle className="w-6 h-6" />
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isPurging}
-                    onClick={() => setPurgingPatient(null)}
-                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
+            <div className="space-y-2">
+              <p className="text-xs text-amber-800 dark:text-amber-300 bg-amber-500/10 p-3 rounded-xl border border-amber-500/25 font-medium">
+                Los expedientes se anulan y quedan en papelera (quién, cuándo). Se pueden restaurar. No se borra el historial clínico.
+              </p>
 
-                <div className="space-y-1">
-                  <h3 id="purge-patient-title" className="text-base font-black text-slate-900 dark:text-white">
-                    ¿Eliminar definitivamente este expediente?
-                  </h3>
-                  <p className={`text-xs ${theme.muted}`}>
-                    Desaparecerá de la lista y papelera en MediSwift y Ache-Swift, y no volverá a aparecer al recargar la página.
-                  </p>
-                </div>
-
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs space-y-1.5">
-                  <div>
-                    <strong>Paciente:</strong> {purgingPatient.nombre}
-                  </div>
-                  <div>
-                    <strong>Folio:</strong> <span className="font-mono text-mdc-blue dark:text-teal-400 font-bold">{purgingPatient.id}</span>
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-3 pt-2">
-                  <button
-                    type="button"
-                    disabled={isPurging}
-                    onClick={() => setPurgingPatient(null)}
-                    className="his-btn-secondary text-xs px-4 py-2"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isPurging}
-                    onClick={async () => {
-                      if (!purgingPatient || !onPurgePatient) return;
-                      setIsPurging(true);
-                      try {
-                        await onPurgePatient(purgingPatient.id);
-                        setSelectedIds((prev) => {
-                          const next = new Set(prev);
-                          next.delete(purgingPatient.id);
-                          return next;
-                        });
-                        setPurgingPatient(null);
-                      } finally {
-                        setIsPurging(false);
-                      }
-                    }}
-                    className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-bold text-xs shadow transition flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    <span>{isPurging ? 'Eliminando…' : 'Sí, eliminar definitivo'}</span>
-                  </button>
-                </div>
-              </div>
+              <h5 className="text-xs font-medium text-[var(--ms-muted)] pt-1">
+                Lista de expedientes a anular ({selectedPatientsList.length}):
+              </h5>
             </div>
-          )}
 
-          {/* Modal de Confirmación de Eliminación Masiva */}
-          {showBulkDeleteModal && (
-            <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="bulk-delete-title"
-            >
-              <div className={`w-full max-w-lg rounded-2xl border shadow-2xl overflow-hidden p-6 space-y-4 max-h-[90vh] flex flex-col ${theme.panel}`}>
-                <div className="flex items-start justify-between gap-3 border-b pb-3 border-slate-200 dark:border-slate-800">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2.5 rounded-2xl bg-red-100 dark:bg-red-950/60 text-red-600">
-                      <AlertTriangle className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h3 id="bulk-delete-title" className="text-base font-black text-slate-900 dark:text-white">
-                        ¿Anular {selectedIds.size} expedientes?
-                      </h3>
-                      <p className={`text-xs ${theme.muted}`}>
-                        Van a papelera con rastro de auditoría. No se destruyen.
-                      </p>
-                    </div>
+            <div className="flex-1 overflow-y-auto max-h-56 space-y-1.5 p-2.5 rounded-xl bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-xs">
+              {selectedPatientsList.map((p) => (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)]"
+                >
+                  <div className="min-w-0 flex-1 pr-2">
+                    <span className="font-medium text-[var(--ms-text)] block truncate">
+                      {p.nombre}
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums text-[var(--ms-muted)]">
+                      {displayFolio(p)}
+                    </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowBulkDeleteModal(false)}
-                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span
+                      className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${TRIAGE_BADGE[p.prioridad].chip}`}
+                    >
+                      {p.prioridad}
+                    </span>
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-[var(--ms-muted)]">
+                      {p.estado}
+                    </span>
+                  </div>
                 </div>
-
-                <div className="space-y-2">
-                  <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-500/10 p-3 rounded-xl border border-amber-500/20 font-medium">
-                    Los expedientes se anulan y quedan en papelera (quién, cuándo). Se pueden restaurar. No se borra el historial clínico.
-                  </p>
-
-                  <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 pt-1">
-                    Lista de expedientes a anular ({selectedPatientsList.length}):
-                  </h5>
-                </div>
-
-                <div className="flex-1 overflow-y-auto max-h-56 space-y-1.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
-                  {selectedPatientsList.map((p) => (
-                    <div key={p.id} className="flex items-center justify-between p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700/50">
-                      <div className="min-w-0 flex-1 pr-2">
-                        <span className="font-bold text-slate-900 dark:text-white block truncate">{p.nombre}</span>
-                        <span className="font-mono text-[10px] text-mdc-blue dark:text-teal-400 font-bold">{p.id}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${prioridadStyles[p.prioridad]}`}>
-                          {p.prioridad}
-                        </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                          {p.estado}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="flex justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
-                  <button
-                    type="button"
-                    disabled={isDeleting}
-                    onClick={() => setShowBulkDeleteModal(false)}
-                    className="his-btn-secondary text-xs px-4 py-2"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isDeleting}
-                    onClick={handleConfirmBulkDelete}
-                    className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-black text-xs shadow-lg transition flex items-center gap-2"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    <span>{isDeleting ? 'Anulando…' : `Sí, anular ${selectedIds.size}`}</span>
-                  </button>
-                </div>
-              </div>
+              ))}
             </div>
-          )}
-        </HisPanel>
+
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-[var(--ms-border)]">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setShowBulkDeleteModal(false)}
+                className="his-btn-secondary text-xs px-4 py-2 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmBulkDelete}
+                className="px-4 py-2 min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition flex items-center gap-2 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" aria-hidden />
+                <span>{isDeleting ? 'Anulando…' : `Sí, anular ${selectedIds.size}`}</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
