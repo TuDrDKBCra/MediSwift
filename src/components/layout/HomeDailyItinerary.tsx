@@ -139,7 +139,7 @@ function priorityBadgeFor(
   if (visit.kind === 'quirofano') {
     return {
       label: visit.statusLabel || 'Quirófano',
-      badgeClass: 'bg-rose-500/12 text-rose-700 dark:text-rose-300',
+      badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
       rank: 3,
     };
   }

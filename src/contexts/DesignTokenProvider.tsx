@@ -170,6 +170,7 @@ export function injectDesignTokensToDOM(
     appIcon512Url: design.appIcon512Url,
     appleTouchIconUrl: design.appleTouchIconUrl,
     themeColor: activeThemeColor,
+    monogramColor: primary,
     backgroundColor: bgLight,
   });
 }

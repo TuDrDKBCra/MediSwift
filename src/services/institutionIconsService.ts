@@ -27,6 +27,7 @@ export interface DocumentIconsSyncInput {
   appIcon512Url?: string;
   appleTouchIconUrl?: string;
   themeColor?: string;
+  monogramColor?: string;
   backgroundColor?: string;
 }
 
@@ -359,6 +360,9 @@ export function syncDocumentIconsAndPwaManifest(input: DocumentIconsSyncInput): 
     String(input.shortName || '').trim() ||
     (displayName.length > 22 ? displayName.slice(0, 22).trim() : displayName);
   const themeColor = input.themeColor || '#0B1F3A';
+  const monogramColor =
+    input.monogramColor ||
+    (themeColor && !/^#(f8fafc|ffffff|f1f5f9)$/i.test(themeColor.trim()) ? themeColor : '#1F4E79');
   const backgroundColor = input.backgroundColor || '#ffffff';
 
   const { startUrl, scope } = resolveHospitalStartUrlAndScope(cleanId);
@@ -372,6 +376,7 @@ export function syncDocumentIconsAndPwaManifest(input: DocumentIconsSyncInput): 
     clean512,
     cleanApple,
     themeColor,
+    monogramColor,
     startUrl,
   ].join('||');
 
@@ -426,20 +431,20 @@ export function syncDocumentIconsAndPwaManifest(input: DocumentIconsSyncInput): 
       if (desktopMobileBaseHref) {
         if (!icon192Src) {
           const r192 = await renderSquarePng(desktopMobileBaseHref, 192, null, 0.06);
-          icon192Src = r192.blob ? r192.dataUrl : (await renderMonogramPng(192, displayName, themeColor)).dataUrl;
+          icon192Src = r192.blob ? r192.dataUrl : (await renderMonogramPng(192, displayName, monogramColor)).dataUrl;
         }
         if (!icon512Src) {
           const r512 = await renderSquarePng(desktopMobileBaseHref, 512, null, 0.06);
-          icon512Src = r512.blob ? r512.dataUrl : (await renderMonogramPng(512, displayName, themeColor)).dataUrl;
+          icon512Src = r512.blob ? r512.dataUrl : (await renderMonogramPng(512, displayName, monogramColor)).dataUrl;
         }
         if (!apple180Src) {
           const r180 = await renderSquarePng(desktopMobileBaseHref, 180, '#ffffff', 0.08);
-          apple180Src = r180.blob ? r180.dataUrl : (await renderMonogramPng(180, displayName, themeColor)).dataUrl;
+          apple180Src = r180.blob ? r180.dataUrl : (await renderMonogramPng(180, displayName, monogramColor)).dataUrl;
         }
       } else if (!isFlagship) {
-        if (!icon192Src) icon192Src = (await renderMonogramPng(192, displayName, themeColor)).dataUrl;
-        if (!icon512Src) icon512Src = (await renderMonogramPng(512, displayName, themeColor)).dataUrl;
-        if (!apple180Src) apple180Src = (await renderMonogramPng(180, displayName, themeColor)).dataUrl;
+        if (!icon192Src) icon192Src = (await renderMonogramPng(192, displayName, monogramColor)).dataUrl;
+        if (!icon512Src) icon512Src = (await renderMonogramPng(512, displayName, monogramColor)).dataUrl;
+        if (!apple180Src) apple180Src = (await renderMonogramPng(180, displayName, monogramColor)).dataUrl;
       }
 
       if (apple180Src) {

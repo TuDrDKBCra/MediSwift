@@ -314,7 +314,7 @@ export function Header({
               ref={identityBtnRef}
               type="button"
               onClick={() => setIdentityMenuOpen((v) => !v)}
-              className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition min-h-[44px] min-w-[44px] lg:min-h-[38px] lg:min-w-0 cursor-pointer bg-emerald-500/12 border-emerald-600/35 text-emerald-800 hover:bg-emerald-500/20 dark:bg-emerald-500/15 dark:border-emerald-400/40 dark:text-emerald-200 ${FOCUS_RING}`}
+              className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition min-h-[44px] min-w-[44px] lg:min-h-[38px] lg:min-w-0 cursor-pointer bg-emerald-500/15 border-emerald-600/35 text-emerald-800 hover:bg-emerald-500/20 dark:bg-emerald-500/15 dark:border-emerald-400/40 dark:text-emerald-200 ${FOCUS_RING}`}
               aria-expanded={identityMenuOpen}
               aria-haspopup="menu"
               aria-label={`Turno activo: ${identity.staffNombre}`}

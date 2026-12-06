@@ -45,11 +45,11 @@ const EN_CURSO = new Set([
 
 const TRIAGE_BADGE: Record<Patient['prioridad'], { chip: string; dot: string }> = {
   Rojo: {
-    chip: 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+    chip: 'bg-rose-500/15 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
     dot: 'bg-rose-500',
   },
   Naranja: {
-    chip: 'bg-orange-500/12 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300',
+    chip: 'bg-orange-500/15 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300',
     dot: 'bg-orange-500',
   },
   Amarillo: {
@@ -57,11 +57,11 @@ const TRIAGE_BADGE: Record<Patient['prioridad'], { chip: string; dot: string }> 
     dot: 'bg-amber-500',
   },
   Verde: {
-    chip: 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+    chip: 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
     dot: 'bg-emerald-500',
   },
   Azul: {
-    chip: 'bg-sky-500/12 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+    chip: 'bg-sky-500/15 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
     dot: 'bg-sky-500',
   },
 };
@@ -84,16 +84,16 @@ function getTriageBadge(prioridad?: Patient['prioridad'] | string | null): {
 
 function statusBadgeClass(estado: Patient['estado']): string {
   if (estado === 'Alta') {
-    return 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-500/20';
+    return 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-500/20';
   }
   if (estado === 'En consulta' || estado === 'En Consulta') {
-    return 'bg-sky-500/12 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 border-sky-500/20';
+    return 'bg-sky-500/15 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 border-sky-500/20';
   }
   if (estado === 'Pendiente de autorización' || estado === 'Espera Aseguradora') {
-    return 'bg-amber-500/12 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 border-amber-500/20';
+    return 'bg-amber-500/15 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 border-amber-500/20';
   }
   if (estado === 'Hospitalizado') {
-    return 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 border-rose-500/20';
+    return 'bg-rose-500/15 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 border-rose-500/20';
   }
   return 'bg-[var(--ms-surface-alt)] text-[var(--ms-text)] border-[var(--ms-border)]';
 }
@@ -700,7 +700,7 @@ export function PatientsView({
                   return (
                     <tr
                       key={p.id}
-                      className={`border-b border-[var(--ms-border)] last:border-b-0 hover:bg-[var(--ms-surface-alt)]/60 transition ${
+                      className={`border-b border-[var(--ms-border)] last:border-b-0 hover:bg-[var(--ms-surface-alt)] transition ${
                         isSelected ? 'bg-rose-500/10' : ''
                       }`}
                     >
@@ -954,7 +954,7 @@ export function PatientsView({
         >
           <div className="w-full max-w-md rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] shadow-2xl overflow-hidden p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="p-3 rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
+              <div className="p-3 rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400">
                 <AlertTriangle className="w-6 h-6" aria-hidden />
               </div>
               <button
@@ -987,7 +987,7 @@ export function PatientsView({
               </div>
               <div>
                 <span className="font-medium text-[var(--ms-muted)]">Triage / Estado:</span>{' '}
-                {deletingPatient.prioridad || 'Sin triage'} · {deletingPatient.estado}
+                {(deletingPatient.prioridad && deletingPatient.prioridad.trim()) || 'Sin triage'} · {deletingPatient.estado}
               </div>
               <div>
                 <span className="font-medium text-[var(--ms-muted)]">Aseguradora:</span>{' '}
@@ -1028,7 +1028,7 @@ export function PatientsView({
         >
           <div className="w-full max-w-md rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] shadow-2xl overflow-hidden p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
-              <div className="p-3 rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
+              <div className="p-3 rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400">
                 <AlertTriangle className="w-6 h-6" aria-hidden />
               </div>
               <button
@@ -1110,7 +1110,7 @@ export function PatientsView({
           <div className="w-full max-w-lg rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] shadow-2xl overflow-hidden p-6 space-y-4 max-h-[90vh] flex flex-col">
             <div className="flex items-start justify-between gap-3 border-b pb-3 border-[var(--ms-border)]">
               <div className="flex items-center gap-2.5">
-                <div className="p-2.5 rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400">
+                <div className="p-2.5 rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400">
                   <AlertTriangle className="w-6 h-6" aria-hidden />
                 </div>
                 <div>

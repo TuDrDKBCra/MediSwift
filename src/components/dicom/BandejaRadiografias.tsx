@@ -378,7 +378,7 @@ export function BandejaRadiografias({ theme }: Props) {
 
             return (
               <div key={group.key} className="bg-[var(--ms-surface)]">
-                <div className="p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-[var(--ms-surface-alt)]/50 transition">
+                <div className="p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-[var(--ms-surface-alt)] transition">
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-semibold text-[var(--ms-text)] truncate">
