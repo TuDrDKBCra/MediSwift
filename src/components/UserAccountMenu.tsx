@@ -180,7 +180,7 @@ export function UserAccountMenu({
         ref={btnRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`flex items-center gap-2 px-1.5 sm:px-2.5 py-1 rounded-xl bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] min-h-[44px] sm:min-h-[38px] border border-[var(--ms-border)] text-[var(--ms-text)] transition cursor-pointer text-xs font-medium ${FOCUS_RING}`}
+        className={`flex items-center gap-2 px-1.5 xl:px-2.5 py-1 rounded-xl bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] min-h-[44px] min-w-[44px] lg:min-h-[38px] lg:min-w-[38px] xl:min-w-0 justify-center border border-[var(--ms-border)] text-[var(--ms-text)] transition cursor-pointer text-xs font-medium ${FOCUS_RING}`}
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Menú de cuenta y configuración: ${triggerLabel}`}
@@ -191,9 +191,9 @@ export function UserAccountMenu({
         >
           {initials}
         </span>
-        <span className="hidden sm:inline truncate max-w-[130px]">{triggerLabel}</span>
+        <span className="hidden xl:inline truncate max-w-[130px]">{triggerLabel}</span>
         <ChevronDown
-          className={`hidden sm:block w-3.5 h-3.5 text-[var(--ms-muted)] transition-transform duration-150 shrink-0 ${
+          className={`hidden xl:block w-3.5 h-3.5 text-[var(--ms-muted)] transition-transform duration-150 shrink-0 ${
             open ? 'rotate-180' : ''
           }`}
           aria-hidden="true"
@@ -272,7 +272,7 @@ export function UserAccountMenu({
                             }
                             close();
                           }}
-                          className={`px-2 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer truncate max-w-[120px] min-h-[32px] ${FOCUS_RING} ${
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition cursor-pointer truncate max-w-[120px] min-h-[44px] ${FOCUS_RING} ${
                             isCur
                               ? 'bg-emerald-600 text-white border-emerald-600'
                               : 'bg-[var(--ms-surface)] hover:bg-[var(--ms-bg-canvas)] border-[var(--ms-border)] text-[var(--ms-text)]'
@@ -294,7 +294,7 @@ export function UserAccountMenu({
                     close();
                     onChangeIdentity();
                   }}
-                  className={`his-btn-primary !min-h-[36px] !py-1 !px-2.5 !text-xs flex-1 ${FOCUS_RING}`}
+                  className={`his-btn-primary !min-h-[44px] !py-1.5 !px-2.5 !text-xs flex-1 ${FOCUS_RING}`}
                 >
                   Cambiar turno
                 </button>
@@ -306,7 +306,7 @@ export function UserAccountMenu({
                     close();
                     onClearIdentity();
                   }}
-                  className={`px-2.5 py-1 min-h-[36px] rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface)] hover:bg-[var(--ms-bg-canvas)] text-[var(--ms-text)] text-xs font-medium transition cursor-pointer ${FOCUS_RING}`}
+                  className={`px-3 py-1.5 min-h-[44px] rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface)] hover:bg-[var(--ms-bg-canvas)] text-[var(--ms-text)] text-xs font-medium transition cursor-pointer ${FOCUS_RING}`}
                 >
                   Titular
                 </button>

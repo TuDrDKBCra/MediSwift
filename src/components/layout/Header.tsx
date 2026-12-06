@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ConnectionStatus } from '../../hooks/useAuth';
 import type { ThemeMode } from '../../hooks/useThemeMode';
 import type { AppSection } from '../../constants/navigation';
@@ -12,6 +12,9 @@ import type { RolePreviewState } from '../AdminRolePreviewModal';
 import { BrandLogo } from '../BrandLogo';
 import { Breadcrumbs } from './Breadcrumbs';
 import { UserAccountMenu } from '../UserAccountMenu';
+import { OverlayPortal } from '../ui/OverlayPortal';
+import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { BRAND_NAME } from '../../constants/brandMeta';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
@@ -145,28 +148,51 @@ export function Header({
   const { isDark } = useTheme();
 
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false);
-  const identityMenuRef = useRef<HTMLDivElement>(null);
+  const [identityCoords, setIdentityCoords] = useState<{ top: number; right: number; maxHeight: number }>({
+    top: 0,
+    right: 8,
+    maxHeight: 360,
+  });
+  const identityBtnRef = useRef<HTMLButtonElement>(null);
+  const identityPanelRef = useRef<HTMLDivElement>(null);
 
-  // Cerrar menú de identidad al hacer clic fuera o presionar Escape
+  const closeIdentityMenu = useCallback(() => setIdentityMenuOpen(false), []);
+  useExclusiveOverlay('header-identity', identityMenuOpen, closeIdentityMenu);
+  useFocusTrap(identityMenuOpen, identityPanelRef, { onEscape: closeIdentityMenu });
+
+  const updateIdentityCoords = useCallback(() => {
+    const el = identityBtnRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const gap = 6;
+    const panelWidth = Math.min(288, Math.max(0, window.innerWidth - 16));
+    const minRight = 8;
+    const maxRight = Math.max(8, window.innerWidth - panelWidth - 8);
+    const rawRight = window.innerWidth - r.right;
+    const right = Math.min(Math.max(minRight, rawRight), maxRight);
+    const spaceBelow = window.innerHeight - r.bottom - gap - 8;
+    const spaceAbove = r.top - gap - 8;
+    const openDown = spaceBelow >= 180 || spaceBelow >= spaceAbove;
+    const maxHeight = Math.max(140, openDown ? spaceBelow : spaceAbove);
+    const top = openDown ? r.bottom + gap : Math.max(8, r.top - maxHeight - gap);
+    setIdentityCoords({ top, right, maxHeight });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!identityMenuOpen) return;
+    updateIdentityCoords();
+  }, [identityMenuOpen, updateIdentityCoords]);
+
   useEffect(() => {
     if (!identityMenuOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (identityMenuRef.current && !identityMenuRef.current.contains(e.target as Node)) {
-        setIdentityMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIdentityMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
+    const onReposition = () => updateIdentityCoords();
+    window.addEventListener('resize', onReposition);
+    window.addEventListener('scroll', onReposition, true);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', onReposition);
+      window.removeEventListener('scroll', onReposition, true);
     };
-  }, [identityMenuOpen]);
+  }, [identityMenuOpen, updateIdentityCoords]);
 
   const institutionName =
     (activeTenant.isNeutral
@@ -187,7 +213,7 @@ export function Header({
       <h1 className="sr-only">{institutionName}</h1>
 
       {/* Izquierda: Menú móvil (<768px) + BrandLogo móvil + Flechas < > + Breadcrumb contextual inline */}
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 md:min-w-[196px]">
         {onOpenMobileNav && (
           <button
             type="button"
@@ -204,11 +230,11 @@ export function Header({
         <button
           type="button"
           onClick={goHome}
-          className={`md:hidden flex items-center rounded-xl bg-transparent px-1 py-0.5 hover:bg-[var(--ms-surface-alt)] transition shrink-0 cursor-pointer min-h-[40px] ${FOCUS_RING}`}
+          className={`md:hidden flex items-center rounded-xl bg-transparent px-1 py-0.5 hover:bg-[var(--ms-surface-alt)] transition shrink-0 cursor-pointer min-h-[44px] ${FOCUS_RING}`}
           aria-label={`${institutionName}: ir a Inicio`}
           title={`${institutionName} · Ir a Inicio`}
         >
-          <BrandLogo className="h-7 max-w-[112px] shrink-0 object-contain" alt="" onDark={isDark} plain />
+          <BrandLogo className="h-7 max-w-[96px] sm:max-w-[112px] shrink-0 object-contain" alt="" onDark={isDark} plain />
         </button>
 
         {/* Flechas de navegación Atrás / Adelante */}
@@ -217,7 +243,7 @@ export function Header({
             type="button"
             onClick={onGoBack}
             disabled={!canGoBack}
-            className={`p-1.5 rounded-lg hover:bg-[var(--ms-surface-alt)] disabled:opacity-35 disabled:hover:bg-transparent text-[var(--ms-text)] transition cursor-pointer disabled:cursor-not-allowed min-h-[32px] min-w-[30px] flex items-center justify-center ${FOCUS_RING}`}
+            className={`p-1.5 rounded-lg hover:bg-[var(--ms-surface-alt)] disabled:opacity-35 disabled:hover:bg-transparent text-[var(--ms-text)] transition cursor-pointer disabled:cursor-not-allowed min-h-[44px] min-w-[44px] lg:min-h-[34px] lg:min-w-[32px] flex items-center justify-center ${FOCUS_RING}`}
             title="Atrás"
             aria-label="Atrás"
           >
@@ -227,7 +253,7 @@ export function Header({
             type="button"
             onClick={onGoForward}
             disabled={!canGoForward}
-            className={`p-1.5 rounded-lg hover:bg-[var(--ms-surface-alt)] disabled:opacity-35 disabled:hover:bg-transparent text-[var(--ms-text)] transition cursor-pointer disabled:cursor-not-allowed min-h-[32px] min-w-[30px] flex items-center justify-center ${FOCUS_RING}`}
+            className={`p-1.5 rounded-lg hover:bg-[var(--ms-surface-alt)] disabled:opacity-35 disabled:hover:bg-transparent text-[var(--ms-text)] transition cursor-pointer disabled:cursor-not-allowed min-h-[44px] min-w-[44px] lg:min-h-[34px] lg:min-w-[32px] flex items-center justify-center ${FOCUS_RING}`}
             title="Adelante"
             aria-label="Adelante"
           >
@@ -246,12 +272,12 @@ export function Header({
         />
       </div>
 
-      {/* Centro: Buscador global tipo píldora (Ctrl+K) */}
+      {/* Centro: Buscador global tipo píldora (Ctrl+K) en >= 1024px */}
       {onOpenUniversalSearch && (
         <button
           type="button"
           onClick={onOpenUniversalSearch}
-          className={`hidden sm:flex flex-1 max-w-md min-w-[160px] h-9 px-3.5 rounded-full border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-muted)] hover:text-[var(--ms-text)] items-center gap-2 text-xs transition cursor-pointer ${FOCUS_RING}`}
+          className={`hidden lg:flex flex-[1_1_160px] min-w-[120px] max-w-[220px] xl:max-w-[300px] 2xl:max-w-md h-9 px-3.5 rounded-full border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-muted)] hover:text-[var(--ms-text)] items-center gap-2 text-xs transition cursor-pointer ${FOCUS_RING}`}
           title="Buscar pacientes o módulos (Ctrl+K)"
           aria-label="Buscar pacientes o módulos"
         >
@@ -260,7 +286,7 @@ export function Header({
             <span className="hidden xl:inline">Buscar paciente, folio o estudio…</span>
             <span className="xl:hidden">Buscar paciente o folio…</span>
           </span>
-          <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-md border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[10px] font-mono text-[var(--ms-muted)] shrink-0">
+          <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded-md border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[10px] font-mono text-[var(--ms-muted)] shrink-0">
             Ctrl+K
           </kbd>
         </button>
@@ -268,12 +294,12 @@ export function Header({
 
       {/* Derecha: Identidad activa + Estado + Tema + Accesibilidad + CTA + Cuenta */}
       <div className="flex items-center gap-1.5 shrink-0">
-        {/* Buscador compacto en móvil (<640px) */}
+        {/* Buscador compacto en móvil y tablet (<1024px) */}
         {onOpenUniversalSearch && (
           <button
             type="button"
             onClick={onOpenUniversalSearch}
-            className={`sm:hidden p-2 rounded-xl bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-[var(--ms-text)] transition flex items-center justify-center shrink-0 cursor-pointer min-h-[44px] min-w-[44px] ${FOCUS_RING}`}
+            className={`lg:hidden p-2 rounded-xl bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-[var(--ms-text)] transition flex items-center justify-center shrink-0 cursor-pointer min-h-[44px] min-w-[44px] ${FOCUS_RING}`}
             title="Buscar pacientes o módulos (Ctrl+K)"
             aria-label="Buscar pacientes o módulos"
           >
@@ -283,11 +309,12 @@ export function Header({
 
         {/* Píldora de Identidad de Turno activa (siempre visible por seguridad clínica) */}
         {identity && (
-          <div className="relative flex items-center shrink-0" ref={identityMenuRef}>
+          <div className="relative flex items-center shrink-0">
             <button
+              ref={identityBtnRef}
               type="button"
               onClick={() => setIdentityMenuOpen((v) => !v)}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition min-h-[44px] sm:min-h-[36px] cursor-pointer bg-emerald-500/12 border-emerald-600/35 text-emerald-800 hover:bg-emerald-500/20 dark:bg-emerald-500/15 dark:border-emerald-400/40 dark:text-emerald-200 ${FOCUS_RING}`}
+              className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition min-h-[44px] min-w-[44px] lg:min-h-[38px] lg:min-w-0 cursor-pointer bg-emerald-500/12 border-emerald-600/35 text-emerald-800 hover:bg-emerald-500/20 dark:bg-emerald-500/15 dark:border-emerald-400/40 dark:text-emerald-200 ${FOCUS_RING}`}
               aria-expanded={identityMenuOpen}
               aria-haspopup="menu"
               aria-label={`Turno activo: ${identity.staffNombre}`}
@@ -295,13 +322,26 @@ export function Header({
             >
               <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
               <User className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline font-medium max-w-[110px] lg:max-w-[140px] truncate">
+              <span className="hidden lg:inline font-medium max-w-[96px] xl:max-w-[140px] truncate">
                 {identity.staffNombre}
               </span>
             </button>
-            {identityMenuOpen && (
+            <OverlayPortal open={identityMenuOpen}>
+              <button
+                type="button"
+                className="fixed inset-0 z-[110] bg-transparent"
+                aria-label="Cerrar menú de turno"
+                onClick={closeIdentityMenu}
+              />
               <div
-                className="absolute right-0 top-full mt-2 z-[120] w-72 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] shadow-2xl p-3 text-xs space-y-2.5"
+                ref={identityPanelRef}
+                tabIndex={-1}
+                style={{
+                  top: identityCoords.top,
+                  right: identityCoords.right,
+                  maxHeight: identityCoords.maxHeight,
+                }}
+                className="fixed z-[120] w-[min(18rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] shadow-2xl p-3 text-xs space-y-2.5"
                 role="menu"
                 aria-label="Identidad de turno activa"
               >
@@ -316,16 +356,16 @@ export function Header({
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      setIdentityMenuOpen(false);
+                      closeIdentityMenu();
                       onClearIdentity();
                     }}
-                    className={`w-full py-2 px-3 min-h-[40px] text-xs font-medium rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] transition cursor-pointer ${FOCUS_RING}`}
+                    className={`w-full py-2 px-3 min-h-[44px] text-xs font-medium rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] transition cursor-pointer ${FOCUS_RING}`}
                   >
                     Restablecer a cuenta titular
                   </button>
                 )}
               </div>
-            )}
+            </OverlayPortal>
           </div>
         )}
 
@@ -355,7 +395,7 @@ export function Header({
         <button
           type="button"
           onClick={onToggleTheme}
-          className={`hidden md:flex items-center justify-center w-9 h-9 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] transition shrink-0 cursor-pointer ${FOCUS_RING}`}
+          className={`hidden md:flex items-center justify-center min-h-[44px] min-w-[44px] lg:min-h-[38px] lg:min-w-[38px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] transition shrink-0 cursor-pointer ${FOCUS_RING}`}
           title={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro Obsidian'}
           aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro Obsidian'}
         >
@@ -371,7 +411,7 @@ export function Header({
           <button
             type="button"
             onClick={onOpenAccessibility}
-            className={`hidden sm:flex items-center gap-1.5 px-2.5 min-h-[44px] md:min-h-[38px] rounded-xl bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-xs font-medium text-[var(--ms-text)] transition shrink-0 cursor-pointer ${FOCUS_RING}`}
+            className={`hidden sm:flex items-center justify-center gap-1.5 px-2.5 min-h-[44px] min-w-[44px] lg:min-h-[38px] lg:min-w-[38px] rounded-xl bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-xs font-medium text-[var(--ms-text)] transition shrink-0 cursor-pointer ${FOCUS_RING}`}
             title="Opciones de Accesibilidad y Apariencia"
             aria-label="Accesibilidad"
           >
@@ -385,7 +425,7 @@ export function Header({
           <button
             type="button"
             onClick={onNewPatient}
-            className={`his-btn-primary !min-h-[44px] sm:!min-h-[38px] !min-w-[44px] sm:!min-w-0 !px-2.5 sm:!px-3.5 !py-1.5 !text-xs !rounded-xl flex items-center justify-center gap-1.5 font-semibold shrink-0 cursor-pointer ${FOCUS_RING}`}
+            className={`his-btn-primary !min-h-[44px] lg:!min-h-[38px] !min-w-[44px] lg:!min-w-0 !px-2.5 sm:!px-3 !py-1.5 !text-xs !rounded-xl flex items-center justify-center gap-1.5 font-semibold shrink-0 cursor-pointer ${FOCUS_RING}`}
             aria-label="Registrar nuevo ingreso de paciente"
             title="Nuevo paciente / Ingreso"
           >

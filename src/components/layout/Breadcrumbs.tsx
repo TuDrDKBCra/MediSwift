@@ -29,7 +29,7 @@ const CLINICAL_TAB_LABELS: Record<string, string> = {
 };
 
 const FOCUS_LINK =
-  'rounded-lg px-1.5 py-1 transition cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-sky-300';
+  'rounded-lg px-1.5 py-1 min-h-[44px] lg:min-h-[32px] inline-flex items-center transition cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-sky-300';
 
 export function Breadcrumbs({
   activeSection,
@@ -47,7 +47,7 @@ export function Breadcrumbs({
     activeSection;
 
   const wrapperClass = inline
-    ? 'hidden md:flex items-center gap-1 text-xs min-w-0 overflow-hidden whitespace-nowrap select-none text-[var(--ms-muted)]'
+    ? 'hidden md:flex items-center gap-1 text-xs min-w-[120px] flex-1 overflow-hidden whitespace-nowrap select-none text-[var(--ms-muted)]'
     : `hidden md:flex px-3 py-1.5 text-xs items-center gap-1.5 overflow-x-auto whitespace-nowrap shrink-0 h-9 min-h-[36px] max-h-[36px] no-scrollbar border-b border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-muted)] select-none ${theme?.border || ''}`;
 
   return (

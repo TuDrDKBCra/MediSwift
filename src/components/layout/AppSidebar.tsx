@@ -336,7 +336,7 @@ export function AppSidebar({
                     if (isMobileMode) closeMobileDrawer();
                   }}
                   aria-current={subActive ? 'page' : undefined}
-                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs min-h-[36px] transition cursor-pointer ${FOCUS_RING} ${
+                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs min-h-[44px] lg:min-h-[38px] transition cursor-pointer ${FOCUS_RING} ${
                     subActive
                       ? 'font-semibold text-[var(--ms-text)] bg-[var(--ms-surface-alt)]'
                       : 'font-normal text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
@@ -379,7 +379,7 @@ export function AppSidebar({
               goHomeOrFirst(isMobileMode);
             }
           }}
-          className={`flex items-center gap-2 rounded-xl bg-transparent hover:bg-[var(--ms-surface-alt)] transition min-h-[40px] cursor-pointer ${FOCUS_RING} ${
+          className={`flex items-center gap-2 rounded-xl bg-transparent hover:bg-[var(--ms-surface-alt)] transition min-h-[44px] lg:min-h-[40px] cursor-pointer ${FOCUS_RING} ${
             isExpanded ? 'px-1.5 py-1 min-w-0 flex-1 justify-start' : 'p-1.5 justify-center'
           }`}
           aria-label={
@@ -415,7 +415,7 @@ export function AppSidebar({
           <button
             type="button"
             onClick={toggleDesktopCollapse}
-            className={`p-1.5 rounded-lg text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer shrink-0 ${FOCUS_RING}`}
+            className={`p-1.5 rounded-lg text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition min-h-[44px] min-w-[44px] lg:min-h-[38px] lg:min-w-[38px] flex items-center justify-center cursor-pointer shrink-0 ${FOCUS_RING}`}
             title="Contraer barra lateral (68px)"
             aria-label="Contraer barra lateral"
             aria-expanded={true}
@@ -446,7 +446,7 @@ export function AppSidebar({
               <button
                 type="button"
                 onClick={() => setGestionOpen((v) => !v)}
-                className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)] hover:text-[var(--ms-text)] transition cursor-pointer ${FOCUS_RING}`}
+                className={`w-full flex items-center justify-between px-3 py-1.5 min-h-[44px] lg:min-h-[36px] rounded-lg text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)] hover:text-[var(--ms-text)] transition cursor-pointer ${FOCUS_RING}`}
                 aria-expanded={isGestionExpanded}
               >
                 <span>Gestión</span>
@@ -482,7 +482,7 @@ export function AppSidebar({
           <button
             type="button"
             onClick={toggleDesktopCollapse}
-            className={`w-full min-h-[40px] rounded-xl flex items-center justify-center text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition cursor-pointer ${FOCUS_RING}`}
+            className={`w-full min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition cursor-pointer ${FOCUS_RING}`}
             title="Expandir barra lateral (224px)"
             aria-label="Expandir barra lateral"
             aria-expanded={false}
@@ -719,7 +719,7 @@ export function AppSidebar({
                   onSectionChange('ceo_console');
                   closeTenantMenu();
                 }}
-                className={`w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-[var(--ms-surface-alt)] hover:opacity-90 border border-[var(--ms-border)] transition cursor-pointer min-h-[40px] ${FOCUS_RING}`}
+                className={`w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-[var(--ms-surface-alt)] hover:opacity-90 border border-[var(--ms-border)] transition cursor-pointer min-h-[44px] ${FOCUS_RING}`}
               >
                 <ShieldCheck className="w-4 h-4 text-[var(--ms-primary)] dark:text-sky-400" aria-hidden="true" />
                 Consola CEO MediSwift
