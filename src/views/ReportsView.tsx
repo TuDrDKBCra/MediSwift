@@ -242,7 +242,8 @@ export function ReportsView({
       }, 0);
 
     const stockReplacementCost = medStock.reduce((acc, m) => {
-      const unitCost = Number((m as any).costo || (m as any).precioCompra || 0);
+      const mExt = m as Med & { costo?: number | string; precioCompra?: number | string };
+      const unitCost = Number(mExt.costo || mExt.precioCompra || 0);
       const min = Number(m.stockMinimo || 0);
       const cur = Number(m.stock || 0);
       const consumedOrNeeded = cur < min ? min - cur : 0;
@@ -320,19 +321,32 @@ export function ReportsView({
     searchQuery.trim() !== '';
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-12">
-      {/* 1. Encabezado Maestro de Analítica Hospitalaria */}
-      <div className="p-6 rounded-3xl bg-gradient-to-r from-[#0a1829] via-[#0f2847] to-[#041a30] text-white shadow-2xl border border-slate-700/80 relative overflow-hidden">
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+    <div className="max-w-7xl mx-auto space-y-5 pb-12">
+      {/* 1. Encabezado Maestro de Analítica Hospitalaria (Opción A Neutral) */}
+      <div
+        style={{
+          backgroundColor: 'var(--ms-surface)',
+          borderColor: 'var(--ms-border)',
+          color: 'var(--ms-text)',
+        }}
+        className="p-5 sm:p-6 rounded-2xl border shadow-sm space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-mdc-teal/20 text-mdc-teal text-xs font-black uppercase tracking-wider">
-              <BarChart3 className="w-4 h-4" />
-              <span>Hospital Analytics & Intelligence Suite</span>
+            <div
+              style={{
+                backgroundColor: 'var(--ms-brand-soft)',
+                color: 'var(--ms-primary)',
+              }}
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold"
+            >
+              <BarChart3 className="w-4 h-4 shrink-0" />
+              <span>Analítica e Indicadores Hospitalarios</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight" style={{ color: 'var(--ms-text)' }}>
               Estadísticas e Indicadores Integrados
             </h1>
-            <p className="text-xs text-slate-300">
+            <p className="text-sm" style={{ color: 'var(--ms-muted)' }}>
               Correlación en tiempo real de censo clínico, morbilidad CIE-10, ciclo de ingresos y calidad clínica
             </p>
           </div>
@@ -349,10 +363,10 @@ export function ReportsView({
                   `${periodLabel} - ${filteredPatients.length} pacientes`,
                 )
               }
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition transform active:scale-95"
+              className="inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 disabled:cursor-not-allowed"
               title="Descargar reporte completo en Excel con pestañas interconectadas"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-4 h-4 shrink-0" />
               <span>Exportar Excel (.xlsx)</span>
             </button>
             <button
@@ -367,33 +381,39 @@ export function ReportsView({
                     tagline: config?.hospitalTagline,
                     address: config?.hospitalAddress,
                     phone: config?.hospitalPhone,
-                    logoBase64: (config as any)?.logoBase64 || config?.hospitalLogoUrl,
+                    logoBase64: (config as unknown as { logoBase64?: string })?.logoBase64 || config?.hospitalLogoUrl,
                   },
                 )
               }
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md transition transform active:scale-95"
+              className="inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 disabled:cursor-not-allowed"
               title="Generar e imprimir informe ejecutivo hospitalario en formato PDF"
             >
-              <Printer className="w-4 h-4" />
+              <Printer className="w-4 h-4 shrink-0" />
               <span>Exportar PDF</span>
             </button>
             <button
               type="button"
               onClick={() => AnalyticsExportTools.exportPatientsCsv(filteredPatients)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs transition"
+              className="his-btn-secondary inline-flex items-center gap-2 px-4 py-2 min-h-[44px] text-sm font-medium cursor-pointer"
               title="Descargar lista de pacientes en CSV"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-4 h-4 shrink-0" />
               <span>CSV</span>
             </button>
           </div>
         </div>
 
         {/* 2. Barra de Filtros Cruzados Multidimensionales */}
-        <div className="mt-5 pt-4 border-t border-slate-700/60 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div
+          style={{ borderColor: 'var(--ms-border)' }}
+          className="pt-4 border-t grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3"
+        >
           {/* Rango Temporal */}
           <div>
-            <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-1">
+            <label
+              className="text-xs font-semibold block mb-1"
+              style={{ color: 'var(--ms-muted)' }}
+            >
               Periodo
             </label>
             <select
@@ -411,7 +431,12 @@ export function ReportsView({
                   setCustomTo(isoDay(today));
                 }
               }}
-              className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 min-h-[40px] focus:ring-2 focus:ring-mdc-teal"
+              style={{
+                backgroundColor: 'var(--ms-surface-alt)',
+                borderColor: 'var(--ms-border)',
+                color: 'var(--ms-text)',
+              }}
+              className="w-full border text-sm font-medium rounded-xl px-3 py-2 min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
             >
               <option value="today">Hoy (24 hrs)</option>
               <option value="week">Últimos 7 días</option>
@@ -424,13 +449,21 @@ export function ReportsView({
 
           {/* Aseguradora */}
           <div>
-            <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-1">
-              Aseguradora / Cobertura
+            <label
+              className="text-xs font-semibold block mb-1"
+              style={{ color: 'var(--ms-muted)' }}
+            >
+              Aseguradora
             </label>
             <select
               value={insurerFilter}
               onChange={(e) => setInsurerFilter(e.target.value)}
-              className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:ring-2 focus:ring-mdc-teal"
+              style={{
+                backgroundColor: 'var(--ms-surface-alt)',
+                borderColor: 'var(--ms-border)',
+                color: 'var(--ms-text)',
+              }}
+              className="w-full border text-sm font-medium rounded-xl px-3 py-2 min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
             >
               <option value="all">Todas ({uniqueInsurers.length})</option>
               {uniqueInsurers.map((a) => (
@@ -443,13 +476,21 @@ export function ReportsView({
 
           {/* Triage Manchester */}
           <div>
-            <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-1">
+            <label
+              className="text-xs font-semibold block mb-1"
+              style={{ color: 'var(--ms-muted)' }}
+            >
               Prioridad Triage
             </label>
             <select
               value={triageFilter}
               onChange={(e) => setTriageFilter(e.target.value)}
-              className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:ring-2 focus:ring-mdc-teal"
+              style={{
+                backgroundColor: 'var(--ms-surface-alt)',
+                borderColor: 'var(--ms-border)',
+                color: 'var(--ms-text)',
+              }}
+              className="w-full border text-sm font-medium rounded-xl px-3 py-2 min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
             >
               <option value="all">Todos los niveles</option>
               <option value="Rojo">Rojo (Reanimación)</option>
@@ -460,13 +501,21 @@ export function ReportsView({
 
           {/* Estado de Flujo */}
           <div>
-            <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-1">
+            <label
+              className="text-xs font-semibold block mb-1"
+              style={{ color: 'var(--ms-muted)' }}
+            >
               Estado de Atención
             </label>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:ring-2 focus:ring-mdc-teal"
+              style={{
+                backgroundColor: 'var(--ms-surface-alt)',
+                borderColor: 'var(--ms-border)',
+                color: 'var(--ms-text)',
+              }}
+              className="w-full border text-sm font-medium rounded-xl px-3 py-2 min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
             >
               <option value="all">Todos los estados</option>
               <option value="urgencias">Urgencias (Atención activa)</option>
@@ -483,13 +532,21 @@ export function ReportsView({
           </div>
 
           <div>
-            <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-1">
+            <label
+              className="text-xs font-semibold block mb-1"
+              style={{ color: 'var(--ms-muted)' }}
+            >
               Cuentas / cobro
             </label>
             <select
               value={cobroFilter}
               onChange={(e) => setCobroFilter(e.target.value as CobroFilter)}
-              className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:ring-2 focus:ring-mdc-teal"
+              style={{
+                backgroundColor: 'var(--ms-surface-alt)',
+                borderColor: 'var(--ms-border)',
+                color: 'var(--ms-text)',
+              }}
+              className="w-full border text-sm font-medium rounded-xl px-3 py-2 min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
             >
               {(Object.keys(COBRO_FILTER_LABEL) as CobroFilter[]).map((c) => (
                 <option key={c} value={c}>
@@ -501,43 +558,61 @@ export function ReportsView({
 
           {/* Búsqueda */}
           <div>
-            <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block mb-1">
+            <label
+              className="text-xs font-semibold block mb-1"
+              style={{ color: 'var(--ms-muted)' }}
+            >
               Búsqueda
             </label>
             <div className="relative">
               <input
                 type="text"
-                placeholder=""
+                placeholder="Paciente o folio..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-slate-900/90 border border-slate-700 text-white text-xs rounded-xl pl-8 pr-3 py-2 focus:ring-2 focus:ring-mdc-teal placeholder-slate-500"
+                style={{
+                  backgroundColor: 'var(--ms-surface-alt)',
+                  borderColor: 'var(--ms-border)',
+                  color: 'var(--ms-text)',
+                }}
+                className="w-full border text-sm rounded-xl pl-9 pr-3 py-2 min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
               />
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+              <Search className="w-4 h-4 absolute left-3 top-3" style={{ color: 'var(--ms-muted)' }} />
             </div>
           </div>
         </div>
 
         {timeFilter === 'custom' && (
-          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
             <label className="block">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Desde</span>
+              <span className="text-xs font-semibold" style={{ color: 'var(--ms-muted)' }}>Desde</span>
               <input
                 type="date"
                 value={customFrom}
                 max={customTo || undefined}
                 onChange={(e) => setCustomFrom(e.target.value)}
-                className="mt-1 w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 min-h-[40px] focus:ring-2 focus:ring-mdc-teal"
+                style={{
+                  backgroundColor: 'var(--ms-surface-alt)',
+                  borderColor: 'var(--ms-border)',
+                  color: 'var(--ms-text)',
+                }}
+                className="mt-1 w-full border text-sm font-medium rounded-xl px-3 py-2 min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
               />
             </label>
             <label className="block">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Hasta</span>
+              <span className="text-xs font-semibold" style={{ color: 'var(--ms-muted)' }}>Hasta</span>
               <input
                 type="date"
                 value={customTo}
                 min={customFrom || undefined}
                 max={new Date().toISOString().slice(0, 10)}
                 onChange={(e) => setCustomTo(e.target.value)}
-                className="mt-1 w-full bg-slate-900/90 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 min-h-[40px] focus:ring-2 focus:ring-mdc-teal"
+                style={{
+                  backgroundColor: 'var(--ms-surface-alt)',
+                  borderColor: 'var(--ms-border)',
+                  color: 'var(--ms-text)',
+                }}
+                className="mt-1 w-full border text-sm font-medium rounded-xl px-3 py-2 min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
               />
             </label>
           </div>
@@ -545,17 +620,18 @@ export function ReportsView({
 
         {/* Indicador de Filtros Activos */}
         {hasActiveFilters && (
-          <div className="mt-3 flex items-center justify-between text-xs text-slate-300">
-            <span className="font-semibold">
-              Mostrando <strong className="text-mdc-teal">{filteredPatients.length}</strong> de{' '}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm" style={{ color: 'var(--ms-muted)' }}>
+            <span className="font-medium tabular-nums">
+              Mostrando <strong style={{ color: 'var(--ms-text)' }}>{filteredPatients.length}</strong> de{' '}
               {patients.length} pacientes según los filtros seleccionados.
             </span>
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex items-center gap-1 text-[11px] text-teal-400 hover:text-white font-bold underline"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 min-h-[40px] rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2"
+              style={{ color: 'var(--ms-primary)' }}
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw className="w-3.5 h-3.5" />
               Restablecer filtros
             </button>
           </div>
@@ -563,7 +639,13 @@ export function ReportsView({
       </div>
 
       {/* 3. Navegación por Pestañas de Dashboards Especializados */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-200 dark:border-slate-800">
+      <div
+        style={{
+          backgroundColor: 'var(--ms-surface)',
+          borderColor: 'var(--ms-border)',
+        }}
+        className="flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-2xl border"
+      >
         {[
           { id: 'cockpit', label: 'Resumen Ejecutivo 360°', icon: BarChart3 },
           { id: 'triage', label: 'Triage & Ocupación', icon: Activity },
@@ -581,13 +663,14 @@ export function ReportsView({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id as AnalyticsTab)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all duration-200 ${
+              className={`flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-xl font-medium text-sm whitespace-nowrap transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${
                 isActive
-                  ? 'bg-mdc-blue text-white shadow-md'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                  ? 'his-btn-primary font-semibold'
+                  : 'hover:bg-slate-100 dark:hover:bg-white/10'
               }`}
+              style={isActive ? undefined : { color: 'var(--ms-text)' }}
             >
-              <Icon className="w-4 h-4" />
+              <Icon className="w-4 h-4 shrink-0" />
               <span>{tab.label}</span>
             </button>
           );

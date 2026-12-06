@@ -22,21 +22,20 @@ export interface HospitalReceiptPanelProps {
 }
 
 const CATEGORY_TAGS: Record<string, { label: string; bg: string; text: string }> = {
-  consulta: { label: 'Consulta', bg: 'bg-blue-50 dark:bg-blue-950/50', text: 'text-blue-700 dark:text-blue-300' },
-  interconsulta: { label: 'Interconsulta', bg: 'bg-teal-50 dark:bg-teal-950/50', text: 'text-teal-700 dark:text-teal-300' },
-  laboratorio: { label: 'Laboratorio', bg: 'bg-purple-50 dark:bg-purple-950/50', text: 'text-purple-700 dark:text-purple-300' },
-  imagen: { label: 'Rayos X / Imagen', bg: 'bg-sky-50 dark:bg-sky-950/50', text: 'text-sky-700 dark:text-sky-300' },
-  procedimiento: { label: 'Procedimiento', bg: 'bg-amber-50 dark:bg-amber-950/50', text: 'text-amber-700 dark:text-amber-300' },
-  quirofano: { label: 'Quirófano', bg: 'bg-rose-50 dark:bg-rose-950/50', text: 'text-rose-700 dark:text-rose-300' },
-  insumo: { label: 'Insumos/RPBI', bg: 'bg-indigo-50 dark:bg-indigo-950/50', text: 'text-indigo-700 dark:text-indigo-300' },
-  hospitalizacion: { label: 'Habitación', bg: 'bg-emerald-50 dark:bg-emerald-950/50', text: 'text-emerald-700 dark:text-emerald-300' },
-  farmacia: { label: 'Farmacia', bg: 'bg-teal-50 dark:bg-teal-950/50', text: 'text-teal-700 dark:text-teal-300' },
-  otro: { label: 'General', bg: 'bg-slate-100 dark:bg-slate-800', text: 'text-slate-700 dark:text-slate-300' },
+  consulta: { label: 'Consulta', bg: 'bg-blue-50', text: 'text-blue-700' },
+  interconsulta: { label: 'Interconsulta', bg: 'bg-teal-50', text: 'text-teal-700' },
+  laboratorio: { label: 'Laboratorio', bg: 'bg-purple-50', text: 'text-purple-700' },
+  imagen: { label: 'Rayos X / Imagen', bg: 'bg-sky-50', text: 'text-sky-700' },
+  procedimiento: { label: 'Procedimiento', bg: 'bg-amber-50', text: 'text-amber-700' },
+  quirofano: { label: 'Quirófano', bg: 'bg-rose-50', text: 'text-rose-700' },
+  insumo: { label: 'Insumos/RPBI', bg: 'bg-indigo-50', text: 'text-indigo-700' },
+  hospitalizacion: { label: 'Habitación', bg: 'bg-emerald-50', text: 'text-emerald-700' },
+  farmacia: { label: 'Farmacia', bg: 'bg-teal-50', text: 'text-teal-700' },
+  otro: { label: 'General', bg: 'bg-slate-100', text: 'text-slate-700' },
 };
 
 export function HospitalReceiptPanel({
   patient,
-  theme,
   finanzas: finanzasProp,
   onSyncCharges,
   readOnly,
@@ -46,13 +45,18 @@ export function HospitalReceiptPanel({
   const hospitalTagline = config.hospitalTagline || HOSPITAL_TAGLINE;
   const hospitalAddress = config.hospitalAddress || HOSPITAL_ADDRESS;
   const hospitalPhone = config.hospitalPhone || HOSPITAL_PHONE;
-  const finanzas = finanzasProp || patient.finanzas || {
-    montoInicial: 0,
-    numeroAutorizacion: '',
-    estadoTramite: 'En revisión',
-    cargos: [],
-    abonos: [],
-  };
+  const finanzas = useMemo<Finanzas>(
+    () =>
+      finanzasProp ||
+      patient.finanzas || {
+        montoInicial: 0,
+        numeroAutorizacion: '',
+        estadoTramite: 'En revisión',
+        cargos: [],
+        abonos: [],
+      },
+    [finanzasProp, patient.finanzas],
+  );
 
   const totals = useMemo(() => {
     return calculateFinanzasTotals(finanzas);
@@ -66,23 +70,38 @@ export function HospitalReceiptPanel({
   const isCovered = totals.montoAutorizado >= totals.totalCargos;
 
   return (
-    <div className={`rounded-2xl border shadow-md flex flex-col overflow-hidden bg-white dark:bg-slate-900 ${theme.border}`}>
+    <div
+      style={{
+        borderColor: 'var(--ms-border)',
+        backgroundColor: 'var(--ms-surface)',
+      }}
+      className="rounded-2xl border shadow-sm flex flex-col overflow-hidden"
+    >
       {/* Barra de Acciones Superior */}
-      <div className="p-3 bg-slate-100 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
-            Vista Previa de Recibo Membretado
+      <div
+        style={{
+          backgroundColor: 'var(--ms-surface-alt)',
+          borderColor: 'var(--ms-border)',
+        }}
+        className="p-3 border-b flex flex-wrap items-center justify-between gap-2"
+      >
+        <div className="flex items-center gap-2">
+          <span
+            className="text-xs font-semibold uppercase tracking-wider"
+            style={{ color: 'var(--ms-text)' }}
+          >
+            Vista Previa de Recibo
           </span>
-          <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30">
-            En Vivo
+          <span className="text-[11px] px-2 py-0.5 rounded-full font-medium bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30">
+            En vivo
           </span>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {onSyncCharges && !readOnly && (
             <button
               type="button"
               onClick={onSyncCharges}
-              className="px-2.5 py-1 text-xs font-bold rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 flex items-center gap-1 transition"
+              className="his-btn-secondary px-3 py-1.5 min-h-[40px] text-xs font-medium flex items-center gap-1.5 cursor-pointer"
               title="Sincronizar cargos con órdenes clínicas"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -92,7 +111,7 @@ export function HospitalReceiptPanel({
           <button
             type="button"
             onClick={handlePrint}
-            className="px-3 py-1 text-xs font-bold rounded-lg bg-mdc-blue hover:bg-blue-700 text-white flex items-center gap-1.5 shadow-sm transition"
+            className="his-btn-primary px-3 py-1.5 min-h-[40px] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             title="Imprimir formato oficial en nueva ventana"
           >
             <Printer className="w-3.5 h-3.5" />
@@ -101,52 +120,52 @@ export function HospitalReceiptPanel({
         </div>
       </div>
 
-      {/* Contenedor del Documento Membretado */}
-      <div className="p-4 sm:p-5 space-y-4 text-xs font-sans select-text">
-        {/* Encabezado Institucional con Logotipo */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b-2 border-mdc-blue">
+      {/* Santuario de Hoja Blanca: Papel #FFFFFF fijo incluso en Modo Oscuro Obsidian */}
+      <div className="p-4 sm:p-5 space-y-4 text-xs font-sans select-text bg-white text-[#0F172A]">
+        {/* Encabezado Institucional con Logotipo Transparente */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b-2 border-[#0B1F3A]">
           <div className="flex items-center gap-3">
             <img
-              src={(config as any)?.logoBase64 || config?.hospitalLogoUrl || HOSPITAL_LOGO_BASE64}
+              src={(config as unknown as { logoBase64?: string })?.logoBase64 || config?.hospitalLogoUrl || HOSPITAL_LOGO_BASE64}
               alt={hospitalName}
               className="h-10 w-auto object-contain shrink-0"
             />
             <div>
-              <h3 className="text-xs font-black uppercase text-mdc-blue dark:text-blue-400 leading-tight">
+              <h3 className="text-xs font-semibold uppercase text-[#0B1F3A] leading-tight">
                 {hospitalName}
               </h3>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">
+              <p className="text-[11px] text-slate-600 font-normal">
                 {hospitalTagline} · {hospitalAddress} · {hospitalPhone}
               </p>
             </div>
           </div>
           <div className="text-right">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-900 dark:text-white block">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-900 block">
               Recibo Oficial de Cobro
             </span>
-            <span className="text-[10px] font-mono text-slate-500">
+            <span className="text-[11px] font-mono tabular-nums text-slate-600">
               Folio: REC-{patient.id}
             </span>
           </div>
         </div>
 
         {/* Ficha de Identificación del Paciente */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-[11px]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
           <div>
-            <div className="text-slate-500 dark:text-slate-400 font-semibold">Paciente:</div>
-            <div className="font-bold text-slate-900 dark:text-slate-100 text-xs">
+            <div className="text-slate-600 font-medium">Paciente:</div>
+            <div className="font-semibold text-slate-900 text-sm">
               {patient.nombre}
             </div>
-            <div className="text-slate-500 text-[10px] mt-0.5">
+            <div className="text-slate-600 text-[11px] mt-0.5 tabular-nums">
               {patient.edad || '—'} años · Sexo: {patient.sexo || '—'} · Folio: {patient.id}
             </div>
           </div>
           <div>
-            <div className="text-slate-500 dark:text-slate-400 font-semibold">Convenio / Aseguradora:</div>
-            <div className="font-bold text-mdc-teal dark:text-teal-300">
+            <div className="text-slate-600 font-medium">Convenio / Aseguradora:</div>
+            <div className="font-semibold text-teal-800">
               {patient.aseguradora || 'Particular'}
             </div>
-            <div className="text-slate-500 text-[10px] mt-0.5 truncate">
+            <div className="text-slate-600 text-[11px] mt-0.5 break-words tabular-nums">
               Póliza: {patient.poliza || '—'} · Siniestro: {patient.siniestro || '—'} · Aut: {finanzas.numeroAutorizacion || '—'}
             </div>
           </div>
@@ -154,13 +173,13 @@ export function HospitalReceiptPanel({
 
         {/* Tabla de Cargos y Servicios */}
         <div className="space-y-1">
-          <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
+          <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-600 px-1">
             <span>Conceptos y Servicios ({finanzas.cargos.length})</span>
             <span>Importe</span>
           </div>
-          <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto">
+          <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100 max-h-56 overflow-y-auto bg-white">
             {finanzas.cargos.length === 0 ? (
-              <p className="p-4 text-center text-slate-400 text-xs italic">
+              <p className="p-4 text-center text-slate-500 text-xs">
                 Sin cargos registrados para este paciente
               </p>
             ) : (
@@ -171,22 +190,22 @@ export function HospitalReceiptPanel({
                 return (
                   <div
                     key={cargo.id || idx}
-                    className="p-2 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                    className="p-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${tag.bg} ${tag.text}`}>
+                      <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded shrink-0 ${tag.bg} ${tag.text}`}>
                         {tag.label}
                       </span>
-                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                      <span className="font-medium text-slate-900 truncate">
                         {cargo.concepto}
                       </span>
                       {cargo.autoGenerated && (
-                        <span className="text-[8px] font-bold px-1 rounded bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400 shrink-0">
+                        <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 shrink-0">
                           Auto
                         </span>
                       )}
                     </div>
-                    <span className="font-mono font-bold text-slate-900 dark:text-slate-100 shrink-0">
+                    <span className="font-mono font-semibold tabular-nums text-slate-900 shrink-0">
                       ${Number(cargo.monto || 0).toFixed(2)}
                     </span>
                   </div>
@@ -199,16 +218,16 @@ export function HospitalReceiptPanel({
         {/* Abonos y Pagos */}
         {finanzas.abonos && finanzas.abonos.length > 0 && (
           <div className="space-y-1">
-            <div className="text-[10px] font-black uppercase tracking-wider text-emerald-600 px-1">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 px-1">
               Abonos / Pagos Recibidos ({finanzas.abonos.length})
             </div>
-            <div className="border border-emerald-200 dark:border-emerald-900/50 rounded-xl overflow-hidden divide-y divide-emerald-100 dark:divide-emerald-950/50 bg-emerald-50/30 dark:bg-emerald-950/20 max-h-32 overflow-y-auto">
+            <div className="border border-emerald-200 rounded-xl overflow-hidden divide-y divide-emerald-100 bg-emerald-50/40 max-h-32 overflow-y-auto">
               {finanzas.abonos.map((abono, idx) => (
                 <div key={idx} className="p-2 flex items-center justify-between text-xs">
-                  <span className="text-slate-600 dark:text-slate-400 text-[11px] truncate">
+                  <span className="text-slate-700 truncate">
                     {abono.fecha || 'Pago en caja'}
                   </span>
-                  <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                  <span className="font-mono font-semibold tabular-nums text-emerald-700">
                     -${Number(abono.monto || 0).toFixed(2)} MXN
                   </span>
                 </div>
@@ -218,43 +237,43 @@ export function HospitalReceiptPanel({
         )}
 
         {/* Cuadro de Liquidación y Totales */}
-        <div className="p-3.5 rounded-xl border-2 border-mdc-blue bg-slate-50 dark:bg-slate-800/80 space-y-1.5">
+        <div className="p-3.5 rounded-xl border border-slate-300 bg-slate-50 space-y-1.5">
           {totals.montoAutorizado > 0 && (
-            <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-400">
+            <div className="flex justify-between text-xs text-slate-700">
               <span>Monto Autorizado (Aseguradora):</span>
-              <span className="font-mono font-semibold">${totals.montoAutorizado.toFixed(2)} MXN</span>
+              <span className="font-mono font-medium tabular-nums">${totals.montoAutorizado.toFixed(2)} MXN</span>
             </div>
           )}
-          <div className="flex justify-between text-[11px] text-slate-600 dark:text-slate-400">
+          <div className="flex justify-between text-xs text-slate-700">
             <span>Total Cargos Hospitalarios:</span>
-            <span className="font-mono font-semibold">${totals.totalCargos.toFixed(2)} MXN</span>
+            <span className="font-mono font-medium tabular-nums">${totals.totalCargos.toFixed(2)} MXN</span>
           </div>
           {totals.totalAbonos > 0 && (
-            <div className="flex justify-between text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+            <div className="flex justify-between text-xs text-emerald-700 font-medium">
               <span>Total Abonos Recibidos:</span>
-              <span className="font-mono">-${totals.totalAbonos.toFixed(2)} MXN</span>
+              <span className="font-mono tabular-nums">-${totals.totalAbonos.toFixed(2)} MXN</span>
             </div>
           )}
-          <div className="pt-2 border-t border-slate-300 dark:border-slate-700 flex items-center justify-between">
+          <div className="pt-2 border-t border-slate-300 flex items-center justify-between">
             <div>
-              <span className="text-xs font-extrabold text-mdc-blue dark:text-teal-400 block">
+              <span className="text-xs font-semibold text-[#0B1F3A] block">
                 Saldo Restante / Por Liquidar:
               </span>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[11px] text-slate-600">
                 {isLiquidated ? 'Cuenta liquidada' : isCovered ? 'Cubierto por carta' : 'Saldo pendiente de pago'}
               </span>
             </div>
             <div className="text-right">
-              <span className={`text-base font-black font-mono ${totals.saldoRestante === 0 ? 'text-emerald-600' : 'text-mdc-blue dark:text-teal-300'}`}>
+              <span className={`text-base font-semibold font-mono tabular-nums ${totals.saldoRestante === 0 ? 'text-emerald-700' : 'text-[#0B1F3A]'}`}>
                 ${totals.saldoRestante.toFixed(2)} MXN
               </span>
               <div className="flex items-center gap-1 justify-end mt-0.5">
                 {isLiquidated ? (
-                  <span className="text-[9px] font-bold text-emerald-600 flex items-center gap-0.5">
+                  <span className="text-[10px] font-medium text-emerald-700 flex items-center gap-0.5">
                     <CheckCircle2 className="w-3 h-3" /> Liquidado
                   </span>
                 ) : (
-                  <span className="text-[9px] font-bold text-amber-600 flex items-center gap-0.5">
+                  <span className="text-[10px] font-medium text-amber-700 flex items-center gap-0.5">
                     <AlertTriangle className="w-3 h-3" /> Pendiente
                   </span>
                 )}
@@ -264,21 +283,21 @@ export function HospitalReceiptPanel({
         </div>
 
         {/* Líneas de Firma Institucional */}
-        <div className="pt-2 grid grid-cols-2 gap-4 text-center text-[10px] text-slate-500 border-t border-slate-200 dark:border-slate-800">
+        <div className="pt-2 grid grid-cols-2 gap-4 text-center text-[11px] text-slate-600 border-t border-slate-200">
           <div>
-            <div className="border-t border-slate-400 dark:border-slate-600 w-32 mx-auto mb-1"></div>
-            <span className="font-bold block text-slate-800 dark:text-slate-200">Caja / Cobranza</span>
-            <span className="text-[9px]">{hospitalName}</span>
+            <div className="border-t border-slate-400 w-32 mx-auto mb-1" />
+            <span className="font-semibold block text-slate-900">Caja / Cobranza</span>
+            <span className="text-[10px] text-slate-600">{hospitalName}</span>
           </div>
           <div>
-            <div className="border-t border-slate-400 dark:border-slate-600 w-32 mx-auto mb-1"></div>
-            <span className="font-bold block text-slate-800 dark:text-slate-200">Conformidad Paciente</span>
-            <span className="text-[9px] truncate block max-w-[130px] mx-auto">{patient.nombre}</span>
+            <div className="border-t border-slate-400 w-32 mx-auto mb-1" />
+            <span className="font-semibold block text-slate-900">Conformidad Paciente</span>
+            <span className="text-[10px] text-slate-600 truncate block max-w-[140px] mx-auto">{patient.nombre}</span>
           </div>
         </div>
 
         {/* Pie Legal */}
-        <div className="text-[9px] text-center text-slate-400 pt-1 border-t border-slate-100 dark:border-slate-800">
+        <div className="text-[10px] text-center text-slate-500 pt-1 border-t border-slate-200">
           {HOSPITAL_LEGAL_NOTE}
         </div>
       </div>

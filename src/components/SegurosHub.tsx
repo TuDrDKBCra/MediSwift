@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Patient, Theme } from '../types';
 import type { ServicePrice } from '../types/settings';
 import type { UserProfile } from '../types/auth';
@@ -88,9 +88,11 @@ export function SegurosHub({
   };
   // Valor inicial: el paciente activo de la app. Sin paciente activo queda vacío («Elige un paciente»); nunca el primero de la lista.
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(patient?.id ?? null);
-  useEffect(() => {
+  const [prevPropPatientId, setPrevPropPatientId] = useState<string | undefined>(patient?.id);
+  if (prevPropPatientId !== patient?.id) {
+    setPrevPropPatientId(patient?.id);
     if (patient?.id) setSelectedPatientId(patient.id);
-  }, [patient?.id]);
+  }
 
   const [filters, setFilters] = useState<PatientFilterState>({
     ...EMPTY_PATIENT_FILTERS,
@@ -138,7 +140,11 @@ export function SegurosHub({
     <div className="w-full min-w-0 overflow-x-hidden max-w-7xl mx-auto space-y-4">
       <nav
         aria-label="Vistas de Seguros y Finanzas"
-        className={`flex flex-wrap items-center gap-2 p-2 rounded-2xl border ${theme.panel} ${theme.border}`}
+        style={{
+          backgroundColor: 'var(--ms-surface)',
+          borderColor: 'var(--ms-border)',
+        }}
+        className="flex flex-wrap items-center gap-2 p-2 rounded-2xl border"
       >
         {MODULOS_SEGUROS.filter((st) => allowedSubTabs.includes(st.id)).map((st) => {
           const isActive = activeSubTab === st.id;
@@ -149,13 +155,14 @@ export function SegurosHub({
               type="button"
               onClick={() => handleSubTabSelect(st.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition min-h-[44px] cursor-pointer ${FOCUS_RING} ${
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition min-h-[44px] cursor-pointer ${FOCUS_RING} ${
                 isActive
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : `${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
+                  ? 'his-btn-primary font-semibold'
+                  : 'hover:bg-slate-100 dark:hover:bg-white/10'
               }`}
+              style={isActive ? undefined : { color: 'var(--ms-text)' }}
             >
-              <SubIcon className="w-4 h-4 shrink-0" strokeWidth={isActive ? 2.25 : 1.85} aria-hidden />
+              <SubIcon className="w-4 h-4 shrink-0" strokeWidth={isActive ? 2.1 : 1.75} aria-hidden />
               <span>{st.label}</span>
             </button>
           );
@@ -166,24 +173,33 @@ export function SegurosHub({
       {activeSubTab === 'cobranza' && (
         <div className="space-y-4">
           {/* Barra de Selección Rápida de Paciente */}
-          <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} space-y-3`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+          <div
+            style={{
+              backgroundColor: 'var(--ms-surface)',
+              borderColor: 'var(--ms-border)',
+            }}
+            className="p-4 sm:p-5 rounded-2xl border space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div
+                  style={{ backgroundColor: 'var(--ms-brand-soft)', color: 'var(--ms-primary)' }}
+                  className="p-2 rounded-xl shrink-0"
+                >
                   <Users className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className={`text-sm font-black uppercase tracking-wider ${theme.text}`}>
-                    Cuentas Hospitalarias y Cobranza en Tiempo Real
+                  <h3 className="text-base font-semibold tracking-tight" style={{ color: 'var(--ms-text)' }}>
+                    Cuentas Hospitalarias y Cobranza
                   </h3>
-                  <p className={`text-xs ${theme.muted}`}>
-                    {pendingCount} paciente(s) con saldo pendiente de liquidación · {filtered.length} visibles
+                  <p className="text-xs tabular-nums" style={{ color: 'var(--ms-muted)' }}>
+                    {pendingCount} paciente(s) con saldo pendiente · {filtered.length} visibles
                   </p>
                 </div>
               </div>
 
               <div className="flex flex-col gap-1 min-w-[260px] w-full sm:w-80">
-                <label className={`text-xs font-bold uppercase ${theme.muted}`} htmlFor="seguros-paciente-buscar">
+                <label className="text-xs font-medium" style={{ color: 'var(--ms-muted)' }} htmlFor="seguros-paciente-buscar">
                   Buscar paciente
                 </label>
                 <input
@@ -191,15 +207,23 @@ export function SegurosHub({
                   type="search"
                   value={pickerQuery}
                   onChange={(e) => setPickerQuery(e.target.value)}
-                  placeholder=""
-                  className={`w-full p-2 rounded-xl border text-xs font-semibold min-h-[40px] ${theme.input}`}
+                  placeholder="Nombre, folio o aseguradora..."
+                  style={{
+                    backgroundColor: 'var(--ms-surface-alt)',
+                    borderColor: 'var(--ms-border)',
+                    color: 'var(--ms-text)',
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border text-sm font-medium min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
                 />
               </div>
             </div>
 
             <details className="pt-1">
-              <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hover:text-slate-700">
-                Filtros de cuenta ▾
+              <summary
+                className="cursor-pointer text-xs font-semibold uppercase tracking-wider min-h-[36px] flex items-center"
+                style={{ color: 'var(--ms-muted)' }}
+              >
+                Filtros de cuenta
               </summary>
               <div className="pt-2">
                 <PatientSearchFilters
@@ -211,7 +235,10 @@ export function SegurosHub({
                 />
               </div>
             </details>
-            <div className="max-h-44 overflow-y-auto border rounded-xl divide-y text-xs">
+            <div
+              style={{ borderColor: 'var(--ms-border)' }}
+              className="max-h-48 overflow-y-auto border rounded-xl divide-y divide-slate-200 dark:divide-white/10 text-sm"
+            >
               {filtered
                 .filter((p) => !isPlaceholderPatientName(p.nombre))
                 .filter((p) => {
@@ -232,18 +259,32 @@ export function SegurosHub({
                       key={p.id}
                       type="button"
                       onClick={() => handleSelectPatientLocal(p.id)}
-                      className={`w-full text-left p-2 flex items-center justify-between cursor-pointer transition ${
-                        isSelected ? 'bg-amber-500/15 font-bold' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                      style={
+                        isSelected
+                          ? { backgroundColor: 'var(--ms-brand-soft)' }
+                          : undefined
+                      }
+                      className={`w-full text-left px-3 py-2.5 min-h-[44px] flex items-center justify-between gap-2 cursor-pointer transition hover:bg-slate-50 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 ${
+                        isSelected ? 'font-semibold' : ''
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-[10px] text-slate-400 shrink-0">{p.id}</span>
-                        <span className={`truncate ${theme.text}`}>{p.nombre}</span>
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded shrink-0 ${theme.muted} bg-slate-100 dark:bg-slate-800`}>
+                        <span className="font-mono text-xs tabular-nums shrink-0" style={{ color: 'var(--ms-muted)' }}>
+                          {p.id}
+                        </span>
+                        <span className="truncate" style={{ color: 'var(--ms-text)' }}>{p.nombre}</span>
+                        <span
+                          style={{
+                            backgroundColor: 'var(--ms-surface-alt)',
+                            color: 'var(--ms-muted)',
+                            borderColor: 'var(--ms-border)',
+                          }}
+                          className="text-xs px-2 py-0.5 rounded-md border shrink-0"
+                        >
                           {insurerDisplayName(p.aseguradora)}
                         </span>
                       </div>
-                      <span className={`font-mono font-bold shrink-0 ${snap.pending ? 'text-amber-600' : 'text-emerald-600'}`}>
+                      <span className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${snap.pending ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
                         {snap.hasAccount ? formatMoneyMx(snap.saldoPorPagar) : 'Sin cuenta'}
                       </span>
                     </button>
@@ -278,10 +319,18 @@ export function SegurosHub({
               </div>
             </div>
           ) : (
-            <div className={`p-12 text-center rounded-2xl border ${theme.panel} ${theme.border}`}>
-              <Wallet className="w-12 h-12 text-slate-400 mx-auto mb-3" />
-              <h3 className={`text-base font-bold ${theme.text}`}>No hay paciente seleccionado</h3>
-              <p className={`text-xs mt-1 ${theme.muted}`}>
+            <div
+              style={{
+                backgroundColor: 'var(--ms-surface)',
+                borderColor: 'var(--ms-border)',
+              }}
+              className="p-12 text-center rounded-2xl border"
+            >
+              <Wallet className="w-12 h-12 mx-auto mb-3" style={{ color: 'var(--ms-muted)' }} />
+              <h3 className="text-base font-semibold" style={{ color: 'var(--ms-text)' }}>
+                No hay paciente seleccionado
+              </h3>
+              <p className="text-sm mt-1" style={{ color: 'var(--ms-muted)' }}>
                 Seleccione un paciente de la lista superior para visualizar su estado de cuenta y recibo membretado.
               </p>
             </div>
@@ -293,28 +342,44 @@ export function SegurosHub({
       {activeSubTab === 'informes' && (
         <div className="space-y-4">
           {/* Selector de Paciente para Informe */}
-          <div className={`p-3.5 rounded-2xl border ${theme.panel} ${theme.border} flex flex-wrap items-center justify-between gap-3`}>
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+          <div
+            style={{
+              backgroundColor: 'var(--ms-surface)',
+              borderColor: 'var(--ms-border)',
+            }}
+            className="p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2.5">
+              <div
+                style={{ backgroundColor: 'var(--ms-brand-soft)', color: 'var(--ms-primary)' }}
+                className="p-2 rounded-xl shrink-0"
+              >
                 <Building2 className="w-5 h-5" />
               </div>
               <div>
-                <h4 className={`text-xs font-black uppercase tracking-wider ${theme.text}`}>
-                  Generador de Informes de Compañías de Seguros
+                <h4 className="text-sm font-semibold" style={{ color: 'var(--ms-text)' }}>
+                  Informes de Compañías de Seguros
                 </h4>
-                <p className={`text-[11px] ${theme.muted}`}>
+                <p className="text-xs" style={{ color: 'var(--ms-muted)' }}>
                   Autollenado de formatos e informes médicos de aseguradoras y convenios asignados.
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 min-w-[240px] w-full sm:w-auto">
-              <label htmlFor="seguros-informe-paciente" className={`text-xs font-bold uppercase ${theme.muted}`}>Paciente:</label>
+              <label htmlFor="seguros-informe-paciente" className="text-xs font-semibold uppercase" style={{ color: 'var(--ms-muted)' }}>
+                Paciente:
+              </label>
               <select
                 id="seguros-informe-paciente"
                 value={activeSelectedPatient?.id || ''}
                 onChange={(e) => handleSelectPatientLocal(e.target.value)}
-                className={`p-2 rounded-xl border text-xs font-bold min-h-[44px] min-w-0 flex-1 sm:flex-none sm:max-w-md ${theme.input} ${FOCUS_RING}`}
+                style={{
+                  backgroundColor: 'var(--ms-surface-alt)',
+                  borderColor: 'var(--ms-border)',
+                  color: 'var(--ms-text)',
+                }}
+                className={`p-2 rounded-xl border text-sm font-medium min-h-[44px] min-w-0 flex-1 sm:flex-none sm:max-w-md ${FOCUS_RING}`}
               >
                 {!activeSelectedPatient && <option value="">Elige un paciente</option>}
                 {patients.map((p) => (
@@ -336,10 +401,18 @@ export function SegurosHub({
               onSavePatient={handleSavePatientInternal}
             />
           ) : (
-            <div className={`p-12 text-center rounded-2xl border ${theme.panel} ${theme.border}`}>
-              <Shield className="w-12 h-12 text-slate-400 mx-auto mb-3" />
-              <h3 className={`text-base font-bold ${theme.text}`}>Seleccione un paciente</h3>
-              <p className={`text-xs mt-1 ${theme.muted}`}>
+            <div
+              style={{
+                backgroundColor: 'var(--ms-surface)',
+                borderColor: 'var(--ms-border)',
+              }}
+              className="p-12 text-center rounded-2xl border"
+            >
+              <Shield className="w-12 h-12 mx-auto mb-3" style={{ color: 'var(--ms-muted)' }} />
+              <h3 className="text-base font-semibold" style={{ color: 'var(--ms-text)' }}>
+                Seleccione un paciente
+              </h3>
+              <p className="text-sm mt-1" style={{ color: 'var(--ms-muted)' }}>
                 Elija un paciente con póliza o siniestro registrado para generar su informe médico de aseguradora.
               </p>
             </div>
@@ -347,16 +420,27 @@ export function SegurosHub({
         </div>
       )}
 
-      {/* Sub-Pestaña 4: Motor de mapeo de plantillas de aseguradoras (coordinadora_seguros y administradora; permisos finos con can()) */}
+      {/* Sub-Pestaña 4: Motor de mapeo de plantillas de aseguradoras */}
       {activeSubTab === 'plantillas' && (
         isSegurosSubTabAllowed(profile?.role, 'plantillas') ? (
           <div className="space-y-4">
             <InsurerEnginePanel theme={theme} onNotify={onNotify || (() => {})} />
           </div>
         ) : (
-          <div role="alert" className={`p-8 text-center rounded-2xl border ${theme.panel} ${theme.border}`}>
-            <h3 className={`text-base font-bold ${theme.text}`}>Sin acceso a las plantillas de aseguradoras</h3>
-            <p className={`text-xs mt-1 ${theme.muted}`}>Solo la coordinadora de seguros y la administradora pueden verlas.</p>
+          <div
+            role="alert"
+            style={{
+              backgroundColor: 'var(--ms-surface)',
+              borderColor: 'var(--ms-border)',
+            }}
+            className="p-8 text-center rounded-2xl border"
+          >
+            <h3 className="text-base font-semibold" style={{ color: 'var(--ms-text)' }}>
+              Sin acceso a las plantillas de aseguradoras
+            </h3>
+            <p className="text-sm mt-1" style={{ color: 'var(--ms-muted)' }}>
+              Solo la coordinadora de seguros y la administradora pueden verlas.
+            </p>
           </div>
         )
       )}
