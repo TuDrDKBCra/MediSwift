@@ -66,6 +66,22 @@ const TRIAGE_BADGE: Record<Patient['prioridad'], { chip: string; dot: string }> 
   },
 };
 
+function getTriageBadge(prioridad?: Patient['prioridad'] | string | null): {
+  chip: string;
+  dot: string;
+  label: string;
+} {
+  if (prioridad && Object.prototype.hasOwnProperty.call(TRIAGE_BADGE, prioridad)) {
+    const key = prioridad as Patient['prioridad'];
+    return { ...TRIAGE_BADGE[key], label: key };
+  }
+  const cleanLabel = typeof prioridad === 'string' ? prioridad.trim() : '';
+  return {
+    ...TRIAGE_BADGE.Verde,
+    label: cleanLabel || 'Sin triage',
+  };
+}
+
 function statusBadgeClass(estado: Patient['estado']): string {
   if (estado === 'Alta') {
     return 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border-emerald-500/20';
@@ -344,7 +360,7 @@ export function PatientsView({
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] lg:min-h-[34px] rounded-full text-xs font-medium transition cursor-pointer ${
                     active
                       ? mode.id === 'papelera'
-                        ? 'bg-amber-600 text-white font-semibold'
+                        ? 'bg-amber-700 text-white font-semibold'
                         : 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 font-semibold'
                       : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
                   }`}
@@ -483,7 +499,7 @@ export function PatientsView({
             {filteredPatients.map((p) => {
               const { hora, fecha } = formatReceptionDateTime(p.fechaIngreso, p.horaRecepcion);
               const isSelected = selectedIds.has(p.id);
-              const triage = TRIAGE_BADGE[p.prioridad];
+              const triage = getTriageBadge(p.prioridad);
               const snap = financeSnapshot(p);
 
               return (
@@ -521,7 +537,7 @@ export function PatientsView({
                             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${triage.chip}`}
                           >
                             <span className={`w-1.5 h-1.5 rounded-full ${triage.dot}`} aria-hidden />
-                            <span>{p.prioridad}</span>
+                            <span>{triage.label}</span>
                           </span>
                           <span
                             className={`text-xs font-medium px-2.5 py-0.5 rounded-full border ${statusBadgeClass(p.estado)}`}
@@ -601,7 +617,7 @@ export function PatientsView({
                               e.stopPropagation();
                               void onRestorePatient(p.id);
                             }}
-                            className="flex-1 min-h-[44px] py-2 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                            className="flex-1 min-h-[44px] py-2 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
                           >
                             <RotateCcw className="w-3.5 h-3.5" aria-hidden />
                             <span>Restaurar</span>
@@ -678,7 +694,7 @@ export function PatientsView({
                 {filteredPatients.map((p) => {
                   const { hora, fecha } = formatReceptionDateTime(p.fechaIngreso, p.horaRecepcion);
                   const isSelected = selectedIds.has(p.id);
-                  const triage = TRIAGE_BADGE[p.prioridad];
+                  const triage = getTriageBadge(p.prioridad);
                   const snap = financeSnapshot(p);
 
                   return (
@@ -741,7 +757,7 @@ export function PatientsView({
                           className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${triage.chip}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full ${triage.dot}`} aria-hidden />
-                          <span>{p.prioridad}</span>
+                          <span>{triage.label}</span>
                         </span>
                       </td>
                       <td
@@ -814,7 +830,7 @@ export function PatientsView({
                                     e.stopPropagation();
                                     void onRestorePatient(p.id);
                                   }}
-                                  className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[44px] lg:min-h-[36px] rounded-xl text-xs font-medium text-white bg-teal-600 hover:bg-teal-700 transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[44px] lg:min-h-[36px] rounded-xl text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 transition cursor-pointer"
                                   title={`Restaurar expediente de ${p.nombre}`}
                                 >
                                   <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.8} aria-hidden />
@@ -971,7 +987,7 @@ export function PatientsView({
               </div>
               <div>
                 <span className="font-medium text-[var(--ms-muted)]">Triage / Estado:</span>{' '}
-                {deletingPatient.prioridad} · {deletingPatient.estado}
+                {deletingPatient.prioridad || 'Sin triage'} · {deletingPatient.estado}
               </div>
               <div>
                 <span className="font-medium text-[var(--ms-muted)]">Aseguradora:</span>{' '}
@@ -1127,31 +1143,34 @@ export function PatientsView({
             </div>
 
             <div className="flex-1 overflow-y-auto max-h-56 space-y-1.5 p-2.5 rounded-xl bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-xs">
-              {selectedPatientsList.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)]"
-                >
-                  <div className="min-w-0 flex-1 pr-2">
-                    <span className="font-medium text-[var(--ms-text)] block truncate">
-                      {p.nombre}
-                    </span>
-                    <span className="font-mono text-[11px] tabular-nums text-[var(--ms-muted)]">
-                      {displayFolio(p)}
-                    </span>
+              {selectedPatientsList.map((p) => {
+                const triage = getTriageBadge(p.prioridad);
+                return (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)]"
+                  >
+                    <div className="min-w-0 flex-1 pr-2">
+                      <span className="font-medium text-[var(--ms-text)] block truncate">
+                        {p.nombre}
+                      </span>
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--ms-muted)]">
+                        {displayFolio(p)}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${triage.chip}`}
+                      >
+                        {triage.label}
+                      </span>
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-[var(--ms-muted)]">
+                        {p.estado}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span
-                      className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${TRIAGE_BADGE[p.prioridad].chip}`}
-                    >
-                      {p.prioridad}
-                    </span>
-                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-[var(--ms-muted)]">
-                      {p.estado}
-                    </span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="flex justify-end gap-2.5 pt-3 border-t border-[var(--ms-border)]">
