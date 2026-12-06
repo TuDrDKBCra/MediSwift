@@ -916,11 +916,12 @@ export function GeneralSettingsView({
       }
       if (restoreConfirmData.defaultData) {
         const cleanedDefault = cleanFirestoreData(restoreConfirmData.defaultData);
+        const mergedDefault = { ...loadNom004Defaults(activeTenantId), ...cleanedDefault };
         const nomKey = getNom004Key(activeTenantId);
-        createTenantStorage(instId).setJSON('nom004_defaults', cleanedDefault);
-        localStorage.setItem(nomKey, JSON.stringify(cleanedDefault));
-        void idbSetSetting(nomKey, cleanedDefault);
-        setMedicoDefaults(cleanedDefault);
+        createTenantStorage(instId).setJSON('nom004_defaults', mergedDefault);
+        localStorage.setItem(nomKey, JSON.stringify(mergedDefault));
+        void idbSetSetting(nomKey, mergedDefault);
+        setMedicoDefaults(mergedDefault);
         const opsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', instId);
         await setDoc(
           doc(db, opsPath),
