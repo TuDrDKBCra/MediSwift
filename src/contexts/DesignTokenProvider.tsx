@@ -6,7 +6,7 @@ import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { createTenantStorage, normalizeInstitutionId } from '../services/tenantStorage';
 import { getContrastTextColor, getNightShiftTint } from '../utils/contrast';
-import { persistBootBrandingSnapshot } from '../utils/bootBrandingSync';
+import { persistBootBrandingSnapshot, resolveShellSurfaces } from '../utils/bootBrandingSync';
 import { syncDocumentIconsAndPwaManifest } from '../services/institutionIconsService';
 
 /**
@@ -18,6 +18,7 @@ let lastAppliedHash = '';
  * Inyecta reactivamente los tokens CSS `--ms-*` (app) y `--as-*` (hoja clínica AcheSwift)
  * directamente en document.documentElement de forma unificada y sin duplicidad.
  */
+// eslint-disable-next-line react-refresh/only-export-components -- shared token injector exported for hooks/services
 export function injectDesignTokensToDOM(
   design: Partial<TenantDesignConfig>,
   rawInstitutionId?: string,
@@ -29,16 +30,24 @@ export function injectDesignTokensToDOM(
   );
 
   const primary = design.primary || '#0B1F3A';
+  const asBlue = design.primary || '#1F4E79';
   const accent = design.accent || '#0284c7';
   const navy = design.navy || '#071527';
   const onPrimary = getContrastTextColor(primary);
   const onAccent = getContrastTextColor(accent);
   const nightSurface = getNightShiftTint(primary);
 
-  const bgLight = design.bgLight || '#F1F5F9';
-  const bgDark = design.bgDark || '#060E18';
-  const surfaceLight = design.surfaceLight || '#FFFFFF';
-  const surfaceDark = design.surfaceDark || '#0B1F3A';
+  const surfaces = resolveShellSurfaces({
+    useCustomShellSurfaces: design.useCustomShellSurfaces === true,
+    bgLight: design.bgLight,
+    bgDark: design.bgDark,
+    surfaceLight: design.surfaceLight,
+    surfaceDark: design.surfaceDark,
+  });
+  const bgLight = surfaces.bgLight;
+  const bgDark = surfaces.bgDark;
+  const surfaceLight = surfaces.surfaceLight;
+  const surfaceDark = surfaces.surfaceDark;
   const fontFamily = design.fontFamily || 'plus-jakarta';
 
   // Tokens de la hoja clínica blanca AcheSwift
@@ -51,7 +60,7 @@ export function injectDesignTokensToDOM(
   const boxPaddingX = design.sheetBoxDensity === 'compact' ? 4 : design.sheetBoxDensity === 'spacious' ? 8 : 6;
   const boxMinHeight = design.sheetBoxDensity === 'compact' ? 24 : design.sheetBoxDensity === 'spacious' ? 34 : 28;
 
-  const currentHash = `${institutionId}:${primary}:${accent}:${navy}:${bgLight}:${bgDark}:${surfaceLight}:${surfaceDark}:${fontFamily}:${secTitleSize}:${lblSize}:${valSize}:${logoHeight}:${boxPaddingY}:${boxPaddingX}:${design.displayName || ''}:${design.logoUrl || ''}:${design.faviconUrl || ''}:${design.appIconUrl || ''}:${design.appIcon192Url || ''}:${design.appIcon512Url || ''}:${design.appleTouchIconUrl || ''}`;
+  const currentHash = `${institutionId}:${primary}:${asBlue}:${accent}:${navy}:${bgLight}:${bgDark}:${surfaceLight}:${surfaceDark}:${surfaces.useCustomShellSurfaces}:${fontFamily}:${secTitleSize}:${lblSize}:${valSize}:${logoHeight}:${boxPaddingY}:${boxPaddingX}:${design.displayName || ''}:${design.logoUrl || ''}:${design.faviconUrl || ''}:${design.appIconUrl || ''}:${design.appIcon192Url || ''}:${design.appIcon512Url || ''}:${design.appleTouchIconUrl || ''}`;
 
   if (currentHash === lastAppliedHash) {
     return;
@@ -93,7 +102,7 @@ export function injectDesignTokensToDOM(
   root.style.setProperty('--app-surface-dark', surfaceDark);
 
   // 3. Tokens Canónicos de la Hoja Clínica AcheSwift (--as-*)
-  root.style.setProperty('--as-blue', primary);
+  root.style.setProperty('--as-blue', asBlue);
   root.style.setProperty('--as-accent', accent);
   root.style.setProperty('--as-font-family', sheetFontFamily);
   root.style.setProperty('--as-sec-title-size', `${secTitleSize}px`);
@@ -132,6 +141,9 @@ export function injectDesignTokensToDOM(
     accent,
     bgLight,
     bgDark,
+    surfaceLight,
+    surfaceDark,
+    useCustomShellSurfaces: surfaces.useCustomShellSurfaces,
     hydrated: true,
   });
 
@@ -167,22 +179,29 @@ export function DesignTokenProvider({
   children: React.ReactNode;
   targetInstitutionId?: string;
 }) {
-  const [institutionId, setInstitutionId] = useState<string>(() =>
-    normalizeInstitutionId(targetInstitutionId || tenantService.getActiveTenant().id),
+  const [subscribedInstitutionId, setSubscribedInstitutionId] = useState<string>(() =>
+    normalizeInstitutionId(tenantService.getActiveTenant().id),
   );
+  const institutionId = targetInstitutionId
+    ? normalizeInstitutionId(targetInstitutionId)
+    : subscribedInstitutionId;
 
   const storage = useMemo(() => createTenantStorage(institutionId), [institutionId]);
 
-  const [design, setDesign] = useState<Partial<TenantDesignConfig>>(() => {
+  const [cloudDesignState, setCloudDesignState] = useState<{
+    institutionId: string;
+    data: Partial<TenantDesignConfig>;
+  } | null>(null);
+
+  const localOrTenantDesign = useMemo<Partial<TenantDesignConfig>>(() => {
     const cached =
       storage.getJSON<Partial<TenantDesignConfig>>('config/design') ||
       storage.getJSON<Partial<TenantDesignConfig>>('config_design');
     if (cached) {
-      injectDesignTokensToDOM(cached, institutionId);
       return cached;
     }
     const tenant = tenantService.getActiveTenant();
-    const fallback: Partial<TenantDesignConfig> = {
+    return {
       institutionId,
       displayName: tenant.name,
       shortName: tenant.shortName,
@@ -194,6 +213,7 @@ export function DesignTokenProvider({
       bgDark: tenant.theme.bgDark,
       surfaceLight: tenant.theme.surfaceLight,
       surfaceDark: tenant.theme.surfaceDark,
+      useCustomShellSurfaces: tenant.theme.useCustomShellSurfaces,
       fontFamily: tenant.theme.fontFamily,
       logoUrl: tenant.logoUrl,
       faviconUrl: tenant.faviconUrl,
@@ -202,59 +222,29 @@ export function DesignTokenProvider({
       appIcon512Url: tenant.appIcon512Url,
       appleTouchIconUrl: tenant.appleTouchIconUrl,
     };
-    injectDesignTokensToDOM(fallback, institutionId);
-    return fallback;
-  });
+  }, [institutionId, storage]);
 
-  const [loading, setLoading] = useState(true);
+  const design =
+    cloudDesignState?.institutionId === institutionId
+      ? cloudDesignState.data
+      : localOrTenantDesign;
+
+  const [loadedInstitutionId, setLoadedInstitutionId] = useState<string | null>(null);
+  const loading = loadedInstitutionId !== institutionId;
 
   // Escuchar cambios de institución activa
   useEffect(() => {
     if (targetInstitutionId) {
-      setInstitutionId(normalizeInstitutionId(targetInstitutionId));
       return;
     }
     return tenantService.subscribe((t) => {
-      setInstitutionId(normalizeInstitutionId(t.id));
+      setSubscribedInstitutionId(normalizeInstitutionId(t.id));
     });
   }, [targetInstitutionId]);
 
-  // Suscripción en tiempo real a /institutions/{institutionId}/config/design
+  // Sincronizar tokens iniciales al DOM y suscribirse en tiempo real a /institutions/{institutionId}/config/design
   useEffect(() => {
-    setLoading(true);
-    const localCached =
-      storage.getJSON<Partial<TenantDesignConfig>>('config/design') ||
-      storage.getJSON<Partial<TenantDesignConfig>>('config_design');
-    if (localCached) {
-      setDesign(localCached);
-      injectDesignTokensToDOM(localCached, institutionId);
-    } else {
-      const tenant = tenantService.getActiveTenant();
-      if (normalizeInstitutionId(tenant.id) === institutionId) {
-        const tenantDesign: Partial<TenantDesignConfig> = {
-          institutionId,
-          displayName: tenant.name,
-          shortName: tenant.shortName,
-          tagline: tenant.tagline,
-          primary: tenant.theme.primary,
-          navy: tenant.theme.navy,
-          accent: tenant.theme.accent,
-          bgLight: tenant.theme.bgLight,
-          bgDark: tenant.theme.bgDark,
-          surfaceLight: tenant.theme.surfaceLight,
-          surfaceDark: tenant.theme.surfaceDark,
-          fontFamily: tenant.theme.fontFamily,
-          logoUrl: tenant.logoUrl,
-          faviconUrl: tenant.faviconUrl,
-          appIconUrl: tenant.appIconUrl,
-          appIcon192Url: tenant.appIcon192Url,
-          appIcon512Url: tenant.appIcon512Url,
-          appleTouchIconUrl: tenant.appleTouchIconUrl,
-        };
-        setDesign(tenantDesign);
-        injectDesignTokensToDOM(tenantDesign, institutionId);
-      }
-    }
+    injectDesignTokensToDOM(localOrTenantDesign, institutionId);
 
     const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', institutionId);
     const docRef = doc(db, designDocPath);
@@ -268,7 +258,7 @@ export function DesignTokenProvider({
             ...data,
             institutionId,
           };
-          setDesign(merged);
+          setCloudDesignState({ institutionId, data: merged });
           storage.setJSON('config/design', merged);
           storage.setJSON('config_design', merged);
           injectDesignTokensToDOM(merged, institutionId);
@@ -277,28 +267,34 @@ export function DesignTokenProvider({
             storage.getJSON<Partial<TenantDesignConfig>>('config/design') ||
             storage.getJSON<Partial<TenantDesignConfig>>('config_design');
           if (local) {
-            setDesign(local);
+            setCloudDesignState({ institutionId, data: local });
             injectDesignTokensToDOM(local, institutionId);
           }
         }
-        setLoading(false);
+        setLoadedInstitutionId(institutionId);
       },
       (err) => {
         console.warn(`[DesignTokenProvider] Error reading /config/design for ${institutionId}:`, err);
-        setLoading(false);
+        setLoadedInstitutionId(institutionId);
       },
     );
 
     return () => unsub();
-  }, [institutionId, storage]);
+  }, [institutionId, storage, localOrTenantDesign]);
 
   // Canal Broadcast para sincronización instantánea entre pestañas
   useEffect(() => {
     const channel = storage.createChannel('design_tokens_sync');
-    const unsub = channel.subscribe((msg: any) => {
-      if (msg?.type === 'DESIGN_TOKENS_UPDATED' && msg?.design) {
-        setDesign(msg.design);
-        injectDesignTokensToDOM(msg.design, institutionId);
+    const unsub = channel.subscribe((msg: unknown) => {
+      if (
+        msg &&
+        typeof msg === 'object' &&
+        (msg as { type?: unknown }).type === 'DESIGN_TOKENS_UPDATED' &&
+        (msg as { design?: Partial<TenantDesignConfig> }).design
+      ) {
+        const nextDesign = (msg as { design: Partial<TenantDesignConfig> }).design;
+        setCloudDesignState({ institutionId, data: nextDesign });
+        injectDesignTokensToDOM(nextDesign, institutionId);
       }
     });
     return () => unsub();
@@ -321,6 +317,7 @@ export function DesignTokenProvider({
   return <DesignTokenContext.Provider value={value}>{children}</DesignTokenContext.Provider>;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- shared context hook exported alongside DesignTokenProvider
 export function useDesignTokens(): DesignTokenContextValue {
   const ctx = useContext(DesignTokenContext);
   if (!ctx) {

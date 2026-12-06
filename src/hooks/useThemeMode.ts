@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { tenantService } from '../services/tenantService';
+import { resolveShellSurfaces } from '../utils/bootBrandingSync';
 
 /** Preferencia del usuario/hospital: claro, oscuro o seguir el sistema. */
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -48,10 +49,8 @@ function resolveMode(mode: ThemeMode): ResolvedTheme {
 
 function applyThemeColor(resolved: ResolvedTheme) {
   const activeTenant = tenantService.getActiveTenant();
-  const color =
-    resolved === 'dark'
-      ? activeTenant.theme?.bgDark || '#060e18'
-      : activeTenant.theme?.primary || '#0B1F3A';
+  const surfaces = resolveShellSurfaces(activeTenant.theme);
+  const color = resolved === 'dark' ? surfaces.bgDark : surfaces.bgLight;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', color);
 }
@@ -65,9 +64,8 @@ function applyDomTheme(resolved: ResolvedTheme) {
 export function useThemeMode() {
   const [tenantId, setTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
   const [mode, setModeState] = useState<ThemeMode>(() => readStoredModeForTenant(tenantId));
-  const [resolved, setResolved] = useState<ResolvedTheme>(() =>
-    resolveMode(readStoredModeForTenant(tenantId)),
-  );
+  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() => getSystemTheme());
+  const resolved: ResolvedTheme = mode === 'system' ? systemTheme : mode;
 
   const persistTenantMode = useCallback((targetTenantId: string, nextMode: ThemeMode) => {
     try {
@@ -99,15 +97,13 @@ export function useThemeMode() {
   );
 
   useEffect(() => {
-    const nextResolved = resolveMode(mode);
-    setResolved(nextResolved);
-    applyDomTheme(nextResolved);
+    applyDomTheme(resolved);
     try {
       localStorage.setItem(getTenantThemeKey(tenantId), mode);
     } catch {
       /* ignore */
     }
-  }, [mode, tenantId]);
+  }, [mode, resolved, tenantId]);
 
   // Escuchar cambios de hospital activo para aplicar su modo claro/oscuro independiente
   useEffect(() => {
@@ -116,9 +112,7 @@ export function useThemeMode() {
       setTenantId(active.id);
       const nextMode = readStoredModeForTenant(active.id);
       setModeState(nextMode);
-      const nextResolved = resolveMode(nextMode);
-      setResolved(nextResolved);
-      applyDomTheme(nextResolved);
+      applyDomTheme(resolveMode(nextMode));
     };
 
     const unsub = tenantService.subscribe(() => {
@@ -137,7 +131,7 @@ export function useThemeMode() {
     const mql = window.matchMedia('(prefers-color-scheme: dark)');
     const onChange = () => {
       const next = getSystemTheme();
-      setResolved(next);
+      setSystemTheme(next);
       applyDomTheme(next);
     };
     mql.addEventListener('change', onChange);

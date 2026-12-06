@@ -6,6 +6,53 @@ export const SESSION_TENANT_STORAGE_KEY = 'mediswift_session_tenant_id';
 export const ACTIVE_TENANT_STORAGE_KEY = 'mediswift_active_tenant_id';
 export const DOMAIN_MAP_STORAGE_PREFIX = 'ms:v2:domain_map:';
 
+export const NEUTRAL_SHELL_SURFACES = {
+  bgLight: '#F8FAFC',
+  surfaceLight: '#FFFFFF',
+  bgDark: '#090D16',
+  surfaceDark: '#111827',
+  surfaceAltLight: '#F1F5F9',
+  surfaceAltDark: '#182234',
+  borderLight: '#E2E8F0',
+  borderDark: 'rgba(255, 255, 255, 0.09)',
+  textLight: '#0F172A',
+  textDark: '#F8FAFC',
+  mutedLight: '#64748B',
+  mutedDark: '#94A3B8',
+} as const;
+
+export interface ShellSurfaceInput {
+  useCustomShellSurfaces?: boolean;
+  bgLight?: string;
+  surfaceLight?: string;
+  bgDark?: string;
+  surfaceDark?: string;
+}
+
+export interface ResolvedShellSurfaces {
+  useCustomShellSurfaces: boolean;
+  bgLight: string;
+  surfaceLight: string;
+  bgDark: string;
+  surfaceDark: string;
+}
+
+/**
+ * Política Híbrida Multi-Tenant ("Neutro Limpio en Primera Instancia"):
+ * ignora superficies personalizadas o legadas (#060e18 / #0B1F3A / #F1F5F9)
+ * salvo opt-in explícito `useCustomShellSurfaces === true`.
+ */
+export function resolveShellSurfaces(input?: ShellSurfaceInput | null): ResolvedShellSurfaces {
+  const custom = input?.useCustomShellSurfaces === true;
+  return {
+    useCustomShellSurfaces: custom,
+    bgLight: (custom && input?.bgLight) || NEUTRAL_SHELL_SURFACES.bgLight,
+    surfaceLight: (custom && input?.surfaceLight) || NEUTRAL_SHELL_SURFACES.surfaceLight,
+    bgDark: (custom && input?.bgDark) || NEUTRAL_SHELL_SURFACES.bgDark,
+    surfaceDark: (custom && input?.surfaceDark) || NEUTRAL_SHELL_SURFACES.surfaceDark,
+  };
+}
+
 export interface BootBrandingEntry {
   tenantId: string;
   logoUrl: string;
@@ -26,9 +73,24 @@ export interface BootBrandingEntry {
   accent: string;
   bgLight?: string;
   bgDark?: string;
+  surfaceLight?: string;
+  surfaceDark?: string;
+  useCustomShellSurfaces?: boolean;
   mode?: 'light' | 'dark';
   hydrated: boolean;
   updatedAt: number;
+}
+
+function normalizeBootBrandingEntry(entry: BootBrandingEntry): BootBrandingEntry {
+  const surfaces = resolveShellSurfaces(entry);
+  return {
+    ...entry,
+    bgLight: surfaces.bgLight,
+    surfaceLight: surfaces.surfaceLight,
+    bgDark: surfaces.bgDark,
+    surfaceDark: surfaces.surfaceDark,
+    useCustomShellSurfaces: surfaces.useCustomShellSurfaces,
+  };
 }
 
 export type BootBrandingMap = Record<string, BootBrandingEntry>;
@@ -90,7 +152,9 @@ export function getPathLockedTenantId(rawPathname?: string | null): string | nul
     if (match && match[1]) {
       return normalizeSwiftTenantId(decodeURIComponent(match[1]));
     }
-  } catch {}
+  } catch {
+    /* ignore invalid pathname */
+  }
   return null;
 }
 
@@ -104,7 +168,9 @@ export function getQueryLockedTenantId(rawSearch?: string | null): string | null
     if (val && val.trim()) {
       return normalizeSwiftTenantId(val.trim());
     }
-  } catch {}
+  } catch {
+    /* ignore invalid search params */
+  }
   return null;
 }
 
@@ -122,7 +188,9 @@ export function getLockedOriginTenantId(): string | null {
     if (fromQuery) return fromQuery;
     const fromDomain = getCachedInstitutionForHostname(window.location.hostname);
     if (fromDomain) return fromDomain;
-  } catch {}
+  } catch {
+    /* ignore locked origin resolution errors */
+  }
   return null;
 }
 
@@ -183,7 +251,9 @@ export function resolveInitialSessionTenantId(): string {
       try {
         sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, lockedTenant);
         localStorage.setItem(ACTIVE_TENANT_STORAGE_KEY, lockedTenant);
-      } catch {}
+      } catch {
+        /* ignore storage error */
+      }
       return lockedTenant;
     }
 
@@ -194,7 +264,9 @@ export function resolveInitialSessionTenantId(): string {
       const normalized = normalizeSwiftTenantId(fromUrl);
       try {
         sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, normalized);
-      } catch {}
+      } catch {
+        /* ignore storage error */
+      }
       return normalized;
     }
 
@@ -210,10 +282,14 @@ export function resolveInitialSessionTenantId(): string {
       const normalized = normalizeSwiftTenantId(fromLocal);
       try {
         sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, normalized);
-      } catch {}
+      } catch {
+        /* ignore storage error */
+      }
       return normalized;
     }
-  } catch {}
+  } catch {
+    /* ignore storage error */
+  }
   return 'mediswift-flagship';
 }
 
@@ -227,7 +303,9 @@ function readBootBrandingMap(): BootBrandingMap {
         return parsed as BootBrandingMap;
       }
     }
-  } catch {}
+  } catch {
+    /* ignore malformed boot map */
+  }
   return {};
 }
 
@@ -240,21 +318,23 @@ export function resolveBootBrandingSnapshot(rawTenantId?: string): BootBrandingE
     const edgeWin = window as unknown as { __MS_EDGE_BRANDING__?: BootBrandingEntry & { institutionId?: string } };
     const edgeSnap = edgeWin.__MS_EDGE_BRANDING__;
     if (edgeSnap && normalizeSwiftTenantId(edgeSnap.tenantId || edgeSnap.institutionId) === tenantId) {
-      return edgeSnap;
+      return normalizeBootBrandingEntry(edgeSnap);
     }
-  } catch {}
+  } catch {
+    /* ignore edge branding error */
+  }
 
   // 1. Snapshot particionado canónico `ms:v2:${tenantId}:boot_branding`
   const scopedStorage = createTenantStorage(tenantId);
   const scopedSnap = scopedStorage.getJSON<BootBrandingEntry>('boot_branding');
   if (scopedSnap) {
-    return scopedSnap;
+    return normalizeBootBrandingEntry(scopedSnap);
   }
 
   // 2. Mapa legado `mediswift_boot_branding_v1`
   const map = readBootBrandingMap();
   if (map[tenantId]) {
-    return map[tenantId];
+    return normalizeBootBrandingEntry(map[tenantId]);
   }
 
   // 3. Fallback síncrono desde capas particionadas / locales ya guardadas por la institución activa
@@ -339,6 +419,21 @@ export function resolveBootBrandingSnapshot(rawTenantId?: string): BootBrandingE
         (tenantId === 'mediswift-flagship' ? '#8AC30E' : '#0284c7'),
     );
 
+    const useCustomShellSurfaces =
+      typeof designCfg?.useCustomShellSurfaces === 'boolean'
+        ? designCfg.useCustomShellSurfaces
+        : typeof uiPref?.useCustomShellSurfaces === 'boolean'
+          ? uiPref.useCustomShellSurfaces
+          : fleetTheme.useCustomShellSurfaces === true;
+
+    const surfaces = resolveShellSurfaces({
+      useCustomShellSurfaces,
+      bgLight: String(designCfg?.bgLight || uiPref?.shellBgLight || fleetTheme.bgLight || ''),
+      surfaceLight: String(designCfg?.surfaceLight || uiPref?.shellSurfaceLight || fleetTheme.surfaceLight || ''),
+      bgDark: String(designCfg?.bgDark || uiPref?.shellBgDark || fleetTheme.bgDark || ''),
+      surfaceDark: String(designCfg?.surfaceDark || uiPref?.shellSurfaceDark || fleetTheme.surfaceDark || ''),
+    });
+
     return {
       tenantId,
       logoUrl: customLogo || (tenantId === 'mediswift-flagship' ? '/mediswift-logo.png' : ''),
@@ -384,8 +479,11 @@ export function resolveBootBrandingSnapshot(rawTenantId?: string): BootBrandingE
       primary,
       navy,
       accent,
-      bgLight: String(designCfg?.bgLight || uiPref?.shellBgLight || fleetTheme.bgLight || '#F1F5F9'),
-      bgDark: String(designCfg?.bgDark || uiPref?.shellBgDark || fleetTheme.bgDark || '#060e18'),
+      bgLight: surfaces.bgLight,
+      bgDark: surfaces.bgDark,
+      surfaceLight: surfaces.surfaceLight,
+      surfaceDark: surfaces.surfaceDark,
+      useCustomShellSurfaces: surfaces.useCustomShellSurfaces,
       hydrated: Boolean(
         designCfg || uiPref || printCfg || customLogo || tenantId === 'mediswift-flagship',
       ),
@@ -411,6 +509,19 @@ export function persistBootBrandingSnapshot(
     : prev?.isCustomLogo && partial.logoUrl === undefined
       ? prev.logoUrl
       : '';
+
+  const useCustomShellSurfaces =
+    partial.useCustomShellSurfaces !== undefined
+      ? partial.useCustomShellSurfaces === true
+      : prev?.useCustomShellSurfaces === true;
+
+  const surfaces = resolveShellSurfaces({
+    useCustomShellSurfaces,
+    bgLight: partial.bgLight || prev?.bgLight,
+    surfaceLight: partial.surfaceLight || prev?.surfaceLight,
+    bgDark: partial.bgDark || prev?.bgDark,
+    surfaceDark: partial.surfaceDark || prev?.surfaceDark,
+  });
 
   const entry: BootBrandingEntry = {
     tenantId,
@@ -439,8 +550,11 @@ export function persistBootBrandingSnapshot(
       partial.accent ||
       prev?.accent ||
       (tenantId === 'mediswift-flagship' ? '#8AC30E' : '#0284c7'),
-    bgLight: partial.bgLight || prev?.bgLight || '#F1F5F9',
-    bgDark: partial.bgDark || prev?.bgDark || '#060e18',
+    bgLight: surfaces.bgLight,
+    bgDark: surfaces.bgDark,
+    surfaceLight: surfaces.surfaceLight,
+    surfaceDark: surfaces.surfaceDark,
+    useCustomShellSurfaces: surfaces.useCustomShellSurfaces,
     mode: partial.mode || prev?.mode,
     hydrated: partial.hydrated !== undefined ? partial.hydrated : true,
     updatedAt: Date.now(),
@@ -458,11 +572,15 @@ export function persistBootBrandingSnapshot(
 
     try {
       localStorage.setItem(BOOT_BRANDING_STORAGE_KEY, JSON.stringify(nextMap));
-    } catch {}
+    } catch {
+      /* ignore localStorage quota error */
+    }
     void idbSetSetting(BOOT_BRANDING_STORAGE_KEY, nextMap);
     try {
       window.dispatchEvent(new CustomEvent('mediswift_boot_branding_synced', { detail: entry }));
-    } catch {}
+    } catch {
+      /* ignore event dispatch error */
+    }
   }
 
   return entry;
@@ -474,10 +592,13 @@ if (typeof window !== 'undefined') {
   void scopedStorage.idbGet<BootBrandingEntry>('boot_branding').then((idbEntry) => {
     if (!idbEntry) return;
     if (!scopedStorage.getJSON<BootBrandingEntry>('boot_branding')) {
-      scopedStorage.setJSON('boot_branding', idbEntry);
+      const normalizedEntry = normalizeBootBrandingEntry(idbEntry);
+      scopedStorage.setJSON('boot_branding', normalizedEntry);
       try {
-        window.dispatchEvent(new CustomEvent('mediswift_boot_branding_synced', { detail: idbEntry }));
-      } catch {}
+        window.dispatchEvent(new CustomEvent('mediswift_boot_branding_synced', { detail: normalizedEntry }));
+      } catch {
+        /* ignore event dispatch error */
+      }
     }
   });
 
@@ -488,6 +609,8 @@ if (typeof window !== 'undefined') {
         localStorage.setItem(BOOT_BRANDING_STORAGE_KEY, JSON.stringify(idbMap));
         window.dispatchEvent(new CustomEvent('mediswift_boot_branding_synced'));
       }
-    } catch {}
+    } catch {
+      /* ignore storage/event error */
+    }
   });
 }

@@ -65,6 +65,7 @@ const {
   persistBootBrandingSnapshot,
   resolveBootBrandingSnapshot,
   resolveInitialSessionTenantId,
+  resolveShellSurfaces,
   getCachedInstitutionForHostname,
   cacheInstitutionForHostname,
   getLockedOriginTenantId,
@@ -236,6 +237,7 @@ test('Locked dedicated origin (<meta name="ms-locked-tenant"> and domain map) ov
   assert.equal(resolveInitialSessionTenantId(), 'hospital-norte');
 
   metaTags.clear();
+  globalThis.window.location.search = '';
   cacheInstitutionForHostname('ms-hospital-este.web.app', 'hospital-este');
   globalThis.window.location.hostname = 'ms-hospital-este.web.app';
   assert.equal(getLockedOriginTenantId(), 'hospital-este');
@@ -315,6 +317,173 @@ test('Static guardrails verify scoped tenant events, preserved hospital names, a
     !flagshipFnMatch[0].includes('medicaciudad'),
     'isFlagshipClinicId must not treat medicaciudad as flagship',
   );
+});
+
+test('Review Focus #1: legacy dark BootBrandingEntry resolves to #090D16 unless useCustomShellSurfaces === true', () => {
+  globalThis.localStorage.clear();
+  globalThis.sessionStorage.clear();
+  metaTags.clear();
+  globalThis.window.location.search = '';
+  globalThis.window.location.hostname = 'mediswift-hospital.web.app';
+
+  assert.equal(typeof resolveShellSurfaces, 'function', 'resolveShellSurfaces helper must be exported');
+
+  // 1. Direct helper check with legacy dark surface + opt-out (false / undefined)
+  const legacyEntry = {
+    tenantId: 'clinica-legada',
+    logoUrl: '',
+    isCustomLogo: false,
+    displayName: 'Clínica Legada',
+    shortName: 'Legada',
+    primary: '#1E40AF',
+    navy: '#0F172A',
+    accent: '#0284C7',
+    bgLight: '#F1F5F9',
+    bgDark: '#060e18',
+    surfaceLight: '#FFFFFF',
+    surfaceDark: '#0B1F3A',
+    useCustomShellSurfaces: false,
+    hydrated: true,
+    updatedAt: Date.now(),
+  };
+
+  const resolvedNeutral = resolveShellSurfaces(legacyEntry);
+  assert.equal(resolvedNeutral.bgDark, '#090D16', 'Legacy dark bg must resolve to #090D16 when useCustomShellSurfaces is false');
+  assert.equal(resolvedNeutral.surfaceDark, '#111827', 'Legacy dark surface must resolve to #111827 when useCustomShellSurfaces is false');
+  assert.equal(resolvedNeutral.bgLight, '#F8FAFC', 'Light bg must resolve to #F8FAFC when useCustomShellSurfaces is false');
+  assert.equal(resolvedNeutral.surfaceLight, '#FFFFFF', 'Light surface must resolve to #FFFFFF when useCustomShellSurfaces is false');
+
+  // 2. Stored legacy snapshot in localStorage without opt-in
+  globalThis.localStorage.setItem(
+    'mediswift_boot_branding_v1',
+    JSON.stringify({ 'clinica-legada': legacyEntry }),
+  );
+  const snapNeutral = resolveBootBrandingSnapshot('clinica-legada');
+  assert.ok(snapNeutral);
+  assert.equal(snapNeutral.bgDark, '#090D16', 'resolveBootBrandingSnapshot must override legacy #060e18 to #090D16');
+
+  // 3. Explicit opt-in (useCustomShellSurfaces: true) preserves #060e18
+  const customEntry = {
+    ...legacyEntry,
+    tenantId: 'clinica-custom',
+    useCustomShellSurfaces: true,
+  };
+  const resolvedCustom = resolveShellSurfaces(customEntry);
+  assert.equal(resolvedCustom.bgDark, '#060e18', 'Custom dark bg #060e18 must apply when useCustomShellSurfaces is true');
+  assert.equal(resolvedCustom.surfaceDark, '#0B1F3A', 'Custom dark surface #0B1F3A must apply when useCustomShellSurfaces is true');
+
+  persistBootBrandingSnapshot('clinica-custom', customEntry);
+  const snapCustom = resolveBootBrandingSnapshot('clinica-custom');
+  assert.ok(snapCustom);
+  assert.equal(snapCustom.bgDark, '#060e18', 'resolveBootBrandingSnapshot must preserve #060e18 when useCustomShellSurfaces is true');
+
+  // 4. Synchronous 0ms boot script in index.html must obey the same gate
+  const indexHtml = fs.readFileSync(path.join(REPO_ROOT, 'index.html'), 'utf8');
+  const scriptMatches = [...indexHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  const bootScriptMatch = scriptMatches.find((m) => m[1].includes('mediswift_boot_branding_v1'));
+  assert.ok(bootScriptMatch, 'index.html must contain the 0ms boot branding script');
+
+  const runIndexBootScript = (lsData, sessionData = {}) => {
+    const ls = new MemoryStorage();
+    const ss = new MemoryStorage();
+    for (const [k, v] of Object.entries(lsData)) ls.setItem(k, v);
+    for (const [k, v] of Object.entries(sessionData)) ss.setItem(k, v);
+
+    const cssVars = new Map();
+    const attrs = new Map();
+    const classes = new Set();
+    const metaTheme = { content: '#f8fafc', setAttribute(k, v) { if (k === 'content') this.content = v; } };
+    const mockDoc = {
+      title: '',
+      head: { appendChild: () => {} },
+      documentElement: {
+        setAttribute: (k, v) => attrs.set(k, v),
+        classList: { toggle: (c, force) => (force ? classes.add(c) : classes.delete(c)) },
+        style: { setProperty: (k, v) => cssVars.set(k, v) },
+      },
+      querySelector: (sel) => (sel === 'meta[name="theme-color"]' ? metaTheme : null),
+      querySelectorAll: () => [],
+      getElementById: () => null,
+      createElement: () => ({ setAttribute: () => {} }),
+    };
+    const mockWin = {
+      location: { search: '?clinic=clinica-boot', pathname: '/', hostname: 'mediswift-hospital.web.app' },
+      localStorage: ls,
+      sessionStorage: ss,
+    };
+    const runner = new Function('window', 'document', 'localStorage', 'sessionStorage', bootScriptMatch[1]);
+    runner(mockWin, mockDoc, ls, ss);
+    return { cssVars, attrs, metaTheme, bootBrand: mockWin.__MEDISWIFT_BOOT_BRAND__ };
+  };
+
+  // Legacy entry with useCustomShellSurfaces: false in index.html 0ms boot
+  const bootNeutral = runIndexBootScript({
+    'mediswift-theme:clinica-boot': 'dark',
+    'ms:v2:clinica-boot:boot_branding': JSON.stringify({
+      tenantId: 'clinica-boot',
+      primary: '#1E40AF',
+      accent: '#0284C7',
+      bgLight: '#F1F5F9',
+      bgDark: '#060e18',
+      surfaceLight: '#FFFFFF',
+      surfaceDark: '#0B1F3A',
+      useCustomShellSurfaces: false,
+    }),
+  });
+  assert.equal(bootNeutral.cssVars.get('--ms-bg-dark'), '#090D16', 'index.html 0ms boot must resolve --ms-bg-dark to #090D16 when useCustomShellSurfaces is false');
+  assert.equal(bootNeutral.cssVars.get('--ms-surface-dark'), '#111827', 'index.html 0ms boot must resolve --ms-surface-dark to #111827 when useCustomShellSurfaces is false');
+  assert.equal(bootNeutral.cssVars.get('--as-blue'), '#1E40AF', 'index.html 0ms boot must link --as-blue to primary');
+
+  // Opt-in entry with useCustomShellSurfaces: true in index.html 0ms boot
+  const bootCustom = runIndexBootScript({
+    'mediswift-theme:clinica-boot': 'dark',
+    'ms:v2:clinica-boot:boot_branding': JSON.stringify({
+      tenantId: 'clinica-boot',
+      primary: '#1E40AF',
+      accent: '#0284C7',
+      bgLight: '#F1F5F9',
+      bgDark: '#060e18',
+      surfaceLight: '#FFFFFF',
+      surfaceDark: '#0B1F3A',
+      useCustomShellSurfaces: true,
+    }),
+  });
+  assert.equal(bootCustom.cssVars.get('--ms-bg-dark'), '#060e18', 'index.html 0ms boot must apply #060e18 when useCustomShellSurfaces is true');
+  assert.equal(bootCustom.cssVars.get('--ms-surface-dark'), '#0B1F3A', 'index.html 0ms boot must apply #0B1F3A when useCustomShellSurfaces is true');
+
+  // Default fallback for --as-blue when no primary is configured
+  const bootFallback = runIndexBootScript({});
+  assert.equal(bootFallback.cssVars.get('--as-blue'), '#1F4E79', 'index.html 0ms boot must fallback --as-blue to #1F4E79 when no primary is stored');
+});
+
+test('Task 3 hybrid policy guardrails: Option A tokens, neutral presets, no forced font-bold, and GeneralSettingsView toggle', () => {
+  const indexCss = fs.readFileSync(path.join(REPO_ROOT, 'src', 'index.css'), 'utf8');
+  for (const token of ['--ms-bg-canvas', '--ms-surface', '--ms-surface-alt', '--ms-border', '--ms-text', '--ms-muted', '--as-blue']) {
+    assert.ok(indexCss.includes(token), `src/index.css must define ${token}`);
+  }
+  assert.ok(indexCss.includes("[data-contrast='high']"), 'src/index.css must preserve [data-contrast="high"] overrides');
+  assert.ok(indexCss.includes('border-width: 2px !important'), 'src/index.css must preserve 2px high-contrast border overrides');
+  assert.ok(indexCss.includes('.dark .hc-sheet'), 'src/index.css must keep .hc-sheet white in dark mode');
+
+  const useAppConfigTs = fs.readFileSync(path.join(REPO_ROOT, 'src', 'hooks', 'useAppConfig.ts'), 'utf8');
+  assert.ok(useAppConfigTs.includes('useCustomShellSurfaces: boolean'), 'AppConfig must include useCustomShellSurfaces');
+  assert.ok(useAppConfigTs.includes('useCustomShellSurfaces: false'), 'DEFAULT_CONFIG must default useCustomShellSurfaces to false');
+  assert.ok(useAppConfigTs.includes('resolveShellSurfaces('), 'useAppConfig.ts must gate shell surfaces with resolveShellSurfaces');
+
+  const designProviderTsx = fs.readFileSync(path.join(REPO_ROOT, 'src', 'contexts', 'DesignTokenProvider.tsx'), 'utf8');
+  assert.ok(designProviderTsx.includes('resolveShellSurfaces('), 'DesignTokenProvider.tsx must gate shell surfaces with resolveShellSurfaces');
+
+  const useThemeModeTs = fs.readFileSync(path.join(REPO_ROOT, 'src', 'hooks', 'useThemeMode.ts'), 'utf8');
+  assert.ok(useThemeModeTs.includes('resolveShellSurfaces('), 'useThemeMode.ts must gate theme-color with resolveShellSurfaces');
+
+  const hospitalThemeTs = fs.readFileSync(path.join(REPO_ROOT, 'src', 'theme', 'hospitalTheme.ts'), 'utf8');
+  assert.ok(!/text:\s*'[^']*font-bold/.test(hospitalThemeTs), 'hospitalTheme.ts must not force font-bold on text');
+  assert.ok(!/muted:\s*'[^']*font-bold/.test(hospitalThemeTs), 'hospitalTheme.ts must not force font-bold on muted');
+  assert.ok(!/input:\s*'[^']*font-bold/.test(hospitalThemeTs), 'hospitalTheme.ts must not force font-bold on input');
+
+  const settingsTsx = fs.readFileSync(path.join(REPO_ROOT, 'src', 'views', 'GeneralSettingsView.tsx'), 'utf8');
+  assert.ok(settingsTsx.includes('Personalizar superficies manualmente'), 'GeneralSettingsView.tsx must expose manual surfaces opt-in toggle');
+  assert.ok(settingsTsx.includes('local.useCustomShellSurfaces &&'), 'GeneralSettingsView.tsx must hide manual surface pickers unless opted in');
 });
 
 console.log(`\nAll ${passed} Zero-Flash & Clinic Isolation checks PASSED.\n`);

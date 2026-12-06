@@ -15,31 +15,46 @@
   :root,
   [data-theme-preset] {
     --ms-bottom-chrome: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+    --ms-bg-light: #F8FAFC;
+    --ms-bg-dark: #090D16;
+    --ms-surface-light: #FFFFFF;
+    --ms-surface-dark: #111827;
+    --ms-bg-canvas: var(--ms-bg-light, #F8FAFC);
+    --ms-surface: var(--ms-surface-light, #FFFFFF);
+    --ms-surface-alt: #F1F5F9;
+    --ms-border: #E2E8F0;
+    --ms-border-strong: #CBD5E1;
+    --ms-text: #0F172A;
+    --ms-muted: #64748B;
+    --ms-primary: #0B1F3A;
+    --ms-accent: #0284c7;
+    --ms-brand-soft: color-mix(in srgb, var(--ms-primary, #0B1F3A) 10%, transparent);
+    --as-blue: var(--ms-primary, #1F4E79);
     --mdc-navy: #0B1F3A;
     --mdc-teal: #0284c7;
     --mdc-gold: #f59e0b;
     --mdc-blue: #0369a1;
     --mdc-blue-dark: #075985;
-    --mdc-light: #f8fafc;
+    --mdc-light: #F8FAFC;
     --app-font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    --his-content: var(--app-bg-light, #f1f5f9);
-    --his-surface: var(--app-surface-light, #ffffff);
-    --his-panel-header: color-mix(in srgb, var(--his-surface) 92%, var(--his-content));
-    --his-text: #0f172a;
+    --his-content: var(--ms-bg-canvas);
+    --his-surface: var(--ms-surface);
+    --his-panel-header: var(--ms-surface-alt);
+    --his-text: var(--ms-text);
     --his-text-muted: #334155;
-    --his-text-subtle: #64748b;
-    --his-border: #cbd5e1;
+    --his-text-subtle: var(--ms-muted);
+    --his-border: var(--ms-border);
     --md-sys-color-primary: #0B1F3A;
     --md-sys-color-on-primary: #ffffff;
     --md-sys-color-primary-container: #e0f2fe;
     --md-sys-color-on-primary-container: #0369a1;
     --md-sys-color-secondary: #0369a1;
     --md-sys-color-surface: var(--his-surface);
-    --md-sys-color-on-surface: #0f172a;
+    --md-sys-color-on-surface: var(--ms-text);
     --md-sys-color-surface-container: var(--his-content);
-    --md-sys-color-outline: #cbd5e1;
-    --md-sys-shape-corner-medium: 6px;
-    --md-sys-shape-corner-large: 8px;
+    --md-sys-color-outline: var(--ms-border);
+    --md-sys-shape-corner-medium: 10px;
+    --md-sys-shape-corner-large: 14px;
     --swift-primary: var(--mdc-navy);
     --swift-accent: var(--mdc-teal);
     --swift-navy: #071527;
@@ -48,6 +63,7 @@
   /* MEDISWIFT FLAGSHIP NEUTRAL BRAND THEME (base defaults, overridable via inline CSS vars) */
   html[data-neutral="true"],
   [data-tenant="mediswift-flagship"] {
+    --ms-primary: #0B1F3A;
     --mdc-navy: #0B1F3A;
     --mdc-teal: #0f766e;
     --mdc-blue: #0B1F3A;
@@ -109,42 +125,50 @@
   }
 
   [data-theme='dark'] {
-    --his-content: var(--app-bg-dark, #060e18);
-    --his-surface: var(--app-surface-dark, #0B1F3A);
-    --his-panel-header: color-mix(in srgb, var(--his-surface) 85%, #000000);
-    --his-text: #ffffff;
-    --his-text-muted: #f1f5f9;
-    --his-text-subtle: #cbd5e1;
-    --his-border: rgba(255, 255, 255, 0.1);
+    --ms-bg-canvas: var(--ms-bg-dark, #090D16);
+    --ms-surface: var(--ms-surface-dark, #111827);
+    --ms-surface-alt: #182234;
+    --ms-border: rgba(255, 255, 255, 0.09);
+    --ms-border-strong: rgba(255, 255, 255, 0.16);
+    --ms-text: #F8FAFC;
+    --ms-muted: #94A3B8;
+    --ms-brand-soft: color-mix(in srgb, var(--ms-primary, #3B82F6) 16%, transparent);
+    --his-content: var(--ms-bg-canvas);
+    --his-surface: var(--ms-surface);
+    --his-panel-header: var(--ms-surface-alt);
+    --his-text: var(--ms-text);
+    --his-text-muted: #E2E8F0;
+    --his-text-subtle: var(--ms-muted);
+    --his-border: var(--ms-border);
     --his-accent-sky: #7dd3fc;
   }
 
   /* Contraste reforzado WCAG AAA/AA en modo claro */
   html[data-theme='light'] section[id^='sec-'] {
     background-color: var(--his-surface, #ffffff) !important;
-    color: #0f172a !important;
-    border-color: #94a3b8 !important;
+    color: var(--ms-text, #0F172A) !important;
+    border-color: var(--ms-border, #E2E8F0) !important;
   }
   html[data-theme='light'] section[id^='sec-'] h3 {
     color: var(--mdc-blue, #0b2f64) !important;
   }
 
   html[data-theme='light'] ::placeholder {
-    color: #64748b;
-    opacity: 0.9;
-    font-weight: 500;
+    color: var(--ms-muted, #64748B);
+    opacity: 0.85;
+    font-weight: 400;
   }
   html[data-theme='light'] .agenda-calendar .fc {
-    --fc-border-color: #64748b;
+    --fc-border-color: var(--ms-border, #E2E8F0);
     --fc-button-text-color: #ffffff;
-    --fc-today-bg-color: color-mix(in srgb, #1F4E79 20%, #ffffff);
-    --fc-neutral-bg-color: #e2e8f0;
+    --fc-today-bg-color: color-mix(in srgb, var(--ms-primary, #1F4E79) 10%, var(--ms-surface, #ffffff));
+    --fc-neutral-bg-color: var(--ms-surface-alt, #F1F5F9);
   }
   html[data-theme='light'] .agenda-calendar .fc .fc-col-header-cell-cushion,
   html[data-theme='light'] .agenda-calendar .fc .fc-daygrid-day-number,
   html[data-theme='light'] .agenda-calendar .fc .fc-toolbar-title {
-    color: #0f172a;
-    font-weight: 800;
+    color: var(--ms-text, #0F172A);
+    font-weight: 600;
   }
 
   /* Contraste reforzado en modo oscuro */
@@ -163,9 +187,16 @@
 
   /* MODO ALTO CONTRASTE (HIGH CONTRAST) */
   [data-contrast='high'] {
+    --ms-border: #000000;
     --his-border: #000000;
   }
   html[data-theme='light'][data-contrast='high'] {
+    --ms-bg-canvas: #f8fafc;
+    --ms-surface: #ffffff;
+    --ms-surface-alt: #e2e8f0;
+    --ms-text: #000000;
+    --ms-muted: #1e293b;
+    --ms-border: #0f172a;
     --his-content: #f8fafc;
     --his-surface: #ffffff;
     --his-panel-header: #e2e8f0;
@@ -189,6 +220,12 @@
     font-weight: 700 !important;
   }
   html[data-theme='dark'][data-contrast='high'] {
+    --ms-bg-canvas: #000000;
+    --ms-surface: #0a0f1d;
+    --ms-surface-alt: #152238;
+    --ms-text: #ffffff;
+    --ms-muted: #e2e8f0;
+    --ms-border: #94a3b8;
     --his-content: #000000;
     --his-surface: #0a0f1d;
     --his-panel-header: #152238;
@@ -295,7 +332,7 @@
 
   @media (display-mode: standalone) {
     html {
-      background: #0f1f33;
+      background: var(--ms-bg-canvas, #F8FAFC);
     }
   }
 
@@ -331,26 +368,26 @@
   }
 
   .his-panel {
-    @apply border shadow-sm;
-    background: var(--his-surface);
-    border-color: var(--his-border);
-    color: var(--his-text);
+    @apply border rounded-2xl;
+    background: var(--ms-surface);
+    border-color: var(--ms-border);
+    color: var(--ms-text);
   }
 
   .his-panel-header {
     @apply flex flex-wrap items-start justify-between gap-3 px-4 sm:px-5 py-3 sm:py-4 border-b;
-    background: var(--his-panel-header);
-    border-color: var(--his-border);
+    background: var(--ms-surface-alt);
+    border-color: var(--ms-border);
   }
 
   .his-panel-title {
-    @apply text-base font-bold uppercase tracking-wide;
-    color: var(--his-text);
+    @apply text-base font-semibold tracking-tight;
+    color: var(--ms-text);
   }
 
   .his-panel-subtitle {
     @apply text-xs mt-0.5;
-    color: var(--his-text-muted);
+    color: var(--ms-muted);
   }
 
   .his-panel-body {
@@ -358,7 +395,7 @@
   }
 
   .his-btn {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded border transition min-h-[44px];
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl border transition min-h-[44px];
   }
 
   .his-table-wrap {
@@ -367,11 +404,11 @@
   }
 
   .his-btn-primary {
-    @apply his-btn font-bold;
-    background: var(--mdc-blue, var(--md-sys-color-primary, #0B2F64));
-    border-color: var(--mdc-blue, var(--md-sys-color-primary, #0B2F64));
-    color: var(--mdc-primary-fg, #ffffff);
-    border-radius: var(--md-sys-shape-corner-medium, 12px);
+    @apply his-btn font-semibold;
+    background: var(--ms-primary, var(--mdc-blue, #0B2F64));
+    border-color: var(--ms-primary, var(--mdc-blue, #0B2F64));
+    color: var(--ms-on-primary, var(--mdc-primary-fg, #ffffff));
+    border-radius: 0.625rem;
   }
   .his-btn-primary:hover {
     background: var(--mdc-teal, #1F4E79);
@@ -381,29 +418,28 @@
 
   .dark .his-btn-primary,
   [data-theme='dark'] .his-btn-primary {
-    background: var(--mdc-teal, #2E75B6);
-    border-color: var(--mdc-teal, #7dd3fc);
-    color: var(--mdc-accent-fg, #ffffff);
+    background: var(--ms-primary, var(--mdc-teal, #2E75B6));
+    border-color: var(--ms-primary, var(--mdc-teal, #2E75B6));
+    color: var(--ms-on-primary, #ffffff);
   }
   .dark .his-btn-primary:hover,
   [data-theme='dark'] .his-btn-primary:hover {
-    background: var(--mdc-blue, #38bdf8);
-    border-color: var(--mdc-teal, #e0f2fe);
-    color: var(--mdc-primary-fg, #ffffff);
+    filter: brightness(1.1);
   }
 
   .his-btn-secondary {
-    @apply his-btn hover:bg-slate-100 font-bold;
-    color: var(--his-text);
-    background: var(--his-surface);
-    border-color: var(--his-border);
+    @apply his-btn font-medium hover:bg-slate-100;
+    color: var(--ms-text);
+    background: var(--ms-surface);
+    border-color: var(--ms-border);
   }
 
   [data-theme='dark'] .his-btn-secondary,
   .dark .his-btn-secondary {
-    @apply hover:bg-slate-600 text-white;
-    background: #1e293b;
-    border-color: #94a3b8;
+    @apply hover:bg-white/10;
+    color: var(--ms-text);
+    background: var(--ms-surface-alt);
+    border-color: var(--ms-border);
   }
 
   /* Foco visible en botones del HIS (claro y oscuro) */
@@ -487,13 +523,14 @@
   }
 
   .his-dashboard {
-    @apply border-b bg-white;
-    border-color: var(--his-border);
-    color: var(--his-text);
+    @apply border-b;
+    background: var(--ms-surface);
+    border-color: var(--ms-border);
+    color: var(--ms-text);
   }
 
   [data-theme='dark'] .his-dashboard {
-    @apply bg-slate-900;
+    background: var(--ms-surface);
   }
 }
 
@@ -590,20 +627,30 @@
     flex-direction: column;
   }
   .agenda-calendar .fc {
-    --fc-border-color: var(--his-border);
-    --fc-button-bg-color: var(--md-sys-color-primary, #0B2F64);
-    --fc-button-border-color: var(--md-sys-color-primary, #0B2F64);
+    --fc-border-color: var(--ms-border, #E2E8F0);
+    --fc-button-bg-color: var(--ms-primary, var(--md-sys-color-primary, #0B2F64));
+    --fc-button-border-color: var(--ms-primary, var(--md-sys-color-primary, #0B2F64));
     --fc-button-hover-bg-color: var(--mdc-blue-dark, #0B1F3A);
     --fc-button-hover-border-color: var(--mdc-blue-dark, #0B1F3A);
     --fc-button-active-bg-color: var(--mdc-navy, #0B1F3A);
-    --fc-today-bg-color: color-mix(in srgb, var(--md-sys-color-primary, #0B2F64) 12%, transparent);
+    --fc-today-bg-color: color-mix(in srgb, var(--ms-primary, #0B2F64) 10%, transparent);
     --fc-page-bg-color: transparent;
-    --fc-neutral-bg-color: var(--his-panel-header);
+    --fc-neutral-bg-color: var(--ms-surface-alt, #F1F5F9);
     font-family: inherit;
     font-size: 0.95rem;
     flex: 1 1 auto;
     min-height: 36rem;
     width: 100%;
+  }
+  .agenda-calendar .fc .fc-scrollgrid,
+  .agenda-calendar .fc th,
+  .agenda-calendar .fc td {
+    border-color: var(--ms-border);
+  }
+  .agenda-calendar .fc-theme-standard .fc-scrollgrid {
+    border: 1px solid var(--ms-border);
+    border-radius: 12px;
+    overflow: hidden;
   }
   .agenda-calendar .fc .fc-daygrid-day-frame {
     min-height: 7.5rem;
@@ -612,26 +659,26 @@
   .agenda-calendar .fc .fc-daygrid-event {
     margin-top: 2.5px;
     margin-bottom: 2.5px;
-    border-radius: 7px;
+    border-radius: 8px;
     font-size: 0.82rem;
-    font-weight: 700;
+    font-weight: 500;
     padding: 3px 6px;
     line-height: 1.25;
   }
   .agenda-calendar .fc .fc-toolbar-title {
-    font-size: 1.25rem;
-    font-weight: 900;
-    color: var(--his-text);
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--ms-text);
   }
   .agenda-calendar .fc .fc-toolbar {
     gap: 0.5rem;
     margin-bottom: 0.75rem;
   }
   .agenda-calendar .fc .fc-button {
-    border-radius: 0.65rem;
-    font-weight: 700;
+    border-radius: 0.625rem;
+    font-weight: 500;
     text-transform: none;
-    min-height: 40px;
+    min-height: 38px;
     padding: 0.35rem 0.75rem;
     font-size: 0.8rem;
   }
@@ -641,13 +688,13 @@
   .agenda-calendar .fc .fc-icon-chevron-left::before {
     content: "‹";
     font-size: 1.5em;
-    font-weight: 800;
+    font-weight: 600;
     font-family: inherit;
   }
   .agenda-calendar .fc .fc-icon-chevron-right::before {
     content: "›";
     font-size: 1.5em;
-    font-weight: 800;
+    font-weight: 600;
     font-family: inherit;
   }
   .agenda-calendar .fc .fc-prev-button,
@@ -655,52 +702,52 @@
     font-size: 1.35rem;
     line-height: 1;
     min-width: 2.5rem;
-    min-height: 40px;
+    min-height: 38px;
     font-family: inherit;
   }
   .agenda-calendar .fc .fc-col-header-cell-cushion {
-    font-size: 0.85rem;
-    font-weight: 800;
+    font-size: 0.78rem;
+    font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     padding: 6px 4px;
-    color: var(--his-text);
+    color: var(--ms-muted);
   }
   .agenda-calendar .fc .fc-daygrid-day-number {
-    font-size: 0.95rem;
-    font-weight: 700;
+    font-size: 0.875rem;
+    font-weight: 500;
     padding: 4px 6px;
-    color: var(--his-text);
+    color: var(--ms-text);
   }
   .agenda-calendar .fc .fc-timegrid-slot {
     height: 2.75rem;
   }
   .agenda-calendar .fc .fc-timegrid-slot-label {
     font-size: 0.8rem;
-    font-weight: 600;
+    font-weight: 500;
   }
   .agenda-calendar .fc .fc-daygrid-day.fc-day-selected,
   .agenda-calendar .fc .fc-timegrid-col.fc-day-selected {
-    background-color: color-mix(in srgb, var(--mdc-teal, #0d9488) 18%, transparent) !important;
-    box-shadow: inset 0 0 0 2px var(--mdc-teal, #0d9488) !important;
+    background-color: color-mix(in srgb, var(--mdc-teal, #0d9488) 14%, transparent) !important;
+    box-shadow: inset 0 0 0 1.5px var(--mdc-teal, #0d9488) !important;
     position: relative;
     z-index: 4;
   }
   .agenda-calendar .fc .fc-daygrid-day.fc-day-selected .fc-daygrid-day-number {
-    font-weight: 900 !important;
+    font-weight: 600 !important;
     color: var(--mdc-teal, #0d9488) !important;
     text-decoration: underline;
   }
   .agenda-calendar-dark .fc {
     --fc-page-bg-color: transparent;
-    --fc-neutral-bg-color: #1e293b;
-    --fc-border-color: #334155;
-    --fc-today-bg-color: rgba(37, 99, 235, 0.08);
+    --fc-neutral-bg-color: var(--ms-surface-alt, #182234);
+    --fc-border-color: var(--ms-border, rgba(255, 255, 255, 0.09));
+    --fc-today-bg-color: color-mix(in srgb, var(--ms-primary, #3B82F6) 14%, transparent);
   }
   .agenda-calendar-dark .fc .fc-daygrid-day.fc-day-selected,
   .agenda-calendar-dark .fc .fc-timegrid-col.fc-day-selected {
-    background-color: rgba(13, 148, 136, 0.22) !important;
-    box-shadow: inset 0 0 0 2px #14b8a6 !important;
+    background-color: rgba(13, 148, 136, 0.2) !important;
+    box-shadow: inset 0 0 0 1.5px #14b8a6 !important;
   }
   .agenda-calendar-dark .fc .fc-daygrid-day.fc-day-selected .fc-daygrid-day-number {
     color: #2dd4bf !important;
@@ -711,20 +758,20 @@
   .agenda-calendar-dark .fc .fc-timegrid-slot-label,
   .agenda-calendar-dark .fc .fc-list-day-text,
   .agenda-calendar-dark .fc .fc-list-event-title {
-    color: #e2e8f0;
+    color: var(--ms-text, #F8FAFC);
   }
 
   .m3-surface-container {
-    background-color: var(--his-surface);
-    border: 1px solid var(--his-border);
-    border-radius: 1.25rem;
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    background-color: var(--ms-surface);
+    border: 1px solid var(--ms-border);
+    border-radius: 1rem;
+    box-shadow: none;
+    transition: border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   .m3-surface-container-high {
-    background-color: var(--his-panel-header);
-    border-radius: 1rem;
+    background-color: var(--ms-surface-alt);
+    border-radius: 0.875rem;
   }
 
   .m3-btn-filled {
@@ -831,7 +878,7 @@
   }
 
   .hc-desk {
-    background: #f1f5f9;
+    background: var(--ms-bg-canvas, #F8FAFC);
   }
   .hc-sheet {
     background-color: #ffffff !important;
@@ -864,11 +911,11 @@
   }
 }
 
-/* Escritorio alrededor del papel: oscuro en modo oscuro. Solo el rectángulo .hc-sheet es blanco. */
+/* Escritorio alrededor del papel: oscuro Obsidian en modo oscuro. Solo el rectángulo .hc-sheet es blanco. */
 .dark .hc-desk,
 html.dark .hc-desk,
 [data-theme='dark'] .hc-desk {
-  background: #0B132B !important;
+  background: var(--ms-bg-canvas, #090D16) !important;
 }
 .dark .hc-sheet,
 html.dark .hc-sheet,
@@ -1769,10 +1816,10 @@ html[data-theme='dark'][data-contrast='high'] .hc-sheet .as-sec span {
     border-radius: 14px;
   }
   .ms-shadow-soft {
-    box-shadow: 0 4px 18px rgba(11, 47, 100, 0.08);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
   }
   .dark .ms-shadow-soft {
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
   }
   .ms-empty {
     display: flex;
@@ -1827,12 +1874,16 @@ html[data-theme='dark'][data-contrast='high'] .hc-sheet .as-sec span {
 
 /* VoBo: high-traffic chrome panels that must follow theme (HC paper stays .hc-sheet light) */
 .ms-chrome-panel {
-  @apply bg-white text-slate-900 border-slate-200;
+  background-color: var(--ms-surface);
+  color: var(--ms-text);
+  border-color: var(--ms-border);
 }
 .dark .ms-chrome-panel,
 html.dark .ms-chrome-panel,
 [data-theme='dark'] .ms-chrome-panel {
-  @apply bg-slate-900 text-slate-100 border-slate-700;
+  background-color: var(--ms-surface);
+  color: var(--ms-text);
+  border-color: var(--ms-border);
 }
 
 

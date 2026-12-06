@@ -4,7 +4,6 @@ import type {
   TenantOperationalConfig,
   TenantProfile,
 } from '../types/tenant';
-import { getContrastTextColor, getNightShiftTint } from '../utils/contrast';
 import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { cleanFirestoreData, idbGetSetting, idbSetSetting } from './persistentSettingsService';
@@ -48,10 +47,11 @@ export const FLAGSHIP_TENANT: TenantProfile = {
     primary: '#0B1F3A',
     accent: '#8AC30E',
     navy: '#071527',
-    bgLight: '#F1F5F9',
-    bgDark: '#060e18',
+    bgLight: '#F8FAFC',
+    bgDark: '#090D16',
     surfaceLight: '#FFFFFF',
-    surfaceDark: '#0B1F3A',
+    surfaceDark: '#111827',
+    useCustomShellSurfaces: false,
     fontFamily: 'plus-jakarta',
     mode: 'light',
     contrast: 'standard',
@@ -103,10 +103,11 @@ export const MEDICA_CIUDAD_TENANT: TenantProfile = {
     primary: '#0B1F3A',
     accent: '#0284c7',
     navy: '#071527',
-    bgLight: '#F1F5F9',
-    bgDark: '#060e18',
+    bgLight: '#F8FAFC',
+    bgDark: '#090D16',
     surfaceLight: '#FFFFFF',
-    surfaceDark: '#0B1F3A',
+    surfaceDark: '#111827',
+    useCustomShellSurfaces: false,
     fontFamily: 'plus-jakarta',
     mode: 'light',
     contrast: 'standard',
@@ -157,10 +158,11 @@ export function tenantToDesignConfig(tenant: TenantProfile): TenantDesignConfig 
     primary: tenant.theme.primary || '#0B1F3A',
     navy: tenant.theme.navy || tenant.theme.primary || '#071527',
     accent: tenant.theme.accent || '#0284c7',
-    bgLight: tenant.theme.bgLight || '#F1F5F9',
-    bgDark: tenant.theme.bgDark || '#060e18',
+    bgLight: tenant.theme.bgLight || '#F8FAFC',
+    bgDark: tenant.theme.bgDark || '#090D16',
     surfaceLight: tenant.theme.surfaceLight || '#FFFFFF',
-    surfaceDark: tenant.theme.surfaceDark || '#0B1F3A',
+    surfaceDark: tenant.theme.surfaceDark || '#111827',
+    useCustomShellSurfaces: tenant.theme.useCustomShellSurfaces === true,
     fontFamily: tenant.theme.fontFamily || 'plus-jakarta',
     mode: tenant.theme.mode || 'light',
     contrast: tenant.theme.contrast || 'standard',
@@ -221,7 +223,9 @@ export function mergeConfigsIntoTenant(
     if (root.appIcon192Url !== undefined) next.appIcon192Url = root.appIcon192Url;
     if (root.appIcon512Url !== undefined) next.appIcon512Url = root.appIcon512Url;
     if (root.appleTouchIconUrl !== undefined) next.appleTouchIconUrl = root.appleTouchIconUrl;
-    if ((root as any).status !== undefined) (next as any).status = (root as any).status;
+    if ((root as { status?: string }).status !== undefined) {
+      (next as TenantProfile & { status?: string }).status = (root as { status?: string }).status;
+    }
     if (root.hosting !== undefined) next.hosting = root.hosting;
     if (root.modules !== undefined) next.modules = { ...next.modules, ...root.modules };
     if (root.subscription !== undefined) next.subscription = root.subscription;
@@ -245,6 +249,9 @@ export function mergeConfigsIntoTenant(
     if (design.bgDark !== undefined) next.theme.bgDark = design.bgDark;
     if (design.surfaceLight !== undefined) next.theme.surfaceLight = design.surfaceLight;
     if (design.surfaceDark !== undefined) next.theme.surfaceDark = design.surfaceDark;
+    if (design.useCustomShellSurfaces !== undefined) {
+      next.theme.useCustomShellSurfaces = design.useCustomShellSurfaces === true;
+    }
     if (design.fontFamily) next.theme.fontFamily = design.fontFamily;
     if (design.mode) next.theme.mode = design.mode;
     if (design.contrast) next.theme.contrast = design.contrast;
@@ -317,7 +324,9 @@ class TenantService {
     this.hydrationListeners.forEach((cb) => {
       try {
         cb();
-      } catch {}
+      } catch {
+        /* ignore listener error */
+      }
     });
   }
 
@@ -374,7 +383,9 @@ class TenantService {
         : [...registry, updated];
     try {
       localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(nextRegistry));
-    } catch {}
+    } catch {
+      /* ignore localStorage quota */
+    }
     void idbSetSetting(STORAGE_KEY_REGISTRY, nextRegistry);
   }
 
@@ -383,7 +394,9 @@ class TenantService {
     try {
       window.dispatchEvent(new CustomEvent('mediswift_tenant_changed', { detail: tenant }));
       window.dispatchEvent(new CustomEvent('mediswift_branding_updated', { detail: tenant }));
-    } catch {}
+    } catch {
+      /* ignore event dispatch error */
+    }
   }
 
   private writeSessionTenantKeys(tenantId: string, includeLocal = false): void {
@@ -395,7 +408,9 @@ class TenantService {
       if (includeLocal) {
         localStorage.setItem('ache_swift_active_institution_id', acheId);
       }
-    } catch {}
+    } catch {
+      /* ignore storage error */
+    }
   }
 
   private applyCloudConfigUpdate(
@@ -434,6 +449,9 @@ class TenantService {
       accent: merged.theme.accent,
       bgLight: merged.theme.bgLight,
       bgDark: merged.theme.bgDark,
+      surfaceLight: merged.theme.surfaceLight,
+      surfaceDark: merged.theme.surfaceDark,
+      useCustomShellSurfaces: merged.theme.useCustomShellSurfaces === true,
       mode: merged.theme.mode === 'dark' ? 'dark' : 'light',
     });
 
@@ -553,7 +571,9 @@ class TenantService {
           this.applyCloudConfigUpdate(id, nextDesign, nextOps);
         }
       });
-    } catch {}
+    } catch {
+      /* ignore optional edge agent subscription failure */
+    }
   }
 
   private async resolveDomainRouteFromCloud(): Promise<string | null> {
@@ -714,7 +734,9 @@ class TenantService {
             const merged = Array.from(map.values());
             try {
               localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(merged));
-            } catch {}
+            } catch {
+              /* ignore storage quota */
+            }
             void idbSetSetting(STORAGE_KEY_REGISTRY, merged);
 
             const sessionId =
@@ -741,7 +763,9 @@ class TenantService {
                     detail: { registry: merged, activeId: updatedActive.id, timestamp: Date.now() },
                   }),
                 );
-              } catch {}
+              } catch {
+                /* ignore event dispatch error */
+              }
             }
           }
           this.markHydrated();
@@ -770,7 +794,9 @@ class TenantService {
         if (found) return found;
         if (fromDomain) return this.createFallbackTenantShell(normalized);
       }
-    } catch {}
+    } catch {
+      /* ignore storage lookup error */
+    }
     return null;
   }
 
@@ -817,7 +843,9 @@ class TenantService {
             detail: { registry: cleanedRegistry, activeId, timestamp: Date.now() },
           }),
         );
-      } catch {}
+      } catch {
+        /* ignore event dispatch error */
+      }
     }
   }
 
@@ -844,7 +872,9 @@ class TenantService {
               null;
           }
         }
-      } catch {}
+      } catch {
+        /* ignore malformed registry */
+      }
       const base =
         fromLocal ||
         (normLocked === 'mediswift-flagship'
@@ -897,12 +927,16 @@ class TenantService {
           if (updated) {
             try {
               localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(normalized));
-            } catch {}
+            } catch {
+              /* ignore storage quota */
+            }
           }
           return normalized;
         }
       }
-    } catch {}
+    } catch {
+      /* ignore registry parse error */
+    }
     return [FLAGSHIP_TENANT, MEDICA_CIUDAD_TENANT];
   }
 
@@ -958,13 +992,17 @@ class TenantService {
           if (!sessionId && typeof sessionStorage !== 'undefined') {
             try {
               sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, found.id);
-            } catch {}
+            } catch {
+              /* ignore session storage error */
+            }
           }
           this.applyThemeToDOM(found);
           return found;
         }
       }
-    } catch {}
+    } catch {
+      /* ignore session resolution error */
+    }
 
     // 4. Fallback neutral estricto: MediSwift Flagship
     const defaultTenant = this.hydrateTenantWithPartitionedStorage(
@@ -1041,6 +1079,9 @@ class TenantService {
         shellPrimary: updated.theme?.primary || existingAppCfg.shellPrimary || '',
         shellNavy: updated.theme?.navy || existingAppCfg.shellNavy || '',
         shellAccent: updated.theme?.accent || existingAppCfg.shellAccent || '',
+        ...(updated.theme?.useCustomShellSurfaces !== undefined
+          ? { useCustomShellSurfaces: updated.theme.useCustomShellSurfaces === true }
+          : {}),
       });
     }
 
@@ -1118,7 +1159,9 @@ class TenantService {
       ]);
       if (dSnap.exists()) remoteDesign = dSnap.data() as Partial<TenantDesignConfig>;
       if (oSnap.exists()) remoteOps = oSnap.data() as Partial<TenantOperationalConfig>;
-    } catch {}
+    } catch {
+      /* ignore remote fetch error */
+    }
 
     const baseShell = this.createFallbackTenantShell(cleanId);
     const hydratedCurrent = mergeConfigsIntoTenant(baseShell, remoteDesign, remoteOps);
@@ -1176,7 +1219,7 @@ class TenantService {
           appIcon512Url: finalTenant.appIcon512Url || undefined,
           appleTouchIconUrl: finalTenant.appleTouchIconUrl || undefined,
           hosting: finalTenant.hosting,
-          status: (finalTenant as any).status || 'active',
+          status: (finalTenant as TenantProfile & { status?: string }).status || 'active',
           updatedAt: nowIso,
         }),
         { merge: true },
@@ -1236,6 +1279,9 @@ class TenantService {
       accent: finalTenant.theme.accent,
       bgLight: finalTenant.theme.bgLight,
       bgDark: finalTenant.theme.bgDark,
+      surfaceLight: finalTenant.theme.surfaceLight,
+      surfaceDark: finalTenant.theme.surfaceDark,
+      useCustomShellSurfaces: finalTenant.theme.useCustomShellSurfaces === true,
       mode: finalTenant.theme.mode === 'dark' ? 'dark' : 'light',
     });
 
@@ -1290,10 +1336,11 @@ class TenantService {
         primary: '#0B2F64',
         accent: '#7CB342',
         navy: '#071527',
-        bgLight: '#F1F5F9',
-        bgDark: '#060e18',
+        bgLight: '#F8FAFC',
+        bgDark: '#090D16',
         surfaceLight: '#FFFFFF',
-        surfaceDark: '#0B1F3A',
+        surfaceDark: '#111827',
+        useCustomShellSurfaces: false,
         fontFamily: 'plus-jakarta',
         mode: 'light',
         contrast: 'standard',
@@ -1357,6 +1404,7 @@ class TenantService {
         bgDark: tenant.theme.bgDark,
         surfaceLight: tenant.theme.surfaceLight,
         surfaceDark: tenant.theme.surfaceDark,
+        useCustomShellSurfaces: tenant.theme.useCustomShellSurfaces === true,
         fontFamily: tenant.theme.fontFamily,
         logoUrl: tenant.logoUrl,
         faviconUrl: tenant.faviconUrl,

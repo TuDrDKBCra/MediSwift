@@ -221,11 +221,25 @@
           } catch (_) {}
 
           var fTheme = (fleetMatch && fleetMatch.theme) || {};
-          var primary = (bootSnap && bootSnap.primary) || (uiPref && uiPref.shellPrimary) || fTheme.primary || (instMatch && instMatch.primaryColor) || '#0B1F3A';
-          var navy = (bootSnap && bootSnap.navy) || (uiPref && uiPref.shellNavy) || fTheme.navy || primary || '#071527';
-          var accent = (bootSnap && bootSnap.accent) || (uiPref && uiPref.shellAccent) || fTheme.accent || (activeTenantId === 'mediswift-flagship' ? '#8AC30E' : '#0284c7');
-          var bgLight = (bootSnap && bootSnap.bgLight) || (uiPref && uiPref.shellBgLight) || fTheme.bgLight || '#f8fafc';
-          var bgDark = (bootSnap && bootSnap.bgDark) || (uiPref && uiPref.shellBgDark) || fTheme.bgDark || '#060e18';
+          var useCustomSurfaces = false;
+          if (bootSnap && typeof bootSnap.useCustomShellSurfaces === 'boolean') {
+            useCustomSurfaces = bootSnap.useCustomShellSurfaces === true;
+          } else if (designCfgSnap && typeof designCfgSnap.useCustomShellSurfaces === 'boolean') {
+            useCustomSurfaces = designCfgSnap.useCustomShellSurfaces === true;
+          } else if (uiPref && typeof uiPref.useCustomShellSurfaces === 'boolean') {
+            useCustomSurfaces = uiPref.useCustomShellSurfaces === true;
+          } else if (fTheme && typeof fTheme.useCustomShellSurfaces === 'boolean') {
+            useCustomSurfaces = fTheme.useCustomShellSurfaces === true;
+          }
+
+          var rawPrimary = (bootSnap && bootSnap.primary) || (designCfgSnap && designCfgSnap.primary) || (uiPref && uiPref.shellPrimary) || fTheme.primary || (instMatch && instMatch.primaryColor) || '';
+          var primary = rawPrimary || '#0B1F3A';
+          var navy = (bootSnap && bootSnap.navy) || (designCfgSnap && designCfgSnap.navy) || (uiPref && uiPref.shellNavy) || fTheme.navy || primary || '#071527';
+          var accent = (bootSnap && bootSnap.accent) || (designCfgSnap && designCfgSnap.accent) || (uiPref && uiPref.shellAccent) || fTheme.accent || (activeTenantId === 'mediswift-flagship' ? '#8AC30E' : '#0284c7');
+          var bgLight = (useCustomSurfaces && ((bootSnap && bootSnap.bgLight) || (designCfgSnap && designCfgSnap.bgLight) || (uiPref && uiPref.shellBgLight) || fTheme.bgLight)) || '#F8FAFC';
+          var surfaceLight = (useCustomSurfaces && ((bootSnap && bootSnap.surfaceLight) || (designCfgSnap && designCfgSnap.surfaceLight) || (uiPref && uiPref.shellSurfaceLight) || fTheme.surfaceLight)) || '#FFFFFF';
+          var bgDark = (useCustomSurfaces && ((bootSnap && bootSnap.bgDark) || (designCfgSnap && designCfgSnap.bgDark) || (uiPref && uiPref.shellBgDark) || fTheme.bgDark)) || '#090D16';
+          var surfaceDark = (useCustomSurfaces && ((bootSnap && bootSnap.surfaceDark) || (designCfgSnap && designCfgSnap.surfaceDark) || (uiPref && uiPref.shellSurfaceDark) || fTheme.surfaceDark)) || '#111827';
 
           var root = document.documentElement;
 
@@ -235,6 +249,8 @@
           root.style.setProperty('--ms-accent', accent);
           root.style.setProperty('--ms-bg-light', bgLight);
           root.style.setProperty('--ms-bg-dark', bgDark);
+          root.style.setProperty('--ms-surface-light', surfaceLight);
+          root.style.setProperty('--ms-surface-dark', surfaceDark);
 
           // Retrocompatibilidad
           root.style.setProperty('--swift-primary', primary);
@@ -246,9 +262,11 @@
           root.style.setProperty('--mdc-teal', accent);
           root.style.setProperty('--app-bg-light', bgLight);
           root.style.setProperty('--app-bg-dark', bgDark);
+          root.style.setProperty('--app-surface-light', surfaceLight);
+          root.style.setProperty('--app-surface-dark', surfaceDark);
 
           // Tokens Canónicos de la Hoja Clínica AcheSwift (--as-*)
-          root.style.setProperty('--as-blue', primary);
+          root.style.setProperty('--as-blue', rawPrimary || '#1F4E79');
           root.style.setProperty('--as-accent', accent);
           root.style.setProperty('--as-font-family', (bootSnap && bootSnap.sheetFontFamily) || "'Inter', system-ui, -apple-system, sans-serif");
           root.style.setProperty('--as-sec-title-size', (bootSnap && bootSnap.secTitleSize ? bootSnap.secTitleSize + 'px' : '12px'));
@@ -260,7 +278,7 @@
           root.style.setProperty('--as-box-min-height', '28px');
 
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', mode === 'dark' ? navy : bgLight);
+          if (meta) meta.setAttribute('content', mode === 'dark' ? bgDark : bgLight);
 
           var candidates = [
             bootSnap && bootSnap.isCustomLogo ? bootSnap.logoUrl : '',
@@ -352,7 +370,10 @@
             navy: navy,
             accent: accent,
             bgLight: bgLight,
+            surfaceLight: surfaceLight,
             bgDark: bgDark,
+            surfaceDark: surfaceDark,
+            useCustomShellSurfaces: useCustomSurfaces,
             customLogo: resolvedCustomLogo,
             displayName: resolvedName,
             isFlagship: activeTenantId === 'mediswift-flagship'
@@ -404,7 +425,7 @@
           display: flex;
           align-items: center;
           justify-content: center;
-          background: var(--swift-navy, #0f1f33);
+          background: var(--ms-bg-dark, #090D16);
           color: #f8fafc;
           font-family: system-ui, -apple-system, sans-serif;
         }
@@ -474,7 +495,7 @@
             var splashLogo = document.getElementById('boot-splash-logo');
             if (splashEl && boot) {
               var isDark = boot.mode === 'dark';
-              splashEl.style.background = isDark ? (boot.navy || '#0f1f33') : (boot.bgLight || '#f8fafc');
+              splashEl.style.background = isDark ? (boot.bgDark || '#090D16') : (boot.bgLight || '#F8FAFC');
               splashEl.style.color = isDark ? '#f8fafc' : (boot.primary || '#0B1F3A');
               if (p) p.style.color = isDark ? '#cbd5e1' : '#475569';
             }

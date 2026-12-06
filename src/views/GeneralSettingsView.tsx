@@ -2,10 +2,8 @@ import React, { useEffect, useState, useMemo, useRef } from 'react';
 import type { Theme } from '../types';
 import {
   useAppConfig,
-  DEFAULT_CONFIG,
   applyAppConfigToDom,
   getTenantPreferencesKey,
-  getTenantFirestoreDocId,
   getDefaultConfigForTenant,
   loadCachedConfig,
   THEME_PRESET_PALETTES,
@@ -19,7 +17,6 @@ import { createTenantStorage, normalizeInstitutionId } from '../services/tenantS
 import {
   buildDefaultHostingConfig,
   buildDomainRoutePayload,
-  buildProvisionCommand,
   getInstitutionExclusiveUrls,
   isValidHostname,
   normalizeDomainInput,
@@ -36,7 +33,6 @@ import {
   Settings2,
   Building2,
   LayoutDashboard,
-  Bell,
   Shield,
   Undo,
   RefreshCw,
@@ -82,16 +78,19 @@ import {
 import { getHospitalPrintConfig, saveHospitalPrintConfig } from '../types/printConfig';
 import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
 
-const THEME_OPTIONS: { id: ThemePreset; name: string; desc: string; swatch: string[] }[] = [
-  { id: 'classic', name: 'Hospitalario Clásico', desc: 'Estándar institucional de alta densidad', swatch: ['#0B1F3A', '#0369a1', '#f1f5f9'] },
-  { id: 'clinical', name: 'Clínico Zafiro', desc: 'Azul profundo con acento cian clínico', swatch: ['#0B1F3A', '#0284c7', '#f1f5f9'] },
-  { id: 'pediatric', name: 'MediSwift Lima', desc: 'Navy corporativo con acento verde lima', swatch: ['#0B2F64', '#8AC30E', '#f1f5f9'] },
-  { id: 'ocean', name: 'Océano Quirúrgico', desc: 'Tonos marinos limpios y relajantes', swatch: ['#0f4c81', '#0ea5e9', '#f0f9ff'] },
-  { id: 'rose', name: 'Borgoña Ejecutivo', desc: 'Vino profundo con acento rubí institucional', swatch: ['#541220', '#E11D48', '#fdf2f8'] },
-  { id: 'forest', name: 'Esmeralda Vital', desc: 'Verde hospitalario de alto contraste', swatch: ['#064e3b', '#10b981', '#f0fdf4'] },
-  { id: 'graphite', name: 'Grafito Moderno', desc: 'Gris neutro con acento índigo', swatch: ['#27272a', '#6366f1', '#f4f4f5'] },
-  { id: 'midnight', name: 'Pizarra Nocturna', desc: 'Azul pizarra sobrio con acento celeste', swatch: ['#1e293b', '#38bdf8', '#f1f5f9'] },
-  { id: 'lavender', name: 'Lavanda Especialidades', desc: 'Violeta clínico con acento amatista', swatch: ['#4c1d95', '#8b5cf6', '#f5f3ff'] },
+const THEME_OPTIONS: { id: ThemePreset; name: string; desc: string }[] = [
+  { id: 'classic', name: 'Hospitalario Clásico', desc: 'Estándar institucional de alta densidad' },
+  { id: 'clinical', name: 'Clínico Zafiro', desc: 'Azul profundo con acento cian clínico' },
+  { id: 'pediatric', name: 'MediSwift Lima', desc: 'Navy corporativo con acento verde lima' },
+  { id: 'ocean', name: 'Océano Quirúrgico', desc: 'Tonos marinos limpios y relajantes' },
+  { id: 'midnight', name: 'Pizarra Nocturna', desc: 'Azul pizarra sobrio con acento celeste' },
+  { id: 'rose', name: 'Borgoña Ejecutivo', desc: 'Vino profundo con acento rubí institucional' },
+  { id: 'forest', name: 'Esmeralda Vital', desc: 'Verde hospitalario de alto contraste' },
+  { id: 'graphite', name: 'Grafito Moderno', desc: 'Gris neutro con acento índigo' },
+  { id: 'amber', name: 'Ámbar Clínico', desc: 'Cálido institucional con acento dorado' },
+  { id: 'cyan', name: 'Cian Diagnóstico', desc: 'Turquesa médico con acento cian' },
+  { id: 'lavender', name: 'Lavanda Especialidades', desc: 'Violeta clínico con acento amatista' },
+  { id: 'coral', name: 'Terracota Pediátrica', desc: 'Terracota sobrio con acento coral' },
 ];
 
 export interface MedicoPrefill {
@@ -160,10 +159,10 @@ const loadNom004Defaults = (tenantId?: string): MedicoPrefill => {
   const storage = createTenantStorage(id);
   try {
     const parsed =
-      storage.getJSON<Record<string, any>>('nom004_defaults') ||
+      storage.getJSON<Partial<MedicoPrefill>>('nom004_defaults') ||
       (() => {
         const raw = localStorage.getItem(getNom004Key(id));
-        return raw ? JSON.parse(raw) : null;
+        return raw ? (JSON.parse(raw) as Partial<MedicoPrefill>) : null;
       })();
     if (parsed && typeof parsed === 'object') {
       return {
@@ -181,7 +180,9 @@ const loadNom004Defaults = (tenantId?: string): MedicoPrefill => {
         estudios: parsed.estudios || SUGGESTED_NOM004_PREFILL.estudios,
       };
     }
-  } catch {}
+  } catch {
+    /* ignore malformed nom004 defaults */
+  }
   return {
     ...SUGGESTED_NOM004_PREFILL,
     med_estab: activeTenant.name || '',
@@ -200,7 +201,9 @@ const loadMedicosCatalog = (tenantId?: string): MedicoCatalogItem[] => {
       const list = JSON.parse(raw);
       if (Array.isArray(list)) return list;
     }
-  } catch {}
+  } catch {
+    /* ignore malformed medicos catalog */
+  }
   return [];
 };
 
@@ -245,7 +248,9 @@ export function GeneralSettingsView({
           return requested as SettingsTab;
         }
       }
-    } catch {}
+    } catch {
+      /* ignore sessionStorage error */
+    }
     if (initialTab === 'avisos') return 'identidad';
     if (initialTab === 'catalogos') return 'camas';
     return (initialTab as SettingsTab) || 'identidad';
@@ -284,9 +289,9 @@ export function GeneralSettingsView({
   const [isExportingBackup, setIsExportingBackup] = useState(false);
   const [isRestoringBackup, setIsRestoringBackup] = useState(false);
   const [restoreConfirmData, setRestoreConfirmData] = useState<{
-    patients: any[];
-    defaultData?: any;
-    medicos?: any[];
+    patients: Array<Record<string, unknown>>;
+    defaultData?: Partial<MedicoPrefill>;
+    medicos?: MedicoCatalogItem[];
   } | null>(null);
 
   // Estados de AcheSwift
@@ -352,7 +357,7 @@ export function GeneralSettingsView({
       if (Array.isArray(idbList) && idbList.length > 0 && !scopedStorage.getJSON('medicos_catalog')) {
         setMedicosCatalog(idbList);
         scopedStorage.setJSON('medicos_catalog', idbList);
-        try { localStorage.setItem(medKey, JSON.stringify(idbList)); } catch {}
+        try { localStorage.setItem(medKey, JSON.stringify(idbList)); } catch { /* ignore storage error */ }
       }
     });
     void idbGetSetting<MedicoPrefill>(nomKey).then((idbNom) => {
@@ -360,7 +365,7 @@ export function GeneralSettingsView({
         const merged = { ...loadNom004Defaults(activeTenantId), ...idbNom };
         setMedicoDefaults(merged);
         scopedStorage.setJSON('nom004_defaults', merged);
-        try { localStorage.setItem(nomKey, JSON.stringify(merged)); } catch {}
+        try { localStorage.setItem(nomKey, JSON.stringify(merged)); } catch { /* ignore storage error */ }
       }
     });
 
@@ -376,7 +381,7 @@ export function GeneralSettingsView({
             setMedicosCatalog(data.list);
             scopedStorage.setJSON('medicos_catalog', data.list);
             void idbSetSetting(medKey, data.list);
-            try { localStorage.setItem(medKey, JSON.stringify(data.list)); } catch {}
+            try { localStorage.setItem(medKey, JSON.stringify(data.list)); } catch { /* ignore storage error */ }
           }
         }
 
@@ -403,7 +408,7 @@ export function GeneralSettingsView({
             setMedicoDefaults(merged);
             scopedStorage.setJSON('nom004_defaults', merged);
             void idbSetSetting(nomKey, merged);
-            try { localStorage.setItem(nomKey, JSON.stringify(merged)); } catch {}
+            try { localStorage.setItem(nomKey, JSON.stringify(merged)); } catch { /* ignore storage error */ }
           }
         }
       } catch (err) {
@@ -468,7 +473,9 @@ export function GeneralSettingsView({
       scopedStorage.setJSON('app_config', cleanedLocal);
       try {
         localStorage.setItem(prefKey, JSON.stringify(cleanedLocal));
-      } catch {}
+      } catch {
+        /* ignore localStorage quota */
+      }
       void idbSetSetting(prefKey, cleanedLocal);
 
       const nextDefaults = cleanFirestoreData({
@@ -481,7 +488,9 @@ export function GeneralSettingsView({
       scopedStorage.setJSON('nom004_defaults', nextDefaults);
       try {
         localStorage.setItem(nomKey, JSON.stringify(nextDefaults));
-      } catch {}
+      } catch {
+        /* ignore localStorage quota */
+      }
       void idbSetSetting(nomKey, nextDefaults);
 
       const nextHosting = cleanedDomain
@@ -533,10 +542,19 @@ export function GeneralSettingsView({
           primary: cleanedLocal.shellPrimary || currentTenant.theme.primary || presetPalette.primary,
           navy: cleanedLocal.shellNavy || currentTenant.theme.navy || presetPalette.navy,
           accent: cleanedLocal.shellAccent || currentTenant.theme.accent || presetPalette.accent,
-          bgLight: cleanedLocal.shellBgLight || currentTenant.theme.bgLight || presetPalette.bgLight,
-          bgDark: cleanedLocal.shellBgDark || currentTenant.theme.bgDark || presetPalette.bgDark,
-          surfaceLight: cleanedLocal.shellSurfaceLight || currentTenant.theme.surfaceLight || presetPalette.surfaceLight,
-          surfaceDark: cleanedLocal.shellSurfaceDark || currentTenant.theme.surfaceDark || presetPalette.surfaceDark,
+          bgLight: cleanedLocal.useCustomShellSurfaces
+            ? (cleanedLocal.shellBgLight || currentTenant.theme.bgLight || presetPalette.bgLight)
+            : presetPalette.bgLight,
+          bgDark: cleanedLocal.useCustomShellSurfaces
+            ? (cleanedLocal.shellBgDark || currentTenant.theme.bgDark || presetPalette.bgDark)
+            : presetPalette.bgDark,
+          surfaceLight: cleanedLocal.useCustomShellSurfaces
+            ? (cleanedLocal.shellSurfaceLight || currentTenant.theme.surfaceLight || presetPalette.surfaceLight)
+            : presetPalette.surfaceLight,
+          surfaceDark: cleanedLocal.useCustomShellSurfaces
+            ? (cleanedLocal.shellSurfaceDark || currentTenant.theme.surfaceDark || presetPalette.surfaceDark)
+            : presetPalette.surfaceDark,
+          useCustomShellSurfaces: cleanedLocal.useCustomShellSurfaces === true,
           fontFamily: cleanedLocal.fontFamily || currentTenant.theme.fontFamily,
           mode: themeMode,
           contrast: cleanedLocal.hospitalContrast,
@@ -552,7 +570,9 @@ export function GeneralSettingsView({
             status: nextHosting?.status === 'active' ? 'active' : 'pending_dns',
           });
           await setDoc(doc(db, 'domain_routes', cleanedDomain), cleanFirestoreData(routePayload), { merge: true });
-        } catch {}
+        } catch {
+          /* ignore offline domain_routes write */
+        }
       }
 
       // Sincronizar congruencia con la configuración de formatos de impresión y AcheSwift de esta marca/clínica
@@ -596,7 +616,9 @@ export function GeneralSettingsView({
 
       try {
         window.dispatchEvent(new CustomEvent('mediswift_branding_updated', { detail: updatedTenant }));
-      } catch {}
+      } catch {
+        /* ignore event dispatch error */
+      }
 
       // 3. Sincronizar en Firestore Cloud (sin mezclar campos de design y operaciones)
       try {
@@ -625,6 +647,7 @@ export function GeneralSettingsView({
               bgDark: updatedTenant.theme.bgDark,
               surfaceLight: updatedTenant.theme.surfaceLight,
               surfaceDark: updatedTenant.theme.surfaceDark,
+              useCustomShellSurfaces: updatedTenant.theme.useCustomShellSurfaces === true,
               fontFamily: updatedTenant.theme.fontFamily,
               mode: updatedTenant.theme.mode,
               contrast: updatedTenant.theme.contrast,
@@ -711,7 +734,9 @@ export function GeneralSettingsView({
         { list: nextList, doctors: nextList, tenantId: instId, institutionId: instId, updatedAt: new Date().toISOString() },
         { merge: true },
       );
-    } catch {}
+    } catch {
+      /* ignore offline catalog sync */
+    }
     setNewDoctor({ nombre: '', cedula: '', universidad: '', caracter: '' });
     setShowAddDoctorForm(false);
     onNotify(`Dr(a). ${item.nombre} agregado al catálogo de firmantes.`, 'success');
@@ -731,7 +756,9 @@ export function GeneralSettingsView({
     createTenantStorage(activeTenantId).setJSON('nom004_defaults', updated);
     try {
       localStorage.setItem(nomKey, JSON.stringify(updated));
-    } catch {}
+    } catch {
+      /* ignore storage quota */
+    }
     void persistMultiLayerSetting({
       localKey: nomKey,
       firestoreDocId: getNom004FirestoreDocId(activeTenantId),
@@ -758,7 +785,9 @@ export function GeneralSettingsView({
         { list: nextList, doctors: nextList, tenantId: instId, institutionId: instId, updatedAt: new Date().toISOString() },
         { merge: true },
       );
-    } catch {}
+    } catch {
+      /* ignore offline catalog sync */
+    }
     onNotify(`Dr(a). ${nombre} removido del catálogo.`, 'success');
   };
 
@@ -769,18 +798,22 @@ export function GeneralSettingsView({
       onNotify('Generando archivo de respaldo institucional...', 'warning');
       const instId = normalizeInstitutionId(activeTenantId);
       const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', instId);
-      let patients: any[] = [];
+      let patients: Array<Record<string, unknown>> = [];
       if (auth.currentUser && !auth.currentUser.isAnonymous) {
         try {
           const snap = await getDocs(collection(db, patientsCol));
           patients = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        } catch {}
+        } catch {
+          /* ignore remote backup read error */
+        }
       }
       if (patients.length === 0) {
         try {
-          const cached = createTenantStorage(instId).getJSON<any[]>('patients_cache');
+          const cached = createTenantStorage(instId).getJSON<Array<Record<string, unknown>>>('patients_cache');
           if (Array.isArray(cached)) patients = cached;
-        } catch {}
+        } catch {
+          /* ignore cache read error */
+        }
       }
 
       const backupPayload = {
@@ -828,10 +861,17 @@ export function GeneralSettingsView({
     reader.onload = (event) => {
       try {
         const text = event.target?.result as string;
-        const parsed = JSON.parse(text);
-        let patientsList: any[] = [];
+        const parsed = JSON.parse(text) as {
+          patients?: Array<Record<string, unknown>>;
+          pacientes?: Array<Record<string, unknown>>;
+          medicoDefaults?: Partial<MedicoPrefill>;
+          defaults?: { data?: Partial<MedicoPrefill> };
+          medicosCatalog?: MedicoCatalogItem[];
+          medicos?: MedicoCatalogItem[];
+        };
+        let patientsList: Array<Record<string, unknown>> = [];
         if (Array.isArray(parsed)) {
-          patientsList = parsed;
+          patientsList = parsed as Array<Record<string, unknown>>;
         } else if (Array.isArray(parsed.patients)) {
           patientsList = parsed.patients;
         } else if (Array.isArray(parsed.pacientes)) {
@@ -850,8 +890,9 @@ export function GeneralSettingsView({
           defaultData: parsed.medicoDefaults || parsed.defaults?.data,
           medicos: parsed.medicosCatalog || parsed.medicos,
         });
-      } catch (err: any) {
-        onNotify(`Error al leer archivo JSON: ${err.message}`, 'error');
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Archivo inválido';
+        onNotify(`Error al leer archivo JSON: ${msg}`, 'error');
       }
     };
     reader.readAsText(file);
@@ -2623,9 +2664,14 @@ export function GeneralSettingsView({
 
           {/* Temas Hospitalarios Predefinidos */}
           <section className={`rounded-xl border overflow-hidden ${theme.panel}`}>
-            <header className={`px-4 py-3 border-b flex items-center gap-2 ${theme.border}`}>
-              <Palette className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
-              <h3 className={`font-bold text-sm uppercase ${theme.text}`}>Paletas Institucionales Predefinidas</h3>
+            <header className={`px-4 py-3 border-b flex items-center justify-between gap-2 ${theme.border}`}>
+              <div className="flex items-center gap-2">
+                <Palette className="w-4 h-4 text-mdc-teal" strokeWidth={1.75} />
+                <h3 className={`font-semibold text-sm ${theme.text}`}>Paletas Institucionales Predefinidas</h3>
+              </div>
+              <span className={`text-[11px] ${theme.muted}`}>
+                Superficies neutras limpias · diferencia en botón y acento primario
+              </span>
             </header>
             <div className="p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
               {THEME_OPTIONS.map((t) => {
@@ -2641,24 +2687,38 @@ export function GeneralSettingsView({
                         shellPrimary: presetColors.primary,
                         shellNavy: presetColors.navy,
                         shellAccent: presetColors.accent,
-                        shellBgLight: presetColors.bgLight,
-                        shellBgDark: presetColors.bgDark,
-                        shellSurfaceLight: presetColors.surfaceLight,
-                        shellSurfaceDark: presetColors.surfaceDark,
+                        ...(local.useCustomShellSurfaces
+                          ? {}
+                          : {
+                              shellBgLight: presetColors.bgLight,
+                              shellBgDark: presetColors.bgDark,
+                              shellSurfaceLight: presetColors.surfaceLight,
+                              shellSurfaceDark: presetColors.surfaceDark,
+                            }),
                       })
                     }
-                    className={`w-full flex items-start gap-3 p-3 border rounded-xl text-left transition cursor-pointer ${
+                    className={`w-full flex items-center gap-3 p-3 border rounded-xl text-left transition cursor-pointer ${
                       selected
                         ? 'border-mdc-blue ring-2 ring-mdc-blue/30 bg-mdc-blue/5'
                         : `${theme.border} hover:border-mdc-teal`
                     }`}
                   >
-                    <span className="flex gap-1 mt-1 shrink-0">
-                      {t.swatch.map((c) => (
-                        <span key={c} className="w-3.5 h-3.5 rounded-full border border-black/15" style={{ background: c }} />
-                      ))}
+                    <span
+                      className="shrink-0 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1.5"
+                      aria-hidden="true"
+                    >
+                      <span className="flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-1.5 py-1">
+                        <span
+                          className="h-3 w-5 rounded-[4px]"
+                          style={{ backgroundColor: presetColors.primary }}
+                        />
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: presetColors.accent }}
+                        />
+                      </span>
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <span className={`block font-semibold text-xs ${theme.text}`}>{t.name}</span>
                       <span className={`block text-[11px] ${theme.muted}`}>{t.desc}</span>
                     </div>
@@ -2668,11 +2728,11 @@ export function GeneralSettingsView({
             </div>
           </section>
 
-          {/* Personalización Completa de Colores del Tema (Primarios, Secundarios, Cabecera y Fondo de la App) */}
+          {/* Personalización Completa de Colores del Tema (Primarios, Secundarios, Cabecera y Superficies Opt-In) */}
           <section className={`rounded-xl border p-5 space-y-5 ${theme.panel} ${theme.border}`}>
             <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-3 border-slate-200 dark:border-slate-800">
               <div>
-                <h3 className={`font-bold text-sm uppercase ${theme.text}`}>
+                <h3 className={`font-semibold text-sm ${theme.text}`}>
                   Colores del Tema
                 </h3>
                 <p className={`text-xs mt-1 ${theme.muted}`}>
@@ -2681,7 +2741,7 @@ export function GeneralSettingsView({
               </div>
               <button
                 type="button"
-                className="text-xs font-bold text-mdc-blue hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-mdc-blue hover:underline flex items-center gap-1 cursor-pointer"
                 onClick={() => {
                   const defaults = getDefaultConfigForTenant(activeTenantId);
                   const preset = THEME_PRESET_PALETTES[local.themePreset] || THEME_PRESET_PALETTES.clinical;
@@ -2693,6 +2753,7 @@ export function GeneralSettingsView({
                     shellBgDark: preset.bgDark,
                     shellSurfaceLight: preset.surfaceLight,
                     shellSurfaceDark: preset.surfaceDark,
+                    useCustomShellSurfaces: false,
                     hospitalContrast: 'standard',
                   });
                 }}
@@ -2726,7 +2787,7 @@ export function GeneralSettingsView({
                 const currentHex = local[key] || fallback;
                 return (
                   <div key={key} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-                    <label className={`block text-xs font-bold ${theme.text}`}>{label}</label>
+                    <label className={`block text-xs font-medium ${theme.text}`}>{label}</label>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
@@ -2747,54 +2808,77 @@ export function GeneralSettingsView({
               })}
             </div>
 
-            {/* Fila 2: Fondo de la App y Superficie de Paneles (Modo Claro y Modo Oscuro) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
-              {(
-                [
-                  [
-                    'shellBgLight',
-                    'Fondo de la App (Modo Claro)',
-                    THEME_PRESET_PALETTES[local.themePreset]?.bgLight || '#f1f5f9',
-                  ],
-                  [
-                    'shellSurfaceLight',
-                    'Fondo de Paneles / Tarjetas (Claro)',
-                    THEME_PRESET_PALETTES[local.themePreset]?.surfaceLight || '#ffffff',
-                  ],
-                  [
-                    'shellBgDark',
-                    'Fondo de la App (Modo Oscuro)',
-                    THEME_PRESET_PALETTES[local.themePreset]?.bgDark || '#060e18',
-                  ],
-                  [
-                    'shellSurfaceDark',
-                    'Fondo de Paneles / Tarjetas (Oscuro)',
-                    THEME_PRESET_PALETTES[local.themePreset]?.surfaceDark || '#0B1F3A',
-                  ],
-                ] as const
-              ).map(([key, label, fallback]) => {
-                const currentHex = local[key] || fallback;
-                return (
-                  <div key={key} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
-                    <label className={`block text-xs font-bold ${theme.text}`}>{label}</label>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="color"
-                        aria-label={label}
-                        className="h-9 w-11 cursor-pointer rounded-lg border border-slate-300 dark:border-slate-700 bg-white p-0.5 shrink-0"
-                        value={currentHex}
-                        onChange={(event) => patch({ [key]: event.target.value })}
-                      />
-                      <input
-                        type="text"
-                        value={currentHex}
-                        onChange={(event) => patch({ [key]: event.target.value })}
-                        className={`w-full px-2.5 py-1.5 border rounded-lg text-xs font-mono ${theme.input}`}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+            {/* Política Híbrida: Interruptor explícito para personalizar superficies manualmente */}
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-4">
+              <label className="flex items-start justify-between gap-3 cursor-pointer p-3.5 rounded-xl border border-slate-200 dark:border-white/[0.09] bg-[var(--ms-surface-alt)]">
+                <span>
+                  <span className={`block font-semibold text-xs ${theme.text}`}>
+                    Personalizar superficies manualmente
+                  </span>
+                  <span className={`block text-[11px] mt-0.5 ${theme.muted}`}>
+                    Por defecto la interfaz usa superficies neutras limpias (#F8FAFC / #FFFFFF en claro y #090D16 / #111827 Obsidian en oscuro). Actívalo solo si deseas fondos personalizados.
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-label="Personalizar superficies manualmente"
+                  className="mt-0.5 h-4 w-4 accent-[var(--mdc-teal)] shrink-0 cursor-pointer"
+                  checked={Boolean(local.useCustomShellSurfaces)}
+                  onChange={(event) => patch({ useCustomShellSurfaces: event.target.checked })}
+                />
+              </label>
+
+              {local.useCustomShellSurfaces && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+                  {(
+                    [
+                      [
+                        'shellBgLight',
+                        'Fondo de la App (Modo Claro)',
+                        THEME_PRESET_PALETTES[local.themePreset]?.bgLight || '#F8FAFC',
+                      ],
+                      [
+                        'shellSurfaceLight',
+                        'Fondo de Paneles / Tarjetas (Claro)',
+                        THEME_PRESET_PALETTES[local.themePreset]?.surfaceLight || '#FFFFFF',
+                      ],
+                      [
+                        'shellBgDark',
+                        'Fondo de la App (Modo Oscuro)',
+                        THEME_PRESET_PALETTES[local.themePreset]?.bgDark || '#090D16',
+                      ],
+                      [
+                        'shellSurfaceDark',
+                        'Fondo de Paneles / Tarjetas (Oscuro)',
+                        THEME_PRESET_PALETTES[local.themePreset]?.surfaceDark || '#111827',
+                      ],
+                    ] as const
+                  ).map(([key, label, fallback]) => {
+                    const currentHex = local[key] || fallback;
+                    return (
+                      <div key={key} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                        <label className={`block text-xs font-medium ${theme.text}`}>{label}</label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="color"
+                            aria-label={label}
+                            className="h-9 w-11 cursor-pointer rounded-lg border border-slate-300 dark:border-slate-700 bg-white p-0.5 shrink-0"
+                            value={currentHex}
+                            onChange={(event) => patch({ [key]: event.target.value })}
+                          />
+                          <input
+                            type="text"
+                            value={currentHex}
+                            onChange={(event) => patch({ [key]: event.target.value })}
+                            className={`w-full px-2.5 py-1.5 border rounded-lg text-xs font-mono ${theme.input}`}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
