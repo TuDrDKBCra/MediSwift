@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, type ReactNode } from 'react';
-import { FileText, Smartphone, Tablet, Edit3, Check, Plus, Scissors } from 'lucide-react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import { FileText, Smartphone, Tablet, Edit3, Check, Plus } from 'lucide-react';
 import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 import { tenantService } from '../../services/tenantService';
 import { idbGetSetting, idbSetSetting } from '../../services/persistentSettingsService';
@@ -11,8 +11,36 @@ import type {
   IntercalatedNote,
 } from '../../engine/format-core/types';
 import { normalizeInstitutionId } from '../../services/tenantStorage';
+import { OverlayPortal } from '../ui/OverlayPortal';
+import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export type LetterMargin = 'compacto' | 'normal' | 'amplio';
+
+interface LetterSheetHostContextValue {
+  margin?: LetterMargin;
+  onChangeMargin?: (m: LetterMargin) => void;
+  hideMarginBar?: boolean;
+  forceLetterPreview?: boolean;
+}
+
+const LetterSheetHostContext = createContext<LetterSheetHostContextValue | null>(null);
+
+export function LetterSheetHostProvider({
+  children,
+  margin,
+  onChangeMargin,
+  hideMarginBar = false,
+  forceLetterPreview,
+}: LetterSheetHostContextValue & { children: ReactNode }) {
+  return (
+    <LetterSheetHostContext.Provider
+      value={{ margin, onChangeMargin, hideMarginBar, forceLetterPreview }}
+    >
+      {children}
+    </LetterSheetHostContext.Provider>
+  );
+}
 
 interface Props {
   children: ReactNode;
@@ -34,16 +62,14 @@ interface Props {
 }
 
 const MARGIN_CLASSES: Record<LetterMargin, string> = {
-  compacto: 'p-2 sm:p-4 md:p-5',   // ~8mm - 12mm
-  normal: 'p-3 sm:p-5 md:p-8',     // ~12mm - 20mm
-  amplio: 'p-4 sm:p-8 md:p-11',    // ~15mm - 25mm
+  compacto: 'p-2 sm:p-4 md:p-5',
+  normal: 'p-3 sm:p-5 md:p-8',
+  amplio: 'p-4 sm:p-8 md:p-11',
 };
 
 /**
  * LetterSheetCanvas — Lienzo de Papel Blanco Tamaño Carta Proporcional (NOM-004 / NOM-024)
- * Soporta edición selectiva post-llenado sobre nodos [data-fk] y bloques [data-block],
- * inserción de notas clínicas intercaladas, saltos de página y ajuste de márgenes,
- * conectándolo transaccionalmente a clinicalDocumentsService.ts sin pérdida de datos.
+ * Mantiene estrictamente fondo blanco (#FFFFFF) y texto oscuro (#0F172A) incluso en Modo Oscuro Obsidian.
  */
 export function LetterSheetCanvas({
   children,
@@ -59,6 +85,7 @@ export function LetterSheetCanvas({
   actor,
   onSaveFinalEdit,
 }: Props) {
+  const hostCtx = useContext(LetterSheetHostContext);
   const device = useDeviceProfile();
   const [internalMargin, setInternalMargin] = useState<LetterMargin>(() => {
     try {
@@ -77,8 +104,12 @@ export function LetterSheetCanvas({
   const [intercalatedNotes, setIntercalatedNotes] = useState<IntercalatedNote[]>([]);
   const [noteModalOpen, setNoteModalOpen] = useState(false);
   const [noteDraftText, setNoteDraftText] = useState('');
+  const noteModalRef = useRef<HTMLDivElement>(null);
 
-  // Rehidratar desde IndexedDB y reaccionar al cambio de sede
+  const closeNoteModal = useCallback(() => setNoteModalOpen(false), []);
+  useExclusiveOverlay('letter-sheet-note-modal', noteModalOpen, closeNoteModal);
+  useFocusTrap(noteModalOpen, noteModalRef, { onEscape: closeNoteModal });
+
   useEffect(() => {
     let active = true;
     const tid = tenantService.getActiveTenant().id;
@@ -106,13 +137,18 @@ export function LetterSheetCanvas({
     };
   }, []);
 
-  const [forceLetterPreview, setForceLetterPreview] = useState(false);
-  const isTouchAdaptive = (device.isMobile || (device.isTablet && device.orientation === 'portrait')) && !forceLetterPreview;
-  const activeMargin = controlledMargin || internalMargin;
+  const [internalForceLetterPreview, setInternalForceLetterPreview] = useState(false);
+  const forceLetterPreview = hostCtx?.forceLetterPreview ?? internalForceLetterPreview;
+  const isTouchAdaptive =
+    (device.isMobile || (device.isTablet && device.orientation === 'portrait')) && !forceLetterPreview;
+  const activeMargin = controlledMargin || hostCtx?.margin || internalMargin;
+  const shouldShowMarginBar = showMarginControls && !hostCtx?.hideMarginBar;
 
   const handleMarginChange = (m: LetterMargin) => {
     if (onChangeMargin) {
       onChangeMargin(m);
+    } else if (hostCtx?.onChangeMargin) {
+      hostCtx.onChangeMargin(m);
     } else {
       setInternalMargin(m);
       try {
@@ -120,17 +156,17 @@ export function LetterSheetCanvas({
         localStorage.setItem(`mediswift_letter_margin:${tid}`, m);
         localStorage.setItem('mediswift_letter_margin', m);
         void idbSetSetting(`mediswift_letter_margin:${tid}`, m);
-      } catch {}
+      } catch {
+        // Ignorar errores de persistencia local
+      }
     }
   };
 
-  // Alternar modo de edición inline sobre [data-fk] y [data-block]
   const toggleInlineEdit = useCallback(async () => {
     const sheetEl = document.getElementById(id);
     if (!sheetEl) return;
 
     if (isEditingInline) {
-      // Guardar y Finalizar
       setIsSaving(true);
       try {
         const nowIso = new Date().toISOString();
@@ -141,7 +177,6 @@ export function LetterSheetCanvas({
         fkNodes.forEach((node) => {
           const fk = node.getAttribute('data-fk') || node.getAttribute('data-field-key') || node.id;
           if (!fk) return;
-          // Proteger contra sobreescritura con innerText vacío en controles de formulario
           if (
             node instanceof HTMLInputElement ||
             node instanceof HTMLTextAreaElement ||
@@ -153,7 +188,6 @@ export function LetterSheetCanvas({
                 : (node.value || '').trim();
             collectedValues[fk] = val;
           } else {
-            // Si el nodo contenedor envuelve un input/textarea/select, leer del control hijo en vez de label+innerText
             const childControl = node.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
               'input, textarea, select',
             );
@@ -179,8 +213,7 @@ export function LetterSheetCanvas({
           };
         });
 
-        // Recolectar bloques y orden
-        const blockEdits: Record<string, any[]> = {};
+        const blockEdits: NonNullable<ClinicalDocumentOverlay['blockEdits']> = {};
         const sectionOrder: string[] = [];
         sheetEl.querySelectorAll<HTMLElement>('.as-sec[data-block]').forEach((s) => {
           const bid = s.getAttribute('data-block');
@@ -190,14 +223,16 @@ export function LetterSheetCanvas({
         sheetEl.querySelectorAll<HTMLElement>('.as-block-body[data-block]').forEach((b) => {
           const bid = b.getAttribute('data-block');
           if (bid) {
-            blockEdits[bid] = [{
-              fieldId: bid,
-              action: 'replace',
-              text: (b.innerText || '').trim(),
-              at: nowIso,
-              byUid: actor?.uid || '',
-              byName: actor?.name || 'Médico Editor',
-            }];
+            blockEdits[bid] = [
+              {
+                fieldId: bid,
+                action: 'replace',
+                text: (b.innerText || '').trim(),
+                at: nowIso,
+                byUid: actor?.uid || '',
+                byName: actor?.name || 'Médico Editor',
+              },
+            ];
           }
         });
 
@@ -205,10 +240,9 @@ export function LetterSheetCanvas({
           blockEdits,
           intercalatedNotes,
           sectionOrder,
-          marginPreset: activeMargin === 'compacto' ? 'compact' : activeMargin === 'amplio' ? 'normal' : 'normal',
+          marginPreset: activeMargin === 'compacto' ? 'compact' : 'normal',
         };
 
-        // Si hay patientId e institutionId, persistir en Firestore mediante clinicalDocumentsService
         if (patientId) {
           const effectiveInstId = normalizeInstitutionId(institutionId || tenantService.getActiveTenant().id);
           const effectiveActor: ClinicalActor = actor || {
@@ -248,31 +282,33 @@ export function LetterSheetCanvas({
       } finally {
         setIsSaving(false);
         setIsEditingInline(false);
-        sheetEl.querySelectorAll<HTMLElement>('[data-fk], .editable-clinical-data, .as-block-body[data-block]').forEach((node) => {
-          if (node.getAttribute('data-canvas-editable') === '1') {
-            node.contentEditable = 'false';
-            node.removeAttribute('data-canvas-editable');
-          }
-        });
+        sheetEl
+          .querySelectorAll<HTMLElement>('[data-fk], .editable-clinical-data, .as-block-body[data-block]')
+          .forEach((node) => {
+            if (node.getAttribute('data-canvas-editable') === '1') {
+              node.contentEditable = 'false';
+              node.removeAttribute('data-canvas-editable');
+            }
+          });
       }
     } else {
-      // Activar edición solo sobre nodos de texto estático (nunca sobre inputs/wrappers de formulario React)
       setIsEditingInline(true);
-      sheetEl.querySelectorAll<HTMLElement>('[data-fk], .editable-clinical-data, .as-block-body[data-block]').forEach((node) => {
-        const isFormControl =
-          node instanceof HTMLInputElement ||
-          node instanceof HTMLTextAreaElement ||
-          node instanceof HTMLSelectElement;
-        const containsFormControl = Boolean(node.querySelector('input, textarea, select'));
-        if (!isFormControl && !containsFormControl) {
-          node.contentEditable = 'true';
-          node.setAttribute('data-canvas-editable', '1');
-        }
-      });
+      sheetEl
+        .querySelectorAll<HTMLElement>('[data-fk], .editable-clinical-data, .as-block-body[data-block]')
+        .forEach((node) => {
+          const isFormControl =
+            node instanceof HTMLInputElement ||
+            node instanceof HTMLTextAreaElement ||
+            node instanceof HTMLSelectElement;
+          const containsFormControl = Boolean(node.querySelector('input, textarea, select'));
+          if (!isFormControl && !containsFormControl) {
+            node.contentEditable = 'true';
+            node.setAttribute('data-canvas-editable', '1');
+          }
+        });
     }
   }, [id, isEditingInline, intercalatedNotes, activeMargin, patientId, institutionId, docId, actor, onSaveFinalEdit]);
 
-  // Insertar Nota Aclaratoria (modal in-app sin prompt nativo)
   const addIntercalatedNote = useCallback(() => {
     setNoteDraftText('');
     setNoteModalOpen(true);
@@ -296,22 +332,21 @@ export function LetterSheetCanvas({
 
   return (
     <div className="w-full flex flex-col items-center">
-      {/* Barra de control de márgenes, adaptación táctil y edición de post-llenado */}
-      {showMarginControls && (
-        <div className="w-full max-w-6xl xl:max-w-7xl mb-2 flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-200/80 dark:bg-slate-800/80 rounded-lg text-xs print:hidden">
-          <div className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-300">
-            <FileText className="w-3.5 h-3.5 text-[#1F4E79] dark:text-blue-400" />
+      {shouldShowMarginBar && (
+        <div className="w-full max-w-6xl xl:max-w-7xl mb-2 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[var(--ms-surface)] border border-[var(--ms-border)] rounded-xl text-xs print:hidden">
+          <div className="flex items-center gap-2 font-medium text-[var(--ms-text)]">
+            <FileText className="w-3.5 h-3.5 text-[var(--ms-primary)] dark:text-sky-300" aria-hidden />
             <span>Hoja Clínica Blanca</span>
             {(device.isMobile || device.isTablet) && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-mdc-blue/15 text-mdc-blue dark:bg-teal-500/20 dark:text-teal-300">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200">
                 {device.isMobile ? (
                   <>
-                    <Smartphone className="w-3 h-3" />
+                    <Smartphone className="w-3 h-3" aria-hidden />
                     <span>Adaptada a Móvil</span>
                   </>
                 ) : (
                   <>
-                    <Tablet className="w-3 h-3" />
+                    <Tablet className="w-3 h-3" aria-hidden />
                     <span>Adaptada a Tablet</span>
                   </>
                 )}
@@ -319,27 +354,27 @@ export function LetterSheetCanvas({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             {enableInlineEdit && (
               <>
                 <button
                   type="button"
                   onClick={toggleInlineEdit}
                   disabled={isSaving}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold transition shadow-2xs ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-medium transition min-h-[44px] lg:min-h-[30px] cursor-pointer ${
                     isEditingInline
-                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                      : 'bg-white dark:bg-slate-900 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-700 hover:bg-sky-50 dark:hover:bg-sky-950/40'
+                      ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
+                      : 'bg-[var(--ms-bg-canvas)] text-[var(--ms-text)] border border-[var(--ms-border)] hover:bg-[var(--ms-surface-alt)]'
                   }`}
                 >
                   {isEditingInline ? (
                     <>
-                      <Check className="w-3 h-3" />
+                      <Check className="w-3.5 h-3.5" aria-hidden />
                       <span>{isSaving ? 'Guardando...' : 'Guardar'}</span>
                     </>
                   ) : (
                     <>
-                      <Edit3 className="w-3 h-3" />
+                      <Edit3 className="w-3.5 h-3.5" aria-hidden />
                       <span>Desbloquear y Editar</span>
                     </>
                   )}
@@ -349,10 +384,10 @@ export function LetterSheetCanvas({
                   <button
                     type="button"
                     onClick={addIntercalatedNote}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 transition hover:bg-amber-100"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-medium bg-amber-500/12 text-amber-800 dark:text-amber-200 border border-amber-500/30 transition hover:bg-amber-500/20 min-h-[44px] lg:min-h-[30px] cursor-pointer"
                   >
-                    <Plus className="w-3 h-3" />
-                    <span>+ Nota aclaratoria</span>
+                    <Plus className="w-3.5 h-3.5" aria-hidden />
+                    <span>Nota aclaratoria</span>
                   </button>
                 )}
               </>
@@ -361,59 +396,63 @@ export function LetterSheetCanvas({
             {(device.isMobile || (device.isTablet && device.orientation === 'portrait')) && (
               <button
                 type="button"
-                onClick={() => setForceLetterPreview((v) => !v)}
-                className="px-2.5 py-1 rounded-md text-[11px] font-bold transition bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 shadow-2xs"
+                onClick={() => setInternalForceLetterPreview((v) => !v)}
+                className="px-2.5 py-1 rounded-xl text-xs font-medium transition bg-[var(--ms-bg-canvas)] text-[var(--ms-text)] border border-[var(--ms-border)] min-h-[44px] lg:min-h-[30px] cursor-pointer"
               >
                 {forceLetterPreview ? 'Volver a Captura Táctil' : 'Ver Hoja Carta'}
               </button>
             )}
-            <span className="text-[11px] text-slate-500 mr-1 hidden sm:inline">Margen:</span>
-            {(['compacto', 'normal', 'amplio'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => handleMarginChange(m)}
-                className={`px-2 py-0.5 rounded text-[11px] font-bold transition capitalize ${
-                  activeMargin === m
-                    ? 'bg-mdc-blue text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-300 dark:hover:bg-slate-700'
-                }`}
-              >
-                {m}
-              </button>
-            ))}
+
+            <span className="text-[11px] text-[var(--ms-muted)] mr-1 hidden sm:inline">Margen:</span>
+            <div className="inline-flex p-0.5 rounded-full bg-[var(--ms-surface-alt)] border border-[var(--ms-border)]">
+              {(['compacto', 'normal', 'amplio'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => handleMarginChange(m)}
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium transition capitalize min-h-[44px] lg:min-h-[26px] cursor-pointer ${
+                    activeMargin === m
+                      ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] font-semibold'
+                      : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
 
       {saveSuccess && (
-        <div className="w-full max-w-6xl xl:max-w-7xl mb-2 px-3 py-1.5 bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-400 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 rounded text-xs font-semibold">
+        <div className="w-full max-w-6xl xl:max-w-7xl mb-2 px-3 py-1.5 bg-emerald-500/12 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 rounded-xl text-xs font-medium">
           Guardado.
         </div>
       )}
 
-      {/* Hoja de papel blanco virtual con sombra */}
+      {/* Hoja de papel blanco virtual — santuario blanco inviolable */}
       <div className="relative w-full max-w-6xl xl:max-w-7xl min-w-0 flex flex-col items-center">
         <div
           id={id}
           data-block="letter_sheet_canvas"
-          className={`hc-sheet relative w-full max-w-full min-w-0 overflow-x-auto bg-white text-slate-900 shadow-xl rounded-md border border-slate-300 dark:border-slate-700 transition-all ${
+          className={`hc-sheet relative w-full max-w-full min-w-0 overflow-x-auto bg-white text-slate-900 shadow-lg rounded-md border border-slate-200 dark:border-white/15 transition-all ${
             isTouchAdaptive ? 'hc-touch-adaptive p-3 sm:p-5' : MARGIN_CLASSES[activeMargin]
           } ${className} ${isEditingInline ? 'editing-active' : ''}`}
           style={{
             minHeight: 'auto',
+            backgroundColor: '#ffffff',
+            color: '#0f172a',
           }}
         >
           {children}
 
-          {/* Renderizado reactivo de notas intercaladas dinámicas */}
           {intercalatedNotes.map((note) => (
             <div
               key={note.id}
               data-block={`intercalated_note_${note.id}`}
               className="my-3 p-2.5 bg-amber-50/80 border-l-4 border-amber-500 rounded text-xs text-amber-950 font-sans shadow-xs"
             >
-              <div className="flex items-center justify-between font-bold text-[10px] text-amber-800 uppercase tracking-wide mb-1">
+              <div className="flex items-center justify-between font-semibold text-[10px] text-amber-800 uppercase tracking-wide mb-1">
                 <span>Nota aclaratoria</span>
                 <span>{note.createdAt.slice(0, 16).replace('T', ' ')}</span>
               </div>
@@ -422,32 +461,38 @@ export function LetterSheetCanvas({
           ))}
         </div>
       </div>
+
       {/* Modal in-app para nota aclaratoria */}
-      {noteModalOpen && (
+      <OverlayPortal open={noteModalOpen}>
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 print:hidden"
-          onClick={() => setNoteModalOpen(false)}
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/50 backdrop-blur-[1px] p-4 print:hidden"
+          onClick={closeNoteModal}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="letter-note-modal-title"
         >
           <div
-            className="w-full max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-xl space-y-3"
+            ref={noteModalRef}
+            tabIndex={-1}
+            className="w-full max-w-md rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] p-5 shadow-2xl space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            <h3 id="letter-note-modal-title" className="text-sm font-semibold text-[var(--ms-text)]">
               Agregar nota aclaratoria
             </h3>
             <textarea
               rows={3}
               value={noteDraftText}
               onChange={(e) => setNoteDraftText(e.target.value)}
-              placeholder="Redacte la aclaración clínica a anexar al documento..."
+              placeholder="Redacte la aclaración clínica a anexar al documento…"
               autoFocus
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className="w-full rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] px-3 py-2 text-xs text-[var(--ms-text)] placeholder:text-[var(--ms-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--ms-primary)]"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setNoteModalOpen(false)}
-                className="px-3 py-1.5 rounded-md text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                onClick={closeNoteModal}
+                className="his-btn-secondary !py-1.5 !px-3.5 !text-xs !min-h-[44px] lg:!min-h-[36px]"
               >
                 Cancelar
               </button>
@@ -455,14 +500,14 @@ export function LetterSheetCanvas({
                 type="button"
                 onClick={confirmAddIntercalatedNote}
                 disabled={!noteDraftText.trim()}
-                className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#0B2F64] text-white hover:bg-[#1F4E79] disabled:opacity-50"
+                className="his-btn-primary !py-1.5 !px-3.5 !text-xs !min-h-[44px] lg:!min-h-[36px] disabled:opacity-50"
               >
                 Agregar nota
               </button>
             </div>
           </div>
         </div>
-      )}
+      </OverlayPortal>
     </div>
   );
 }

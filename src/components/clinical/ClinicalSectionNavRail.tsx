@@ -31,14 +31,12 @@ export interface ClinicalSectionNavRailProps {
   onTogglePin?: () => void;
   isMobileDrawer?: boolean;
   onCloseMobile?: () => void;
+  /** Cuando se renderiza dentro de un panel unificado que ya muestra cabecera/ficha, simplifica el bloque superior. */
+  compactRailMode?: boolean;
 }
 
 /**
- * ClinicalSectionNavRail — Ache-Swift Left Navigation Rail
- *
- * Responsive sidebar that indexes all clinical sections, displays real-time
- * completion status, total completion progress gauge, and lateralizes patient data
- * and quick clinical actions to maximize vertical workspace for the white sheet.
+ * ClinicalSectionNavRail — Índice de secciones clínicas con progreso en vivo.
  */
 export function ClinicalSectionNavRail({
   sections,
@@ -49,150 +47,188 @@ export function ClinicalSectionNavRail({
   completionPercentage,
   patient,
   extraControls,
-  theme,
   className = '',
   onCollapse,
   pinned,
   onTogglePin,
   isMobileDrawer = false,
   onCloseMobile,
+  compactRailMode = false,
 }: ClinicalSectionNavRailProps) {
   const visibleSections = sections.filter((s) => s.isVisible);
   const total = totalCount || visibleSections.length || 1;
   const is100Percent = completionPercentage === 100;
 
   const { text: alergiasText, isAlert: tieneAlergias } = allergyAlertText(patient);
-  const camaText = typeof patient?.cama === 'string' || typeof patient?.cama === 'number' ? String(patient.cama) : (patient?.camaLabel || '');
+  const camaText =
+    typeof patient?.cama === 'string' || typeof patient?.cama === 'number'
+      ? String(patient.cama)
+      : patient?.camaLabel || '';
 
   return (
     <nav
       aria-label="Navegación de secciones clínicas"
-      className={`clinical-nav-rail bg-white dark:bg-slate-900 border border-[#cbd5e1] dark:border-slate-800 rounded-lg shadow-sm p-2 sm:p-3 space-y-2.5 ${
-        theme?.border ? theme.border : ''
-      } ${className}`}
+      className={`clinical-nav-rail bg-[var(--ms-surface)] text-[var(--ms-text)] border border-[var(--ms-border)] rounded-2xl p-2.5 sm:p-3 space-y-2.5 ${className}`}
     >
-      {/* 1. FICHA LATERALIZADA DEL PACIENTE (Ahorro de Espacio Vertical) */}
-      {patient && (
-        <div className={`p-2 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 text-xs space-y-1.5 ${isMobileDrawer ? 'block' : 'hidden md:block'}`}>
-          <div className="flex items-start justify-between gap-1">
+      {/* Ficha compacta del paciente */}
+      {patient && !compactRailMode && (
+        <div
+          className={`p-2.5 rounded-xl bg-[var(--ms-bg-canvas)] border border-[var(--ms-border)] text-xs space-y-1.5 ${
+            isMobileDrawer ? 'block' : 'hidden md:block'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-1.5">
             <div className="min-w-0">
-              <span className="font-black text-slate-900 dark:text-white truncate block text-[12px]">
+              <span className="font-semibold text-[var(--ms-text)] truncate block text-xs">
                 {patient.nombre}
               </span>
-              <span className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium">
+              <span className="text-[11px] text-[var(--ms-muted)] font-normal">
                 {patient.edad ? `${patient.edad} años` : '—'} · {patient.sexo || '—'}
                 {camaText && ` · Cama ${camaText}`}
               </span>
             </div>
-            <span className="text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-[#1F4E79] dark:text-blue-300 shrink-0">
+            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 shrink-0">
               {patient.aseguradora || 'Particular'}
             </span>
           </div>
 
           {tieneAlergias && (
-            <div className="p-1 rounded bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[10px] font-bold truncate">
+            <div className="px-2 py-1 rounded-lg bg-rose-500/12 border border-rose-500/30 text-rose-700 dark:text-rose-200 text-[11px] font-medium truncate">
               Alergia: {alergiasText}
             </div>
           )}
 
-          {/* Signos Vitales resumidos en lateral */}
           {patient.signosVitales && (
-            <div className="grid grid-cols-2 gap-1 text-[10px] text-slate-600 dark:text-slate-300 pt-1 border-t border-slate-200 dark:border-slate-700">
-              <div>TA: <span className="font-bold text-slate-900 dark:text-white">{patient.signosVitales.ta || '—'}</span></div>
-              <div>FC: <span className="font-bold text-slate-900 dark:text-white">{patient.signosVitales.fc ? `${patient.signosVitales.fc} lpm` : '—'}</span></div>
-              <div>Temp: <span className="font-bold text-slate-900 dark:text-white">{patient.signosVitales.temp ? `${patient.signosVitales.temp}°C` : '—'}</span></div>
-              <div>SatO₂: <span className="font-bold text-slate-900 dark:text-white">{patient.signosVitales.satO2 ? `${patient.signosVitales.satO2}%` : '—'}</span></div>
+            <div className="grid grid-cols-2 gap-1 text-[11px] text-[var(--ms-muted)] pt-1.5 border-t border-[var(--ms-border)] tabular-nums">
+              <div>
+                TA:{' '}
+                <span className="font-medium text-[var(--ms-text)]">
+                  {patient.signosVitales.ta || '—'}
+                </span>
+              </div>
+              <div>
+                FC:{' '}
+                <span className="font-medium text-[var(--ms-text)]">
+                  {patient.signosVitales.fc ? `${patient.signosVitales.fc} lpm` : '—'}
+                </span>
+              </div>
+              <div>
+                Temp:{' '}
+                <span className="font-medium text-[var(--ms-text)]">
+                  {patient.signosVitales.temp ? `${patient.signosVitales.temp}°C` : '—'}
+                </span>
+              </div>
+              <div>
+                SatO₂:{' '}
+                <span className="font-medium text-[var(--ms-text)]">
+                  {patient.signosVitales.satO2 ? `${patient.signosVitales.satO2}%` : '—'}
+                </span>
+              </div>
             </div>
           )}
         </div>
       )}
 
-      {/* 2. ACCIONES Y CONTROLES LATERALIZADOS */}
       {extraControls && (
-        <div className={`pt-0.5 pb-1 border-b border-slate-200 dark:border-slate-800 space-y-1.5 ${isMobileDrawer ? 'block' : 'hidden md:block'}`}>
+        <div
+          className={`pt-0.5 pb-1 border-b border-[var(--ms-border)] space-y-1.5 ${
+            isMobileDrawer ? 'block' : 'hidden md:block'
+          }`}
+        >
           {extraControls}
         </div>
       )}
-      {/* Cabecera del Rail con Indicador Global de Progreso */}
-      <div className={`mb-2.5 pb-2.5 border-b border-slate-200 dark:border-slate-800 ${isMobileDrawer ? 'block' : 'hidden md:block'}`}>
-        <div className="flex items-center justify-between text-xs font-bold text-[#1F4E79] dark:text-blue-300 mb-1.5">
+
+      {/* Indicador Global de Progreso */}
+      <div
+        className={`pb-2.5 border-b border-[var(--ms-border)] ${
+          isMobileDrawer || compactRailMode ? 'block' : 'hidden md:block'
+        }`}
+      >
+        <div className="flex items-center justify-between text-xs font-semibold text-[var(--ms-text)] mb-1.5">
           <span className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-[#1F4E79] dark:text-blue-400" />
-            <span className="uppercase tracking-wider text-[11px]">Progreso HC</span>
+            <ShieldCheck className="w-4 h-4 text-[var(--ms-primary)] dark:text-sky-300" aria-hidden />
+            <span className="uppercase tracking-wider text-[11px] text-[var(--ms-muted)]">Progreso HC</span>
           </span>
           <div className="flex items-center gap-1">
-            <span className="font-mono text-[11px] font-black">
+            <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--ms-text)]">
               {completedCount}/{total} ({completionPercentage}%)
             </span>
-            {onTogglePin && !isMobileDrawer && (
+            {onTogglePin && !isMobileDrawer && !compactRailMode && (
               <button
                 type="button"
                 onClick={onTogglePin}
-                className={`p-1 rounded-md cursor-pointer transition ${
+                className={`p-1 rounded-lg cursor-pointer transition ${
                   pinned
-                    ? 'text-[#1F4E79] dark:text-sky-300 bg-sky-100 dark:bg-sky-900/40'
-                    : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200'
+                    : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
                 }`}
-                title={pinned ? 'Desanclar panel (auto-ocultar y abrir con cursor)' : 'Fijar panel lateral visible'}
+                title={pinned ? 'Desanclar panel' : 'Fijar panel lateral visible'}
                 aria-label={pinned ? 'Desanclar panel lateral de secciones' : 'Fijar panel lateral de secciones'}
                 aria-pressed={Boolean(pinned)}
               >
-                {pinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
+                {pinned ? <PinOff className="w-3.5 h-3.5" aria-hidden /> : <Pin className="w-3.5 h-3.5" aria-hidden />}
               </button>
             )}
-            {!onTogglePin && onCollapse && !isMobileDrawer && (
+            {!onTogglePin && onCollapse && !isMobileDrawer && !compactRailMode && (
               <button
                 type="button"
                 onClick={onCollapse}
-                className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition"
+                className="p-1 rounded-lg text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] cursor-pointer transition"
                 title="Colapsar panel lateral de secciones"
                 aria-label="Colapsar panel lateral de secciones"
               >
-                <PanelLeftClose className="w-3.5 h-3.5" />
+                <PanelLeftClose className="w-3.5 h-3.5" aria-hidden />
               </button>
             )}
-            {isMobileDrawer && onCloseMobile && (
+            {isMobileDrawer && onCloseMobile && !compactRailMode && (
               <button
                 type="button"
                 onClick={onCloseMobile}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition min-w-[36px] min-h-[36px] flex items-center justify-center"
+                className="p-1.5 rounded-xl text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] cursor-pointer transition min-w-[44px] min-h-[44px] flex items-center justify-center"
                 title="Cerrar índice de secciones"
                 aria-label="Cerrar índice de secciones"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden />
               </button>
             )}
           </div>
         </div>
 
-        {/* Barra de Progreso */}
-        <div className="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full overflow-hidden border border-slate-200 dark:border-slate-700">
+        <div className="w-full bg-[var(--ms-surface-alt)] h-2 rounded-full overflow-hidden border border-[var(--ms-border)]">
           <div
             className={`h-full transition-all duration-300 rounded-full ${
-              is100Percent ? 'bg-emerald-500' : 'bg-[#1F4E79] dark:bg-blue-500'
+              is100Percent ? 'bg-emerald-600' : 'bg-[var(--ms-primary)] dark:bg-[var(--ms-primary-dark)]'
             }`}
             style={{ width: `${Math.min(100, Math.max(0, completionPercentage))}%` }}
           />
         </div>
 
-        {/* Estado 100% Listo para Firma */}
         {is100Percent ? (
-          <div className="mt-2 px-2 py-1 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[10.5px] font-black flex items-center justify-center gap-1">
-            <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>100% Completada · Lista para Firma</span>
+          <div className="mt-2 px-2 py-1 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-[11px] font-semibold flex items-center justify-center gap-1">
+            <Check className="w-3.5 h-3.5" aria-hidden />
+            <span>100% completada</span>
           </div>
         ) : (
-          <div className="mt-1 flex items-center justify-between text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-            <span className="inline-flex items-center gap-1 text-teal-600 dark:text-teal-400 font-bold" title="Los cambios se guardan localmente como borrador y sólo se asientan formalmente al presionar Guardar">
-              <Save className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" /> Borrador seguro
+          <div className="mt-1.5 flex items-center justify-between text-[11px] font-normal text-[var(--ms-muted)]">
+            <span
+              className="inline-flex items-center gap-1 text-[var(--ms-text)] font-medium"
+              title="Los cambios permanecen en borrador hasta confirmar creación"
+            >
+              <Save className="w-3 h-3 text-[var(--ms-muted)]" aria-hidden />
+              <span>Borrador seguro</span>
             </span>
-            <span>{total - completedCount} pendientes</span>
+            <span className="tabular-nums">{total - completedCount} pendientes</span>
           </div>
         )}
       </div>
 
-      {/* Contenedor Responsivo: Mobile Drawer o Desktop = flex-col vertical; Strip compacto móvil = flex-row */}
-      <div className={`flex ${isMobileDrawer ? 'flex-col' : 'flex-row md:flex-col'} overflow-x-auto md:overflow-x-visible gap-1 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-slate-700`}>
+      {/* Lista de secciones */}
+      <div
+        className={`flex ${
+          isMobileDrawer || compactRailMode ? 'flex-col' : 'flex-row md:flex-col'
+        } overflow-x-auto md:overflow-x-visible gap-1`}
+      >
         {visibleSections.map((sec, index) => {
           const isActive = activeSectionId === sec.id;
           return (
@@ -203,39 +239,42 @@ export function ClinicalSectionNavRail({
                 onSectionClick(sec.id);
                 if (isMobileDrawer) onCloseMobile?.();
               }}
-              className={`shrink-0 ${isMobileDrawer ? 'w-full whitespace-normal min-h-[42px]' : 'md:w-full whitespace-nowrap md:whitespace-normal min-h-[34px]'} px-2.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center justify-between gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500 focus-visible:-outline-offset-1 ${
+              className={`shrink-0 ${
+                isMobileDrawer || compactRailMode
+                  ? 'w-full whitespace-normal min-h-[44px] lg:min-h-[34px]'
+                  : 'md:w-full whitespace-nowrap md:whitespace-normal min-h-[44px] lg:min-h-[34px]'
+              } px-2.5 py-1.5 rounded-xl text-xs transition flex items-center justify-between gap-2 text-left cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ms-primary)] focus-visible:-outline-offset-1 ${
                 isActive
-                  ? 'bg-[#1F4E79] text-white shadow-xs font-bold border-l-4 border-cyan-400'
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-transparent'
+                  ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 font-semibold border-l-2 border-[var(--ms-primary)] dark:border-sky-400'
+                  : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] font-medium border border-transparent'
               }`}
               title={sec.label}
               aria-current={isActive ? 'true' : undefined}
             >
               <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className={`w-4 h-4 rounded flex items-center justify-center text-[10px] font-black shrink-0 ${
+                  className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-semibold tabular-nums shrink-0 ${
                     isActive
-                      ? 'bg-white/20 text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                      ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)]'
+                      : 'bg-[var(--ms-surface-alt)] text-[var(--ms-muted)]'
                   }`}
                 >
                   {index + 1}
                 </span>
-                <span className="truncate text-[11.5px]">{sec.shortLabel}</span>
+                <span className="truncate text-xs">{sec.shortLabel}</span>
               </div>
 
               <div className="shrink-0 flex items-center">
                 {sec.isComplete ? (
                   <CheckCircle
                     className={`w-3.5 h-3.5 ${
-                      isActive ? 'text-emerald-300' : 'text-emerald-600 dark:text-emerald-400'
+                      isActive ? 'text-emerald-600 dark:text-emerald-300' : 'text-emerald-600 dark:text-emerald-400'
                     }`}
+                    aria-hidden
                   />
                 ) : sec.isPartial ? (
                   <div
-                    className={`w-2 h-2 rounded-full ${
-                      isActive ? 'bg-amber-300' : 'bg-amber-500'
-                    }`}
+                    className="w-2 h-2 rounded-full bg-amber-500"
                     title="Sección parcialmente capturada"
                   />
                 ) : null}

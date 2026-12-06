@@ -47,10 +47,8 @@ export function HisModuleNav({
       const currentIndex = tabs.findIndex((t) => t.id === activeTab);
       if (currentIndex !== -1) {
         if (deltaX > 0 && currentIndex < tabs.length - 1) {
-          // Swipe izquierda -> Siguiente pestaña
           onTabChange(tabs[currentIndex + 1].id);
         } else if (deltaX < 0 && currentIndex > 0) {
-          // Swipe derecha -> Pestaña previa
           onTabChange(tabs[currentIndex - 1].id);
         }
       }
@@ -70,7 +68,7 @@ export function HisModuleNav({
 
   return (
     <nav
-      className="shrink-0 bg-mdc-navy border-b border-slate-700/80 select-none shadow-xs"
+      className="shrink-0 bg-[var(--ms-surface)] border-b border-[var(--ms-border)] select-none"
       role="tablist"
       aria-label="Expediente clínico: signos, historia, solicitudes y notas"
       onTouchStart={handleTouchStart}
@@ -92,8 +90,8 @@ export function HisModuleNav({
         }
       }}
     >
-      <div className="flex items-center justify-between px-2 py-1 overflow-x-auto no-scrollbar gap-1 touch-pan-x">
-        <div className="flex items-center gap-1.5 min-w-max">
+      <div className="flex items-center justify-between px-2.5 sm:px-3 lg:px-4 py-1 gap-2 min-w-0">
+        <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] overflow-x-auto no-scrollbar max-w-full touch-pan-x">
           {tabs.map((mod) => {
             const active = activeTab === mod.id;
             const Icon = MODULE_ICONS[mod.iconKey];
@@ -112,49 +110,53 @@ export function HisModuleNav({
                 aria-controls={`panel-${mod.id}`}
                 tabIndex={active ? 0 : -1}
                 onClick={() => onTabChange(mod.id)}
-                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all font-bold min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${
+                className={`relative flex items-center gap-1.5 px-3 py-1 rounded-full text-xs whitespace-nowrap transition min-h-[44px] lg:min-h-[30px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ms-primary)] dark:focus-visible:outline-sky-300 ${
                   active
-                    ? 'bg-mdc-blue text-white shadow-md ring-1 ring-white/30 border-b-2 border-mdc-teal'
+                    ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] font-semibold shadow-xs'
                     : warn
-                      ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30'
-                      : 'text-slate-200 hover:text-white hover:bg-white/10'
+                      ? 'text-amber-800 dark:text-amber-200 bg-amber-500/12 hover:bg-amber-500/20 font-medium'
+                      : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface)]/80 font-medium'
                 }`}
                 title={warn ? 'Falta nota médica inicial / historia clínica' : `${name}${shortcutHint}`}
                 aria-label={warn ? `${name}, pendiente de completar` : `${name}${shortcutHint}`}
               >
                 {Icon && (
                   <Icon
-                    className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-300 opacity-90'}`}
-                    strokeWidth={active ? 2.25 : 1.8}
+                    className={`w-3.5 h-3.5 shrink-0 ${active ? 'opacity-100' : 'opacity-80'}`}
+                    strokeWidth={active ? 2 : 1.75}
                     aria-hidden
                   />
                 )}
                 <span>{name}</span>
 
-                {/* Atajos 1-5 visibles en escritorio */}
                 {mod.shortcut && (
                   <kbd
-                    className={`hidden sm:inline-block font-mono font-black text-[10px] px-1.5 py-0.2 rounded border shadow-2xs ${
+                    className={`hidden xl:inline-flex items-center justify-center font-mono text-[10px] px-1.5 py-0.2 rounded border ${
                       active
-                        ? 'bg-black/40 text-cyan-300 border-white/20'
-                        : 'bg-black/30 text-slate-300 border-white/10'
+                        ? 'bg-black/15 border-white/25 text-current'
+                        : 'bg-[var(--ms-surface)] border-[var(--ms-border)] text-[var(--ms-muted)]'
                     }`}
                   >
                     {mod.shortcut}
                   </kbd>
                 )}
 
-                {/* Alerta de HC pendiente */}
                 {warn && (
-                  <span className="text-[10px] font-black uppercase bg-amber-400 text-slate-950 px-1 rounded shadow-2xs" aria-hidden>
+                  <span
+                    className={`text-[10px] font-semibold px-1.5 rounded-full ${
+                      active
+                        ? 'bg-amber-300 text-slate-950'
+                        : 'bg-amber-500/20 text-amber-800 dark:text-amber-200'
+                    }`}
+                    aria-hidden
+                  >
                     !
                   </span>
                 )}
 
-                {/* Punto de prioridad de atención */}
                 {alertPriority && !warn && (
                   <span
-                    className={`w-2 h-2 rounded-full ring-2 ring-[#0B2F64] ${ATTENTION_DOT_CLASS[alertPriority]}`}
+                    className={`w-2 h-2 rounded-full ring-2 ring-[var(--ms-surface)] ${ATTENTION_DOT_CLASS[alertPriority]}`}
                     aria-hidden
                   />
                 )}
@@ -163,9 +165,8 @@ export function HisModuleNav({
           })}
         </div>
 
-        {/* Indicador sutil de navegación por swipe en móvil */}
-        <div className="hidden sm:flex items-center gap-2 pr-2 text-[10px] font-semibold text-slate-400">
-          <span>Atajos 1–5 para alternar</span>
+        <div className="hidden 2xl:flex items-center gap-1.5 text-[11px] font-normal text-[var(--ms-muted)] shrink-0">
+          <span>Atajos 1–5</span>
         </div>
       </div>
     </nav>

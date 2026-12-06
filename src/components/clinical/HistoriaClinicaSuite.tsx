@@ -23,7 +23,6 @@ import {
   emptyNotaNom004,
   NOM004_SECTIONS,
   type NotaMedicaNom004,
-  type PediatricoInfo,
 } from '../../types/nom004';
 import {
   parseNotaHydratedFromPatient,
@@ -35,12 +34,9 @@ import { useClinicalPredictions } from '../../hooks/useClinicalPredictions';
 import { useSectionLock } from '../../hooks/useSectionLock';
 import { hasNotaData } from '../../utils/sectionData';
 import { SectionLockActions } from '../SectionLockActions';
-import { Cie10Search } from '../Cie10Search';
 import { ResumenClinicoModal } from '../ResumenClinicoModal';
 import { ClinicalEngine } from '../../services/clinicalEngine';
-import { SomatometryEngine } from '../../services/clinicalEngine/somatometry';
 import { SPECIALTY_TEMPLATES, CLINICAL_SMART_PHRASES_CATALOG } from '../../utils/swiftsClinicalCore';
-import { ageLabel } from '../../utils/patientAge';
 import { displayFolio } from '../../utils/patientFolio';
 import { allergyAlertText } from '../../utils/patientAllergies';
 import {
@@ -60,8 +56,16 @@ import {
   Check,
   X,
 } from '../../constants/icons';
-import { logoMedicaCiudadUrl } from '../../assets/brand';
-import { HOSPITAL_NAME, HOSPITAL_TAGLINE } from '../../constants/hospitalBranding';
+import {
+  ChevronDown,
+  MoreHorizontal,
+  Pin,
+  PinOff,
+  Activity,
+  Building2,
+  ClipboardList,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { FormatoEditorModal } from './FormatoEditorModal';
 import { AcheSwiftSyncService } from '../../services/acheSwiftSyncService';
 import { ClinicalCommandCenter } from './ClinicalCommandCenter';
@@ -72,10 +76,11 @@ import { ClinicalSectionNavRail, type SectionNavItem } from './ClinicalSectionNa
 import { ClinicalEditorToolbar } from './ClinicalEditorToolbar';
 import { Cie10ContextModal } from './Cie10ContextModal';
 import { firestoreErrorMessage, stripUndefined } from '../../utils/firestore';
-import { LetterSheetCanvas } from './LetterSheetCanvas';
+import { LetterSheetHostProvider, type LetterMargin } from './LetterSheetCanvas';
+import { useDeviceProfile } from '../../hooks/useDeviceProfile';
+import { idbGetSetting, idbSetSetting } from '../../services/persistentSettingsService';
 import { ClinicalErrorBoundary } from '../layout/ClinicalErrorBoundary';
 import { SplitInsuranceLiveViewer } from './SplitInsuranceLiveViewer';
-import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
 import { AcheSwiftHistoriaClinicaSheet } from './AcheSwiftHistoriaClinicaSheet';
 import { ClinicalInstitutionBar } from './ClinicalInstitutionBar';
 import { ClinicalFormatFormView } from './ClinicalFormatFormView';
@@ -157,6 +162,10 @@ function notasIguales(a: NotaMedicaNom004, b: NotaMedicaNom004): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+function getNowTimestamp(): number {
+  return Date.now();
+}
+
 interface Props {
   patient: Patient;
   onSave: (patient: Partial<Patient> & { id: string }) => void | Promise<void>;
@@ -190,13 +199,26 @@ function resolveDocIdFromInitialTipo(raw?: string): string | null {
 
 export function HistoriaClinicaSuite(props: Props) {
   const { patient, onSave, theme, readOnly, profile, initialDocTipo } = props;
-  const { motivos } = useClinicalPredictions(profile?.uid);
+  useClinicalPredictions(profile?.uid);
   const [nota, setNota] = useState<NotaMedicaNom004>(() =>
     parseNotaHydratedFromPatient(
       patient,
       typeof patient.notaMedica === 'string' ? patient.notaMedica : '',
     ),
   );
+  const autoModalidad = useMemo(() => {
+    if (patient.edad != null) {
+      if (patient.edad === 0) return 'rn';
+      if (patient.edad < 18) return 'pediatrico';
+    }
+    return 'adulto';
+  }, [patient.edad]);
+  const [modalidad, setModalidad] = useState<'adulto' | 'pediatrico' | 'rn'>(() => {
+    const fromProp = resolveDocIdFromInitialTipo(initialDocTipo);
+    if (fromProp === 'nota_hc_ped') return 'pediatrico';
+    if (fromProp === 'nota_hc_rn') return 'rn';
+    return nota.tipoModalidad || autoModalidad;
+  });
   const [activeDocumentId, setActiveDocumentId] = useState<'hc' | string>(() => {
     const fromProp = resolveDocIdFromInitialTipo(initialDocTipo);
     if (fromProp) return fromProp;
@@ -206,7 +228,9 @@ export function HistoriaClinicaSuite(props: Props) {
         localStorage.removeItem(`mediswift_active_format_${patient.id}`);
         return stored === 'nota_hc' ? 'hc' : stored;
       }
-    } catch {}
+    } catch {
+      // Ignorar errores de almacenamiento local
+    }
     return 'hc';
   });
   const [isSplitInsuranceOpen, setIsSplitInsuranceOpen] = useState(() => {
@@ -288,7 +312,9 @@ export function HistoriaClinicaSuite(props: Props) {
           if (savedForPatient) {
             base = { ...base, ...JSON.parse(savedForPatient) };
           }
-        } catch {}
+        } catch {
+          // Ignorar JSON inválido en borrador local
+        }
         initial[t.id] = base;
       });
       return initial;
@@ -301,11 +327,30 @@ export function HistoriaClinicaSuite(props: Props) {
   >(() => buildInitialPatientFormats(patient));
   const [confirmBoxChecked, setConfirmBoxChecked] = useState<boolean>(false);
   const [confirmedFormatIds, setConfirmedFormatIds] = useState<Record<string, boolean>>({});
+  const [dirtyTemplateIds, setDirtyTemplateIds] = useState<Record<string, boolean>>({});
+  const [pendingFormatSwitch, setPendingFormatSwitch] = useState<{
+    formatId: string;
+    initialVals?: Record<string, string>;
+    label: string;
+  } | null>(null);
+  const formatResetPatientRef = useRef<string>(patient.id);
+  const patientSnapshotRef = useRef<Patient>(patient);
+  useEffect(() => {
+    patientSnapshotRef.current = patient;
+  }, [patient]);
 
   useEffect(() => {
-    setCustomFormatValues(buildInitialPatientFormats(patient));
-    setConfirmBoxChecked(false);
-    setConfirmedFormatIds({});
+    if (formatResetPatientRef.current === patient.id) return;
+    formatResetPatientRef.current = patient.id;
+    const ptSnap = patientSnapshotRef.current;
+    const timer = window.setTimeout(() => {
+      setCustomFormatValues(buildInitialPatientFormats(ptSnap));
+      setConfirmBoxChecked(false);
+      setConfirmedFormatIds({});
+      setDirtyTemplateIds({});
+      setPendingFormatSwitch(null);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [patient.id, buildInitialPatientFormats]);
 
   const isSpecializedHc = activeDocumentId === 'nota_hc_ped' || activeDocumentId === 'nota_hc_rn';
@@ -317,6 +362,7 @@ export function HistoriaClinicaSuite(props: Props) {
   const handleFormatValueChange = (fieldId: string, val: string) => {
     if (activeDocumentId === 'hc') return;
     setConfirmedFormatIds((prev) => ({ ...prev, [activeDocumentId]: false }));
+    setDirtyTemplateIds((prev) => ({ ...prev, [activeDocumentId]: true }));
     setConfirmBoxChecked(false);
     setCustomFormatValues((prev) => {
       const currentDoc = prev[activeDocumentId] || {};
@@ -334,40 +380,42 @@ export function HistoriaClinicaSuite(props: Props) {
           `mediswift_wip_formato_${patient.id}_${activeDocumentId}`,
           JSON.stringify(updatedDoc),
         );
-      } catch {}
+      } catch {
+        // Ignorar errores de almacenamiento local
+      }
       return updated;
     });
   };
 
-  const handleSelectFormatInCanvas = (
-    formatId: string,
-    initialVals?: Record<string, string>,
-  ) => {
-    // Cambiar vista previa del formato SIN guardar ni autocrear documento en el expediente
-    if (initialVals && formatId !== 'hc') {
-      setCustomFormatValues((prev) => ({
-        ...prev,
-        [formatId]: {
-          ...(prev[formatId] || {}),
-          ...initialVals,
-        },
-      }));
-    }
+  const handleSelectFormatInCanvas = useCallback(
+    (formatId: string, initialVals?: Record<string, string>) => {
+      // Cambiar vista previa del formato SIN guardar ni autocrear documento en el expediente
+      if (initialVals && formatId !== 'hc') {
+        setCustomFormatValues((prev) => ({
+          ...prev,
+          [formatId]: {
+            ...(prev[formatId] || {}),
+            ...initialVals,
+          },
+        }));
+      }
 
-    const normalizedId = formatId === 'nota_hc' ? 'hc' : formatId;
-    if (normalizedId === 'nota_hc_ped') {
-      setModalidad('pediatrico');
-      setNota((prev) => ({ ...prev, tipoModalidad: 'pediatrico' }));
-    } else if (normalizedId === 'nota_hc_rn') {
-      setModalidad('rn');
-      setNota((prev) => ({ ...prev, tipoModalidad: 'rn' }));
-    } else if (normalizedId === 'hc') {
-      setModalidad('adulto');
-      setNota((prev) => ({ ...prev, tipoModalidad: 'adulto' }));
-    }
-    setConfirmBoxChecked(false);
-    setActiveDocumentId(normalizedId);
-  };
+      const normalizedId = formatId === 'nota_hc' ? 'hc' : formatId;
+      if (normalizedId === 'nota_hc_ped') {
+        setModalidad('pediatrico');
+        setNota((prev) => ({ ...prev, tipoModalidad: 'pediatrico' }));
+      } else if (normalizedId === 'nota_hc_rn') {
+        setModalidad('rn');
+        setNota((prev) => ({ ...prev, tipoModalidad: 'rn' }));
+      } else if (normalizedId === 'hc') {
+        setModalidad('adulto');
+        setNota((prev) => ({ ...prev, tipoModalidad: 'adulto' }));
+      }
+      setConfirmBoxChecked(false);
+      setActiveDocumentId(normalizedId);
+    },
+    [],
+  );
 
   useEffect(() => {
     const onOpenFormat = (event: Event) => {
@@ -383,22 +431,49 @@ export function HistoriaClinicaSuite(props: Props) {
     };
     window.addEventListener('mediswift:open-format', onOpenFormat);
     return () => window.removeEventListener('mediswift:open-format', onOpenFormat);
-  }, [patient.id, nota]);
+  }, [patient.id, handleSelectFormatInCanvas]);
 
   const [showResumenModal, setShowResumenModal] = useState(false);
   const [showFormatEditorModal, setShowFormatEditorModal] = useState(false);
   const [formatEditorId] = useState<string>('sol_lab');
   const [showCalculatorsModal, setShowCalculatorsModal] = useState(false);
-  const [consultMenuOpen, setConsultMenuOpen] = useState(false);
+  const device = useDeviceProfile();
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [moreMenuPos, setMoreMenuPos] = useState<{ top: number; right: number; maxHeight: number }>({
+    top: 56,
+    right: 12,
+    maxHeight: 520,
+  });
+  const moreMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
   const [showVademecumModal, setShowVademecumModal] = useState(false);
   const [showCie10ContextModal, setShowCie10ContextModal] = useState(false);
   const [showFirmaAvanzada, setShowFirmaAvanzada] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [showAuditDetails, setShowAuditDetails] = useState(false);
   const [showMacrosModal, setShowMacrosModal] = useState(false);
+  const macrosDialogRef = useRef<HTMLDivElement | null>(null);
+  const macrosCloseRef = useRef<HTMLButtonElement | null>(null);
   const [showNegFeedback, setShowNegFeedback] = useState(false);
+  const [showInstitutionBar, setShowInstitutionBar] = useState(false);
+  const [showRecordsPanel, setShowRecordsPanel] = useState(false);
+  const [showClosedNotesPanel, setShowClosedNotesPanel] = useState(false);
+  const [sideRailTab, setSideRailTab] = useState<'secciones' | 'signos' | 'asistente'>('secciones');
+  const [sheetMargin, setSheetMargin] = useState<LetterMargin>(() => {
+    try {
+      const tid = tenantService.getActiveTenant().id || 'default';
+      return (
+        (localStorage.getItem(`mediswift_letter_margin:${tid}`) as LetterMargin) ||
+        (localStorage.getItem('mediswift_letter_margin') as LetterMargin) ||
+        'normal'
+      );
+    } catch {
+      return 'normal';
+    }
+  });
+  const [forceLetterPreview, setForceLetterPreview] = useState(false);
   const [activeSectionId, setActiveSectionId] = useState<string>('sec-identificacion');
-  const [lastFocusedField, setLastFocusedField] = useState<keyof NotaMedicaNom004>('motivoConsulta');
+  const [lastFocusedField] = useState<keyof NotaMedicaNom004>('motivoConsulta');
   const [isManualSaving, setIsManualSaving] = useState(false);
   const [toastNotification, setToastNotification] = useState<{
     type: 'success' | 'error' | 'warning' | 'info';
@@ -409,11 +484,17 @@ export function HistoriaClinicaSuite(props: Props) {
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const historyRef = useRef<NotaMedicaNom004[]>([]);
   const futureRef = useRef<NotaMedicaNom004[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
   const [confirmNew, setConfirmNew] = useState(() => peekForceNewNote(patient.id));
   const confirmOpenedRef = useRef(false);
   const [notes, setNotes] = useState<ClinicalNoteRecord[]>([]);
   const confirmDialogRef = useRef<HTMLDivElement>(null);
   const confirmCancelRef = useRef<HTMLButtonElement>(null);
+  const formatSwitchDialogRef = useRef<HTMLDivElement>(null);
+  const formatSwitchCancelRef = useRef<HTMLButtonElement>(null);
+  const sectionMobileDrawerRef = useRef<HTMLDivElement>(null);
+  const sectionMobileCloseRef = useRef<HTMLButtonElement>(null);
   const closeConfirmNew = useCallback(() => {
     confirmOpenedRef.current = false;
     setConfirmNew(false);
@@ -435,6 +516,85 @@ export function HistoriaClinicaSuite(props: Props) {
   const [isSectionMobileDrawerOpen, setIsSectionMobileDrawerOpen] = useState(false);
   const sectionHoverTimerRef = useRef<number | null>(null);
 
+  const closeMoreMenu = useCallback(() => setMoreMenuOpen(false), []);
+  useExclusiveOverlay('nota-mas-menu', moreMenuOpen, closeMoreMenu);
+  useFocusTrap(moreMenuOpen, moreMenuRef, { onEscape: closeMoreMenu });
+
+  const closeMacrosModal = useCallback(() => setShowMacrosModal(false), []);
+  useExclusiveOverlay('hc-macros-modal', showMacrosModal, closeMacrosModal);
+  useFocusTrap(showMacrosModal, macrosDialogRef, { onEscape: closeMacrosModal, initialFocusRef: macrosCloseRef });
+
+  const closePendingFormatSwitch = useCallback(() => setPendingFormatSwitch(null), []);
+  useExclusiveOverlay('hc-format-switch-confirm', Boolean(pendingFormatSwitch), closePendingFormatSwitch);
+  useFocusTrap(Boolean(pendingFormatSwitch), formatSwitchDialogRef, {
+    onEscape: closePendingFormatSwitch,
+    initialFocusRef: formatSwitchCancelRef,
+  });
+
+  useEffect(() => {
+    const tid = tenantService.getActiveTenant().id || 'default';
+    void idbGetSetting<LetterMargin>(`mediswift_letter_margin:${tid}`).then((val) => {
+      if (val === 'compacto' || val === 'normal' || val === 'amplio') {
+        setSheetMargin(val);
+      }
+    });
+  }, []);
+
+  const handleSheetMarginChange = (m: LetterMargin) => {
+    setSheetMargin(m);
+    try {
+      const tid = tenantService.getActiveTenant().id || 'default';
+      localStorage.setItem(`mediswift_letter_margin:${tid}`, m);
+      localStorage.setItem('mediswift_letter_margin', m);
+      void idbSetSetting(`mediswift_letter_margin:${tid}`, m);
+    } catch {
+      // Ignorar errores de almacenamiento local
+    }
+  };
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const updateMenuPos = () => {
+      const rect = moreMenuBtnRef.current?.getBoundingClientRect();
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 800;
+      if (!rect) return;
+      const top = Math.max(8, Math.min(rect.bottom + 6, vh - 220));
+      const right = Math.max(8, Math.min(vw - rect.right, vw - 240));
+      const maxHeight = Math.max(200, vh - top - 12);
+      setMoreMenuPos({ top, right, maxHeight });
+    };
+    updateMenuPos();
+    window.addEventListener('resize', updateMenuPos);
+    return () => window.removeEventListener('resize', updateMenuPos);
+  }, [moreMenuOpen]);
+
+  useEffect(() => {
+    if (!isSectionRailHoverOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsSectionRailHoverOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isSectionRailHoverOpen]);
+
+  useEffect(() => {
+    const onToolsRailPinned = () => {
+      if (window.innerWidth < 1440) {
+        setIsSectionRailPinned(false);
+        try {
+          localStorage.setItem('mediswift_hc_rail_pinned_v2', 'false');
+        } catch {
+          // Ignorar errores de almacenamiento local
+        }
+      }
+    };
+    window.addEventListener('mediswift:tools-rail-pinned', onToolsRailPinned);
+    return () => window.removeEventListener('mediswift:tools-rail-pinned', onToolsRailPinned);
+  }, []);
+
   const openSectionRailHover = useCallback(() => {
     if (sectionHoverTimerRef.current) {
       window.clearTimeout(sectionHoverTimerRef.current);
@@ -452,23 +612,31 @@ export function HistoriaClinicaSuite(props: Props) {
 
   const closeSectionMobileDrawer = useCallback(() => setIsSectionMobileDrawerOpen(false), []);
   useExclusiveOverlay('hc-sections-mobile', isSectionMobileDrawerOpen, closeSectionMobileDrawer);
+  useFocusTrap(isSectionMobileDrawerOpen, sectionMobileDrawerRef, {
+    onEscape: closeSectionMobileDrawer,
+    initialFocusRef: sectionMobileCloseRef,
+  });
 
   const toggleSectionRail = () => {
-    setIsSectionRailPinned((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('mediswift_hc_rail_pinned_v2', String(next));
-      } catch {}
-      setIsSectionRailHoverOpen(false);
-      return next;
-    });
+    const next = !isSectionRailPinned;
+    setIsSectionRailPinned(next);
+    try {
+      localStorage.setItem('mediswift_hc_rail_pinned_v2', String(next));
+    } catch {
+      // Ignorar errores de almacenamiento local
+    }
+    setIsSectionRailHoverOpen(false);
+    if (next) {
+      window.dispatchEvent(new CustomEvent('mediswift:hc-rail-pinned'));
+    }
   };
 
   const [toolbarDock, setToolbarDock] = useState<'bottom' | 'top'>(() => {
     try {
-      return (localStorage.getItem('mediswift_toolbar_dock') as 'bottom' | 'top') || 'top';
+      const saved = localStorage.getItem('mediswift_toolbar_dock');
+      return saved === 'top' || saved === 'bottom' ? saved : 'bottom';
     } catch {
-      return 'top';
+      return 'bottom';
     }
   });
 
@@ -477,7 +645,9 @@ export function HistoriaClinicaSuite(props: Props) {
       const next = prev === 'bottom' ? 'top' : 'bottom';
       try {
         localStorage.setItem('mediswift_toolbar_dock', next);
-      } catch {}
+      } catch {
+        // Ignorar errores de almacenamiento local
+      }
       return next;
     });
   };
@@ -521,16 +691,17 @@ export function HistoriaClinicaSuite(props: Props) {
   useEffect(() => subscribeClinicalNotes(patient.id, setNotes), [patient.id]);
 
   // Bitácora de auditoría al consultar expediente clínico
+  const patientFolioSnap = displayFolio(patient);
   useEffect(() => {
     if (!patient.id) return;
     void logClinicalEvent(
       'read_sensitive_record',
       'historia_clinica',
       patient.id,
-      { folio: displayFolio(patient), paciente: patient.nombre },
+      { folio: patientFolioSnap, paciente: patient.nombre },
       profile,
     );
-  }, [patient.id, patient.nombre, profile]);
+  }, [patient.id, patient.nombre, patientFolioSnap, profile]);
 
   // Nota: El autoguardado unificado (localStorage + Firestore patients + clinicalNotes) corre
   // en un único efecto debounced (1200ms) más abajo para evitar carreras entre dos autosaves.
@@ -597,42 +768,27 @@ export function HistoriaClinicaSuite(props: Props) {
   };
 
   // Determina la modalidad clínica inicial según edad del paciente
-  const autoModalidad = useMemo(() => {
-    if (patient.edad != null) {
-      if (patient.edad === 0) return 'rn';
-      if (patient.edad < 18) return 'pediatrico';
-    }
-    return 'adulto';
-  }, [patient.edad]);
-
-  const [modalidad, setModalidad] = useState<'adulto' | 'pediatrico' | 'rn'>(() => {
-    const fromProp = resolveDocIdFromInitialTipo(initialDocTipo);
-    if (fromProp === 'nota_hc_ped') return 'pediatrico';
-    if (fromProp === 'nota_hc_rn') return 'rn';
-    return nota.tipoModalidad || autoModalidad;
-  });
-
   // Sincronizar si initialDocTipo cambia desde el padre (NotaMedicaTab)
   useEffect(() => {
     const resolved = resolveDocIdFromInitialTipo(initialDocTipo);
     if (!resolved) return;
-    setActiveDocumentId(resolved);
-    if (resolved === 'nota_hc_ped') {
-      setModalidad('pediatrico');
-      setNota((prev) => ({ ...prev, tipoModalidad: 'pediatrico' }));
-    } else if (resolved === 'nota_hc_rn') {
-      setModalidad('rn');
-      setNota((prev) => ({ ...prev, tipoModalidad: 'rn' }));
-    } else if (resolved === 'hc') {
-      setModalidad('adulto');
-      setNota((prev) => ({ ...prev, tipoModalidad: 'adulto' }));
-    }
+    const timer = window.setTimeout(() => {
+      setActiveDocumentId(resolved);
+      if (resolved === 'nota_hc_ped') {
+        setModalidad('pediatrico');
+        setNota((prev) => ({ ...prev, tipoModalidad: 'pediatrico' }));
+      } else if (resolved === 'nota_hc_rn') {
+        setModalidad('rn');
+        setNota((prev) => ({ ...prev, tipoModalidad: 'rn' }));
+      } else if (resolved === 'hc') {
+        setModalidad('adulto');
+        setNota((prev) => ({ ...prev, tipoModalidad: 'adulto' }));
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [initialDocTipo]);
 
-  // Referencia de auditoría (el detalle visual vive en Nom004AuditBadge)
   void ClinicalEngine;
-  void showAuditDetails;
-  void setShowAuditDetails;
 
   // Esquema resuelto de format-core (MasterSchema de 184 campos + extensiones validadas R1-R7 de la clínica activa)
   const [resolvedSchema, setResolvedSchema] = useState<FormatResolvedSchema | null>(null);
@@ -668,17 +824,25 @@ export function HistoriaClinicaSuite(props: Props) {
   }, [activeInstitution.id]);
 
   // Ventana única de gracia NOM-004 de 30 minutos post-firma
+  const [graceCheckNow, setGraceCheckNow] = useState<number>(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setGraceCheckNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const signedAtTimestamp = useMemo(() => {
-    const sa = (patient as any)?.hcSignedAt || (patient.acheSwift as any)?.signedAt || (patient.notaCerrada ? patient.notaMedicaUpdatedAt : null);
-    if (!sa) return null;
+    const pExt = patient as Patient & { hcSignedAt?: unknown };
+    const asExt = patient.acheSwift as (Patient['acheSwift'] & { signedAt?: unknown }) | undefined;
+    const sa = pExt.hcSignedAt || asExt?.signedAt || (patient.notaCerrada ? patient.notaMedicaUpdatedAt : null);
+    if (!sa || (typeof sa !== 'string' && typeof sa !== 'number' && !(sa instanceof Date))) return null;
     const t = new Date(sa).getTime();
     return isNaN(t) ? null : t;
   }, [patient]);
 
   const isGraceExpired = useMemo(() => {
     if (!signedAtTimestamp) return false;
-    return Date.now() - signedAtTimestamp > NOM004_GRACE_PERIOD_MS;
-  }, [signedAtTimestamp]);
+    return graceCheckNow - signedAtTimestamp > NOM004_GRACE_PERIOD_MS;
+  }, [signedAtTimestamp, graceCheckNow]);
 
   const fieldsLocked = lock.isLocked || isGraceExpired;
 
@@ -701,7 +865,9 @@ export function HistoriaClinicaSuite(props: Props) {
   const patientSaveTimer = useRef<number | null>(null);
 
   const onSaveRef = useRef(onSave);
-  onSaveRef.current = onSave;
+  useEffect(() => {
+    onSaveRef.current = onSave;
+  }, [onSave]);
 
   const queuePatientSave = useCallback((partial: Partial<Patient>) => {
     const id = patient.id;
@@ -749,7 +915,15 @@ export function HistoriaClinicaSuite(props: Props) {
       return;
     }
 
-    let next = parseNotaHydratedFromPatient(patient, legacyNota);
+    const ptSnap = patientSnapshotRef.current;
+    let next = parseNotaHydratedFromPatient(
+      {
+        ...ptSnap,
+        historiaClinicaNom004: patient.historiaClinicaNom004,
+        hcAutosavedAt: patient.hcAutosavedAt,
+      },
+      legacyNota,
+    );
     if (switchingPatient) {
       try {
         const raw = localStorage.getItem(`mediswift_draft_hc_${patient.id}`);
@@ -758,7 +932,7 @@ export function HistoriaClinicaSuite(props: Props) {
           const serverAt = typeof patient.hcAutosavedAt === 'number' ? patient.hcAutosavedAt : 0;
           if (draft.nota && typeof draft.updatedAt === 'number' && draft.updatedAt > serverAt) {
             next = parseNotaHydratedFromPatient(
-              { ...patient, historiaClinicaNom004: draft.nota },
+              { ...ptSnap, historiaClinicaNom004: draft.nota },
               legacyNota,
             );
           }
@@ -768,14 +942,17 @@ export function HistoriaClinicaSuite(props: Props) {
       }
     }
 
-    setNota((prev) => {
-      if (notasIguales(prev, next)) return prev;
-      suppressAutosaveOnce.current = true;
-      return next;
-    });
-    if (next.tipoModalidad) {
-      setModalidad(next.tipoModalidad);
-    }
+    const timer = window.setTimeout(() => {
+      setNota((prev) => {
+        if (notasIguales(prev, next)) return prev;
+        suppressAutosaveOnce.current = true;
+        return next;
+      });
+      if (next.tipoModalidad) {
+        setModalidad(next.tipoModalidad);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [patient.id, patient.historiaClinicaNom004, patient.hcAutosavedAt, legacyNota]);
 
   useEffect(() => {
@@ -796,7 +973,10 @@ export function HistoriaClinicaSuite(props: Props) {
   // Autoguardado: borrador local, expediente (historiaClinicaNom004) y clinicalNotes
   useEffect(() => {
     skipAutosave.current = true;
-    setAutosaveStatus('idle');
+    const timer = window.setTimeout(() => {
+      setAutosaveStatus('idle');
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [patient.id]);
 
   const isActiveDocumentConfirmed = useMemo(() => {
@@ -838,8 +1018,11 @@ export function HistoriaClinicaSuite(props: Props) {
     if (fieldsLocked || readOnly) return;
 
     dirtyRef.current = true;
-    setConfirmBoxChecked(false);
-    setAutosaveStatus('draft');
+    const timer = window.setTimeout(() => {
+      setConfirmBoxChecked(false);
+      setAutosaveStatus('draft');
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [nota, modalidad, patient.id, fieldsLocked, readOnly]);
 
   const updateField = (key: keyof NotaMedicaNom004, value: string) => {
@@ -848,6 +1031,8 @@ export function HistoriaClinicaSuite(props: Props) {
       futureRef.current = [];
       return { ...prev, [key]: value };
     });
+    setCanUndo(true);
+    setCanRedo(false);
   };
 
   const updateSiniestroField = (field: string, val: string) => {
@@ -856,86 +1041,6 @@ export function HistoriaClinicaSuite(props: Props) {
       siniestro: {
         ...(prev.siniestro || {}),
         [field]: val,
-      },
-    }));
-  };
-
-  const updateDemograficosField = (field: string, val: string) => {
-    setNota((prev) => ({
-      ...prev,
-      demograficos: {
-        ...(prev.demograficos || {}),
-        [field]: val,
-      },
-    }));
-  };
-
-  const updateAhfStructured = (field: string, val: string) => {
-    setNota((prev) => ({
-      ...prev,
-      ahfStructured: {
-        ...(prev.ahfStructured || {}),
-        [field]: val,
-      },
-    }));
-  };
-
-  const updateApnpStructured = (field: string, val: string) => {
-    setNota((prev) => ({
-      ...prev,
-      apnpStructured: {
-        ...(prev.apnpStructured || {}),
-        [field]: val,
-      },
-    }));
-  };
-
-  const updateAppStructured = (field: string, val: string) => {
-    setNota((prev) => ({
-      ...prev,
-      appStructured: {
-        ...(prev.appStructured || {}),
-        [field]: val,
-      },
-    }));
-  };
-
-  const updateAgoStructured = (field: string, val: string) => {
-    setNota((prev) => ({
-      ...prev,
-      agoStructured: {
-        ...(prev.agoStructured || {}),
-        [field]: val,
-      },
-    }));
-  };
-
-  const updateIpasStructured = (field: string, val: string) => {
-    setNota((prev) => ({
-      ...prev,
-      ipasStructured: {
-        ...(prev.ipasStructured || {}),
-        [field]: val,
-      },
-    }));
-  };
-
-  const updateEfStructured = (field: string, val: string) => {
-    setNota((prev) => ({
-      ...prev,
-      efStructured: {
-        ...(prev.efStructured || {}),
-        [field]: val,
-      },
-    }));
-  };
-
-  const updatePediatricoField = (key: keyof PediatricoInfo, value: string) => {
-    setNota((prev) => ({
-      ...prev,
-      pediatrico: {
-        ...(prev.pediatrico || {}),
-        [key]: value,
       },
     }));
   };
@@ -1182,15 +1287,25 @@ export function HistoriaClinicaSuite(props: Props) {
 
   const handleUndo = () => {
     const prev = historyRef.current.pop();
-    if (!prev) return;
+    if (!prev) {
+      setCanUndo(false);
+      return;
+    }
     futureRef.current.push(nota);
+    setCanUndo(historyRef.current.length > 0);
+    setCanRedo(true);
     setNota(prev);
   };
 
   const handleRedo = () => {
     const next = futureRef.current.pop();
-    if (!next) return;
+    if (!next) {
+      setCanRedo(false);
+      return;
+    }
     historyRef.current.push(nota);
+    setCanUndo(true);
+    setCanRedo(futureRef.current.length > 0);
     setNota(next);
   };
 
@@ -1398,45 +1513,8 @@ export function HistoriaClinicaSuite(props: Props) {
     return () => container.removeEventListener('scroll', handleScroll);
   }, [activeDocumentId, modalidad]);
 
-  // Cálculo en vivo de Somatometría, IMC y Presión Arterial Media (PAM)
-  const pesoNum = parseFloat(nota.somatometria?.peso || '');
-  const tallaNum = parseFloat(nota.somatometria?.talla || '');
-  const imcResult = useMemo(
-    () => SomatometryEngine.calculateImc(pesoNum, tallaNum),
-    [pesoNum, tallaNum],
-  );
-
-  const pamResult = useMemo(
-    () => SomatometryEngine.calculatePam(patient.signosVitales?.ta || ''),
-    [patient.signosVitales?.ta],
-  );
-
-  // Índice de Choque: FC / PAS (> 0.9 = Alerta de Shock)
-  const shockIndex = useMemo(() => {
-    const fc = parseFloat(patient.signosVitales?.fc || '');
-    const taParts = (patient.signosVitales?.ta || '').split('/');
-    const pas = parseFloat(taParts[0] || '');
-    if (fc > 0 && pas > 0) {
-      const idx = Math.round((fc / pas) * 100) / 100;
-      return { val: idx, isShockRisk: idx > 0.9 };
-    }
-    return null;
-  }, [patient.signosVitales?.fc, patient.signosVitales?.ta]);
-
-  const handleSomatometriaChange = (field: 'peso' | 'talla' | 'cintura' | 'perimetroCefalico', val: string) => {
-    setNota((prev) => {
-      const som = { ...(prev.somatometria || {}), [field]: val };
-      if (field === 'peso' || field === 'talla') {
-        const p = parseFloat(field === 'peso' ? val : som.peso || '');
-        const t = parseFloat(field === 'talla' ? val : som.talla || '');
-        if (p > 0 && t > 0) {
-          const tm = t > 3 ? t / 100 : t;
-          som.imc = (p / (tm * tm)).toFixed(1);
-        }
-      }
-      return { ...prev, somatometria: som };
-    });
-  };
+  const handleCie10Wrapper = () => {};
+  void handleCie10Wrapper;
 
   const onSavePatient = onSave;
 
@@ -1506,6 +1584,8 @@ export function HistoriaClinicaSuite(props: Props) {
       }
       historyRef.current = [];
       futureRef.current = [];
+      setCanUndo(false);
+      setCanRedo(false);
       setNota(emptyNota);
       setModalidad(autoModalidad);
       setActiveDocumentId('hc');
@@ -1532,8 +1612,8 @@ export function HistoriaClinicaSuite(props: Props) {
       .finally(() => setIsManualSaving(false));
   };
 
-  const handleSave = async () => {
-    if (isManualSaving || faltaNotaClinica()) return;
+  const handleSave = async (): Promise<boolean> => {
+    if (isManualSaving || faltaNotaClinica()) return false;
     setIsManualSaving(true);
     setAutosaveStatus('saving');
     try {
@@ -1545,7 +1625,7 @@ export function HistoriaClinicaSuite(props: Props) {
         ...nota,
         tipoModalidad: modalidad,
       };
-      const savedAt = Date.now();
+      const savedAt = getNowTimestamp();
       const asData = mergeAcheSwiftForSave(patient, payload);
       const signosVitales = mergePatientSignos(
         {
@@ -1625,6 +1705,8 @@ export function HistoriaClinicaSuite(props: Props) {
       // Persistencia transaccional NOM-004 / NOM-024 con doble escritura y revisiones
       try {
         const instId = activeInstitution.id || 'mediswift-flagship';
+        const asExt = patient.acheSwift as (Patient['acheSwift'] & { orphanedValues?: unknown }) | undefined;
+        const createdAtObj = patient.createdAt as { toDate?: () => Date } | string | undefined;
         const docRecordToSave: ClinicalDocumentRecord = {
           id: 'historia_clinica',
           patientId: patient.id,
@@ -1633,11 +1715,12 @@ export function HistoriaClinicaSuite(props: Props) {
           schemaVersion: 1,
           resolvedSchemaHash: resolvedSchema?.hash || 'sha256-master',
           values: asData as Record<string, unknown>,
-          orphanedValues: ((patient.acheSwift as any)?.orphanedValues || {}) as Record<string, unknown>,
-          createdAt: typeof patient.createdAt === 'string'
-            ? patient.createdAt
-            : (patient.createdAt as any)?.toDate?.()?.toISOString()
-              || new Date(savedAt).toISOString(),
+          orphanedValues: (asExt?.orphanedValues || {}) as Record<string, unknown>,
+          createdAt: typeof createdAtObj === 'string'
+            ? createdAtObj
+            : typeof createdAtObj === 'object' && createdAtObj?.toDate
+              ? createdAtObj.toDate().toISOString()
+              : new Date(savedAt).toISOString(),
           updatedAt: new Date(savedAt).toISOString(),
           createdByUid: actor.actorUid || 'system',
           createdByName: actor.actorNombre || 'Personal Médico',
@@ -1662,9 +1745,11 @@ export function HistoriaClinicaSuite(props: Props) {
       try {
         localStorage.setItem(
           `mediswift_draft_hc_${patient.id}`,
-          JSON.stringify({ nota: payload, updatedAt: Date.now() }),
+          JSON.stringify({ nota: payload, updatedAt: getNowTimestamp() }),
         );
-      } catch (e) {}
+      } catch {
+        // Ignorar errores de almacenamiento local
+      }
 
       dirtyRef.current = false;
       const savedHcDocId = activeDocumentId || 'hc';
@@ -1678,6 +1763,7 @@ export function HistoriaClinicaSuite(props: Props) {
         title: 'Creación Confirmada',
         message: 'Historia clínica confirmada y registrada en el expediente.',
       });
+      return true;
     } catch (err: unknown) {
       console.error('Error al guardar expediente:', err);
       const errorMsg = firestoreErrorMessage(err, 'Error al guardar en el servidor');
@@ -1687,19 +1773,23 @@ export function HistoriaClinicaSuite(props: Props) {
         title: 'Error al Guardar',
         message: errorMsg,
       });
+      return false;
     } finally {
       setIsManualSaving(false);
     }
   };
 
   const handleCancel = () => {
+    suppressAutosaveOnce.current = true;
+    dirtyRef.current = false;
+    setAutosaveStatus('idle');
     setNota(parseNotaHydratedFromPatient(patient, legacyNota));
     lock.cancelEdit();
   };
 
   const faltaNotaClinica = () => {
     if (activeDocumentId && activeDocumentId !== 'hc') return false;
-    const asd = (nota.acheSwiftData || {}) as Record<string, any>;
+    const asd = (nota.acheSwiftData || {}) as Record<string, unknown>;
     const hasMotivo = Boolean(nota.motivoConsulta?.trim() || String(asd.motivo || '').trim());
     const hasEf = Boolean(
       nota.exploracionFisica?.trim() ||
@@ -1758,8 +1848,8 @@ export function HistoriaClinicaSuite(props: Props) {
     printDocumentWithData();
   };
 
-  const handleSaveActiveFormat = () => {
-    if (!activeTemplateDef) return;
+  const handleSaveActiveFormat = (): boolean => {
+    if (!activeTemplateDef) return false;
     const currentVals = customFormatValues[activeDocumentId] || activeTemplateDef.defaultFields;
     try {
       const actor = actorFromProfile(profile);
@@ -1876,10 +1966,13 @@ export function HistoriaClinicaSuite(props: Props) {
         localStorage.removeItem(
           `mediswift_wip_formato_${patient.id}_${activeDocumentId}`,
         );
-      } catch {}
+      } catch {
+        // Ignorar errores de almacenamiento local
+      }
 
       onSave(payload);
       setConfirmedFormatIds((prev) => ({ ...prev, [activeDocumentId]: true }));
+      setDirtyTemplateIds((prev) => ({ ...prev, [activeDocumentId]: false }));
       setConfirmBoxChecked(true);
       setAutosaveStatus('saved');
       setLastSavedAt(new Date());
@@ -1903,6 +1996,7 @@ export function HistoriaClinicaSuite(props: Props) {
           ? 'Nota de alta confirmada y guardada. El paciente queda en Alta.'
           : `«${activeTemplateDef.title}» confirmado y registrado con éxito.`,
       });
+      return true;
     } catch (e) {
       console.error('Error al guardar formato en lienzo:', e);
       triggerNotification({
@@ -1910,7 +2004,72 @@ export function HistoriaClinicaSuite(props: Props) {
         title: 'Error al Guardar',
         message: 'No se pudo guardar el formato en el expediente.',
       });
+      return false;
     }
+  };
+
+  const getFormatDisplayTitle = (formatId: string): string => {
+    const normalized = formatId === 'nota_hc' ? 'hc' : formatId;
+    if (normalized === 'hc') return 'Historia clínica (Adulto)';
+    if (normalized === 'nota_hc_ped') return 'Historia clínica Pediátrica';
+    if (normalized === 'nota_hc_rn') return 'Historia clínica Recién Nacido';
+    return ALL_CLINICAL_TEMPLATES.find((t) => t.id === normalized)?.title || normalized;
+  };
+
+  const hasUnsavedCurrentDraft =
+    ((activeDocumentId === 'hc' || isSpecializedHc) && autosaveStatus === 'draft') ||
+    (Boolean(activeTemplateDef) && Boolean(dirtyTemplateIds[activeDocumentId]));
+
+  const requestFormatSwitch = (
+    formatId: string,
+    initialVals?: Record<string, string>,
+    options?: { bypassPrompt?: boolean },
+  ) => {
+    const normalized = formatId === 'nota_hc' ? 'hc' : formatId;
+    if (normalized === activeDocumentId) {
+      if (initialVals) {
+        handleSelectFormatInCanvas(normalized, initialVals);
+      }
+      return;
+    }
+    if (!options?.bypassPrompt && hasUnsavedCurrentDraft && !fieldsLocked && !readOnly) {
+      setPendingFormatSwitch({
+        formatId: normalized,
+        initialVals,
+        label: getFormatDisplayTitle(normalized),
+      });
+      return;
+    }
+    handleSelectFormatInCanvas(normalized, initialVals);
+  };
+
+  const handleKeepDraftAndSwitchFormat = () => {
+    if (!pendingFormatSwitch) return;
+    if (activeDocumentId === 'hc' || isSpecializedHc) {
+      try {
+        localStorage.setItem(
+          `mediswift_draft_hc_${patient.id}`,
+          JSON.stringify({
+            nota: { ...nota, tipoModalidad: modalidad },
+            updatedAt: Date.now(),
+          }),
+        );
+      } catch {
+        // Ignorar errores de almacenamiento local
+      }
+    }
+    const target = pendingFormatSwitch;
+    setPendingFormatSwitch(null);
+    handleSelectFormatInCanvas(target.formatId, target.initialVals);
+  };
+
+  const handleConfirmAndSwitchFormat = async () => {
+    if (!pendingFormatSwitch) return;
+    const target = pendingFormatSwitch;
+    const ok = activeTemplateDef ? handleSaveActiveFormat() : await handleSave();
+    if (!ok) return;
+    setPendingFormatSwitch(null);
+    handleSelectFormatInCanvas(target.formatId, target.initialVals);
   };
 
   const handlePrimarySave = () => {
@@ -1922,7 +2081,9 @@ export function HistoriaClinicaSuite(props: Props) {
   };
 
   const handlePrimarySaveRef = useRef(handlePrimarySave);
-  handlePrimarySaveRef.current = handlePrimarySave;
+  useEffect(() => {
+    handlePrimarySaveRef.current = handlePrimarySave;
+  });
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
@@ -1936,7 +2097,8 @@ export function HistoriaClinicaSuite(props: Props) {
   }, []);
 
   const isFemenino = useMemo(() => {
-    const g = String(nota.acheSwiftData?.genero || patient.sexo || (patient as any).genero || '').trim().toUpperCase();
+    const pExt = patient as Patient & { genero?: unknown };
+    const g = String(nota.acheSwiftData?.genero || patient.sexo || pExt.genero || '').trim().toUpperCase();
     return g === 'F' || g === 'FEMENINO' || g === 'MUJER';
   }, [nota.acheSwiftData?.genero, patient]);
   const isPedOrRn = modalidad === 'pediatrico' || modalidad === 'rn';
@@ -1945,7 +2107,7 @@ export function HistoriaClinicaSuite(props: Props) {
   const sectionNavList: SectionNavItem[] = useMemo(() => {
     const _nomSectionsCount = NOM004_SECTIONS.length;
     void _nomSectionsCount;
-    const asd = (nota.acheSwiftData || {}) as Record<string, any>;
+    const asd = (nota.acheSwiftData || {}) as Record<string, unknown>;
     const hasAny = (keys: string[]) => keys.some((k) => String(asd[k] ?? '').trim().length > 0);
 
     const hasMotivo = Boolean(nota.motivoConsulta?.trim() || String(asd.motivo ?? '').trim());
@@ -2284,115 +2446,240 @@ export function HistoriaClinicaSuite(props: Props) {
   };
   const activeSectionLabel = fieldLabels[lastFocusedField as string] || 'Redacción Clínica';
 
-  const handleFocusField = (key: keyof NotaMedicaNom004, el: HTMLTextAreaElement) => {
-    activeTextareaRef.current = el;
-    setLastFocusedField(key);
-  };
+  const renderUnifiedSideRail = ({
+    isMobile = false,
+    allowPin = true,
+  }: {
+    isMobile?: boolean;
+    allowPin?: boolean;
+  }) => (
+    <div className="flex flex-col h-full min-h-0 bg-[var(--ms-surface)] text-[var(--ms-text)]">
+      <div className="shrink-0 flex items-center justify-between gap-1.5 px-2 py-1.5 bg-[var(--ms-surface-alt)] border-b border-[var(--ms-border)]">
+        <div
+          className="flex items-center gap-0.5 flex-1 min-w-0 p-0.5 rounded-lg bg-[var(--ms-surface)] border border-[var(--ms-border)]"
+          role="tablist"
+          aria-label="Paneles de apoyo clínico"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sideRailTab === 'secciones'}
+            onClick={() => setSideRailTab('secciones')}
+            className={`flex-1 min-w-0 px-2 py-1 rounded-md text-[11px] font-semibold transition flex items-center justify-center gap-1 min-h-[44px] lg:min-h-[30px] cursor-pointer ${
+              sideRailTab === 'secciones'
+                ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)]'
+                : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
+            }`}
+          >
+            <ListTree className="w-3.5 h-3.5 shrink-0" aria-hidden />
+            <span className="truncate">Secciones</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sideRailTab === 'signos'}
+            onClick={() => setSideRailTab('signos')}
+            className={`flex-1 min-w-0 px-2 py-1 rounded-md text-[11px] font-semibold transition flex items-center justify-center gap-1 min-h-[44px] lg:min-h-[30px] cursor-pointer ${
+              sideRailTab === 'signos'
+                ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)]'
+                : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
+            }`}
+          >
+            <Activity className="w-3.5 h-3.5 shrink-0" aria-hidden />
+            <span className="truncate">Signos</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={sideRailTab === 'asistente'}
+            onClick={() => setSideRailTab('asistente')}
+            className={`flex-1 min-w-0 px-2 py-1 rounded-md text-[11px] font-semibold transition flex items-center justify-center gap-1 min-h-[44px] lg:min-h-[30px] cursor-pointer ${
+              sideRailTab === 'asistente'
+                ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)]'
+                : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden />
+            <span className="truncate">Asistente</span>
+          </button>
+        </div>
+
+        {isMobile ? (
+          <button
+            ref={sectionMobileCloseRef}
+            type="button"
+            onClick={closeSectionMobileDrawer}
+            className="p-2 rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-muted)] hover:text-[var(--ms-text)] min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0 cursor-pointer"
+            aria-label="Cerrar panel clínico"
+          >
+            <X className="w-4 h-4" aria-hidden />
+          </button>
+        ) : allowPin ? (
+          <button
+            type="button"
+            onClick={toggleSectionRail}
+            className={`p-1.5 rounded-lg border transition min-h-[34px] min-w-[34px] flex items-center justify-center shrink-0 cursor-pointer ${
+              isSectionRailPinned
+                ? 'bg-[var(--ms-brand-soft)] border-[var(--ms-primary)]/40 text-[var(--ms-primary)] dark:text-sky-300'
+                : 'bg-[var(--ms-surface)] border-[var(--ms-border)] text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
+            }`}
+            title={isSectionRailPinned ? 'Desanclar panel lateral' : 'Fijar panel lateral'}
+            aria-label={isSectionRailPinned ? 'Desanclar panel lateral' : 'Fijar panel lateral'}
+            aria-pressed={isSectionRailPinned}
+          >
+            {isSectionRailPinned ? <PinOff className="w-3.5 h-3.5" aria-hidden /> : <Pin className="w-3.5 h-3.5" aria-hidden />}
+          </button>
+        ) : null}
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-2.5">
+        {sideRailTab === 'secciones' && (
+          <>
+            <ClinicalSectionNavRail
+              sections={sectionNavList}
+              activeSectionId={activeSectionId}
+              onSectionClick={(secId) => {
+                scrollToSection(secId);
+                if (isMobile) closeSectionMobileDrawer();
+              }}
+              completedCount={completedCount}
+              totalCount={activeNavItems.length}
+              completionPercentage={completionPercentage}
+              patient={patient}
+              theme={theme}
+              extraControls={null}
+              pinned={isSectionRailPinned}
+              onTogglePin={isMobile ? undefined : toggleSectionRail}
+              compactRailMode={true}
+            />
+            <div className="pt-2 border-t border-[var(--ms-border)]">
+              <Nom004AuditBadge patient={patient} nota={nota} modalidad={modalidad} />
+            </div>
+          </>
+        )}
+
+        {sideRailTab === 'signos' && (
+          <TelemetryGlanceBar
+            patient={patient}
+            theme={theme}
+            layout="rail"
+            onOpenCalculators={() => {
+              setShowCalculatorsModal(true);
+              if (isMobile) closeSectionMobileDrawer();
+            }}
+          />
+        )}
+
+        {sideRailTab === 'asistente' && (
+          <ClinicalCommandCenter
+            patient={patient}
+            theme={theme}
+            readOnly={fieldsLocked}
+            layout="rail"
+            onApplySoapMacro={(m) => {
+              handleApplySoapMacro(m);
+              if (isMobile) closeSectionMobileDrawer();
+            }}
+            onApplyEmergencyBundle={(b) => {
+              handleApplyEmergencyBundle(b);
+              if (isMobile) closeSectionMobileDrawer();
+            }}
+            onApplyRxTemplate={(rx) => {
+              handleApplyRxTemplate(rx);
+              if (isMobile) closeSectionMobileDrawer();
+            }}
+            onOpenCalculators={() => {
+              setShowCalculatorsModal(true);
+              if (isMobile) closeSectionMobileDrawer();
+            }}
+            onOpenVademecum={() => {
+              setShowVademecumModal(true);
+              if (isMobile) closeSectionMobileDrawer();
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <div
-      className={`flex flex-col w-full min-h-0 h-full ${
-        isFullScreen ? `fixed inset-0 z-50 p-2 sm:p-3 overflow-hidden ${theme.bg}` : ''
+      className={`flex flex-col w-full min-h-0 h-full overflow-x-clip ${
+        isFullScreen
+          ? 'fixed inset-0 z-50 bg-[var(--ms-bg-canvas)] text-[var(--ms-text)] overflow-hidden'
+          : ''
       }`}
     >
       {/* =========================================================================
-          CABECERA COMPACTA Y ERGONÓMICA DE ACCIONES CLÍNICAS (Ache-Swift Slim Bar)
-          Reemplaza >400px de contenedores apilados por una barra unificada.
+          BARRA STICKY ÚNICA DE DOCUMENTO (48px, Option A)
           ========================================================================= */}
-      <header className="shrink-0 relative z-40 bg-white dark:bg-slate-900 border-b border-[#cbd5e1] dark:border-slate-800 px-2 py-1 space-y-1">
+      <header className="shrink-0 sticky top-0 z-30 min-h-[48px] bg-[var(--ms-surface)] text-[var(--ms-text)] border-b border-[var(--ms-border)] px-2 sm:px-3 py-1">
         <a
           href="#print-area"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-mdc-navy focus:text-white focus:text-xs focus:font-bold"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-[var(--ms-primary)] focus:text-[var(--ms-on-primary)] focus:text-xs focus:font-semibold"
         >
           Saltar al formulario de historia clínica
         </a>
-        <details className="group">
-          <summary className="cursor-pointer text-[10px] font-bold uppercase tracking-wide text-slate-500 px-1 py-0.5 list-none flex items-center gap-1.5 [&::-webkit-details-marker]:hidden">
-            <span className="text-[#1F4E79]">Asistente y signos</span>
-            <span className="text-slate-400 font-normal normal-case">· tocar para abrir</span>
-          </summary>
-          <div className="space-y-1.5 pt-1">
-            <ClinicalCommandCenter
-              patient={patient}
-              theme={theme}
-              readOnly={fieldsLocked}
-              onApplySoapMacro={handleApplySoapMacro}
-              onApplyEmergencyBundle={handleApplyEmergencyBundle}
-              onApplyRxTemplate={handleApplyRxTemplate}
-            />
-            <TelemetryGlanceBar patient={patient} theme={theme} />
-          </div>
-        </details>
 
-        {/* Fila Principal de Control Clínico: Modales, Acciones, Guardado y Herramientas */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            
-            {/* Selector de Modalidad Clínica */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0">
+          {/* Bloque izquierdo: Modalidad, Selector de formato (con guardia de borrador), Confirmación + Candado */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
             <div
-              className={`flex items-center gap-1 p-0.5 rounded-lg border ${theme.border} ${theme.panelAlt}`}
+              className="inline-flex items-center p-0.5 rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface-alt)] shrink-0"
               role="group"
               aria-label="Modalidad de historia clínica"
             >
               <button
                 type="button"
-                onClick={() => {
-                  handleSelectFormatInCanvas('hc');
-                }}
+                onClick={() => requestFormatSwitch('hc')}
                 disabled={fieldsLocked}
                 aria-pressed={modalidad === 'adulto' && activeDocumentId === 'hc'}
-                className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 min-h-[36px] ${
+                className={`px-2 sm:px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1 min-h-[44px] lg:min-h-[34px] cursor-pointer disabled:opacity-50 ${
                   modalidad === 'adulto' && !activeTemplateDef
-                    ? 'bg-[#0B2F64] text-white shadow-xs'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] shadow-xs'
+                    : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
                 }`}
               >
-                <User className="w-3.5 h-3.5" aria-hidden />
+                <User className="w-3.5 h-3.5 shrink-0" aria-hidden />
                 <span className="hidden sm:inline">Adulto</span>
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  handleSelectFormatInCanvas('nota_hc_ped');
-                }}
+                onClick={() => requestFormatSwitch('nota_hc_ped')}
                 disabled={fieldsLocked}
                 aria-pressed={modalidad === 'pediatrico'}
-                className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 min-h-[36px] ${
+                className={`px-2 sm:px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1 min-h-[44px] lg:min-h-[34px] cursor-pointer disabled:opacity-50 ${
                   modalidad === 'pediatrico'
-                    ? 'bg-[#1F4E79] text-white shadow-xs'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] shadow-xs'
+                    : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
                 }`}
               >
-                <Heart className="w-3.5 h-3.5" aria-hidden />
+                <Heart className="w-3.5 h-3.5 shrink-0" aria-hidden />
                 <span className="hidden sm:inline">Ped</span>
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  handleSelectFormatInCanvas('nota_hc_rn');
-                }}
+                onClick={() => requestFormatSwitch('nota_hc_rn')}
                 disabled={fieldsLocked}
                 aria-pressed={modalidad === 'rn'}
-                className={`py-1 px-2.5 rounded-md text-xs font-bold transition flex items-center gap-1 min-h-[36px] ${
+                className={`px-2 sm:px-2.5 py-1 rounded-md text-xs font-semibold transition flex items-center gap-1 min-h-[44px] lg:min-h-[34px] cursor-pointer disabled:opacity-50 ${
                   modalidad === 'rn'
-                    ? 'bg-[#2563eb] text-white shadow-xs'
-                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] shadow-xs'
+                    : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
                 }`}
               >
-                <Baby className="w-3.5 h-3.5" aria-hidden />
+                <Baby className="w-3.5 h-3.5 shrink-0" aria-hidden />
                 <span className="hidden sm:inline">RN</span>
               </button>
             </div>
 
-            {/* Selector de Formato + Recuadro de confirmación de creación a un lado */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0">
               <select
+                aria-label="Formato de documento clínico"
                 value={activeDocumentId}
-                onChange={(e) => {
-                  handleSelectFormatInCanvas(e.target.value);
-                }}
-                className="text-xs font-bold py-1 px-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#1F4E79] min-h-[36px] max-w-[170px] sm:max-w-[230px] md:max-w-xs truncate"
-                title="Previsualizar tipo de formato (no se crea hasta confirmar)"
+                onChange={(e) => requestFormatSwitch(e.target.value)}
+                className="text-xs font-medium py-1 px-2 rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] focus:outline-none focus:ring-2 focus:ring-[var(--ms-primary)] min-h-[44px] lg:min-h-[34px] max-w-[150px] sm:max-w-[205px] md:max-w-[240px] truncate"
+                title="Seleccionar formato clínico (conserva borrador sin autocrear documento)"
               >
                 <option value="hc">Historia clínica</option>
                 <option value="nota_evolucion">Nota de evolución</option>
@@ -2405,7 +2692,11 @@ export function HistoriaClinicaSuite(props: Props) {
                   ))}
                 </optgroup>
                 <optgroup label="Notas">
-                  {ALL_CLINICAL_TEMPLATES.filter((t) => t.category === 'notas' && !['hc', 'nota_hc', 'nota_evolucion', 'nota_egreso'].includes(t.id)).map((t) => (
+                  {ALL_CLINICAL_TEMPLATES.filter(
+                    (t) =>
+                      t.category === 'notas' &&
+                      !['hc', 'nota_hc', 'nota_evolucion', 'nota_egreso'].includes(t.id),
+                  ).map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.title}
                     </option>
@@ -2413,227 +2704,86 @@ export function HistoriaClinicaSuite(props: Props) {
                 </optgroup>
               </select>
 
-              <div
-                className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border-2 min-h-[36px] ${
+              <label
+                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-medium cursor-pointer select-none min-h-[44px] lg:min-h-[34px] shrink-0 ${
                   isActiveDocumentConfirmed
-                    ? 'border-emerald-400 bg-emerald-50/90 dark:bg-emerald-950/40 dark:border-emerald-700'
-                    : 'border-amber-400 bg-amber-50/95 dark:bg-amber-950/40 dark:border-amber-600'
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'border-amber-500/45 bg-amber-500/10 text-amber-800 dark:text-amber-300'
                 }`}
-                title="Recuadro para confirmar la creación del documento o solicitud seleccionada"
+                title="Confirmación de creación o registro del documento seleccionado"
               >
-                <label className="inline-flex items-center gap-1.5 text-[11px] font-bold cursor-pointer select-none text-slate-800 dark:text-slate-100">
-                  <input
-                    type="checkbox"
-                    checked={isActiveDocumentConfirmed || confirmBoxChecked}
-                    onChange={(e) => {
-                      if (!isActiveDocumentConfirmed) setConfirmBoxChecked(e.target.checked);
-                    }}
-                    disabled={fieldsLocked || isActiveDocumentConfirmed}
-                    className="rounded border-slate-400 text-[#0B2F64] focus:ring-[#1F4E79]"
-                  />
-                  <span>{isActiveDocumentConfirmed ? 'Confirmado' : 'Sin confirmar'}</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={handlePrimarySave}
-                  disabled={fieldsLocked || isManualSaving}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold transition cursor-pointer disabled:opacity-50 ${
-                    isActiveDocumentConfirmed
-                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                      : 'bg-[#0B2F64] hover:bg-blue-800 text-white'
-                  }`}
-                >
-                  {isManualSaving ? 'Confirmando…' : isActiveDocumentConfirmed ? 'Actualizar' : 'Confirmar creación'}
-                </button>
-              </div>
+                <input
+                  type="checkbox"
+                  checked={isActiveDocumentConfirmed || confirmBoxChecked}
+                  onChange={(e) => {
+                    if (!isActiveDocumentConfirmed) setConfirmBoxChecked(e.target.checked);
+                  }}
+                  disabled={fieldsLocked || isActiveDocumentConfirmed}
+                  className="rounded border-[var(--ms-border)] text-[var(--ms-primary)] focus:ring-[var(--ms-primary)]"
+                />
+                <span className="hidden md:inline">
+                  {isActiveDocumentConfirmed ? 'Confirmado' : 'Sin confirmar'}
+                </span>
+              </label>
             </div>
 
-            {/* Autorellenar NEG */}
-            {!activeTemplateDef && (
-              <button
-                type="button"
-                onClick={handleAutorellenarNeg}
-                disabled={fieldsLocked}
-                className="py-1 px-3 rounded-md bg-gradient-to-r from-[#0B2F64] to-[#1F4E79] hover:from-[#1F4E79] hover:to-[#2E75B6] text-white font-bold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-50 min-h-[36px]"
-                title="Rellena antecedentes negativos estándar"
-              >
-                <Sparkles className="w-3 h-3" />
-                <span>NEG</span>
-              </button>
-            )}
-
-            {/* Imprimir la hoja activa (AcheSwift / formato). Un control por acción. */}
-            <button
-              type="button"
-              onClick={handlePrintCurrentDocument}
-              className="py-1 px-3 rounded-md text-xs font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5 min-h-[36px]"
-              title="Imprimir la hoja clínica abierta o generar PDF"
-            >
-              <Printer className="w-3.5 h-3.5 text-[#1F4E79] dark:text-blue-400" />
-              <span>Imprimir / PDF</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsSplitInsuranceOpen((open) => {
-                  const next = !open;
-                  if (next) setMobileSplitPane('insurance');
-                  try {
-                    localStorage.setItem(`mediswift_split_insurance_${patient.id}`, String(next));
-                  } catch {}
-                  return next;
-                });
-              }}
-              aria-pressed={isSplitInsuranceOpen}
-              className={`py-1 px-3 rounded-md text-xs font-bold flex items-center gap-1.5 min-h-[36px] ${
-                isSplitInsuranceOpen
-                  ? 'bg-[#0B2F64] text-white shadow-xs'
-                  : 'border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-              title="Crear informe médico de aseguradora"
-            >
-              <FileText className={`w-3.5 h-3.5 ${isSplitInsuranceOpen ? 'text-white' : 'text-[#1F4E79] dark:text-blue-400'}`} />
-              <span>Informe médico</span>
-            </button>
-
-            {/* Menú Herramientas Discreto */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setConsultMenuOpen((open) => !open)}
-                className={`py-1 px-3 rounded-md text-xs font-bold border min-h-[36px] flex items-center gap-1.5 ${theme.border} ${theme.panelAlt} ${theme.text}`}
-                aria-expanded={consultMenuOpen}
-                aria-haspopup="menu"
-              >
-                <Info className="w-3.5 h-3.5 text-slate-500" />
-                <span>Herramientas</span>
-              </button>
-              {consultMenuOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setConsultMenuOpen(false)} />
-                  <div className={`absolute left-0 top-full mt-1 z-50 min-w-[14rem] rounded-lg border shadow-lg p-1 ${theme.border} bg-white dark:bg-slate-900`} role="menu">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConsultMenuOpen(false);
-                        setShowCalculatorsModal(true);
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      Calculadoras
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConsultMenuOpen(false);
-                        setShowVademecumModal(true);
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      Vademécum
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConsultMenuOpen(false);
-                        setShowCie10ContextModal(true);
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      Buscador CIE-10
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConsultMenuOpen(false);
-                        setShowResumenModal(true);
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      Resumen SOAP
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConsultMenuOpen(false);
-                        setShowMacrosModal(true);
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      Macros Clínicas (.efnormal…)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConsultMenuOpen(false);
-                        setShowFirmaAvanzada(true);
-                      }}
-                      className="w-full text-left px-2.5 py-2 rounded-md text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      Firma Electrónica (e.firma SHA-256)
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-            
-            {tieneAlergias && (
-              <span
-                className="text-[11px] font-bold text-red-800 dark:text-red-200 bg-red-100 dark:bg-red-950/60 border border-red-300 dark:border-red-800 px-2 py-1 rounded-md truncate max-w-[220px]"
-                role="status"
-              >
-                Alergias: {alergiasTexto}
-              </span>
-            )}
-          </div>
-
-          {/* Bloque Derecho: Estado de Guardado + Bloqueo/Edición */}
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <Nom004AuditBadge patient={patient} nota={nota} modalidad={modalidad} />
-            {/* Indicador de Autoguardado Continuo */}
+            {/* Indicador compacto de autoguardado / borrador */}
             <div
-              className="text-xs font-medium"
+              className="text-[11px] font-medium shrink-0"
               role="status"
               aria-live={autosaveStatus === 'error' ? 'assertive' : 'polite'}
               aria-atomic="true"
             >
               {autosaveStatus === 'saving' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 animate-pulse text-[11px]">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />
-                  Guardando…
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300">
+                  <Loader2 className="w-3 h-3 animate-spin" aria-hidden />
+                  <span className="hidden sm:inline">Guardando…</span>
                 </span>
               )}
               {autosaveStatus === 'draft' && (
                 <span
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-amber-500/15 border border-amber-400/50 text-amber-700 dark:text-amber-300 text-[11px]"
-                  title="Cambios en pantalla sin confirmar; presione Confirmar creación para registrar"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/35 text-amber-800 dark:text-amber-300"
+                  title="Cambios en borrador sin confirmar; presione Confirmar creación para registrar"
                 >
-                  Sin confirmar creación
+                  Borrador
                 </span>
               )}
               {autosaveStatus === 'saved' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[11px]">
-                  <CheckCircle className="w-3.5 h-3.5" aria-hidden />
-                  Confirmado{lastSavedAt && ` (${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`}
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle className="w-3 h-3" aria-hidden />
+                  <span className="hidden xl:inline">
+                    Guardado
+                    {lastSavedAt
+                      ? ` ${lastSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                      : ''}
+                  </span>
                 </span>
               )}
               {autosaveStatus === 'error' && (
                 <span
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-[11px]"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300"
                   title="Error al guardar datos en el servidor"
                 >
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" aria-hidden />
+                  <AlertTriangle className="w-3 h-3" aria-hidden />
                   Error
-                </span>
-              )}
-              {autosaveStatus === 'idle' && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-slate-500 text-[11px]">
-                  {isActiveDocumentConfirmed ? 'Creación confirmada' : 'Vista previa'}
                 </span>
               )}
             </div>
 
+            {tieneAlergias && (
+              <span
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 dark:text-red-200 bg-red-500/12 dark:bg-red-500/20 border border-red-500/35 px-2 py-0.5 rounded-md truncate max-w-[155px] sm:max-w-[200px]"
+                role="status"
+                title={`Alergias: ${alergiasTexto}`}
+              >
+                <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden />
+                <span className="truncate">{alergiasTexto}</span>
+              </span>
+            )}
+          </div>
+
+          {/* Bloque derecho: Confirmar/Editar (único), Toggle panel apoyo, CTA Imprimir / PDF y Más ▾ */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <SectionLockActions
               isLocked={lock.isLocked}
               canEdit={lock.canEdit}
@@ -2648,211 +2798,464 @@ export function HistoriaClinicaSuite(props: Props) {
                   : activeDocumentId === 'nota_egreso' && requiresAltaNote(patient)
                     ? 'Confirmar y dar de alta'
                     : isActiveDocumentConfirmed
-                      ? 'Guardar cambios'
+                      ? 'Actualizar'
                       : 'Confirmar creación'
               }
             />
 
-            {/* Botón de Pantalla Completa Focus */}
+            {!isSplitInsuranceOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.innerWidth < 1024) {
+                    setIsSectionMobileDrawerOpen(true);
+                  } else {
+                    toggleSectionRail();
+                  }
+                }}
+                aria-pressed={isSectionRailPinned}
+                className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition inline-flex items-center gap-1.5 min-h-[44px] lg:min-h-[34px] cursor-pointer ${
+                  isSectionRailPinned
+                    ? 'bg-[var(--ms-brand-soft)] border-[var(--ms-primary)]/40 text-[var(--ms-primary)] dark:text-sky-200'
+                    : 'bg-[var(--ms-surface)] border-[var(--ms-border)] text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
+                }`}
+                title="Abrir o fijar panel de secciones, signos y asistente"
+              >
+                <ListTree className="w-3.5 h-3.5 shrink-0" aria-hidden />
+                <span className="hidden md:inline">Panel</span>
+                <span className="text-[11px] font-mono tabular-nums text-[var(--ms-muted)]">
+                  {completionPercentage}%
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => setIsFullScreen((prev) => !prev)}
-              className="p-2 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition border border-slate-300 dark:border-slate-700 min-h-[44px] min-w-[44px] flex items-center justify-center"
-              title={isFullScreen ? 'Salir de pantalla completa' : 'Modo Focus / Pantalla Completa'}
-              aria-label={isFullScreen ? 'Salir de pantalla completa' : 'Ampliar historia clínica a pantalla completa'}
-              aria-pressed={isFullScreen}
+              onClick={handlePrintCurrentDocument}
+              className="his-btn-primary text-xs font-semibold px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 min-h-[44px] lg:min-h-[34px] shrink-0 cursor-pointer"
+              title="Imprimir la hoja clínica abierta o generar PDF"
             >
-              {isFullScreen ? <Minimize className="w-4 h-4" aria-hidden /> : <Maximize className="w-4 h-4" aria-hidden />}
+              <Printer className="w-3.5 h-3.5 shrink-0" aria-hidden />
+              <span>Imprimir / PDF</span>
+            </button>
+
+            <button
+              ref={moreMenuBtnRef}
+              type="button"
+              onClick={() => setMoreMenuOpen((open) => !open)}
+              className={`px-2.5 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1 min-h-[44px] lg:min-h-[34px] shrink-0 cursor-pointer transition ${
+                moreMenuOpen
+                  ? 'bg-[var(--ms-brand-soft)] border-[var(--ms-primary)]/40 text-[var(--ms-primary)] dark:text-sky-200'
+                  : 'bg-[var(--ms-surface)] border-[var(--ms-border)] text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
+              }`}
+              aria-expanded={moreMenuOpen}
+              aria-haspopup="menu"
+              title="Más acciones, herramientas, paneles y márgenes"
+            >
+              <MoreHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden />
+              <span className="hidden sm:inline">Más</span>
+              <ChevronDown className="w-3 h-3 shrink-0 opacity-75" aria-hidden />
             </button>
           </div>
         </div>
 
-        {/* Feedback de Autorellenar NEG */}
+        {/* Feedback temporal de Autorellenar NEG */}
         {showNegFeedback && (
-          <div className="p-1.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold text-center animate-in fade-in flex items-center justify-center gap-1.5">
-            <Check className="w-3.5 h-3.5" />
+          <div className="mt-1 p-1.5 rounded-md bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs font-medium text-center flex items-center justify-center gap-1.5">
+            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden />
             <span>Antecedentes negativos aplicados correctamente en todas las secciones</span>
           </div>
         )}
 
-        {/* Notas Cerradas (Inmutables con SHA-256) y Notas Aclaratorias */}
-        {closedNotes.length > 0 && (
-          <details className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/90 px-2.5 py-1 text-xs">
-            <summary className="cursor-pointer font-bold text-[#1F4E79] dark:text-sky-300 flex items-center justify-between gap-2 list-none [&::-webkit-details-marker]:hidden">
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Notas Firmadas ({closedNotes.length}) y Notas Aclaratorias</span>
-              </span>
-              <span className="text-[10px] font-mono text-slate-500">
-                SHA-256: {(closedNotes[0]?.hashIntegridad || '').slice(0, 12)}… · Desplegar
-              </span>
-            </summary>
-            <div className="pt-2 pb-1 space-y-2 border-t border-slate-200 dark:border-slate-800 mt-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">Nota cerrada:</label>
-                <select
-                  value={addendumNoteId || closedNotes[0]?.id || ''}
-                  onChange={(e) => setAddendumNoteId(e.target.value)}
-                  className="text-xs px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
-                >
-                  {closedNotes.map((cn) => (
-                    <option key={cn.id} value={cn.id}>
-                      {cn.title} · Cerrada ({cn.autorNombre}) · SHA-256: {(cn.hashIntegridad || 'sellada').slice(0, 10)}
-                    </option>
-                  ))}
-                </select>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
-                  <input type="checkbox" checked readOnly aria-label="Creación confirmada" className="rounded text-emerald-600" />
-                  <span>Creación confirmada</span>
-                </div>
-              </div>
-              {(() => {
-                const selectedClosed = closedNotes.find((c) => c.id === (addendumNoteId || closedNotes[0]?.id)) || closedNotes[0];
-                return selectedClosed ? (
-                  <div className="space-y-1.5">
-                    {Array.isArray(selectedClosed.addenda) && selectedClosed.addenda.length > 0 && (
-                      <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
-                        {selectedClosed.addenda.map((ad) => (
-                          <div key={ad.id} className="p-1.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px]">
-                            <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono">
-                              <span>
-                                <strong>{ad.autorNombre}</strong> ({ad.authorRole || 'medico'}) · Céd. {ad.cedulaProfesional || ad.autorCedula || 'S/C'}
-                              </span>
-                              <span>SHA-256: {(ad.sha256Hash || '').slice(0, 12)}…</span>
-                            </div>
-                            <p className="text-slate-800 dark:text-slate-200 mt-0.5 whitespace-pre-wrap">{ad.texto}</p>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {!readOnly && (
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={addendumText}
-                          onChange={(e) => setAddendumText(e.target.value)}
-                          placeholder=""
-                          className="flex-1 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleAppendAddendum}
-                          disabled={!addendumText.trim() || isSavingAddendum}
-                          className="px-3 py-1.5 rounded bg-[#0B2F64] hover:bg-[#1F4E79] text-white font-bold text-xs disabled:opacity-50 shrink-0"
-                        >
-                          {isSavingAddendum ? 'Sellando…' : '+ Anexar Adenda'}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ) : null;
-              })()}
-            </div>
-          </details>
+        {/* Panel opcional de Auditoría detallada si el médico lo activa desde Más */}
+        {showAuditDetails && (
+          <div className="mt-1 pt-1 border-t border-[var(--ms-border)] flex items-center justify-between gap-2">
+            <Nom004AuditBadge patient={patient} nota={nota} modalidad={modalidad} />
+            <button
+              type="button"
+              onClick={() => setShowAuditDetails(false)}
+              className="p-1.5 rounded-md text-[var(--ms-muted)] hover:text-[var(--ms-text)] min-h-[34px] cursor-pointer"
+              aria-label="Ocultar detalle de auditoría"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden />
+            </button>
+          </div>
         )}
       </header>
 
-      {/* =========================================================================
-          ESCRITORIO CLÍNICO Y LIENZO CONTINUO DE EXPEDIENTE (Ache-Swift White Paper)
-          Escritorio: #f1f5f9 con layout dual (Rail vertical izquierdo + Hoja blanca continua)
-          ========================================================================= */}
-      <main ref={mainScrollRef} className={`flex-1 min-h-0 ${isSplitInsuranceOpen ? 'overflow-y-auto lg:overflow-hidden flex flex-col p-1 sm:p-2' : 'overflow-y-auto p-1 sm:p-2 md:p-3 pb-24 md:pb-6'} w-full hc-desk bg-slate-100 dark:bg-slate-950`}>
-        <div className={`w-full ${isSplitInsuranceOpen ? 'max-w-[1920px] flex-1 min-h-0 lg:h-full flex flex-col' : 'max-w-[1600px] flex flex-col lg:flex-row gap-4 items-start'} mx-auto min-w-0`}>
-
-          {/* COLUMNA IZQUIERDA (ESCRITORIO): ABATIBLE AUTOMÁTICO AL PASAR EL CURSOR O ANCLADO */}
-          {!isSplitInsuranceOpen && (isSectionRailPinned ? (
-            <aside className="hidden lg:block w-60 xl:w-64 shrink-0 sticky top-1 z-20 space-y-2">
-              <ClinicalSectionNavRail
-                sections={sectionNavList}
-                activeSectionId={activeSectionId}
-                onSectionClick={scrollToSection}
-                completedCount={completedCount}
-                totalCount={activeNavItems.length}
-                completionPercentage={completionPercentage}
-                patient={patient}
-                theme={theme}
-                extraControls={null}
-                pinned={true}
-                onTogglePin={toggleSectionRail}
-              />
-
-              {/* Accesibilidad y metadatos de auditoría estricta */}
-              <div className="sr-only">
-                {activeNavItems.map((sec) => (
-                  <span key={sec.id}>
-                    {sec.num}: {sec.shortLabel} {sec.isComplete && <CheckCircle />}
-                  </span>
-                ))}
-              </div>
-            </aside>
-          ) : (
-            <aside
-              className="hidden lg:block w-11 shrink-0 sticky top-1 z-30 self-start"
-              aria-label="Índice de secciones clínicas (abatible al pasar el cursor)"
-              onMouseEnter={openSectionRailHover}
-              onMouseLeave={closeSectionRailHover}
-              onFocus={openSectionRailHover}
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                  closeSectionRailHover();
-                }
-              }}
-            >
-              <button
-                type="button"
-                onClick={toggleSectionRail}
-                className="w-11 py-3 px-1.5 rounded-xl bg-white dark:bg-slate-900 border border-[#cbd5e1] dark:border-slate-700 shadow-sm hover:border-sky-400 text-[#1F4E79] dark:text-sky-300 flex flex-col items-center gap-2 transition cursor-pointer"
-                title="Secciones clínicas · pasa el cursor para desplegar"
-                aria-label="Desplegar secciones clínicas"
-              >
-                <ListTree className="w-4 h-4 shrink-0" />
-                <span className="text-[9px] font-black font-mono px-1 py-0.5 rounded bg-sky-100 dark:bg-sky-900/60 text-[#1F4E79] dark:text-sky-200 leading-none">
-                  {completionPercentage}%
-                </span>
-                <span className="text-[9.5px] font-black uppercase tracking-widest [writing-mode:vertical-rl] rotate-180 select-none text-slate-600 dark:text-slate-300">
-                  Secciones
-                </span>
-              </button>
-
-              {isSectionRailHoverOpen && (
-                <div className="absolute top-0 left-0 w-72 max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-xl shadow-2xl z-40 animate-in fade-in slide-in-from-left-2 duration-150">
-                  <ClinicalSectionNavRail
-                    sections={sectionNavList}
-                    activeSectionId={activeSectionId}
-                    onSectionClick={scrollToSection}
-                    completedCount={completedCount}
-                    totalCount={activeNavItems.length}
-                    completionPercentage={completionPercentage}
-                    patient={patient}
-                    theme={theme}
-                    extraControls={null}
-                    pinned={false}
-                    onTogglePin={toggleSectionRail}
-                  />
-                </div>
+      {/* MENÚ PORTAL «MÁS ▾» CLAMPEADO AL VIEWPORT */}
+      <OverlayPortal open={moreMenuOpen}>
+        <div className="fixed inset-0 z-[115]">
+          <button
+            type="button"
+            aria-label="Cerrar menú de acciones clínicas"
+            className="fixed inset-0 bg-black/15 cursor-default"
+            onClick={closeMoreMenu}
+          />
+          <div
+            ref={moreMenuRef}
+            role="menu"
+            aria-label="Opciones adicionales de hoja clínica"
+            style={{
+              top: `${moreMenuPos.top}px`,
+              right: `${moreMenuPos.right}px`,
+              maxHeight: `${moreMenuPos.maxHeight}px`,
+            }}
+            className="fixed z-[116] w-72 max-w-[calc(100vw-16px)] overflow-y-auto rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] shadow-xl p-1.5 space-y-1.5"
+          >
+            <div className="px-2 pt-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--ms-muted)]">
+              Acciones de hoja
+            </div>
+            <div className="space-y-0.5">
+              {!activeTemplateDef && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={fieldsLocked}
+                  onClick={() => {
+                    closeMoreMenu();
+                    handleAutorellenarNeg();
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center gap-2 min-h-[44px] lg:min-h-[36px] disabled:opacity-50 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--ms-primary)] dark:text-sky-300 shrink-0" aria-hidden />
+                  <span>Autorellenar NEG</span>
+                </button>
               )}
 
-              <div className="sr-only">
-                {activeNavItems.map((sec) => (
-                  <span key={sec.id}>
-                    {sec.num}: {sec.shortLabel} {sec.isComplete && <CheckCircle />}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMoreMenu();
+                  setIsSplitInsuranceOpen((open) => {
+                    const next = !open;
+                    if (next) setMobileSplitPane('insurance');
+                    try {
+                      localStorage.setItem(`mediswift_split_insurance_${patient.id}`, String(next));
+                    } catch {
+                      // Ignorar errores de almacenamiento local
+                    }
+                    return next;
+                  });
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center justify-between gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <FileText className="w-3.5 h-3.5 text-[var(--ms-primary)] dark:text-sky-300 shrink-0" aria-hidden />
+                  <span>Informe médico aseguradora</span>
+                </span>
+                {isSplitInsuranceOpen && (
+                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:text-sky-300">
+                    Abierto
                   </span>
-                ))}
-              </div>
-            </aside>
-          ))}
+                )}
+              </button>
 
-          {/* NAVEGADOR DE SECCIONES MÓVIL (< lg): BOTÓN ÍNDICE (DRAWER) + PILLS STICKY */}
-          <div className="block lg:hidden w-full sticky top-0 z-20 bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur-md pb-1.5 pt-0.5">
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMoreMenu();
+                  setIsFullScreen((prev) => !prev);
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
+              >
+                {isFullScreen ? (
+                  <Minimize className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden />
+                ) : (
+                  <Maximize className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden />
+                )}
+                <span>{isFullScreen ? 'Salir de pantalla completa' : 'Pantalla completa (Focus)'}</span>
+              </button>
+            </div>
+
+            <div className="border-t border-[var(--ms-border)] pt-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--ms-muted)]">
+              Herramientas clínicas
+            </div>
+            <div className="space-y-0.5">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMoreMenu();
+                  setShowCalculatorsModal(true);
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
+              >
+                <Info className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden />
+                <span>Calculadoras clínicas</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMoreMenu();
+                  setShowVademecumModal(true);
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
+              >
+                <ClipboardList className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden />
+                <span>Vademécum</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMoreMenu();
+                  setShowCie10ContextModal(true);
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden />
+                <span>Buscador CIE-10</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMoreMenu();
+                  setShowResumenModal(true);
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
+              >
+                <FileText className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden />
+                <span>Resumen SOAP</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMoreMenu();
+                  setShowMacrosModal(true);
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden />
+                <span>Macros clínicas (.efnormal…)</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  closeMoreMenu();
+                  setShowFirmaAvanzada(true);
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden />
+                <span>Firma Electrónica (e.firma SHA-256)</span>
+              </button>
+            </div>
+
+            <div className="border-t border-[var(--ms-border)] pt-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--ms-muted)]">
+              Paneles opcionales
+            </div>
+            <div className="space-y-0.5">
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={showInstitutionBar}
+                onClick={() => {
+                  setShowInstitutionBar((v) => !v);
+                  closeMoreMenu();
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center justify-between gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Building2 className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden />
+                  <span>Institución / membrete</span>
+                </span>
+                {showInstitutionBar && <Check className="w-3.5 h-3.5 text-[var(--ms-primary)] dark:text-sky-300" aria-hidden />}
+              </button>
+
+              {!isSplitInsuranceOpen && (
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={showRecordsPanel}
+                  onClick={() => {
+                    setShowRecordsPanel((v) => !v);
+                    closeMoreMenu();
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center justify-between gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <ClipboardList className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden />
+                    <span>Registros documentados</span>
+                  </span>
+                  {showRecordsPanel && <Check className="w-3.5 h-3.5 text-[var(--ms-primary)] dark:text-sky-300" aria-hidden />}
+                </button>
+              )}
+
+              {closedNotes.length > 0 && (
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={showClosedNotesPanel}
+                  onClick={() => {
+                    setShowClosedNotesPanel((v) => !v);
+                    closeMoreMenu();
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center justify-between gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden />
+                    <span>Notas firmadas ({closedNotes.length})</span>
+                  </span>
+                  {showClosedNotesPanel && <Check className="w-3.5 h-3.5 text-[var(--ms-primary)] dark:text-sky-300" aria-hidden />}
+                </button>
+              )}
+
+              <button
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={showAuditDetails}
+                onClick={() => {
+                  setShowAuditDetails((v) => !v);
+                  closeMoreMenu();
+                }}
+                className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center justify-between gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Info className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden />
+                  <span>Resumen de completitud</span>
+                </span>
+                {showAuditDetails && <Check className="w-3.5 h-3.5 text-[var(--ms-primary)] dark:text-sky-300" aria-hidden />}
+              </button>
+
+              {(device.isMobile || (device.isTablet && device.orientation === 'portrait')) && (
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={forceLetterPreview}
+                  onClick={() => {
+                    setForceLetterPreview((v) => !v);
+                    closeMoreMenu();
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center justify-between gap-2 min-h-[44px] cursor-pointer"
+                >
+                  <span>Vista Hoja Carta</span>
+                  {forceLetterPreview && <Check className="w-3.5 h-3.5 text-[var(--ms-primary)] dark:text-sky-300" aria-hidden />}
+                </button>
+              )}
+            </div>
+
+            <div className="border-t border-[var(--ms-border)] pt-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--ms-muted)]">
+              Márgenes de hoja Carta
+            </div>
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--ms-surface-alt)] border border-[var(--ms-border)]">
+              {(['compacto', 'normal', 'amplio'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => handleSheetMarginChange(m)}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold capitalize transition min-h-[44px] lg:min-h-[32px] cursor-pointer ${
+                    sheetMargin === m
+                      ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)]'
+                      : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </OverlayPortal>
+
+      {/* =========================================================================
+          ESCRITORIO CLÍNICO Y LIENZO DE HOJA BLANCA (>= 80% ALTURA DISPONIBLE)
+          ========================================================================= */}
+      <main
+        ref={mainScrollRef}
+        className={`flex-1 min-h-0 ${
+          isSplitInsuranceOpen
+            ? 'overflow-y-auto lg:overflow-hidden flex flex-col p-1.5 sm:p-2.5'
+            : 'overflow-y-auto p-1.5 sm:p-2.5 md:p-3 pb-24 md:pb-6'
+        } w-full hc-desk bg-[var(--ms-bg-canvas)]`}
+      >
+        <div
+          className={`w-full ${
+            isSplitInsuranceOpen
+              ? 'max-w-[1920px] flex-1 min-h-0 lg:h-full flex flex-col'
+              : 'max-w-[1600px] flex flex-col lg:flex-row gap-3 items-start'
+          } mx-auto min-w-0`}
+        >
+          {/* PANEL LATERAL COORDINADO (ESCRITORIO): SECCIONES / SIGNOS / ASISTENTE */}
+          {!isSplitInsuranceOpen &&
+            (isSectionRailPinned ? (
+              <aside
+                className="hidden lg:flex w-[288px] xl:w-[304px] shrink-0 sticky top-2 z-20 self-start max-h-[calc(100dvh-10.5rem)] rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)] shadow-sm overflow-hidden flex-col"
+                aria-label="Panel lateral de secciones, signos y asistente"
+              >
+                {renderUnifiedSideRail({ isMobile: false, allowPin: true })}
+                <div className="sr-only">
+                  {activeNavItems.map((sec) => (
+                    <span key={sec.id}>
+                      {sec.num}: {sec.shortLabel} {sec.isComplete && <CheckCircle />}
+                    </span>
+                  ))}
+                </div>
+              </aside>
+            ) : (
+              <aside
+                className="hidden lg:block w-11 shrink-0 sticky top-2 z-30 self-start"
+                aria-label="Panel clínico lateral colapsado"
+                onMouseEnter={openSectionRailHover}
+                onMouseLeave={closeSectionRailHover}
+                onFocus={openSectionRailHover}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    closeSectionRailHover();
+                  }
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={toggleSectionRail}
+                  className="w-11 py-3 px-1.5 rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)] shadow-xs hover:border-[var(--ms-primary)]/60 text-[var(--ms-primary)] dark:text-sky-300 flex flex-col items-center gap-2 transition cursor-pointer"
+                  title="Secciones, signos y asistente · pasa el cursor o clic para fijar"
+                  aria-label="Desplegar panel de secciones, signos y asistente"
+                >
+                  <ListTree className="w-4 h-4 shrink-0" aria-hidden />
+                  <span className="text-[10px] font-semibold font-mono px-1 py-0.5 rounded bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:text-sky-200 leading-none tabular-nums">
+                    {completionPercentage}%
+                  </span>
+                  <span className="text-[10px] font-semibold uppercase tracking-widest [writing-mode:vertical-rl] rotate-180 select-none text-[var(--ms-muted)]">
+                    Asistente
+                  </span>
+                </button>
+
+                {isSectionRailHoverOpen && (
+                  <div className="absolute top-0 left-0 w-80 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-9rem)] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] shadow-xl z-40 overflow-hidden flex flex-col animate-in fade-in slide-in-from-left-2 duration-150">
+                    {renderUnifiedSideRail({ isMobile: false, allowPin: true })}
+                  </div>
+                )}
+
+                <div className="sr-only">
+                  {activeNavItems.map((sec) => (
+                    <span key={sec.id}>
+                      {sec.num}: {sec.shortLabel} {sec.isComplete && <CheckCircle />}
+                    </span>
+                  ))}
+                </div>
+              </aside>
+            ))}
+
+          {/* STRIP MÓVIL (< lg): BOTÓN PANEL CLÍNICO + PILLS DE SECCIÓN */}
+          <div className="block lg:hidden w-full sticky top-0 z-20 bg-[var(--ms-bg-canvas)]/95 backdrop-blur-sm pb-1.5 pt-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-1.5 bg-[var(--ms-surface)] rounded-xl border border-[var(--ms-border)] shadow-xs">
               <button
                 type="button"
                 onClick={() => setIsSectionMobileDrawerOpen(true)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#1F4E79] text-white text-[10px] font-black uppercase shrink-0 min-h-[30px] cursor-pointer"
-                aria-label="Abrir índice completo de secciones"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] text-xs font-semibold shrink-0 min-h-[44px] cursor-pointer"
+                aria-label="Abrir panel de secciones, signos y asistente"
               >
-                <ListTree className="w-3.5 h-3.5" />
-                <span>Índice ({completedCount}/{activeNavItems.length})</span>
+                <ListTree className="w-3.5 h-3.5 shrink-0" aria-hidden />
+                <span>
+                  Panel ({completedCount}/{activeNavItems.length})
+                </span>
               </button>
               {activeNavItems.map((sec, index) => {
                 const isActive = activeSectionId === sec.id;
@@ -2861,15 +3264,17 @@ export function HistoriaClinicaSuite(props: Props) {
                     key={sec.id}
                     type="button"
                     onClick={() => scrollToSection(sec.id)}
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 transition flex items-center gap-1 ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium shrink-0 transition flex items-center gap-1 min-h-[44px] cursor-pointer ${
                       isActive
-                        ? 'bg-[#1F4E79] text-white shadow-xs'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] shadow-xs'
+                        : 'bg-[var(--ms-surface-alt)] text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
                     }`}
                   >
                     <span>{index + 1}.</span>
-                    <span className="truncate max-w-[100px]">{sec.shortLabel}</span>
-                    {sec.isComplete && <Check className="w-3 h-3 text-emerald-400 shrink-0 inline" />}
+                    <span className="truncate max-w-[104px]">{sec.shortLabel}</span>
+                    {sec.isComplete && (
+                      <Check className="w-3 h-3 text-emerald-500 shrink-0 inline" aria-hidden />
+                    )}
                   </button>
                 );
               })}
@@ -2877,202 +3282,318 @@ export function HistoriaClinicaSuite(props: Props) {
           </div>
 
           <OverlayPortal open={isSectionMobileDrawerOpen}>
-            <div className="lg:hidden fixed inset-0 z-[120] flex" role="dialog" aria-modal="true" aria-label="Índice de secciones clínicas">
+            <div
+              className="lg:hidden fixed inset-0 z-[120] flex"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Panel de secciones, signos y asistente clínico"
+            >
               <button
                 type="button"
                 className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
-                aria-label="Cerrar índice de secciones"
+                aria-label="Cerrar panel clínico"
                 onClick={closeSectionMobileDrawer}
               />
-              <div className="relative z-10 w-80 max-w-[86vw] h-full max-h-[100dvh] overflow-y-auto bg-white dark:bg-slate-900 shadow-2xl p-2 animate-in slide-in-from-left duration-200">
-                <ClinicalSectionNavRail
-                  sections={sectionNavList}
-                  activeSectionId={activeSectionId}
-                  onSectionClick={scrollToSection}
-                  completedCount={completedCount}
-                  totalCount={activeNavItems.length}
-                  completionPercentage={completionPercentage}
-                  patient={patient}
-                  theme={theme}
-                  extraControls={null}
-                  isMobileDrawer
-                  onCloseMobile={closeSectionMobileDrawer}
-                />
+              <div
+                ref={sectionMobileDrawerRef}
+                tabIndex={-1}
+                className="relative z-10 w-80 max-w-[88vw] h-full max-h-[100dvh] bg-[var(--ms-surface)] text-[var(--ms-text)] border-r border-[var(--ms-border)] shadow-2xl overflow-hidden flex flex-col animate-in slide-in-from-left duration-200"
+              >
+                {renderUnifiedSideRail({ isMobile: true, allowPin: false })}
               </div>
             </div>
           </OverlayPortal>
 
-          {/* COLUMNA DERECHA / PRINCIPAL: HOJA CLÍNICA CONTINUA DE PAPEL BLANCO (.hc-sheet) */}
-          <div className={`${isSplitInsuranceOpen ? 'flex-1 min-h-0 lg:h-full flex flex-col space-y-2' : 'flex-1 min-w-0 space-y-3'} w-full`}>
-            {!isSplitInsuranceOpen && (
-              <PatientDocumentedRecordsPanel
-                patient={patient}
-                profile={profile}
-                theme={theme}
-                onSavePatient={onSave}
-                onOpenFormat={(fmtId, initialVals) => {
-                  handleSelectFormatInCanvas(fmtId, initialVals);
-                  lock.startEdit();
-                }}
-                defaultExpanded={false}
-              />
-            )}
-
-            {/* Barra de Herramientas de Edición Médica Contextual Sticky (R2) */}
-            {toolbarDock === 'top' && Boolean(activeTemplateDef) && (
-              <ClinicalEditorToolbar
-                activeFieldKey={lastFocusedField}
-                activeFieldLabel={activeSectionLabel}
-                readOnly={fieldsLocked}
-                canUndo={historyRef.current.length > 0}
-                canRedo={futureRef.current.length > 0}
-                onUndo={handleUndo}
-                onRedo={handleRedo}
-                onApplyFormat={handleApplyFormatting}
-                onInsertVitals={handleInsertVitals}
-                onOpenCie10={() => setShowCie10ContextModal(true)}
-                onInsertEfNormal={handleInsertExamTemplate}
-                onInsertPrescription={handleInsertPrescriptionTable}
-                modalidad={modalidad}
-                dockPosition={toolbarDock}
-                onToggleDock={handleToggleToolbarDock}
-                theme={theme}
-              />
-            )}
-
-            {isSplitInsuranceOpen && (
-              <div className="flex lg:hidden items-center justify-between gap-2 p-1.5 rounded-xl bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 shadow-xs">
-                <div className="grid grid-cols-2 gap-1.5 flex-1">
-                  <button
-                    type="button"
-                    onClick={() => setMobileSplitPane('hc')}
-                    className={`py-2 px-3 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                      mobileSplitPane === 'hc'
-                        ? 'bg-mdc-blue text-white shadow-sm'
-                        : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
-                    }`}
-                  >
-                    <span>Historia Clínica</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMobileSplitPane('insurance')}
-                    className={`py-2 px-3 rounded-lg text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer ${
-                      mobileSplitPane === 'insurance'
-                        ? 'bg-mdc-blue text-white shadow-sm'
-                        : 'text-slate-700 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
-                    }`}
-                  >
-                    <span>Informe Aseguradora</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className={`grid grid-cols-1 ${isSplitInsuranceOpen ? 'lg:grid-cols-2 gap-3.5 flex-1 min-h-0 lg:h-full items-stretch' : 'gap-3 items-start'}`}>
-              <div className={`min-w-0 w-full space-y-3 ${isSplitInsuranceOpen ? `${mobileSplitPane === 'hc' ? 'block' : 'hidden lg:block'} lg:h-full lg:overflow-y-auto lg:pr-2 overscroll-contain` : ''}`}>
-                <ClinicalInstitutionBar
-                  activeInstitution={activeInstitution}
-                  onInstitutionChange={handleInstitutionChange}
-                  readOnly={fieldsLocked}
+          {/* COLUMNA PRINCIPAL: HOJA CLÍNICA BLANCA (.hc-sheet / .as-doc) */}
+          <LetterSheetHostProvider
+            margin={sheetMargin}
+            onChangeMargin={handleSheetMarginChange}
+            hideMarginBar={true}
+            forceLetterPreview={forceLetterPreview}
+          >
+            <div
+              className={`${
+                isSplitInsuranceOpen
+                  ? 'flex-1 min-h-0 lg:h-full flex flex-col space-y-2'
+                  : 'flex-1 min-w-0 space-y-2.5'
+              } w-full`}
+            >
+              {!isSplitInsuranceOpen && showRecordsPanel && (
+                <PatientDocumentedRecordsPanel
+                  patient={patient}
+                  profile={profile}
+                  theme={theme}
+                  onSavePatient={onSave}
+                  onOpenFormat={(fmtId, initialVals) => {
+                    requestFormatSwitch(fmtId, initialVals);
+                    lock.startEdit();
+                  }}
+                  defaultExpanded={true}
                 />
-                {activeTemplateDef ? (
-                  <ClinicalFormatFormView
-                    template={activeTemplateDef}
-                    values={customFormatValues[activeDocumentId] || activeTemplateDef.defaultFields}
-                    patient={patient}
-                    profile={profile}
-                    onChange={handleFormatValueChange}
-                    onSave={handleSaveActiveFormat}
-                    onCancel={() => setActiveDocumentId('hc')}
-                    readOnly={fieldsLocked}
-                    isSaving={isManualSaving}
-                  />
-                ) : (
-                  <>
-                    <AcheSwiftHistoriaClinicaSheet
-                      key={patient.id}
-                      patient={patient}
-                      nota={nota}
-                      modalidad={modalidad}
-                      onChangeNota={(updater) => setNota(updater)}
-                      onChange={updateField}
-                      onSiniestroChange={updateSiniestroField}
-                      onSavePatient={queuePatientSave}
-                      profile={profile}
-                      readOnly={fieldsLocked}
-                      onAutorellenarNeg={handleAutorellenarNeg}
-                      printPreviewMode={false}
-                      institution={activeInstitution}
-                    />
-                    <div className="print:hidden mt-3 p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
-                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        {isActiveDocumentConfirmed
-                          ? 'Creación confirmada en el expediente. Puede actualizar cambios cuando lo requiera.'
-                          : 'La Historia Clínica no se crea automáticamente al seleccionar modalidad ni editar; confirme para registrarla.'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => void handleSave()}
-                        disabled={fieldsLocked || isManualSaving}
-                        className="px-6 py-2.5 rounded-xl bg-[#0B2F64] hover:bg-blue-800 active:bg-blue-900 text-white text-sm font-black shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
-                      >
-                        <Check className="w-4 h-4 text-cyan-300" />
-                        <span>
-                          {isManualSaving
-                            ? 'Confirmando…'
-                            : isActiveDocumentConfirmed
-                              ? 'Confirmar actualización de HC'
-                              : modalidad === 'pediatrico'
-                                ? 'Confirmar creación de HC Pediátrica'
-                                : modalidad === 'rn'
-                                  ? 'Confirmar creación de HC Recién Nacido'
-                                  : 'Confirmar creación de Historia Clínica'}
-                        </span>
-                      </button>
+              )}
+
+              {showClosedNotesPanel && closedNotes.length > 0 && (
+                <section
+                  aria-label="Notas firmadas y adendas"
+                  className="rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] px-3 py-2.5 text-xs space-y-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-semibold">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden />
+                      <span>Notas Firmadas ({closedNotes.length}) y Notas Aclaratorias</span>
                     </div>
-                  </>
+                    <button
+                      type="button"
+                      onClick={() => setShowClosedNotesPanel(false)}
+                      className="p-1.5 rounded-lg text-[var(--ms-muted)] hover:text-[var(--ms-text)] min-h-[34px] cursor-pointer"
+                      aria-label="Cerrar notas firmadas"
+                    >
+                      <X className="w-3.5 h-3.5" aria-hidden />
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="text-[11px] font-medium text-[var(--ms-muted)]">Nota cerrada:</label>
+                    <select
+                      value={addendumNoteId || closedNotes[0]?.id || ''}
+                      onChange={(e) => setAddendumNoteId(e.target.value)}
+                      className="text-xs px-2 py-1 rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] min-h-[36px]"
+                    >
+                      {closedNotes.map((cn) => (
+                        <option key={cn.id} value={cn.id}>
+                          {cn.title} · Cerrada ({cn.autorNombre}) · SHA-256:{' '}
+                          {(cn.hashIntegridad || 'sellada').slice(0, 10)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {(() => {
+                    const selectedClosed =
+                      closedNotes.find((c) => c.id === (addendumNoteId || closedNotes[0]?.id)) ||
+                      closedNotes[0];
+                    return selectedClosed ? (
+                      <div className="space-y-1.5">
+                        {Array.isArray(selectedClosed.addenda) && selectedClosed.addenda.length > 0 && (
+                          <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
+                            {selectedClosed.addenda.map((ad) => (
+                              <div
+                                key={ad.id}
+                                className="p-2 rounded-lg bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] text-[11px]"
+                              >
+                                <div className="flex items-center justify-between text-[10px] text-[var(--ms-muted)] font-mono">
+                                  <span>
+                                    <strong>{ad.autorNombre}</strong> ({ad.authorRole || 'medico'}) · Céd.{' '}
+                                    {ad.cedulaProfesional || ad.autorCedula || 'S/C'}
+                                  </span>
+                                  <span>SHA-256: {(ad.sha256Hash || '').slice(0, 12)}…</span>
+                                </div>
+                                <p className="mt-0.5 whitespace-pre-wrap text-[var(--ms-text)]">{ad.texto}</p>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {!readOnly && (
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={addendumText}
+                              onChange={(e) => setAddendumText(e.target.value)}
+                              placeholder="Escribir nota aclaratoria…"
+                              className="flex-1 px-2.5 py-1.5 rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] text-xs min-h-[38px]"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleAppendAddendum}
+                              disabled={!addendumText.trim() || isSavingAddendum}
+                              className="his-btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-50 shrink-0 min-h-[38px] cursor-pointer"
+                            >
+                              {isSavingAddendum ? 'Sellando…' : 'Anexar adenda'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ) : null;
+                  })()}
+                </section>
+              )}
+
+              {/* Barra de Herramientas de Edición Médica Contextual al Top (solo si médico fijó arriba) */}
+              {toolbarDock === 'top' && Boolean(activeTemplateDef) && (
+                <ClinicalEditorToolbar
+                  activeFieldKey={lastFocusedField}
+                  activeFieldLabel={activeSectionLabel}
+                  readOnly={fieldsLocked}
+                  canUndo={canUndo}
+                  canRedo={canRedo}
+                  onUndo={handleUndo}
+                  onRedo={handleRedo}
+                  onApplyFormat={handleApplyFormatting}
+                  onInsertVitals={handleInsertVitals}
+                  onOpenCie10={() => setShowCie10ContextModal(true)}
+                  onInsertEfNormal={handleInsertExamTemplate}
+                  onInsertPrescription={handleInsertPrescriptionTable}
+                  modalidad={modalidad}
+                  dockPosition={toolbarDock}
+                  onToggleDock={handleToggleToolbarDock}
+                  theme={theme}
+                />
+              )}
+
+              {isSplitInsuranceOpen && (
+                <div className="flex lg:hidden items-center justify-between gap-2 p-1.5 rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)] shadow-xs">
+                  <div className="grid grid-cols-2 gap-1.5 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => setMobileSplitPane('hc')}
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 min-h-[44px] cursor-pointer ${
+                        mobileSplitPane === 'hc'
+                          ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] shadow-xs'
+                          : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
+                      }`}
+                    >
+                      <span>Historia Clínica</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMobileSplitPane('insurance')}
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 min-h-[44px] cursor-pointer ${
+                        mobileSplitPane === 'insurance'
+                          ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] shadow-xs'
+                          : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
+                      }`}
+                    >
+                      <span>Informe Aseguradora</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div
+                className={`grid grid-cols-1 ${
+                  isSplitInsuranceOpen
+                    ? 'lg:grid-cols-2 gap-3.5 flex-1 min-h-0 lg:h-full items-stretch'
+                    : 'gap-3 items-start'
+                }`}
+              >
+                <div
+                  className={`min-w-0 w-full space-y-3 ${
+                    isSplitInsuranceOpen
+                      ? `${
+                          mobileSplitPane === 'hc' ? 'block' : 'hidden lg:block'
+                        } lg:h-full lg:overflow-y-auto lg:pr-2 overscroll-contain`
+                      : ''
+                  }`}
+                >
+                  {showInstitutionBar && (
+                    <ClinicalInstitutionBar
+                      activeInstitution={activeInstitution}
+                      onInstitutionChange={handleInstitutionChange}
+                      readOnly={fieldsLocked}
+                    />
+                  )}
+                  {activeTemplateDef ? (
+                    <ClinicalFormatFormView
+                      template={activeTemplateDef}
+                      values={customFormatValues[activeDocumentId] || activeTemplateDef.defaultFields}
+                      patient={patient}
+                      profile={profile}
+                      onChange={handleFormatValueChange}
+                      onSave={handleSaveActiveFormat}
+                      onCancel={() => requestFormatSwitch('hc')}
+                      readOnly={fieldsLocked}
+                      isSaving={isManualSaving}
+                    />
+                  ) : (
+                    <>
+                      <AcheSwiftHistoriaClinicaSheet
+                        key={patient.id}
+                        patient={patient}
+                        nota={nota}
+                        modalidad={modalidad}
+                        onChangeNota={(updater) => setNota(updater)}
+                        onChange={updateField}
+                        onSiniestroChange={updateSiniestroField}
+                        onSavePatient={queuePatientSave}
+                        profile={profile}
+                        readOnly={fieldsLocked}
+                        onAutorellenarNeg={handleAutorellenarNeg}
+                        printPreviewMode={false}
+                        institution={activeInstitution}
+                      />
+                      <div className="print:hidden mt-3 p-3.5 rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)] shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <span className="text-xs font-medium text-[var(--ms-muted)]">
+                          {isActiveDocumentConfirmed
+                            ? 'Creación confirmada en el expediente. Puede actualizar cambios cuando lo requiera.'
+                            : 'La Historia Clínica no se crea automáticamente al seleccionar modalidad ni editar; confirme para registrarla.'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleSave()}
+                          disabled={fieldsLocked || isManualSaving}
+                          className="his-btn-primary px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 cursor-pointer disabled:opacity-50 shrink-0 min-h-[44px] lg:min-h-[38px]"
+                        >
+                          <Check className="w-4 h-4 shrink-0" aria-hidden />
+                          <span>
+                            {isManualSaving
+                              ? 'Confirmando…'
+                              : isActiveDocumentConfirmed
+                                ? 'Confirmar actualización de HC'
+                                : modalidad === 'pediatrico'
+                                  ? 'Confirmar creación de HC Pediátrica'
+                                  : modalidad === 'rn'
+                                    ? 'Confirmar creación de HC Recién Nacido'
+                                    : 'Confirmar creación de Historia Clínica'}
+                          </span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* COLUMNA DERECHA SPLIT SCREEN: Visor oficial de aseguradora */}
+                {isSplitInsuranceOpen && (
+                  <div
+                    className={`min-w-0 w-full bg-[var(--ms-surface)] rounded-xl shadow-lg border border-[var(--ms-border)] flex-col overflow-hidden lg:h-full ${
+                      mobileSplitPane === 'insurance' ? 'flex' : 'hidden lg:flex'
+                    }`}
+                  >
+                    <ClinicalErrorBoundary fallbackTitle="No se pudo cargar el formato de aseguradora">
+                      <SplitInsuranceLiveViewer
+                        patient={patient}
+                        nota={nota}
+                        profile={profile}
+                        onClose={() => setIsSplitInsuranceOpen(false)}
+                        selectedAseguradora={patient.aseguradora || ''}
+                      />
+                    </ClinicalErrorBoundary>
+                  </div>
                 )}
               </div>
 
-                {/* COLUMNA DERECHA SPLIT SCREEN (50% en pantallas grandes, pestaña completa en móvil/tablet vertical): Visor oficial de aseguradora en tiempo real */}
-              {isSplitInsuranceOpen && (
-                <div className={`min-w-0 w-full bg-white dark:bg-slate-900 rounded-lg shadow-xl border border-slate-300 dark:border-slate-700 flex-col overflow-hidden lg:h-full ${mobileSplitPane === 'insurance' ? 'flex' : 'hidden lg:flex'}`}>
-                  <ClinicalErrorBoundary fallbackTitle="No se pudo cargar el formato de aseguradora">
-                    <SplitInsuranceLiveViewer
-                      patient={patient}
-                      nota={nota}
-                      profile={profile}
-                      onClose={() => setIsSplitInsuranceOpen(false)}
-                      selectedAseguradora={patient.aseguradora || ''}
-                    />
-                  </ClinicalErrorBoundary>
+              {/* Barra de Herramientas de Edición Médica Contextual anclada al Fondo */}
+              {toolbarDock === 'bottom' && (
+                <div className="sticky bottom-0 z-20">
+                  <ClinicalEditorToolbar
+                    activeFieldKey={lastFocusedField}
+                    activeFieldLabel={activeSectionLabel}
+                    readOnly={fieldsLocked}
+                    canUndo={canUndo}
+                    canRedo={canRedo}
+                    onUndo={handleUndo}
+                    onRedo={handleRedo}
+                    onApplyFormat={handleApplyFormatting}
+                    onInsertVitals={handleInsertVitals}
+                    onOpenCie10={() => setShowCie10ContextModal(true)}
+                    onInsertEfNormal={handleInsertExamTemplate}
+                    onInsertPrescription={handleInsertPrescriptionTable}
+                    modalidad={modalidad}
+                    dockPosition={toolbarDock}
+                    onToggleDock={handleToggleToolbarDock}
+                    theme={theme}
+                  />
                 </div>
               )}
             </div>
-
-            {/* Barra de Herramientas de Edición Médica Contextual al Fondo (R2) */}
-            {toolbarDock === 'bottom' && (
-              <ClinicalEditorToolbar
-                activeFieldKey={lastFocusedField}
-                activeFieldLabel={activeSectionLabel}
-                readOnly={fieldsLocked}
-                canUndo={historyRef.current.length > 0}
-                canRedo={futureRef.current.length > 0}
-                onUndo={handleUndo}
-                onRedo={handleRedo}
-                onApplyFormat={handleApplyFormatting}
-                onInsertVitals={handleInsertVitals}
-                onOpenCie10={() => setShowCie10ContextModal(true)}
-                onInsertEfNormal={handleInsertExamTemplate}
-                onInsertPrescription={handleInsertPrescriptionTable}
-                modalidad={modalidad}
-                dockPosition={toolbarDock}
-                onToggleDock={handleToggleToolbarDock}
-                theme={theme}
-              />
-            )}
-          </div>
+          </LetterSheetHostProvider>
         </div>
       </main>
 
@@ -3131,35 +3652,56 @@ export function HistoriaClinicaSuite(props: Props) {
       
       {showMacrosModal && (
         <OverlayPortal open={showMacrosModal}>
-          <div className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4" id="ache-macros-modal-mediswift">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden">
-              <div className="bg-gradient-to-r from-[#0B2F64] to-[#1F4E79] text-white px-4 py-3 flex items-center justify-between">
+          <div
+            className="fixed inset-0 z-[125] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+            id="ache-macros-modal-mediswift"
+          >
+            <button
+              type="button"
+              aria-label="Cerrar centro de plantillas"
+              className="fixed inset-0 cursor-default"
+              onClick={closeMacrosModal}
+            />
+            <div
+              ref={macrosDialogRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Centro de plantillas por especialidad y macros clínicas"
+              className="relative z-10 bg-[var(--ms-surface)] text-[var(--ms-text)] border border-[var(--ms-border)] rounded-xl shadow-2xl max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden"
+            >
+              <div className="bg-[var(--ms-surface-alt)] border-b border-[var(--ms-border)] px-4 py-3 flex items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-extrabold">Centro de Plantillas por Especialidad y Macros Clínicas</h3>
-                  <p className="text-[11px] opacity-85">Aplique paquetes completos por especialidad o escriba el código + Espacio en la hoja</p>
+                  <h3 className="text-sm font-semibold text-[var(--ms-text)]">
+                    Centro de Plantillas por Especialidad y Macros Clínicas
+                  </h3>
+                  <p className="text-[11px] text-[var(--ms-muted)]">
+                    Aplique paquetes por especialidad o escriba el código + Espacio en la hoja
+                  </p>
                 </div>
                 <button
+                  ref={macrosCloseRef}
                   type="button"
-                  onClick={() => setShowMacrosModal(false)}
-                  className="px-2.5 py-1 rounded bg-white/15 hover:bg-white/25 text-xs font-bold"
+                  onClick={closeMacrosModal}
+                  className="px-3 py-1.5 rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] text-xs font-medium min-h-[44px] lg:min-h-[34px] cursor-pointer"
                 >
                   Cerrar
                 </button>
               </div>
               <div className="p-4 overflow-y-auto space-y-4 text-xs">
                 <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-400 mb-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ms-primary)] dark:text-sky-300 mb-2">
                     1. Paquetes Clínicos por Especialidad
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {SPECIALTY_TEMPLATES.map((spec) => (
                       <div
                         key={spec.id}
-                        className="p-3 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/40 flex items-center justify-between gap-2.5"
+                        className="p-3 rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface-alt)] flex items-center justify-between gap-2.5"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="font-extrabold text-[#0B2F64] dark:text-sky-200 truncate">{spec.name}</div>
-                          <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                          <div className="font-semibold text-[var(--ms-text)] truncate">{spec.name}</div>
+                          <div className="text-[11px] text-[var(--ms-muted)] truncate">
                             Pre-llena interrogatorio, exploración y plan ({spec.service})
                           </div>
                         </div>
@@ -3183,14 +3725,14 @@ export function HistoriaClinicaSuite(props: Props) {
                                 neurologico: spec.ef_neuro || prev.efStructured?.neurologico,
                               },
                             }));
-                            setShowMacrosModal(false);
+                            closeMacrosModal();
                             triggerNotification({
                               type: 'success',
                               title: 'Especialidad Aplicada',
                               message: `Se cargó la plantilla de ${spec.name}.`,
                             });
                           }}
-                          className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shrink-0 disabled:opacity-50"
+                          className="his-btn-primary px-3 py-1.5 rounded-lg font-semibold text-xs shrink-0 disabled:opacity-50 min-h-[44px] lg:min-h-[34px] cursor-pointer"
                         >
                           Aplicar
                         </button>
@@ -3200,28 +3742,37 @@ export function HistoriaClinicaSuite(props: Props) {
                 </div>
 
                 <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B2F64] dark:text-blue-300 mb-2">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ms-primary)] dark:text-sky-300 mb-2">
                     2. Macros Rápidas / SmartPhrases (.código + Espacio)
                   </div>
                   <div className="space-y-2">
                     {CLINICAL_SMART_PHRASES_CATALOG.map((m) => (
-                      <div key={m.code} className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex items-start justify-between gap-3">
+                      <div
+                        key={m.code}
+                        className="p-3 rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface-alt)] flex items-start justify-between gap-3"
+                      >
                         <div className="space-y-1 flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <code className="px-2 py-0.5 rounded bg-[#0B2F64] text-white font-bold text-[11px]">{m.code}</code>
-                            <strong className="text-slate-900 dark:text-white">{m.title}</strong>
+                            <code className="px-2 py-0.5 rounded bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] font-semibold text-[11px]">
+                              {m.code}
+                            </code>
+                            <strong className="font-semibold text-[var(--ms-text)]">{m.title}</strong>
                           </div>
-                          <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{m.text}</p>
+                          <p className="text-[var(--ms-muted)] leading-relaxed">{m.text}</p>
                         </div>
                         <button
                           type="button"
                           disabled={fieldsLocked}
                           onClick={() => {
                             appendToField(m.targetField, m.text);
-                            setShowMacrosModal(false);
-                            triggerNotification({ type: 'success', title: 'Macro Aplicada', message: `Se insertó ${m.code} en la nota.` });
+                            closeMacrosModal();
+                            triggerNotification({
+                              type: 'success',
+                              title: 'Macro Aplicada',
+                              message: `Se insertó ${m.code} en la nota.`,
+                            });
                           }}
-                          className="px-3 py-1.5 rounded-lg bg-[#1F4E79] hover:bg-[#0B2F64] text-white font-bold text-xs shrink-0 disabled:opacity-50"
+                          className="his-btn-primary px-3 py-1.5 rounded-lg font-semibold text-xs shrink-0 disabled:opacity-50 min-h-[44px] lg:min-h-[34px] cursor-pointer"
                         >
                           Insertar
                         </button>
@@ -3234,6 +3785,68 @@ export function HistoriaClinicaSuite(props: Props) {
           </div>
         </OverlayPortal>
       )}
+
+      {/* DIÁLOGO DE PROTECCIÓN DE BORRADOR AL CAMBIAR DE FORMATO */}
+      <OverlayPortal open={Boolean(pendingFormatSwitch)}>
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4">
+          <button
+            type="button"
+            className="fixed inset-0 cursor-default"
+            aria-label="Cancelar cambio de formato"
+            onClick={closePendingFormatSwitch}
+          />
+          <div
+            ref={formatSwitchDialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hc-format-switch-title"
+            aria-describedby="hc-format-switch-desc"
+            className="relative z-10 max-w-md w-full rounded-xl p-5 shadow-2xl bg-[var(--ms-surface)] text-[var(--ms-text)] border border-[var(--ms-border)] space-y-3"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden />
+              <div>
+                <h3 id="hc-format-switch-title" className="font-semibold text-sm text-[var(--ms-text)]">
+                  Cambios sin confirmar en el documento actual
+                </h3>
+                <p id="hc-format-switch-desc" className="text-xs mt-1 text-[var(--ms-muted)] leading-relaxed">
+                  Tiene ediciones sin confirmar antes de cambiar a{' '}
+                  <strong className="font-semibold text-[var(--ms-text)]">
+                    {pendingFormatSwitch?.label}
+                  </strong>
+                  . Elija cómo proceder para no perder su trabajo clínico.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <button
+                ref={formatSwitchCancelRef}
+                type="button"
+                onClick={closePendingFormatSwitch}
+                className="px-3 py-2 rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] text-xs font-medium min-h-[44px] cursor-pointer"
+              >
+                Seguir editando
+              </button>
+              <button
+                type="button"
+                onClick={handleKeepDraftAndSwitchFormat}
+                className="px-3 py-2 rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface-alt)] hover:bg-[var(--ms-brand-soft)] text-[var(--ms-text)] text-xs font-semibold min-h-[44px] cursor-pointer"
+              >
+                Conservar borrador y cambiar
+              </button>
+              <button
+                type="button"
+                disabled={isManualSaving || fieldsLocked}
+                onClick={() => void handleConfirmAndSwitchFormat()}
+                className="his-btn-primary px-3.5 py-2 rounded-lg text-xs font-semibold min-h-[44px] cursor-pointer disabled:opacity-50"
+              >
+                {isManualSaving ? 'Confirmando…' : 'Confirmar y cambiar'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </OverlayPortal>
 
       {/* Modal de Firma Electrónica Avanzada */}
       <FirmaAvanzadaModal
@@ -3272,7 +3885,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   savedAt: seal.timestamp,
                   signedAt: seal.timestamp,
                   source: patient.acheSwift?.source || 'medi-swift',
-                }) as any,
+                }) as Patient['acheSwift'],
                 bitacora: appendAudit(patient, {
                   ...actor,
                   action: 'nota',

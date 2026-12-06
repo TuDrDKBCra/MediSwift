@@ -29,11 +29,11 @@ interface Props {
   onOpenVademecum?: () => void;
   readOnly?: boolean;
   className?: string;
+  layout?: 'bar' | 'rail';
 }
 
 export function ClinicalCommandCenter({
   patient,
-  theme,
   onApplySoapMacro,
   onApplyEmergencyBundle,
   onApplyRxTemplate,
@@ -41,10 +41,14 @@ export function ClinicalCommandCenter({
   onOpenVademecum,
   readOnly = false,
   className = '',
+  layout = 'bar',
 }: Props) {
   const [activeTab, setActiveTab] = useState<'macros' | 'emergency' | 'rx'>('macros');
   const [lastApplied, setLastApplied] = useState<string | null>(null);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(layout === 'rail');
+
+  const isRail = layout === 'rail';
+  const showContent = isRail || isExpanded;
 
   const handleSoapClick = (macro: SoapMacro) => {
     if (readOnly) return;
@@ -69,44 +73,69 @@ export function ClinicalCommandCenter({
 
   return (
     <div
-      className={`rounded-xl border ${theme.panelAlt} ${theme.border} ${className}`}
+      className={`rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] ${
+        isRail ? 'p-3 space-y-3' : ''
+      } ${className}`}
       role="toolbar"
       aria-label="Asistente clínico"
     >
-      <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Zap className="w-4 h-4 text-mdc-teal shrink-0" />
-          <span className={`text-xs font-bold ${theme.text}`}>Asistente clínico</span>
-          <span className={`text-[10px] ${theme.muted} hidden sm:inline`}>
-            Plantillas SOAP, urgencias y recetas · {patient.nombre || 'Paciente'}
-          </span>
+      <div className={isRail ? 'space-y-2.5' : 'px-3 py-2 flex flex-wrap items-center justify-between gap-2'}>
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Zap className="w-4 h-4 text-[var(--ms-primary)] dark:text-sky-300 shrink-0" aria-hidden />
+            <div className="min-w-0">
+              <span className="text-xs font-semibold text-[var(--ms-text)] block truncate">
+                Asistente clínico
+              </span>
+              {!isRail && (
+                <span className="text-[11px] text-[var(--ms-muted)] hidden sm:inline">
+                  Plantillas SOAP, urgencias y recetas · {patient.nombre || 'Paciente'}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {!isRail && (
+            <button
+              type="button"
+              onClick={() => setIsExpanded(!isExpanded)}
+              className="p-1.5 min-h-[44px] min-w-[44px] lg:min-h-[32px] lg:min-w-[32px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-[var(--ms-text)] flex items-center justify-center cursor-pointer"
+              title={isExpanded ? 'Colapsar asistente' : 'Expandir asistente'}
+              aria-expanded={isExpanded}
+            >
+              {isExpanded ? <ChevronUp className="w-4 h-4" aria-hidden /> : <ChevronDown className="w-4 h-4" aria-hidden />}
+            </button>
+          )}
         </div>
 
-        {/* Notificación de aplicación exitosa */}
         {lastApplied && (
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold animate-in fade-in slide-in-from-top-1">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-            <span>{lastApplied}</span>
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs font-medium">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{lastApplied}</span>
           </div>
         )}
 
-        {/* Acciones de pestañas del Command Center */}
-        <div className="flex items-center gap-1 sm:gap-2">
-          <div className="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800/80 border border-slate-300/60 dark:border-slate-700">
+        {/* Tabs segmentadas del asistente */}
+        <div className={`flex flex-wrap items-center gap-1.5 ${isRail ? 'w-full' : ''}`}>
+          <div
+            className={`inline-flex p-0.5 rounded-full bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] ${
+              isRail ? 'w-full grid grid-cols-3' : ''
+            }`}
+          >
             <button
               type="button"
               onClick={() => {
                 setActiveTab('macros');
                 setIsExpanded(true);
               }}
-              className={`px-2.5 py-1.5 min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                activeTab === 'macros' && isExpanded
-                  ? 'bg-white dark:bg-[#0F172A] text-[#0B2F64] dark:text-blue-300 shadow-xs'
-                  : `${theme.muted} hover:${theme.text}`
+              className={`px-2 py-1 min-h-[44px] lg:min-h-[30px] rounded-full text-[11px] font-medium transition flex items-center justify-center gap-1 cursor-pointer ${
+                activeTab === 'macros' && showContent
+                  ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] font-semibold shadow-xs'
+                  : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
               }`}
             >
-              <FileText className="w-3.5 h-3.5" />
-              <span>SOAP ({CLINICAL_SOAP_MACROS.length})</span>
+              <FileText className="w-3 h-3 shrink-0" aria-hidden />
+              <span className="truncate">SOAP ({CLINICAL_SOAP_MACROS.length})</span>
             </button>
             <button
               type="button"
@@ -114,14 +143,14 @@ export function ClinicalCommandCenter({
                 setActiveTab('emergency');
                 setIsExpanded(true);
               }}
-              className={`px-2.5 py-1.5 min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                activeTab === 'emergency' && isExpanded
-                  ? 'bg-red-700 text-white shadow-xs'
-                  : `${theme.muted}`
+              className={`px-2 py-1 min-h-[44px] lg:min-h-[30px] rounded-full text-[11px] font-medium transition flex items-center justify-center gap-1 cursor-pointer ${
+                activeTab === 'emergency' && showContent
+                  ? 'bg-rose-700 text-white font-semibold shadow-xs'
+                  : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
               }`}
             >
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>Urgencia ({EMERGENCY_ORDER_BUNDLES.length})</span>
+              <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden />
+              <span className="truncate">Urg. ({EMERGENCY_ORDER_BUNDLES.length})</span>
             </button>
             <button
               type="button"
@@ -129,85 +158,70 @@ export function ClinicalCommandCenter({
                 setActiveTab('rx');
                 setIsExpanded(true);
               }}
-              className={`px-2.5 py-1.5 min-h-[36px] rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                activeTab === 'rx' && isExpanded
-                  ? 'bg-teal-700 text-white shadow-xs'
-                  : `${theme.muted}`
+              className={`px-2 py-1 min-h-[44px] lg:min-h-[30px] rounded-full text-[11px] font-medium transition flex items-center justify-center gap-1 cursor-pointer ${
+                activeTab === 'rx' && showContent
+                  ? 'bg-teal-700 text-white font-semibold shadow-xs'
+                  : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
               }`}
             >
-              <Pill className="w-3.5 h-3.5" />
-              <span>Recetas ({HIGH_FREQUENCY_RX_REGIMENS.length})</span>
+              <Pill className="w-3 h-3 shrink-0" aria-hidden />
+              <span className="truncate">Rx ({HIGH_FREQUENCY_RX_REGIMENS.length})</span>
             </button>
           </div>
 
-          {/* Botones de soporte y vademécum */}
-          {onOpenCalculators && (
-            <button
-              type="button"
-              onClick={onOpenCalculators}
-              className={`p-2 min-h-[36px] min-w-[36px] rounded-lg border ${theme.border} ${theme.panelAlt} ${theme.text} text-xs font-bold flex items-center justify-center`}
-              title="Calculadoras Médicas (TFG, Déficit de agua, Alvarado, CURB-65)"
-            >
-              <Zap className="w-4 h-4 text-amber-500" />
-            </button>
+          {!isRail && (onOpenCalculators || onOpenVademecum) && (
+            <div className="flex items-center gap-1">
+              {onOpenCalculators && (
+                <button
+                  type="button"
+                  onClick={onOpenCalculators}
+                  className="p-2 min-h-[44px] min-w-[44px] lg:min-h-[32px] lg:min-w-[32px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-[var(--ms-text)] text-xs font-medium flex items-center justify-center cursor-pointer"
+                  title="Calculadoras Médicas"
+                >
+                  <Zap className="w-4 h-4 text-amber-600 dark:text-amber-300" aria-hidden />
+                </button>
+              )}
+              {onOpenVademecum && (
+                <button
+                  type="button"
+                  onClick={onOpenVademecum}
+                  className="p-2 min-h-[44px] min-w-[44px] lg:min-h-[32px] lg:min-w-[32px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-[var(--ms-text)] text-xs font-medium flex items-center justify-center cursor-pointer"
+                  title="Consultar Vademécum Farmacológico"
+                >
+                  <BookOpen className="w-4 h-4 text-teal-600 dark:text-teal-300" aria-hidden />
+                </button>
+              )}
+            </div>
           )}
-          {onOpenVademecum && (
-            <button
-              type="button"
-              onClick={onOpenVademecum}
-              className={`p-2 min-h-[36px] min-w-[36px] rounded-lg border ${theme.border} ${theme.panelAlt} ${theme.text} text-xs font-bold flex items-center justify-center`}
-              title="Consultar Vademécum Farmacológico"
-            >
-              <BookOpen className="w-4 h-4 text-teal-500" />
-            </button>
-          )}
-
-          {/* Toggle de expansión */}
-          <button
-            type="button"
-            onClick={() => setIsExpanded(!isExpanded)}
-            className={`p-2 min-h-[36px] min-w-[36px] rounded-lg border ${theme.border} ${theme.panelAlt} ${theme.text} text-xs font-bold flex items-center justify-center`}
-            title={isExpanded ? 'Colapsar asistente' : 'Expandir asistente'}
-            aria-expanded={isExpanded}
-          >
-            {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </button>
         </div>
       </div>
 
-      {/* Contenido expandible del Command Center */}
-      {isExpanded && (
-        <div className="p-3 sm:p-4 animate-in fade-in duration-150">
-          {/* 1. SECCIÓN: 6 SOAP NOTE MACROS */}
+      {showContent && (
+        <div className={isRail ? 'space-y-2.5' : 'p-3 sm:p-4 border-t border-[var(--ms-border)] animate-in fade-in duration-150'}>
           {activeTab === 'macros' && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className={`text-[11px] font-bold uppercase tracking-wider ${theme.muted}`}>
-                  Plantillas Clínicas SOAP de Alta Frecuencia (Autocompletado):
-                </span>
-                <span className="text-[10px] text-slate-500 font-medium">
-                  Rellena motivo, padecimiento, exploración, CIE-10 y plan de tratamiento
-                </span>
+              <div className="text-[11px] font-medium text-[var(--ms-muted)]">
+                Plantillas SOAP de autocompletado
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+              <div className={isRail ? 'grid grid-cols-1 gap-1.5' : 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2'}>
                 {CLINICAL_SOAP_MACROS.map((macro) => (
                   <button
                     key={macro.id}
                     type="button"
                     disabled={readOnly}
                     onClick={() => handleSoapClick(macro)}
-                    className="p-2.5 min-h-[52px] rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white/80 dark:bg-slate-900/80 hover:border-mdc-teal hover:shadow-md active:scale-98 transition flex flex-col justify-between text-left group"
+                    className="p-2.5 min-h-[48px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] transition flex flex-col justify-between text-left cursor-pointer disabled:opacity-50"
                     title={`${macro.title} (${macro.diagnosticoCie10.codigo} - ${macro.diagnosticoCie10.nombre})`}
                   >
                     <div className="flex items-center justify-between gap-1 w-full">
-                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-mdc-blue/10 text-mdc-blue dark:text-mdc-teal font-mono">
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 font-mono">
                         {macro.diagnosticoCie10.codigo}
                       </span>
-                      <span className="text-[9px] font-bold uppercase text-slate-400">
+                      <span className="text-[10px] font-medium uppercase text-[var(--ms-muted)]">
                         {macro.badge}
                       </span>
                     </div>
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 line-clamp-1 group-hover:text-mdc-teal transition mt-1">
+                    <span className="text-xs font-medium text-[var(--ms-text)] line-clamp-1 mt-1">
                       {macro.shortTitle}
                     </span>
                   </button>
@@ -216,45 +230,39 @@ export function ClinicalCommandCenter({
             </div>
           )}
 
-          {/* 2. SECCIÓN: 4 EMERGENCY DIAGNOSTIC & TREATMENT ORDER TRIGGERS */}
           {activeTab === 'emergency' && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className={`text-[11px] font-bold uppercase tracking-wider ${theme.muted}`}>
-                  Protocolos y Códigos de Urgencia (Laboratorio + Imagenología + Terapéutica):
-                </span>
-                <span className="text-[10px] text-red-600 font-bold">
-                  Activa estudios diagnósticos simultáneos y órdenes de choque
-                </span>
+              <div className="text-[11px] font-medium text-[var(--ms-muted)]">
+                Protocolos y órdenes de urgencia
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className={isRail ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5'}>
                 {EMERGENCY_ORDER_BUNDLES.map((bundle) => (
                   <button
                     key={bundle.id}
                     type="button"
                     disabled={readOnly}
                     onClick={() => handleBundleClick(bundle)}
-                    className="p-3 min-h-[64px] rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white/90 dark:bg-slate-900/90 hover:border-red-500 hover:shadow-lg active:scale-98 transition flex flex-col justify-between text-left group"
+                    className="p-2.5 min-h-[56px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] transition flex flex-col justify-between text-left cursor-pointer disabled:opacity-50"
                     title={`${bundle.title} - ${bundle.subtitle}`}
                   >
                     <div className="flex items-center justify-between gap-1.5 w-full">
-                      <span className="text-xs font-black text-slate-900 dark:text-slate-100 group-hover:text-red-600 transition">
+                      <span className="text-xs font-semibold text-[var(--ms-text)] truncate">
                         {bundle.title}
                       </span>
                       <span
-                        className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full ${
+                        className={`text-[10px] font-medium uppercase px-1.5 py-0.5 rounded-full shrink-0 ${
                           bundle.urgency === 'critico'
-                            ? 'bg-red-600 text-white animate-pulse'
-                            : 'bg-amber-500 text-slate-950 font-bold'
+                            ? 'bg-rose-700 text-white'
+                            : 'bg-amber-500/18 text-amber-800 dark:text-amber-200'
                         }`}
                       >
                         {bundle.urgency}
                       </span>
                     </div>
-                    <p className={`text-[11px] font-medium ${theme.muted} line-clamp-1 mt-1`}>
+                    <p className="text-[11px] font-normal text-[var(--ms-muted)] line-clamp-1 mt-1">
                       {bundle.subtitle}
                     </p>
-                    <div className="flex items-center gap-2 mt-1.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                    <div className="flex items-center gap-2 mt-1.5 text-[10px] font-medium text-[var(--ms-muted)] tabular-nums">
                       <span>{bundle.labStudies.length} Labs</span>
                       <span>{bundle.imagingStudies.length} Imagen</span>
                       <span>{bundle.rxItems.length} Fármacos</span>
@@ -265,44 +273,63 @@ export function ClinicalCommandCenter({
             </div>
           )}
 
-          {/* 3. SECCIÓN: 5 HIGH-FREQUENCY PRESCRIPTION REGIMENS */}
           {activeTab === 'rx' && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className={`text-[11px] font-bold uppercase tracking-wider ${theme.muted}`}>
-                  Esquemas Terapéuticos y de Prescripción Frecuentes:
-                </span>
-                <span className="text-[10px] text-teal-600 font-bold">
-                  Inserta fármacos dosificados en la receta e indicaciones
-                </span>
+              <div className="text-[11px] font-medium text-[var(--ms-muted)]">
+                Esquemas terapéuticos frecuentes
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              <div className={isRail ? 'grid grid-cols-1 gap-1.5' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2'}>
                 {HIGH_FREQUENCY_RX_REGIMENS.map((regimen) => (
                   <button
                     key={regimen.id}
                     type="button"
                     disabled={readOnly}
                     onClick={() => handleRxClick(regimen)}
-                    className="p-2.5 min-h-[56px] rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white/80 dark:bg-slate-900/80 hover:border-teal-500 hover:shadow-md active:scale-98 transition flex flex-col justify-between text-left group"
+                    className="p-2.5 min-h-[52px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] transition flex flex-col justify-between text-left cursor-pointer disabled:opacity-50"
                     title={regimen.description}
                   >
                     <div className="flex items-center justify-between w-full">
-                      <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-teal-500/10 text-teal-700 dark:text-teal-300 font-mono uppercase">
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-teal-500/12 text-teal-800 dark:text-teal-200 font-mono uppercase">
                         {regimen.badge}
                       </span>
-                      <span className="text-[9px] text-slate-400 font-bold">
+                      <span className="text-[10px] text-[var(--ms-muted)] font-medium tabular-nums">
                         {regimen.items.length} med(s)
                       </span>
                     </div>
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 line-clamp-1 group-hover:text-teal-600 transition mt-1">
+                    <span className="text-xs font-medium text-[var(--ms-text)] line-clamp-1 mt-1">
                       {regimen.title}
                     </span>
-                    <p className={`text-[10px] ${theme.muted} line-clamp-1`}>
+                    <p className="text-[11px] text-[var(--ms-muted)] line-clamp-1">
                       {regimen.description}
                     </p>
                   </button>
                 ))}
               </div>
+            </div>
+          )}
+
+          {isRail && (onOpenCalculators || onOpenVademecum) && (
+            <div className="pt-2 border-t border-[var(--ms-border)] grid grid-cols-2 gap-1.5">
+              {onOpenCalculators && (
+                <button
+                  type="button"
+                  onClick={onOpenCalculators}
+                  className="px-2.5 py-2 min-h-[44px] lg:min-h-[34px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-300 shrink-0" aria-hidden />
+                  <span className="truncate">Calculadoras</span>
+                </button>
+              )}
+              {onOpenVademecum && (
+                <button
+                  type="button"
+                  onClick={onOpenVademecum}
+                  className="px-2.5 py-2 min-h-[44px] lg:min-h-[34px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-teal-600 dark:text-teal-300 shrink-0" aria-hidden />
+                  <span className="truncate">Vademécum</span>
+                </button>
+              )}
             </div>
           )}
         </div>

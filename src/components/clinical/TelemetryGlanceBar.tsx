@@ -12,17 +12,18 @@ interface Props {
   theme: Theme;
   onOpenCalculators?: () => void;
   className?: string;
+  layout?: 'bar' | 'rail';
 }
 
 export function TelemetryGlanceBar({
   patient,
-  theme,
   onOpenCalculators,
   className = '',
+  layout = 'bar',
 }: Props) {
-  const signos = patient.signosVitales || {};
+  const signos = useMemo(() => patient.signosVitales || {}, [patient.signosVitales]);
+  const isRail = layout === 'rail';
 
-  // Cálculos hemodinámicos y fisiológicos
   const telemetry = useMemo(() => {
     let pas: number | null = null;
     let pad: number | null = null;
@@ -43,7 +44,6 @@ export function TelemetryGlanceBar({
       }
     }
 
-    // SatO2
     const sat = Number(signos.satO2);
     let satLevel: 'normal' | 'leve' | 'severo' | null = null;
     if (!isNaN(sat) && sat > 0) {
@@ -52,7 +52,6 @@ export function TelemetryGlanceBar({
       else satLevel = 'severo';
     }
 
-    // Temp
     const temp = Number(signos.temp);
     let tempLevel: 'hipotermia' | 'normal' | 'febricula' | 'fiebre' | null = null;
     if (!isNaN(temp) && temp > 0) {
@@ -62,7 +61,6 @@ export function TelemetryGlanceBar({
       else tempLevel = 'fiebre';
     }
 
-    // Glucosa
     const gluc = Number(signos.glucosa);
     let glucLevel: 'hipo' | 'normal' | 'hiper_leve' | 'hiper_severa' | null = null;
     if (!isNaN(gluc) && gluc > 0) {
@@ -72,7 +70,6 @@ export function TelemetryGlanceBar({
       else glucLevel = 'hiper_severa';
     }
 
-    // Glasgow parse from triage notes or default
     let gcs: number | null = null;
     const triageStr = (signos.notasTriage || '').toLowerCase();
     const gcsMatch = triageStr.match(/glasgow[:\s]+(\d{1,2})\/15/);
@@ -80,7 +77,6 @@ export function TelemetryGlanceBar({
       gcs = parseInt(gcsMatch[1], 10);
     }
 
-    // Alergias (exclusivamente de campos de alergias, nunca mezclando APP)
     const directAlergias = typeof patient.alergias === 'string' ? patient.alergias.trim() : '';
     const nomAlergias =
       typeof patient.historiaClinicaNom004?.alergias === 'string'
@@ -118,80 +114,86 @@ export function TelemetryGlanceBar({
     };
   }, [signos, patient.alergias, patient.historiaClinicaNom004, patient.acheSwift]);
 
+  const cardBase = 'px-2.5 py-2 rounded-xl border flex flex-col justify-center';
+  const neutralCard = 'bg-[var(--ms-bg-canvas)] border-[var(--ms-border)]';
+
   return (
     <div
-      className={`rounded-xl border ${theme.panelAlt} ${theme.border} ${className}`}
+      className={`rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] ${
+        isRail ? 'p-3 space-y-2.5' : 'px-3 py-2'
+      } ${className}`}
       role="region"
       aria-label="Signos vitales"
     >
-      <div className="px-3 py-2 flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2 shrink-0">
-          <Activity className="w-4 h-4 text-[#1F4E79] dark:text-blue-300" strokeWidth={2} />
-          <span className={`text-[11px] font-bold uppercase tracking-wide ${theme.muted}`}>Signos</span>
+      <div className={isRail ? 'space-y-2.5' : 'flex flex-wrap items-center gap-2'}>
+        <div className="flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2">
+            <Activity className="w-4 h-4 text-[var(--ms-primary)] dark:text-sky-300 shrink-0" strokeWidth={2} aria-hidden />
+            <span className="text-xs font-semibold text-[var(--ms-text)]">Signos y alertas</span>
+          </div>
           {telemetry.isShockAlert && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-red-700 text-white">
-              <AlertTriangle className="w-3 h-3" />
-              Shock index &gt; 0.9
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-700 text-white">
+              <AlertTriangle className="w-3 h-3" aria-hidden />
+              Shock &gt; 0.9
             </span>
           )}
         </div>
 
-        {/* Bloques de métricas fisiológicas elevadas Material 3 */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          {/* Presión Arterial & PAM */}
+        <div className={isRail ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap items-center gap-2 sm:gap-2.5'}>
+          {/* T/A · PAM */}
           <div
-            className={`px-2 py-1.5 rounded-lg border flex flex-col justify-center min-w-[88px] ${
+            className={`${cardBase} ${isRail ? '' : 'min-w-[88px]'} ${
               telemetry.pas && telemetry.pas >= 180
-                ? 'bg-red-500/10 border-red-500/40 text-red-700 dark:text-red-300'
+                ? 'bg-rose-500/12 border-rose-500/35 text-rose-700 dark:text-rose-200'
                 : telemetry.pam && telemetry.pam < 65
-                ? 'bg-amber-500/10 border-amber-500/40 text-amber-700 dark:text-amber-300'
-                : `${theme.panel} ${theme.border}`
+                  ? 'bg-amber-500/12 border-amber-500/35 text-amber-800 dark:text-amber-200'
+                  : neutralCard
             }`}
           >
-            <span className={`text-[10px] font-bold uppercase tracking-wider ${theme.muted}`}>
+            <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--ms-muted)]">
               T/A · PAM
             </span>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100 font-mono">
+            <div className="flex items-baseline gap-1 mt-0.5 flex-wrap">
+              <span className="text-xs font-semibold text-[var(--ms-text)] font-mono tabular-nums">
                 {signos.ta || '--/--'}
               </span>
               {telemetry.pam && (
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded bg-mdc-blue/15 text-mdc-blue dark:text-mdc-teal font-mono">
+                <span className="text-[10px] font-medium px-1.5 py-0.2 rounded bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 font-mono tabular-nums">
                   {telemetry.pam} PAM
                 </span>
               )}
             </div>
           </div>
 
-          {/* Frecuencia Cardíaca e Índice de Choque */}
+          {/* FC · Shock */}
           <div
-            className={`px-3 py-2 rounded-xl border flex flex-col justify-center min-w-[95px] ${
+            className={`${cardBase} ${isRail ? '' : 'min-w-[95px]'} ${
               telemetry.isShockAlert
-                ? 'bg-red-600 text-white font-bold shadow-md ring-2 ring-red-400'
-                : `${theme.panel} ${theme.border}`
+                ? 'bg-rose-700 text-white border-rose-600'
+                : neutralCard
             }`}
           >
             <span
-              className={`text-[10px] font-bold uppercase tracking-wider ${
-                telemetry.isShockAlert ? 'text-white/90' : theme.muted
+              className={`text-[10px] font-medium uppercase tracking-wider ${
+                telemetry.isShockAlert ? 'text-white/90' : 'text-[var(--ms-muted)]'
               }`}
             >
               FC · Shock
             </span>
-            <div className="flex items-baseline gap-1.5">
+            <div className="flex items-baseline gap-1 mt-0.5 flex-wrap">
               <span
-                className={`text-xs sm:text-sm font-extrabold font-mono ${
-                  telemetry.isShockAlert ? 'text-white' : 'text-slate-900 dark:text-slate-100'
+                className={`text-xs font-semibold font-mono tabular-nums ${
+                  telemetry.isShockAlert ? 'text-white' : 'text-[var(--ms-text)]'
                 }`}
               >
                 {signos.fc ? `${signos.fc} lpm` : '--'}
               </span>
               {telemetry.shockIndex && (
                 <span
-                  className={`text-[10px] font-black px-1.5 py-0.2 rounded font-mono ${
+                  className={`text-[10px] font-semibold px-1.5 py-0.2 rounded font-mono tabular-nums ${
                     telemetry.isShockAlert
-                      ? 'bg-white text-red-700'
-                      : 'bg-emerald-500/10 text-emerald-600'
+                      ? 'bg-white text-rose-700'
+                      : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                   }`}
                   title="Índice de Choque = FC / PAS"
                 >
@@ -201,113 +203,118 @@ export function TelemetryGlanceBar({
             </div>
           </div>
 
-          {/* Oximetría SpO2 */}
+          {/* SpO2 */}
           <div
-            className={`px-3 py-2 rounded-xl border flex flex-col justify-center min-w-[85px] ${
+            className={`${cardBase} ${isRail ? '' : 'min-w-[85px]'} ${
               telemetry.satLevel === 'severo'
-                ? 'bg-red-500/15 border-red-500 text-red-600 dark:text-red-400'
+                ? 'bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-200'
                 : telemetry.satLevel === 'leve'
-                ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
-                : `${theme.panel} ${theme.border}`
+                  ? 'bg-amber-500/12 border-amber-500/35 text-amber-800 dark:text-amber-200'
+                  : neutralCard
             }`}
           >
-            <span className={`text-[10px] font-bold uppercase tracking-wider ${theme.muted}`}>
+            <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--ms-muted)]">
               SpO₂
             </span>
-            <div className="flex items-center gap-1">
-              <span className="text-xs sm:text-sm font-extrabold font-mono text-slate-900 dark:text-slate-100">
+            <div className="flex items-center gap-1 mt-0.5">
+              <span className="text-xs font-semibold font-mono tabular-nums text-[var(--ms-text)]">
                 {signos.satO2 ? `${signos.satO2}%` : '--'}
               </span>
               {telemetry.satLevel === 'severo' && (
-                <span className="text-[9px] font-black text-red-600 uppercase">O₂ Urgente</span>
+                <span className="text-[10px] font-semibold text-rose-700 dark:text-rose-300 uppercase">
+                  O₂ Urg.
+                </span>
               )}
             </div>
           </div>
 
           {/* Temperatura */}
           <div
-            className={`px-3 py-2 rounded-xl border flex flex-col justify-center min-w-[85px] ${
+            className={`${cardBase} ${isRail ? '' : 'min-w-[85px]'} ${
               telemetry.tempLevel === 'fiebre'
-                ? 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300 font-bold'
+                ? 'bg-rose-500/12 border-rose-500/35 text-rose-700 dark:text-rose-200'
                 : telemetry.tempLevel === 'febricula'
-                ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
-                : telemetry.tempLevel === 'hipotermia'
-                ? 'bg-blue-500/10 border-blue-500/30 text-blue-700 dark:text-blue-300'
-                : `${theme.panel} ${theme.border}`
+                  ? 'bg-amber-500/12 border-amber-500/35 text-amber-800 dark:text-amber-200'
+                  : telemetry.tempLevel === 'hipotermia'
+                    ? 'bg-sky-500/12 border-sky-500/35 text-sky-700 dark:text-sky-200'
+                    : neutralCard
             }`}
           >
-            <span className={`text-[10px] font-bold uppercase tracking-wider ${theme.muted}`}>
+            <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--ms-muted)]">
               Temp
             </span>
-            <span className="text-xs sm:text-sm font-extrabold font-mono text-slate-900 dark:text-slate-100">
+            <span className="text-xs font-semibold font-mono tabular-nums text-[var(--ms-text)] mt-0.5">
               {signos.temp ? `${signos.temp} °C` : '--'}
             </span>
           </div>
 
-          {/* Glucemia Capilar */}
+          {/* Glucemia */}
           <div
-            className={`px-3 py-2 rounded-xl border flex flex-col justify-center min-w-[90px] ${
+            className={`${cardBase} ${isRail ? '' : 'min-w-[90px]'} ${
               telemetry.glucLevel === 'hipo' || telemetry.glucLevel === 'hiper_severa'
-                ? 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300 font-bold'
+                ? 'bg-rose-500/12 border-rose-500/35 text-rose-700 dark:text-rose-200'
                 : telemetry.glucLevel === 'hiper_leve'
-                ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
-                : `${theme.panel} ${theme.border}`
+                  ? 'bg-amber-500/12 border-amber-500/35 text-amber-800 dark:text-amber-200'
+                  : neutralCard
             }`}
           >
-            <span className={`text-[10px] font-bold uppercase tracking-wider ${theme.muted}`}>
+            <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--ms-muted)]">
               Glucemia
             </span>
-            <span className="text-xs sm:text-sm font-extrabold font-mono text-slate-900 dark:text-slate-100">
+            <span className="text-xs font-semibold font-mono tabular-nums text-[var(--ms-text)] mt-0.5">
               {signos.glucosa ? `${signos.glucosa} mg/dL` : '--'}
             </span>
           </div>
 
-          {/* Escala de Glasgow (GCS) */}
-          <div className={`px-3 py-2 rounded-xl border flex flex-col justify-center min-w-[85px] ${theme.panel} ${theme.border}`}>
-            <span className={`text-[10px] font-bold uppercase tracking-wider ${theme.muted}`}>
+          {/* Glasgow */}
+          <div className={`${cardBase} ${isRail ? '' : 'min-w-[85px]'} ${neutralCard}`}>
+            <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--ms-muted)]">
               Glasgow
             </span>
-            <span className="text-xs sm:text-sm font-extrabold font-mono text-mdc-blue dark:text-mdc-teal">
+            <span className="text-xs font-semibold font-mono tabular-nums text-[var(--ms-primary)] dark:text-sky-300 mt-0.5">
               {telemetry.gcs ? `${telemetry.gcs}/15` : '--'}
             </span>
           </div>
-
-          {/* Allergy Shield - Texto completo visible sin truncar ni animate-pulse */}
-          <div
-            className={`px-3 py-2 rounded-xl border flex items-center gap-2 min-h-[44px] ${
-              telemetry.hasKnownAllergies
-                ? 'bg-red-600/15 border-2 border-red-500 text-red-700 dark:text-red-300 font-bold shadow-xs'
-                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-            }`}
-            title={`Alergias del paciente: ${telemetry.allergyText}`}
-          >
-            <ShieldCheck
-              className={`w-4 h-4 shrink-0 ${
-                telemetry.hasKnownAllergies ? 'text-red-600' : 'text-emerald-600'
-              }`}
-            />
-            <div className="text-[11px] leading-tight max-w-[280px]">
-              <span className="block font-black uppercase">
-                {telemetry.hasKnownAllergies ? 'ALERGIAS' : 'Sin Alergias'}
-              </span>
-              <span className="text-[10px] block opacity-90 break-words font-semibold">
-                {telemetry.hasKnownAllergies ? telemetry.allergyText : 'Negadas'}
-              </span>
-            </div>
-          </div>
-
-          {onOpenCalculators && (
-            <button
-              type="button"
-              onClick={onOpenCalculators}
-              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 min-h-[36px] rounded-lg border text-xs font-bold ${theme.border} ${theme.panel} ${theme.text}`}
-              title="Abrir calculadoras médicas"
-            >
-              <Zap className="w-4 h-4 text-amber-600 dark:text-amber-300" />
-              <span className="hidden md:inline">Calc.</span>
-            </button>
-          )}
         </div>
+
+        {/* Escudo de alergias */}
+        <div
+          className={`px-3 py-2 rounded-xl border flex items-center gap-2 min-h-[44px] ${
+            telemetry.hasKnownAllergies
+              ? 'bg-rose-500/12 border-rose-500/35 text-rose-700 dark:text-rose-200'
+              : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-200'
+          }`}
+          title={`Alergias del paciente: ${telemetry.allergyText}`}
+        >
+          <ShieldCheck
+            className={`w-4 h-4 shrink-0 ${
+              telemetry.hasKnownAllergies ? 'text-rose-600 dark:text-rose-300' : 'text-emerald-600 dark:text-emerald-300'
+            }`}
+            aria-hidden
+          />
+          <div className="text-[11px] leading-tight min-w-0">
+            <span className="block font-semibold uppercase tracking-wide">
+              {telemetry.hasKnownAllergies ? 'Alergias' : 'Sin alergias'}
+            </span>
+            <span className="text-[11px] block opacity-90 break-words font-normal">
+              {telemetry.hasKnownAllergies ? telemetry.allergyText : 'Negadas'}
+            </span>
+          </div>
+        </div>
+
+        {onOpenCalculators && (
+          <button
+            type="button"
+            onClick={onOpenCalculators}
+            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] lg:min-h-[34px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] text-xs font-medium cursor-pointer ${
+              isRail ? 'w-full' : ''
+            }`}
+            title="Abrir calculadoras médicas"
+          >
+            <Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-300" aria-hidden />
+            <span>Calculadoras médicas</span>
+          </button>
+        )}
       </div>
     </div>
   );
