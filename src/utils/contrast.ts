@@ -104,3 +104,104 @@ export function getNightShiftTint(primaryHex: string): string {
   return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
 }
 
+export interface DarkAccessibleButtonTokens {
+  background: string;
+  hoverBackground: string;
+  foreground: '#ffffff' | '#0f172a';
+}
+
+function parseHexRgb(hex: string): [number, number, number] | null {
+  if (!hex || typeof hex !== 'string') return null;
+  const clean = hex.replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ];
+}
+
+function mixHexColors(hexA: string, hexB: string, ratio: number): string {
+  const a = parseHexRgb(hexA) || [11, 31, 58];
+  const b = parseHexRgb(hexB) || [255, 255, 255];
+  const t = Math.max(0, Math.min(1, ratio));
+  return (
+    '#' +
+    [0, 1, 2]
+      .map((i) =>
+        Math.round(a[i] * (1 - t) + b[i] * t)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
+}
+
+function pickBestForeground(bgHex: string): '#ffffff' | '#0f172a' {
+  return getContrastRatio('#ffffff', bgHex) >= getContrastRatio('#0f172a', bgHex)
+    ? '#ffffff'
+    : '#0f172a';
+}
+
+function meetsDarkButtonAa(candidateHex: string, surfaceDarkHex: string): boolean {
+  const fg = pickBestForeground(candidateHex);
+  return (
+    getContrastRatio(candidateHex, surfaceDarkHex) >= 3.3 &&
+    getContrastRatio(fg, candidateHex) >= 4.5
+  );
+}
+
+/**
+ * Resuelve un relleno y color de texto con contraste AA garantizado sobre tarjetas oscuras
+ * (ej. Obsidian #111827), evitando botones primarios invisibles cuando el primario de marca es muy oscuro.
+ */
+export function resolveDarkAccessiblePrimary(
+  primaryHex: string,
+  accentHex: string,
+  surfaceDarkHex = '#111827',
+): DarkAccessibleButtonTokens {
+  const base = parseHexRgb(primaryHex) ? primaryHex : '#0B1F3A';
+  const accent = parseHexRgb(accentHex) ? accentHex : '#0284c7';
+  const surface = parseHexRgb(surfaceDarkHex) ? surfaceDarkHex : '#111827';
+
+  let background = base;
+  if (!meetsDarkButtonAa(background, surface)) {
+    const liftedAccent = mixHexColors(accent, '#ffffff', 0.35);
+    const liftedPrimary = mixHexColors(base, '#ffffff', 0.55);
+    const targets = [accent, liftedAccent, liftedPrimary, '#ffffff', '#0f172a'];
+    let resolved = false;
+    for (const target of targets) {
+      for (let step = 1; step <= 40; step++) {
+        const candidate = mixHexColors(base, target, step / 40);
+        if (meetsDarkButtonAa(candidate, surface)) {
+          background = candidate;
+          resolved = true;
+          break;
+        }
+      }
+      if (resolved) break;
+    }
+    if (!resolved) {
+      background = '#2563eb';
+    }
+  }
+
+  const foreground = pickBestForeground(background);
+  const hoverTarget = foreground === '#ffffff' ? '#ffffff' : '#0f172a';
+  const hoverCandidate = mixHexColors(background, hoverTarget, 0.08);
+  const hoverBackground =
+    getContrastRatio(foreground, hoverCandidate) >= 4.5 &&
+    getContrastRatio(hoverCandidate, surface) >= 3.3
+      ? hoverCandidate
+      : background;
+
+  return { background, hoverBackground, foreground };
+}
+

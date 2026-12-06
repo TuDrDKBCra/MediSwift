@@ -73,6 +73,7 @@ const {
 } = await import('../src/utils/bootBrandingSync.ts');
 
 const { getAcheClinicNamespace } = await import('../src/services/acheSwiftSyncService.ts');
+const { getContrastRatio, resolveDarkAccessiblePrimary } = await import('../src/utils/contrast.ts');
 
 let passed = 0;
 function test(name, fn) {
@@ -464,6 +465,23 @@ test('Task 3 hybrid policy guardrails: Option A tokens, neutral presets, no forc
   assert.ok(indexCss.includes("[data-contrast='high']"), 'src/index.css must preserve [data-contrast="high"] overrides');
   assert.ok(indexCss.includes('border-width: 2px !important'), 'src/index.css must preserve 2px high-contrast border overrides');
   assert.ok(indexCss.includes('.dark .hc-sheet'), 'src/index.css must keep .hc-sheet white in dark mode');
+  assert.ok(
+    indexCss.includes('--ms-primary-dark'),
+    'src/index.css must use AA-adjusted --ms-primary-dark in .dark .his-btn-primary',
+  );
+  assert.ok(
+    /\.dark\s+\.his-btn-primary,\s*\[data-theme='dark'\]\s+\.his-btn-primary\s*\{[\s\S]*border-color:\s*rgba\(255,\s*255,\s*255,\s*0\.22\)/.test(
+      indexCss,
+    ),
+    'src/index.css .dark .his-btn-primary must include visible border protection against Obsidian #111827',
+  );
+  assert.ok(
+    /\.agenda-calendar-dark\s+\.fc\s*\{[\s\S]*--fc-button-bg-color:\s*var\(--ms-primary-dark/.test(indexCss) &&
+      /\.agenda-calendar-dark\s+\.fc\s*\{[\s\S]*--fc-button-border-color:\s*rgba\(255,\s*255,\s*255,\s*0\.22\)/.test(
+        indexCss,
+      ),
+    'src/index.css .agenda-calendar-dark .fc must override FullCalendar button fill/border for AA dark contrast',
+  );
 
   const useAppConfigTs = fs.readFileSync(path.join(REPO_ROOT, 'src', 'hooks', 'useAppConfig.ts'), 'utf8');
   assert.ok(useAppConfigTs.includes('useCustomShellSurfaces: boolean'), 'AppConfig must include useCustomShellSurfaces');
@@ -472,6 +490,20 @@ test('Task 3 hybrid policy guardrails: Option A tokens, neutral presets, no forc
 
   const designProviderTsx = fs.readFileSync(path.join(REPO_ROOT, 'src', 'contexts', 'DesignTokenProvider.tsx'), 'utf8');
   assert.ok(designProviderTsx.includes('resolveShellSurfaces('), 'DesignTokenProvider.tsx must gate shell surfaces with resolveShellSurfaces');
+  assert.ok(
+    !/themeColor:\s*primary\b/.test(designProviderTsx),
+    'DesignTokenProvider.tsx must NOT pass raw primary as themeColor to syncDocumentIconsAndPwaManifest',
+  );
+  assert.ok(
+    designProviderTsx.includes('const activeThemeColor = isDarkMode ? bgDark : bgLight;') &&
+      designProviderTsx.includes('themeColor: activeThemeColor,'),
+    'DesignTokenProvider.tsx must pass resolved light/dark shell surface as themeColor',
+  );
+  assert.ok(
+    designProviderTsx.includes('resolveDarkAccessiblePrimary(') &&
+      designProviderTsx.includes("root.style.setProperty('--ms-primary-dark'"),
+    'DesignTokenProvider.tsx must inject AA-contrasting --ms-primary-dark token',
+  );
 
   const useThemeModeTs = fs.readFileSync(path.join(REPO_ROOT, 'src', 'hooks', 'useThemeMode.ts'), 'utf8');
   assert.ok(useThemeModeTs.includes('resolveShellSurfaces('), 'useThemeMode.ts must gate theme-color with resolveShellSurfaces');
@@ -484,6 +516,36 @@ test('Task 3 hybrid policy guardrails: Option A tokens, neutral presets, no forc
   const settingsTsx = fs.readFileSync(path.join(REPO_ROOT, 'src', 'views', 'GeneralSettingsView.tsx'), 'utf8');
   assert.ok(settingsTsx.includes('Personalizar superficies manualmente'), 'GeneralSettingsView.tsx must expose manual surfaces opt-in toggle');
   assert.ok(settingsTsx.includes('local.useCustomShellSurfaces &&'), 'GeneralSettingsView.tsx must hide manual surface pickers unless opted in');
+});
+
+test('Task 3 Round 1: resolveDarkAccessiblePrimary guarantees AA button contrast on Obsidian #111827 across all dark presets', () => {
+  const darkPresetPairs = [
+    ['classic', '#0B1F3A', '#0369a1'],
+    ['clinical', '#0B1F3A', '#0284c7'],
+    ['pediatric', '#0B2F64', '#8AC30E'],
+    ['ocean', '#0f4c81', '#0ea5e9'],
+    ['midnight', '#1e293b', '#38bdf8'],
+    ['rose', '#541220', '#E11D48'],
+    ['forest', '#064e3b', '#10b981'],
+    ['graphite', '#27272a', '#6366f1'],
+    ['amber', '#78350f', '#d97706'],
+    ['cyan', '#155e75', '#06b6d4'],
+    ['lavender', '#4c1d95', '#8b5cf6'],
+    ['coral', '#7c2d12', '#f97316'],
+    ['custom-azure', '#0284c7', '#38bdf8'],
+  ];
+
+  for (const [name, primary, accent] of darkPresetPairs) {
+    const resolved = resolveDarkAccessiblePrimary(primary, accent, '#111827');
+    const vsSurface = getContrastRatio(resolved.background, '#111827');
+    const vsText = getContrastRatio(resolved.foreground, resolved.background);
+    const hoverVsSurface = getContrastRatio(resolved.hoverBackground, '#111827');
+    const hoverVsText = getContrastRatio(resolved.foreground, resolved.hoverBackground);
+    assert.ok(vsSurface >= 3.3, `${name} button contrast vs #111827 (${vsSurface.toFixed(2)}) must be >= 3.3`);
+    assert.ok(vsText >= 4.5, `${name} button text contrast (${vsText.toFixed(2)}) must be >= 4.5`);
+    assert.ok(hoverVsSurface >= 3.3, `${name} hover contrast vs #111827 (${hoverVsSurface.toFixed(2)}) must be >= 3.3`);
+    assert.ok(hoverVsText >= 4.5, `${name} hover text contrast (${hoverVsText.toFixed(2)}) must be >= 4.5`);
+  }
 });
 
 console.log(`\nAll ${passed} Zero-Flash & Clinic Isolation checks PASSED.\n`);

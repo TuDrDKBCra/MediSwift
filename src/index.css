@@ -418,13 +418,17 @@
 
   .dark .his-btn-primary,
   [data-theme='dark'] .his-btn-primary {
-    background: var(--ms-primary, var(--mdc-teal, #2E75B6));
-    border-color: var(--ms-primary, var(--mdc-teal, #2E75B6));
-    color: var(--ms-on-primary, #ffffff);
+    background: var(--ms-primary-dark, color-mix(in srgb, var(--ms-primary, #1F4E79) 42%, var(--ms-accent, #0284c7)));
+    border-color: rgba(255, 255, 255, 0.22);
+    border-color: color-mix(in srgb, var(--ms-accent, #38BDF8) 42%, rgba(255, 255, 255, 0.24));
+    color: var(--ms-on-primary-dark, #ffffff);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
   .dark .his-btn-primary:hover,
   [data-theme='dark'] .his-btn-primary:hover {
-    filter: brightness(1.1);
+    background: var(--ms-primary-dark-hover, color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #0284c7)) 90%, #ffffff));
+    border-color: rgba(255, 255, 255, 0.36);
+    color: var(--ms-on-primary-dark, #ffffff);
   }
 
   .his-btn-secondary {
@@ -742,6 +746,13 @@
     --fc-page-bg-color: transparent;
     --fc-neutral-bg-color: var(--ms-surface-alt, #182234);
     --fc-border-color: var(--ms-border, rgba(255, 255, 255, 0.09));
+    --fc-button-bg-color: var(--ms-primary-dark, color-mix(in srgb, var(--ms-primary, #1F4E79) 42%, var(--ms-accent, #0284c7)));
+    --fc-button-border-color: rgba(255, 255, 255, 0.22);
+    --fc-button-hover-bg-color: var(--ms-primary-dark-hover, color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #0284c7)) 90%, #ffffff));
+    --fc-button-hover-border-color: rgba(255, 255, 255, 0.36);
+    --fc-button-active-bg-color: var(--ms-primary-dark-hover, color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #0284c7)) 86%, #ffffff));
+    --fc-button-active-border-color: rgba(255, 255, 255, 0.36);
+    --fc-button-text-color: var(--ms-on-primary-dark, #ffffff);
     --fc-today-bg-color: color-mix(in srgb, var(--ms-primary, #3B82F6) 14%, transparent);
   }
   .agenda-calendar-dark .fc .fc-daygrid-day.fc-day-selected,

@@ -5,7 +5,11 @@ import type { TenantDesignConfig } from '../types/tenant';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { createTenantStorage, normalizeInstitutionId } from '../services/tenantStorage';
-import { getContrastTextColor, getNightShiftTint } from '../utils/contrast';
+import {
+  getContrastTextColor,
+  getNightShiftTint,
+  resolveDarkAccessiblePrimary,
+} from '../utils/contrast';
 import { persistBootBrandingSnapshot, resolveShellSurfaces } from '../utils/bootBrandingSync';
 import { syncDocumentIconsAndPwaManifest } from '../services/institutionIconsService';
 
@@ -49,6 +53,12 @@ export function injectDesignTokensToDOM(
   const surfaceLight = surfaces.surfaceLight;
   const surfaceDark = surfaces.surfaceDark;
   const fontFamily = design.fontFamily || 'plus-jakarta';
+  const darkAccessiblePrimary = resolveDarkAccessiblePrimary(primary, accent, surfaceDark);
+
+  const root = document.documentElement;
+  const isDarkMode =
+    root.getAttribute('data-theme') === 'dark' || root.classList.contains('dark');
+  const activeThemeColor = isDarkMode ? bgDark : bgLight;
 
   // Tokens de la hoja clínica blanca AcheSwift
   const sheetFontFamily = design.sheetFontFamily || "'Inter', system-ui, -apple-system, sans-serif";
@@ -60,20 +70,21 @@ export function injectDesignTokensToDOM(
   const boxPaddingX = design.sheetBoxDensity === 'compact' ? 4 : design.sheetBoxDensity === 'spacious' ? 8 : 6;
   const boxMinHeight = design.sheetBoxDensity === 'compact' ? 24 : design.sheetBoxDensity === 'spacious' ? 34 : 28;
 
-  const currentHash = `${institutionId}:${primary}:${asBlue}:${accent}:${navy}:${bgLight}:${bgDark}:${surfaceLight}:${surfaceDark}:${surfaces.useCustomShellSurfaces}:${fontFamily}:${secTitleSize}:${lblSize}:${valSize}:${logoHeight}:${boxPaddingY}:${boxPaddingX}:${design.displayName || ''}:${design.logoUrl || ''}:${design.faviconUrl || ''}:${design.appIconUrl || ''}:${design.appIcon192Url || ''}:${design.appIcon512Url || ''}:${design.appleTouchIconUrl || ''}`;
+  const currentHash = `${institutionId}:${isDarkMode ? 'dark' : 'light'}:${primary}:${asBlue}:${accent}:${navy}:${bgLight}:${bgDark}:${surfaceLight}:${surfaceDark}:${surfaces.useCustomShellSurfaces}:${darkAccessiblePrimary.background}:${darkAccessiblePrimary.hoverBackground}:${darkAccessiblePrimary.foreground}:${fontFamily}:${secTitleSize}:${lblSize}:${valSize}:${logoHeight}:${boxPaddingY}:${boxPaddingX}:${design.displayName || ''}:${design.logoUrl || ''}:${design.faviconUrl || ''}:${design.appIconUrl || ''}:${design.appIcon192Url || ''}:${design.appIcon512Url || ''}:${design.appleTouchIconUrl || ''}`;
 
   if (currentHash === lastAppliedHash) {
     return;
   }
   lastAppliedHash = currentHash;
 
-  const root = document.documentElement;
-
   // 1. Tokens Canónicos de la Aplicación MediSwift (--ms-*)
   root.style.setProperty('--ms-primary', primary);
+  root.style.setProperty('--ms-primary-dark', darkAccessiblePrimary.background);
+  root.style.setProperty('--ms-primary-dark-hover', darkAccessiblePrimary.hoverBackground);
   root.style.setProperty('--ms-accent', accent);
   root.style.setProperty('--ms-navy', navy);
   root.style.setProperty('--ms-on-primary', onPrimary);
+  root.style.setProperty('--ms-on-primary-dark', darkAccessiblePrimary.foreground);
   root.style.setProperty('--ms-on-accent', onAccent);
   root.style.setProperty('--ms-night-surface', nightSurface);
   root.style.setProperty('--ms-bg-light', bgLight);
@@ -158,7 +169,7 @@ export function injectDesignTokensToDOM(
     appIcon192Url: design.appIcon192Url,
     appIcon512Url: design.appIcon512Url,
     appleTouchIconUrl: design.appleTouchIconUrl,
-    themeColor: primary,
+    themeColor: activeThemeColor,
     backgroundColor: bgLight,
   });
 }
@@ -299,6 +310,25 @@ export function DesignTokenProvider({
     });
     return () => unsub();
   }, [storage, institutionId]);
+
+  // Mantener theme-color e iconos sincronizados al alternar entre modo claro y oscuro
+  useEffect(() => {
+    if (
+      typeof document === 'undefined' ||
+      typeof MutationObserver === 'undefined' ||
+      !document.documentElement
+    ) {
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      injectDesignTokensToDOM(design, institutionId);
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'class'],
+    });
+    return () => observer.disconnect();
+  }, [design, institutionId]);
 
   const refreshTokens = useCallback(() => {
     injectDesignTokensToDOM(design, institutionId);
