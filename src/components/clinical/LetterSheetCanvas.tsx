@@ -384,7 +384,7 @@ export function LetterSheetCanvas({
                   <button
                     type="button"
                     onClick={addIntercalatedNote}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-medium bg-amber-500/12 text-amber-800 dark:text-amber-200 border border-amber-500/30 transition hover:bg-amber-500/20 min-h-[44px] lg:min-h-[30px] cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-medium bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/30 transition hover:bg-amber-500/20 min-h-[44px] lg:min-h-[30px] cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden />
                     <span>Nota aclaratoria</span>
@@ -425,7 +425,7 @@ export function LetterSheetCanvas({
       )}
 
       {saveSuccess && (
-        <div className="w-full max-w-6xl xl:max-w-7xl mb-2 px-3 py-1.5 bg-emerald-500/12 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 rounded-xl text-xs font-medium">
+        <div className="w-full max-w-6xl xl:max-w-7xl mb-2 px-3 py-1.5 bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 rounded-xl text-xs font-medium">
           Guardado.
         </div>
       )}

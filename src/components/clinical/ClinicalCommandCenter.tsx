@@ -109,7 +109,7 @@ export function ClinicalCommandCenter({
         </div>
 
         {lastApplied && (
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs font-medium">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-xs font-medium">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden />
             <span className="truncate">{lastApplied}</span>
           </div>
@@ -253,7 +253,7 @@ export function ClinicalCommandCenter({
                         className={`text-[10px] font-medium uppercase px-1.5 py-0.5 rounded-full shrink-0 ${
                           bundle.urgency === 'critico'
                             ? 'bg-rose-700 text-white'
-                            : 'bg-amber-500/18 text-amber-800 dark:text-amber-200'
+                            : 'bg-amber-500/20 text-amber-800 dark:text-amber-200'
                         }`}
                       >
                         {bundle.urgency}
@@ -289,7 +289,7 @@ export function ClinicalCommandCenter({
                     title={regimen.description}
                   >
                     <div className="flex items-center justify-between w-full">
-                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-teal-500/12 text-teal-800 dark:text-teal-200 font-mono uppercase">
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-800 dark:text-teal-200 font-mono uppercase">
                         {regimen.badge}
                       </span>
                       <span className="text-[10px] text-[var(--ms-muted)] font-medium tabular-nums">

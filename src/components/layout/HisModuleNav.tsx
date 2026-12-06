@@ -114,8 +114,8 @@ export function HisModuleNav({
                   active
                     ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] font-semibold shadow-xs'
                     : warn
-                      ? 'text-amber-800 dark:text-amber-200 bg-amber-500/12 hover:bg-amber-500/20 font-medium'
-                      : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface)]/80 font-medium'
+                      ? 'text-amber-800 dark:text-amber-200 bg-amber-500/15 hover:bg-amber-500/20 font-medium'
+                      : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface)] font-medium'
                 }`}
                 title={warn ? 'Falta nota médica inicial / historia clínica' : `${name}${shortcutHint}`}
                 aria-label={warn ? `${name}, pendiente de completar` : `${name}${shortcutHint}`}

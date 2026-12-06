@@ -141,7 +141,7 @@ export function PatientSidebar({
             }}
             className={`p-1.5 rounded-xl transition cursor-pointer min-h-[44px] min-w-[44px] lg:min-h-[32px] lg:min-w-[32px] flex items-center justify-center border ${
               isOpen
-                ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 border-[var(--ms-primary)]/30 dark:border-sky-400/40'
+                ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 border-[var(--ms-primary)] dark:border-sky-400/40'
                 : 'border-transparent text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
             }`}
             title={isOpen ? 'Desanclar cola' : 'Anclar cola'}
@@ -287,8 +287,10 @@ export function PatientSidebar({
         ref={overlayActive ? panelRef : undefined}
         className={`${
           hideDesktopStrip ? '' : 'md:hidden'
-        } fixed inset-y-0 left-0 top-[var(--app-header-offset,3.5rem)] h-[calc(100dvh-var(--app-header-offset,3.5rem))] z-[45] border-r border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] flex flex-col shadow-2xl transition-transform duration-200 ease-out w-[min(100vw-2.5rem,17.5rem)] sm:w-[230px] ${
-          isDrawerOpen ? 'translate-x-0 pointer-events-auto' : '-translate-x-full pointer-events-none'
+        } fixed inset-y-0 left-0 top-[var(--app-header-offset,3.5rem)] h-[calc(100dvh-var(--app-header-offset,3.5rem))] z-[45] border-r border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] flex flex-col shadow-2xl transition-all duration-200 ease-out w-[min(100vw-2.5rem,17.5rem)] sm:w-[230px] ${
+          isDrawerOpen
+            ? 'translate-x-0 pointer-events-auto visible'
+            : '-translate-x-full pointer-events-none invisible'
         }`}
         role="navigation"
         aria-label="Cola de pacientes"

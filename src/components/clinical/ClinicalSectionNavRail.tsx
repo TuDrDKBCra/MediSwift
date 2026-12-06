@@ -93,7 +93,7 @@ export function ClinicalSectionNavRail({
           </div>
 
           {tieneAlergias && (
-            <div className="px-2 py-1 rounded-lg bg-rose-500/12 border border-rose-500/30 text-rose-700 dark:text-rose-200 text-[11px] font-medium truncate">
+            <div className="px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-700 dark:text-rose-200 text-[11px] font-medium truncate">
               Alergia: {alergiasText}
             </div>
           )}
@@ -205,7 +205,7 @@ export function ClinicalSectionNavRail({
         </div>
 
         {is100Percent ? (
-          <div className="mt-2 px-2 py-1 rounded-xl bg-emerald-500/12 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-[11px] font-semibold flex items-center justify-center gap-1">
+          <div className="mt-2 px-2 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-[11px] font-semibold flex items-center justify-center gap-1">
             <Check className="w-3.5 h-3.5" aria-hidden />
             <span>100% completada</span>
           </div>

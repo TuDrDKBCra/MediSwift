@@ -333,6 +333,7 @@ export function HistoriaClinicaSuite(props: Props) {
     initialVals?: Record<string, string>;
     label: string;
   } | null>(null);
+  const [formatSwitchError, setFormatSwitchError] = useState<string | null>(null);
   const formatResetPatientRef = useRef<string>(patient.id);
   const patientSnapshotRef = useRef<Patient>(patient);
   useEffect(() => {
@@ -349,6 +350,7 @@ export function HistoriaClinicaSuite(props: Props) {
       setConfirmedFormatIds({});
       setDirtyTemplateIds({});
       setPendingFormatSwitch(null);
+      setFormatSwitchError(null);
     }, 0);
     return () => window.clearTimeout(timer);
   }, [patient.id, buildInitialPatientFormats]);
@@ -403,18 +405,24 @@ export function HistoriaClinicaSuite(props: Props) {
       const normalizedId = formatId === 'nota_hc' ? 'hc' : formatId;
       if (normalizedId === 'nota_hc_ped') {
         setModalidad('pediatrico');
-        setNota((prev) => ({ ...prev, tipoModalidad: 'pediatrico' }));
+        setNota((prev) =>
+          prev.tipoModalidad === 'pediatrico' ? prev : { ...prev, tipoModalidad: 'pediatrico' },
+        );
       } else if (normalizedId === 'nota_hc_rn') {
         setModalidad('rn');
-        setNota((prev) => ({ ...prev, tipoModalidad: 'rn' }));
+        setNota((prev) => (prev.tipoModalidad === 'rn' ? prev : { ...prev, tipoModalidad: 'rn' }));
       } else if (normalizedId === 'hc') {
         setModalidad('adulto');
-        setNota((prev) => ({ ...prev, tipoModalidad: 'adulto' }));
+        setNota((prev) =>
+          prev.tipoModalidad === 'adulto' || (!prev.tipoModalidad && autoModalidad === 'adulto')
+            ? prev
+            : { ...prev, tipoModalidad: 'adulto' },
+        );
       }
       setConfirmBoxChecked(false);
       setActiveDocumentId(normalizedId);
     },
-    [],
+    [autoModalidad],
   );
 
   useEffect(() => {
@@ -524,7 +532,10 @@ export function HistoriaClinicaSuite(props: Props) {
   useExclusiveOverlay('hc-macros-modal', showMacrosModal, closeMacrosModal);
   useFocusTrap(showMacrosModal, macrosDialogRef, { onEscape: closeMacrosModal, initialFocusRef: macrosCloseRef });
 
-  const closePendingFormatSwitch = useCallback(() => setPendingFormatSwitch(null), []);
+  const closePendingFormatSwitch = useCallback(() => {
+    setPendingFormatSwitch(null);
+    setFormatSwitchError(null);
+  }, []);
   useExclusiveOverlay('hc-format-switch-confirm', Boolean(pendingFormatSwitch), closePendingFormatSwitch);
   useFocusTrap(Boolean(pendingFormatSwitch), formatSwitchDialogRef, {
     onEscape: closePendingFormatSwitch,
@@ -776,13 +787,17 @@ export function HistoriaClinicaSuite(props: Props) {
       setActiveDocumentId(resolved);
       if (resolved === 'nota_hc_ped') {
         setModalidad('pediatrico');
-        setNota((prev) => ({ ...prev, tipoModalidad: 'pediatrico' }));
+        setNota((prev) =>
+          prev.tipoModalidad === 'pediatrico' ? prev : { ...prev, tipoModalidad: 'pediatrico' },
+        );
       } else if (resolved === 'nota_hc_rn') {
         setModalidad('rn');
-        setNota((prev) => ({ ...prev, tipoModalidad: 'rn' }));
+        setNota((prev) => (prev.tipoModalidad === 'rn' ? prev : { ...prev, tipoModalidad: 'rn' }));
       } else if (resolved === 'hc') {
         setModalidad('adulto');
-        setNota((prev) => ({ ...prev, tipoModalidad: 'adulto' }));
+        setNota((prev) =>
+          prev.tipoModalidad === 'adulto' ? prev : { ...prev, tipoModalidad: 'adulto' },
+        );
       }
     }, 0);
     return () => window.clearTimeout(timer);
@@ -2033,6 +2048,7 @@ export function HistoriaClinicaSuite(props: Props) {
       return;
     }
     if (!options?.bypassPrompt && hasUnsavedCurrentDraft && !fieldsLocked && !readOnly) {
+      setFormatSwitchError(null);
       setPendingFormatSwitch({
         formatId: normalized,
         initialVals,
@@ -2045,6 +2061,7 @@ export function HistoriaClinicaSuite(props: Props) {
 
   const handleKeepDraftAndSwitchFormat = () => {
     if (!pendingFormatSwitch) return;
+    setFormatSwitchError(null);
     if (activeDocumentId === 'hc' || isSpecializedHc) {
       try {
         localStorage.setItem(
@@ -2065,9 +2082,17 @@ export function HistoriaClinicaSuite(props: Props) {
 
   const handleConfirmAndSwitchFormat = async () => {
     if (!pendingFormatSwitch) return;
+    setFormatSwitchError(null);
     const target = pendingFormatSwitch;
     const ok = activeTemplateDef ? handleSaveActiveFormat() : await handleSave();
-    if (!ok) return;
+    if (!ok) {
+      setFormatSwitchError(
+        activeTemplateDef
+          ? 'No se pudo confirmar el formato actual. Revise los datos o use «Conservar borrador y cambiar».'
+          : 'Escriba el motivo de consulta y la exploración física antes de confirmar, o elija «Conservar borrador y cambiar».',
+      );
+      return;
+    }
     setPendingFormatSwitch(null);
     handleSelectFormatInCanvas(target.formatId, target.initialVals);
   };
@@ -2520,7 +2545,7 @@ export function HistoriaClinicaSuite(props: Props) {
             onClick={toggleSectionRail}
             className={`p-1.5 rounded-lg border transition min-h-[34px] min-w-[34px] flex items-center justify-center shrink-0 cursor-pointer ${
               isSectionRailPinned
-                ? 'bg-[var(--ms-brand-soft)] border-[var(--ms-primary)]/40 text-[var(--ms-primary)] dark:text-sky-300'
+                ? 'bg-[var(--ms-brand-soft)] border-[var(--ms-primary)] text-[var(--ms-primary)] dark:text-sky-300'
                 : 'bg-[var(--ms-surface)] border-[var(--ms-border)] text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
             }`}
             title={isSectionRailPinned ? 'Desanclar panel lateral' : 'Fijar panel lateral'}
@@ -2742,7 +2767,7 @@ export function HistoriaClinicaSuite(props: Props) {
               )}
               {autosaveStatus === 'draft' && (
                 <span
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/35 text-amber-800 dark:text-amber-300"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-300"
                   title="Cambios en borrador sin confirmar; presione Confirmar creación para registrar"
                 >
                   Borrador
@@ -2772,7 +2797,7 @@ export function HistoriaClinicaSuite(props: Props) {
 
             {tieneAlergias && (
               <span
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 dark:text-red-200 bg-red-500/12 dark:bg-red-500/20 border border-red-500/35 px-2 py-0.5 rounded-md truncate max-w-[155px] sm:max-w-[200px]"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 dark:text-red-200 bg-red-500/15 dark:bg-red-500/20 border border-red-500/35 px-2 py-0.5 rounded-md truncate max-w-[155px] sm:max-w-[200px]"
                 role="status"
                 title={`Alergias: ${alergiasTexto}`}
               >
@@ -2816,7 +2841,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 aria-pressed={isSectionRailPinned}
                 className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition inline-flex items-center gap-1.5 min-h-[44px] lg:min-h-[34px] cursor-pointer ${
                   isSectionRailPinned
-                    ? 'bg-[var(--ms-brand-soft)] border-[var(--ms-primary)]/40 text-[var(--ms-primary)] dark:text-sky-200'
+                    ? 'bg-[var(--ms-brand-soft)] border-[var(--ms-primary)] text-[var(--ms-primary)] dark:text-sky-200'
                     : 'bg-[var(--ms-surface)] border-[var(--ms-border)] text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
                 }`}
                 title="Abrir o fijar panel de secciones, signos y asistente"
@@ -2845,7 +2870,7 @@ export function HistoriaClinicaSuite(props: Props) {
               onClick={() => setMoreMenuOpen((open) => !open)}
               className={`px-2.5 py-1 rounded-lg border text-xs font-medium inline-flex items-center gap-1 min-h-[44px] lg:min-h-[34px] shrink-0 cursor-pointer transition ${
                 moreMenuOpen
-                  ? 'bg-[var(--ms-brand-soft)] border-[var(--ms-primary)]/40 text-[var(--ms-primary)] dark:text-sky-200'
+                  ? 'bg-[var(--ms-brand-soft)] border-[var(--ms-primary)] text-[var(--ms-primary)] dark:text-sky-200'
                   : 'bg-[var(--ms-surface)] border-[var(--ms-border)] text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
               }`}
               aria-expanded={moreMenuOpen}
@@ -2861,7 +2886,7 @@ export function HistoriaClinicaSuite(props: Props) {
 
         {/* Feedback temporal de Autorellenar NEG */}
         {showNegFeedback && (
-          <div className="mt-1 p-1.5 rounded-md bg-emerald-500/12 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs font-medium text-center flex items-center justify-center gap-1.5">
+          <div className="mt-1 p-1.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 text-xs font-medium text-center flex items-center justify-center gap-1.5">
             <Check className="w-3.5 h-3.5 shrink-0" aria-hidden />
             <span>Antecedentes negativos aplicados correctamente en todas las secciones</span>
           </div>
@@ -3214,7 +3239,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 <button
                   type="button"
                   onClick={toggleSectionRail}
-                  className="w-11 py-3 px-1.5 rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)] shadow-xs hover:border-[var(--ms-primary)]/60 text-[var(--ms-primary)] dark:text-sky-300 flex flex-col items-center gap-2 transition cursor-pointer"
+                  className="w-11 py-3 px-1.5 rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)] shadow-xs hover:border-[var(--ms-primary)] text-[var(--ms-primary)] dark:text-sky-300 flex flex-col items-center gap-2 transition cursor-pointer"
                   title="Secciones, signos y asistente · pasa el cursor o clic para fijar"
                   aria-label="Desplegar panel de secciones, signos y asistente"
                 >
@@ -3244,7 +3269,7 @@ export function HistoriaClinicaSuite(props: Props) {
             ))}
 
           {/* STRIP MÓVIL (< lg): BOTÓN PANEL CLÍNICO + PILLS DE SECCIÓN */}
-          <div className="block lg:hidden w-full sticky top-0 z-20 bg-[var(--ms-bg-canvas)]/95 backdrop-blur-sm pb-1.5 pt-0.5">
+          <div className="block lg:hidden w-full sticky top-0 z-20 bg-[var(--ms-bg-canvas)] pb-1.5 pt-0.5">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 px-1.5 bg-[var(--ms-surface)] rounded-xl border border-[var(--ms-border)] shadow-xs">
               <button
                 type="button"
@@ -3819,6 +3844,14 @@ export function HistoriaClinicaSuite(props: Props) {
                 </p>
               </div>
             </div>
+            {formatSwitchError && (
+              <div
+                role="alert"
+                className="p-2.5 rounded-lg bg-rose-500/15 border border-rose-500/35 text-rose-700 dark:text-rose-200 text-xs font-medium"
+              >
+                {formatSwitchError}
+              </div>
+            )}
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
                 ref={formatSwitchCancelRef}
@@ -3970,43 +4003,45 @@ export function HistoriaClinicaSuite(props: Props) {
         </div>
       </OverlayPortal>
 
-      {/* Toast Flotante de Notificación de Persistencia */}
-      {toastNotification && (
-        <div
-          role="alert"
-          className={`fixed top-4 right-4 z-50 max-w-md p-3.5 rounded-lg shadow-xl border flex items-start gap-3 transition-all animate-in fade-in slide-in-from-top-2 ${
-            toastNotification.type === 'error'
-              ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
-              : toastNotification.type === 'warning'
-              ? 'bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200'
-              : 'bg-emerald-50 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
-          }`}
-        >
-          <div className="shrink-0 mt-0.5">
-            {toastNotification.type === 'error' ? (
-              <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400" />
-            ) : (
-              <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-            )}
-          </div>
-          <div className="flex-1 min-w-0">
-            {toastNotification.title && (
-              <h4 className="font-bold text-xs leading-tight mb-0.5">{toastNotification.title}</h4>
-            )}
-            {toastNotification.message && (
-              <p className="text-xs leading-normal opacity-90">{toastNotification.message}</p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setToastNotification(null)}
-            className="shrink-0 p-2 rounded hover:bg-black/10 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
-            title="Cerrar notificación"
+      {/* Toast Flotante de Notificación de Persistencia (siempre sobre diálogos modales) */}
+      <OverlayPortal open={Boolean(toastNotification)}>
+        {toastNotification && (
+          <div
+            role="alert"
+            className={`fixed top-4 right-4 z-[145] max-w-md p-3.5 rounded-lg shadow-xl border flex items-start gap-3 transition-all animate-in fade-in slide-in-from-top-2 ${
+              toastNotification.type === 'error'
+                ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                : toastNotification.type === 'warning'
+                ? 'bg-amber-50 dark:bg-amber-950 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200'
+                : 'bg-emerald-50 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+            }`}
           >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+            <div className="shrink-0 mt-0.5">
+              {toastNotification.type === 'error' ? (
+                <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+              ) : (
+                <CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              {toastNotification.title && (
+                <h4 className="font-bold text-xs leading-tight mb-0.5">{toastNotification.title}</h4>
+              )}
+              {toastNotification.message && (
+                <p className="text-xs leading-normal opacity-90">{toastNotification.message}</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setToastNotification(null)}
+              className="shrink-0 p-2 rounded hover:bg-black/10 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
+              title="Cerrar notificación"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+      </OverlayPortal>
     </div>
   );
 }

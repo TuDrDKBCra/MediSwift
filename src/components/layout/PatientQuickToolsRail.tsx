@@ -175,7 +175,7 @@ export function PatientQuickToolsRail({
             onClick={() => run(() => setShowBedModal(true))}
             className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition border min-h-[44px] lg:min-h-[36px] touch-manipulation cursor-pointer ${
               currentBed || patient.camaLabel
-                ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/15 dark:text-sky-200 border-[var(--ms-primary)]/30 dark:border-sky-400/30'
+                ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/15 dark:text-sky-200 border-[var(--ms-primary)] dark:border-sky-400/30'
                 : 'bg-amber-500/10 hover:bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/30'
             }`}
             title="Gestionar cama o habitación"
@@ -247,7 +247,7 @@ export function PatientQuickToolsRail({
               <button
                 type="button"
                 onClick={() => run(onDelete)}
-                className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition border min-h-[44px] lg:min-h-[36px] touch-manipulation cursor-pointer border-rose-500/30 text-rose-700 dark:text-rose-200 bg-rose-500/10 hover:bg-rose-500/18"
+                className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition border min-h-[44px] lg:min-h-[36px] touch-manipulation cursor-pointer border-rose-500/30 text-rose-700 dark:text-rose-200 bg-rose-500/10 hover:bg-rose-500/20"
                 title="Eliminar paciente del sistema (Solo Admin)"
               >
                 <Trash2 className="w-4 h-4 shrink-0" aria-hidden />

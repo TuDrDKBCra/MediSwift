@@ -53,23 +53,23 @@ interface Props {
 
 const TRIAGE_BADGE_MAP: Record<Patient['prioridad'], { chip: string; dot: string }> = {
   Rojo: {
-    chip: 'bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200 border border-rose-500/30',
+    chip: 'bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200 border border-rose-500/30',
     dot: 'bg-rose-600 dark:bg-rose-400',
   },
   Naranja: {
-    chip: 'bg-orange-500/12 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200 border border-orange-500/30',
+    chip: 'bg-orange-500/15 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200 border border-orange-500/30',
     dot: 'bg-orange-500 dark:bg-orange-400',
   },
   Amarillo: {
-    chip: 'bg-amber-500/14 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200 border border-amber-500/30',
+    chip: 'bg-amber-500/15 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200 border border-amber-500/30',
     dot: 'bg-amber-500 dark:bg-amber-400',
   },
   Verde: {
-    chip: 'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200 border border-emerald-500/30',
+    chip: 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200 border border-emerald-500/30',
     dot: 'bg-emerald-600 dark:bg-emerald-400',
   },
   Azul: {
-    chip: 'bg-sky-500/12 text-sky-700 dark:bg-sky-500/20 dark:text-sky-200 border border-sky-500/30',
+    chip: 'bg-sky-500/15 text-sky-700 dark:bg-sky-500/20 dark:text-sky-200 border border-sky-500/30',
     dot: 'bg-sky-600 dark:bg-sky-400',
   },
 };
@@ -182,7 +182,7 @@ export function PatientBanner({
 
         {tieneAlergias ? (
           <span
-            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-500/12 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200 border border-rose-500/30 max-w-[170px] sm:max-w-[220px] truncate shrink-0"
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200 border border-rose-500/30 max-w-[170px] sm:max-w-[220px] truncate shrink-0"
             title={`Alergias registradas: ${alergiasTexto}`}
           >
             <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden />
@@ -286,7 +286,7 @@ export function PatientBanner({
             onClick={onToggleQueue}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium border shrink-0 min-h-[44px] lg:min-h-[34px] transition cursor-pointer ${
               queueOpen
-                ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 border-[var(--ms-primary)]/30 dark:border-sky-400/40'
+                ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 border-[var(--ms-primary)] dark:border-sky-400/40'
                 : 'bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] border-[var(--ms-border)]'
             }`}
             title="Abrir o cerrar cola de pacientes"
@@ -304,7 +304,7 @@ export function PatientBanner({
             onClick={onToggleTools}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium shrink-0 min-h-[44px] lg:min-h-[34px] transition cursor-pointer border ${
               toolsOpen
-                ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 border-[var(--ms-primary)]/30 dark:border-sky-400/40'
+                ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:bg-sky-500/20 dark:text-sky-200 border-[var(--ms-primary)] dark:border-sky-400/40'
                 : 'bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] border-[var(--ms-border)]'
             }`}
             title={toolsOpen ? 'Cerrar panel de herramientas clínicas' : 'Abrir herramientas y ficha del paciente'}

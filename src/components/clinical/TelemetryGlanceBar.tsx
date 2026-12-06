@@ -144,9 +144,9 @@ export function TelemetryGlanceBar({
           <div
             className={`${cardBase} ${isRail ? '' : 'min-w-[88px]'} ${
               telemetry.pas && telemetry.pas >= 180
-                ? 'bg-rose-500/12 border-rose-500/35 text-rose-700 dark:text-rose-200'
+                ? 'bg-rose-500/15 border-rose-500/35 text-rose-700 dark:text-rose-200'
                 : telemetry.pam && telemetry.pam < 65
-                  ? 'bg-amber-500/12 border-amber-500/35 text-amber-800 dark:text-amber-200'
+                  ? 'bg-amber-500/15 border-amber-500/35 text-amber-800 dark:text-amber-200'
                   : neutralCard
             }`}
           >
@@ -193,7 +193,7 @@ export function TelemetryGlanceBar({
                   className={`text-[10px] font-semibold px-1.5 py-0.2 rounded font-mono tabular-nums ${
                     telemetry.isShockAlert
                       ? 'bg-white text-rose-700'
-                      : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                   }`}
                   title="Índice de Choque = FC / PAS"
                 >
@@ -209,7 +209,7 @@ export function TelemetryGlanceBar({
               telemetry.satLevel === 'severo'
                 ? 'bg-rose-500/15 border-rose-500/40 text-rose-700 dark:text-rose-200'
                 : telemetry.satLevel === 'leve'
-                  ? 'bg-amber-500/12 border-amber-500/35 text-amber-800 dark:text-amber-200'
+                  ? 'bg-amber-500/15 border-amber-500/35 text-amber-800 dark:text-amber-200'
                   : neutralCard
             }`}
           >
@@ -232,11 +232,11 @@ export function TelemetryGlanceBar({
           <div
             className={`${cardBase} ${isRail ? '' : 'min-w-[85px]'} ${
               telemetry.tempLevel === 'fiebre'
-                ? 'bg-rose-500/12 border-rose-500/35 text-rose-700 dark:text-rose-200'
+                ? 'bg-rose-500/15 border-rose-500/35 text-rose-700 dark:text-rose-200'
                 : telemetry.tempLevel === 'febricula'
-                  ? 'bg-amber-500/12 border-amber-500/35 text-amber-800 dark:text-amber-200'
+                  ? 'bg-amber-500/15 border-amber-500/35 text-amber-800 dark:text-amber-200'
                   : telemetry.tempLevel === 'hipotermia'
-                    ? 'bg-sky-500/12 border-sky-500/35 text-sky-700 dark:text-sky-200'
+                    ? 'bg-sky-500/15 border-sky-500/35 text-sky-700 dark:text-sky-200'
                     : neutralCard
             }`}
           >
@@ -252,9 +252,9 @@ export function TelemetryGlanceBar({
           <div
             className={`${cardBase} ${isRail ? '' : 'min-w-[90px]'} ${
               telemetry.glucLevel === 'hipo' || telemetry.glucLevel === 'hiper_severa'
-                ? 'bg-rose-500/12 border-rose-500/35 text-rose-700 dark:text-rose-200'
+                ? 'bg-rose-500/15 border-rose-500/35 text-rose-700 dark:text-rose-200'
                 : telemetry.glucLevel === 'hiper_leve'
-                  ? 'bg-amber-500/12 border-amber-500/35 text-amber-800 dark:text-amber-200'
+                  ? 'bg-amber-500/15 border-amber-500/35 text-amber-800 dark:text-amber-200'
                   : neutralCard
             }`}
           >
@@ -281,7 +281,7 @@ export function TelemetryGlanceBar({
         <div
           className={`px-3 py-2 rounded-xl border flex items-center gap-2 min-h-[44px] ${
             telemetry.hasKnownAllergies
-              ? 'bg-rose-500/12 border-rose-500/35 text-rose-700 dark:text-rose-200'
+              ? 'bg-rose-500/15 border-rose-500/35 text-rose-700 dark:text-rose-200'
               : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-200'
           }`}
           title={`Alergias del paciente: ${telemetry.allergyText}`}
