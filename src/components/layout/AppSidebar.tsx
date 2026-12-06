@@ -1,9 +1,7 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { AppSection } from '../../constants/navigation';
 import {
-  Pin,
-  PinOff,
   ChevronRight,
   ChevronDown,
   Calendar,
@@ -15,18 +13,32 @@ import {
   BarChart3,
   Activity,
   Building2,
+  Building,
+  Crown,
   Home,
   MessageSquare,
   ShieldCheck,
   Wallet,
   DollarSign,
   FileText,
+  Palette,
+  Settings2,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Check,
+  ChevronsUpDown,
   X,
 } from 'lucide-react';
 import type { ClinicalTabId } from '../../types/auth';
 import type { AttentionPriority } from '../../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../../constants/attention';
 import { MODULOS_SEGUROS, type SegurosSubTab } from '../../constants/catalogs';
+import { BRAND_NAME, BRAND_SHORT } from '../../constants/brandMeta';
+import { useAppConfig } from '../../hooks/useAppConfig';
+import { useTenant } from '../../hooks/useTenant';
+import { isOriginLockedToSingleTenant } from '../../utils/bootBrandingSync';
+import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
+import { BrandLogo } from '../BrandLogo';
 import { OverlayPortal } from '../ui/OverlayPortal';
 import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
@@ -54,18 +66,25 @@ interface Props {
 
 const PIN_STORAGE_KEY = 'mediswift_app_sidebar_pinned_v2';
 
-type BranchKey = 'diagnostico' | 'gestion' | 'seguros';
+const FOCUS_RING =
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-700 dark:focus-visible:outline-sky-300';
 
-function useDesktopHover() {
-  const [canHover, setCanHover] = useState(true);
-  useEffect(() => {
-    const mq = window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 768px)');
-    const sync = () => setCanHover(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
-  return canHover;
+interface NavItemDef {
+  id: AppSection;
+  label: string;
+  icon: LucideIcon;
+  badge?: number;
+  alert?: AttentionPriority | null;
+}
+
+function readInitialPinned(): boolean {
+  try {
+    const saved = localStorage.getItem(PIN_STORAGE_KEY);
+    if (saved === 'false') return false;
+    return true;
+  } catch {
+    return true;
+  }
 }
 
 export function AppSidebar({
@@ -75,128 +94,62 @@ export function AppSidebar({
   pharmacyPending = 0,
   sectionAlerts = {},
   onSectionChange,
-  isDark = true,
+  isDark = false,
   activeSegurosTab = 'cobranza',
   onSegurosTabChange,
   segurosTabs = ['cobranza', 'informes', 'tarifario'],
   mobileOpen = false,
   onCloseMobile,
 }: Props) {
-  const canHoverDesktop = useDesktopHover();
+  const { config: appConfig } = useAppConfig();
+  const { activeTenant, fleet, switchTenant } = useTenant();
+  const originLocked = isOriginLockedToSingleTenant();
 
-  // Auto-abatible por defecto: solo permanece fija si el usuario la ancla
-  const [isPinned, setIsPinned] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(PIN_STORAGE_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [isHovered, setIsHovered] = useState(false);
-  const railLeaveTimer = useRef<number | null>(null);
-
-  const isExpandedDesktop = isPinned || isHovered;
-
-  const togglePin = () => {
-    setIsPinned((v) => {
-      const next = !v;
-      try {
-        localStorage.setItem(PIN_STORAGE_KEY, String(next));
-      } catch {}
-      if (!next) setIsHovered(false);
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(PIN_STORAGE_KEY, String(isPinned));
-    } catch {}
-  }, [isPinned]);
-
-  // Estado de ramas manuales (mobile/click/sección activa) + ramas por hover
-  const [openAccordions, setOpenAccordions] = useState<Record<BranchKey, boolean>>(() => ({
-    diagnostico: activeSection === 'laboratorio' || activeSection === 'imagenologia',
-    gestion: activeSection === 'aseguradoras' || activeSection === 'compras' || activeSection === 'reportes' || activeSection === 'ceo_console',
-    seguros: activeSection === 'aseguradoras',
-  }));
-
-  const [hoveredBranch, setHoveredBranch] = useState<Record<BranchKey, boolean>>({
-    diagnostico: false,
-    gestion: false,
-    seguros: false,
+  const [isWideDesktop, setIsWideDesktop] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return window.matchMedia('(min-width: 1024px)').matches;
   });
 
-  const suppressedHoverRef = useRef<Partial<Record<BranchKey, boolean>>>({});
-  const branchTimers = useRef<Partial<Record<BranchKey, number>>>({});
+  // Expandida (224px) por defecto en desktop >= 1024px; auto-colapsada (68px) en tablet 768-1023px
+  const [isPinned, setIsPinned] = useState<boolean>(readInitialPinned);
+  const [tabletExpanded, setTabletExpanded] = useState<boolean>(false);
+  const [gestionOpen, setGestionOpen] = useState<boolean>(true);
+  const [tenantMenuOpen, setTenantMenuOpen] = useState<boolean>(false);
+  const [tenantAnchor, setTenantAnchor] = useState<{ left: number; bottom: number }>({
+    left: 232,
+    bottom: 16,
+  });
 
-  const openBranchHover = (key: BranchKey) => {
-    if (!canHoverDesktop) return;
-    if (suppressedHoverRef.current[key]) return;
-    if (branchTimers.current[key]) {
-      window.clearTimeout(branchTimers.current[key]);
-    }
-    setHoveredBranch((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-  };
-
-  const closeBranchHover = (key: BranchKey, delayMs = 190) => {
-    suppressedHoverRef.current[key] = false;
-    if (!canHoverDesktop) return;
-    if (branchTimers.current[key]) {
-      window.clearTimeout(branchTimers.current[key]);
-    }
-    branchTimers.current[key] = window.setTimeout(() => {
-      setHoveredBranch((prev) => (!prev[key] ? prev : { ...prev, [key]: false }));
-    }, delayMs);
-  };
-
-  const handleRailEnter = () => {
-    if (!canHoverDesktop) return;
-    if (railLeaveTimer.current) {
-      window.clearTimeout(railLeaveTimer.current);
-      railLeaveTimer.current = null;
-    }
-    setIsHovered(true);
-  };
-
-  const handleRailLeave = () => {
-    if (!canHoverDesktop) return;
-    if (railLeaveTimer.current) window.clearTimeout(railLeaveTimer.current);
-    railLeaveTimer.current = window.setTimeout(() => {
-      setIsHovered(false);
-      setHoveredBranch({ diagnostico: false, gestion: false, seguros: false });
-    }, 180);
-  };
-
-  // Auto-desplegar grupo si la sección activa pertenece a él
   useEffect(() => {
-    if (activeSection === 'laboratorio' || activeSection === 'imagenologia') {
-      setOpenAccordions((prev) => ({ ...prev, diagnostico: true }));
-    } else if (
-      activeSection === 'aseguradoras' ||
-      activeSection === 'compras' ||
-      activeSection === 'reportes' ||
-      activeSection === 'ceo_console'
-    ) {
-      setOpenAccordions((prev) => ({
-        ...prev,
-        gestion: true,
-        seguros: activeSection === 'aseguradoras' ? true : prev.seguros,
-      }));
-    }
-  }, [activeSection]);
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (ev: MediaQueryListEvent) => {
+      setIsWideDesktop(ev.matches);
+      if (!ev.matches) {
+        setTabletExpanded(false);
+      }
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
-  const toggleAccordion = (id: BranchKey) => {
-    const currentlyOpen = openAccordions[id] || hoveredBranch[id];
-    if (currentlyOpen) {
-      suppressedHoverRef.current[id] = true;
-      setOpenAccordions((prev) => ({ ...prev, [id]: false }));
-      setHoveredBranch((prev) => ({ ...prev, [id]: false }));
+  const isExpandedDesktop = isWideDesktop ? isPinned : tabletExpanded;
+
+  const toggleDesktopCollapse = useCallback(() => {
+    if (isWideDesktop) {
+      setIsPinned((prev) => {
+        const next = !prev;
+        try {
+          localStorage.setItem(PIN_STORAGE_KEY, String(next));
+        } catch {
+          /* storage unavailable */
+        }
+        return next;
+      });
     } else {
-      suppressedHoverRef.current[id] = false;
-      setOpenAccordions((prev) => ({ ...prev, [id]: true }));
+      setTabletExpanded((prev) => !prev);
     }
-  };
+  }, [isWideDesktop]);
 
   const closeMobileDrawer = useCallback(() => {
     onCloseMobile?.();
@@ -206,486 +159,424 @@ export function AppSidebar({
   useExclusiveOverlay('app-sidebar-mobile', Boolean(mobileOpen), closeMobileDrawer);
   useFocusTrap(Boolean(mobileOpen), mobilePanelRef, { onEscape: closeMobileDrawer });
 
-  const clinicalItems = useMemo(() => {
-    const items: Array<{
-      id: AppSection;
-      label: string;
-      shortLabel: string;
-      icon: LucideIcon;
-      badge?: number;
-      alert?: AttentionPriority | null;
-    }> = [
-      { id: 'urgencias', label: 'Admisión', shortLabel: 'Admisión', icon: Activity, alert: sectionAlerts['urgencias'] },
-      { id: 'pacientes', label: 'Pacientes y Camas', shortLabel: 'Pacientes', icon: Users, alert: sectionAlerts['pacientes'] },
-      { id: 'agenda', label: 'Agenda Quirúrgica', shortLabel: 'Agenda', icon: Calendar, alert: sectionAlerts['agenda'] },
-      { id: 'farmacia', label: 'Farmacia Hospitalaria', shortLabel: 'Farmacia', icon: Pill, badge: pharmacyPending, alert: sectionAlerts['farmacia'] },
+  const closeTenantMenu = useCallback(() => setTenantMenuOpen(false), []);
+  const tenantPanelRef = useRef<HTMLDivElement>(null);
+  useExclusiveOverlay('sidebar-tenant-menu', tenantMenuOpen, closeTenantMenu);
+  useFocusTrap(tenantMenuOpen, tenantPanelRef, { onEscape: closeTenantMenu });
+
+  const institutionName =
+    (activeTenant.isNeutral
+      ? activeTenant.name
+      : activeTenant.id !== 'medicaciudad'
+        ? activeTenant.name
+        : appConfig.hospitalDisplayName || activeTenant.name) || BRAND_NAME;
+
+  const institutionShort =
+    (activeTenant.isNeutral
+      ? activeTenant.shortName
+      : activeTenant.id !== 'medicaciudad'
+        ? activeTenant.shortName
+        : appConfig.hospitalDisplayName || activeTenant.shortName) || BRAND_SHORT;
+
+  const institutionLocation = activeTenant.isNeutral
+    ? activeTenant.location
+    : activeTenant.id !== 'medicaciudad'
+      ? activeTenant.location
+      : (appConfig as { hospitalLocation?: string }).hospitalLocation || activeTenant.location;
+
+  const canSwitchTenant = !originLocked && fleet.length > 1;
+
+  const openTenantPopoverFrom = useCallback((el: HTMLElement | null) => {
+    if (!canSwitchTenant) return;
+    if (el) {
+      const r = el.getBoundingClientRect();
+      const left = Math.min(r.right + 8, Math.max(8, window.innerWidth - 336));
+      const bottom = Math.max(12, window.innerHeight - r.bottom);
+      setTenantAnchor({ left, bottom });
+    }
+    setTenantMenuOpen((v) => !v);
+  }, [canSwitchTenant]);
+
+  // 1. Grupo Operación
+  const operationItems = useMemo<NavItemDef[]>(() => {
+    const items: NavItemDef[] = [
+      { id: 'inicio', label: 'Inicio', icon: Home, alert: sectionAlerts['inicio'] },
+      { id: 'urgencias', label: 'Admisión', icon: Activity, alert: sectionAlerts['urgencias'] },
+      { id: 'agenda', label: 'Agenda', icon: Calendar, alert: sectionAlerts['agenda'] },
+      { id: 'pacientes', label: 'Pacientes', icon: Users, alert: sectionAlerts['pacientes'] },
+      { id: 'laboratorio', label: 'Laboratorio', icon: FlaskConical, alert: sectionAlerts['laboratorio'] },
+      { id: 'imagenologia', label: 'Imagenología', icon: ImageIcon, alert: sectionAlerts['imagenologia'] },
+      { id: 'farmacia', label: 'Farmacia', icon: Pill, badge: pharmacyPending, alert: sectionAlerts['farmacia'] },
+      { id: 'aseguradoras', label: 'Seguros y Caja', icon: ShieldCheck, alert: sectionAlerts['aseguradoras'] },
     ];
     return items.filter((it) => allowedSections.includes(it.id));
   }, [allowedSections, pharmacyPending, sectionAlerts]);
 
-  const diagnosticItems = useMemo(() => {
-    const items: Array<{
-      id: AppSection;
-      label: string;
-      icon: LucideIcon;
-      alert?: AttentionPriority | null;
-    }> = [
-      { id: 'laboratorio', label: 'Laboratorio Clínico', icon: FlaskConical, alert: sectionAlerts['laboratorio'] },
-      { id: 'imagenologia', label: 'Imagenología y Rayos X', icon: ImageIcon, alert: sectionAlerts['imagenologia'] },
-    ];
-    return items.filter((it) => allowedSections.includes(it.id));
-  }, [allowedSections, sectionAlerts]);
-
-  const managementItems = useMemo(() => {
-    const items: Array<{
-      id: AppSection;
-      label: string;
-      icon: LucideIcon;
-      alert?: AttentionPriority | null;
-    }> = [
-      { id: 'aseguradoras', label: 'Seguros y Convenios', icon: ShieldCheck, alert: sectionAlerts['aseguradoras'] },
-      { id: 'compras', label: 'Compras y Almacén', icon: ShoppingCart, alert: sectionAlerts['compras'] },
-      { id: 'reportes', label: 'Reportes y Analítica', icon: BarChart3, alert: sectionAlerts['reportes'] },
-      { id: 'usuarios', label: 'Usuarios y Roles', icon: Users, alert: sectionAlerts['usuarios'] },
-      { id: 'ceo_console', label: 'Consola CEO MediSwift', icon: ShieldCheck },
-    ];
-    return items.filter((it) => allowedSections.includes(it.id));
-  }, [allowedSections, sectionAlerts]);
-
-  const generalItems = useMemo(() => {
-    const items: Array<{
-      id: AppSection;
-      label: string;
-      shortLabel: string;
-      icon: LucideIcon;
-      badge?: number;
-      alert?: AttentionPriority | null;
-    }> = [
-      { id: 'inicio', label: 'Inicio / Resumen', shortLabel: 'Inicio', icon: Home, alert: sectionAlerts['inicio'] },
-      { id: 'comunicacion', label: 'Comunicación', shortLabel: 'Chat', icon: MessageSquare, badge: unreadMessages, alert: sectionAlerts['comunicacion'] },
+  // 2. Grupo Gestión
+  const managementItems = useMemo<NavItemDef[]>(() => {
+    const items: NavItemDef[] = [
+      { id: 'compras', label: 'Compras', icon: ShoppingCart, alert: sectionAlerts['compras'] },
+      { id: 'reportes', label: 'Reportes', icon: BarChart3, alert: sectionAlerts['reportes'] },
+      { id: 'comunicacion', label: 'Comunicación', icon: MessageSquare, badge: unreadMessages, alert: sectionAlerts['comunicacion'] },
+      { id: 'usuarios', label: 'Usuarios', icon: Users, alert: sectionAlerts['usuarios'] },
+      { id: 'ceo_console', label: 'Consola CEO', icon: Crown, alert: sectionAlerts['ceo_console'] },
     ];
     return items.filter((it) => allowedSections.includes(it.id));
   }, [allowedSections, unreadMessages, sectionAlerts]);
 
-  const isDiagnosticActive = diagnosticItems.some((it) => it.id === activeSection);
-  const isManagementActive = managementItems.some((it) => it.id === activeSection);
+  // 3. Grupo Cuenta
+  const accountItems = useMemo<NavItemDef[]>(() => {
+    const items: NavItemDef[] = [
+      { id: 'apariencia', label: 'Apariencia', icon: Palette, alert: sectionAlerts['apariencia'] },
+      { id: 'configuracion', label: 'Configuración general', icon: Settings2, alert: sectionAlerts['configuracion'] },
+    ];
+    return items.filter((it) => allowedSections.includes(it.id));
+  }, [allowedSections, sectionAlerts]);
 
-  const isDiagBranchOpen = openAccordions.diagnostico || hoveredBranch.diagnostico;
-  const isGestionBranchOpen = openAccordions.gestion || hoveredBranch.gestion || hoveredBranch.seguros;
-  const isSegurosBranchOpen = openAccordions.seguros || hoveredBranch.seguros;
+  const isManagementActive = managementItems.some((it) => it.id === activeSection);
+  const isGestionExpanded = gestionOpen || isManagementActive;
+  const segurosSubItems = MODULOS_SEGUROS.filter((st) => segurosTabs.includes(st.id));
 
   const navigateAndClose = (section: AppSection, isMobileMode: boolean) => {
     onSectionChange(section);
     if (isMobileMode) closeMobileDrawer();
   };
 
-  const renderItemButton = (
-    id: AppSection,
-    label: string,
-    Icon: LucideIcon,
-    isActive: boolean,
-    isExpanded: boolean,
-    isMobileMode: boolean,
-    badge?: number,
-    alert?: AttentionPriority | null,
-    isSubItem = false,
-  ) => (
-    <button
-      key={id}
-      type="button"
-      onClick={() => navigateAndClose(id, isMobileMode)}
-      className={`relative w-full flex items-center transition font-semibold rounded-xl text-xs min-h-[44px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
-        !isExpanded
-          ? 'justify-center px-2 py-2'
-          : isSubItem
-          ? 'pl-5 pr-3 py-2 text-[11px]'
-          : 'px-3 py-2'
-      } ${
-        isActive
-          ? 'bg-blue-600 text-white font-black shadow-md border-l-4 border-cyan-400 ring-1 ring-white/20'
-          : isSubItem
-          ? 'text-slate-300 hover:text-white hover:bg-white/10'
-          : 'text-slate-200 hover:text-white hover:bg-white/10'
-      }`}
-      title={label}
-      aria-current={isActive ? 'page' : undefined}
-      aria-label={label}
-    >
-      <Icon
-        className={`${isSubItem ? 'w-3.5 h-3.5 opacity-85' : 'w-4 h-4'} shrink-0`}
-        strokeWidth={isActive ? 2.25 : 1.85}
-        aria-hidden
-      />
+  const goHomeOrFirst = (isMobileMode: boolean) => {
+    const target = allowedSections.includes('inicio') ? 'inicio' : allowedSections[0];
+    if (target) navigateAndClose(target, isMobileMode);
+  };
 
-      {isExpanded && <span className="truncate flex-1 text-left ml-3">{label}</span>}
+  const getActiveItemStyle = (isActive: boolean): React.CSSProperties | undefined => {
+    if (!isActive) return undefined;
+    if (isDark) {
+      return {
+        backgroundColor: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 18%, transparent)',
+        color: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 42%, #F8FAFC)',
+      };
+    }
+    return {
+      backgroundColor: 'var(--ms-brand-soft)',
+      color: 'var(--ms-primary)',
+    };
+  };
 
-      {badge !== undefined && badge > 0 && (
-        <span
-          className={`${
-            !isExpanded
-              ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
-              : 'min-w-[18px] h-[18px] text-[10px]'
-          } rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center px-1 shadow-xs`}
-          aria-label={`${badge} pendientes`}
+  const renderNavItem = (item: NavItemDef, isExpanded: boolean, isMobileMode: boolean) => {
+    const Icon = item.icon;
+    const isActive = activeSection === item.id;
+    const badge = item.badge;
+    const alert = item.alert;
+
+    return (
+      <div key={item.id} className="space-y-0.5">
+        <button
+          type="button"
+          onClick={() => navigateAndClose(item.id, isMobileMode)}
+          style={getActiveItemStyle(isActive)}
+          className={`relative w-full flex items-center rounded-xl text-xs min-h-[44px] transition cursor-pointer ${FOCUS_RING} ${
+            isExpanded ? 'px-3 py-2 gap-2.5 justify-start' : 'px-2 py-2 justify-center'
+          } ${
+            isActive
+              ? 'font-semibold'
+              : 'font-medium text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
+          }`}
+          title={!isExpanded ? item.label : undefined}
+          aria-current={isActive ? 'page' : undefined}
+          aria-label={item.label}
         >
-          {badge > 9 ? '9+' : badge}
-        </span>
-      )}
+          <Icon
+            className="w-4 h-4 shrink-0"
+            strokeWidth={isActive ? 2.1 : 1.75}
+            aria-hidden="true"
+          />
 
-      {alert && (
-        <span
-          className={`absolute top-1 right-1 w-2 h-2 rounded-full ring-2 ring-[#091728] ${ATTENTION_DOT_CLASS[alert]}`}
-          aria-hidden
-        />
-      )}
-    </button>
-  );
+          {isExpanded && <span className="truncate flex-1 text-left">{item.label}</span>}
+
+          {badge !== undefined && badge > 0 && (
+            <span
+              className={`${
+                !isExpanded
+                  ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
+                  : 'min-w-[20px] h-[20px] text-[11px]'
+              } rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold tabular-nums flex items-center justify-center px-1.5`}
+              aria-label={`${badge} pendientes`}
+            >
+              {badge > 99 ? '99+' : badge}
+            </span>
+          )}
+
+          {alert && (
+            <span
+              className={`absolute top-2 right-2 w-2 h-2 rounded-full ring-2 ring-[var(--ms-surface)] ${ATTENTION_DOT_CLASS[alert]}`}
+              aria-hidden="true"
+            />
+          )}
+        </button>
+
+        {/* Sub-rutas discretas de Seguros cuando está activo y expandido (sin cajitas apiladas) */}
+        {item.id === 'aseguradoras' && isActive && isExpanded && segurosSubItems.length > 0 && (
+          <div className="ml-5 pl-2.5 border-l border-[var(--ms-border)] space-y-0.5 py-0.5">
+            {segurosSubItems.map((st) => {
+              const SubIcon =
+                st.id === 'cobranza'
+                  ? Wallet
+                  : st.id === 'tarifario'
+                    ? DollarSign
+                    : st.id === 'plantillas'
+                      ? FileText
+                      : ShieldCheck;
+              const subActive = activeSegurosTab === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => {
+                    onSectionChange('aseguradoras');
+                    onSegurosTabChange?.(st.id);
+                    if (isMobileMode) closeMobileDrawer();
+                  }}
+                  aria-current={subActive ? 'page' : undefined}
+                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs min-h-[36px] transition cursor-pointer ${FOCUS_RING} ${
+                    subActive
+                      ? 'font-semibold text-[var(--ms-text)] bg-[var(--ms-surface-alt)]'
+                      : 'font-normal text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
+                  }`}
+                >
+                  <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-85" strokeWidth={1.75} aria-hidden="true" />
+                  <span className="truncate text-left">{st.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const renderSidebarBody = (isExpanded: boolean, isMobileMode: boolean) => (
     <div
-      className={`h-full flex flex-col select-none border-r min-h-0 overflow-hidden transition-all duration-200 ease-out ${
-        isDark
-          ? 'bg-[#091728] border-slate-800 text-slate-200'
-          : 'bg-[#0e2138] border-slate-700 text-slate-100 shadow-md'
-      } ${
+      className={`h-full flex flex-col select-none bg-[var(--ms-surface)] text-[var(--ms-text)] border-r border-[var(--ms-border)] min-h-0 overflow-hidden transition-[width] duration-200 ease-out ${
         isMobileMode
-          ? 'w-72 max-w-[86vw] shadow-2xl'
+          ? 'w-[260px] max-w-[85vw] shadow-2xl'
           : isExpanded
-          ? 'w-60 shadow-2xl'
-          : 'w-16'
+            ? 'w-[224px]'
+            : 'w-[68px]'
       }`}
       aria-label="Navegación principal de módulos"
     >
-      {/* Cabecera */}
-      <div className="flex items-center justify-between px-3 py-2.5 border-b border-white/10 min-h-[44px] shrink-0">
-        {isExpanded && (
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)] shrink-0" />
-            <span className="text-[10px] font-black uppercase tracking-[0.16em] text-sky-300 truncate">
-              Centro de Comando
-            </span>
-          </div>
-        )}
+      {/* Cabecera: BrandLogo Zero-Box */}
+      <div
+        className={`flex items-center border-b border-[var(--ms-border)] h-14 min-h-[56px] shrink-0 ${
+          isExpanded ? 'justify-between px-3 gap-2' : 'justify-center px-2'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={(e) => {
+            if (!isExpanded && canSwitchTenant && !isMobileMode) {
+              openTenantPopoverFrom(e.currentTarget);
+            } else {
+              goHomeOrFirst(isMobileMode);
+            }
+          }}
+          className={`flex items-center gap-2 rounded-xl bg-transparent hover:bg-[var(--ms-surface-alt)] transition min-h-[40px] cursor-pointer ${FOCUS_RING} ${
+            isExpanded ? 'px-1.5 py-1 min-w-0 flex-1 justify-start' : 'p-1.5 justify-center'
+          }`}
+          aria-label={
+            !isExpanded && canSwitchTenant
+              ? `${institutionName}: cambiar sede`
+              : `${institutionName}: ir a Inicio`
+          }
+          title={
+            !isExpanded && canSwitchTenant
+              ? `${institutionShort} · Clic para cambiar sede`
+              : `${institutionName} · Ir a Inicio`
+          }
+        >
+          <BrandLogo
+            iconOnly={!isExpanded}
+            plain
+            onDark={isDark}
+            className={isExpanded ? 'h-8 max-w-[144px]' : 'h-8 w-8'}
+            alt=""
+          />
+        </button>
+
         {isMobileMode ? (
           <button
             type="button"
             onClick={closeMobileDrawer}
-            className="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
+            className={`p-2 rounded-xl text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer ${FOCUS_RING}`}
             aria-label="Cerrar menú lateral"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
-        ) : (
+        ) : isExpanded ? (
           <button
             type="button"
-            onClick={togglePin}
-            className={`p-1.5 rounded-lg hover:bg-white/10 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer ${
-              isPinned ? 'text-cyan-300 bg-white/10' : 'text-slate-300 hover:text-white'
-            } ${!isExpanded ? 'mx-auto' : ''}`}
-            title={isPinned ? 'Desanclar menú (modo abatible al pasar el cursor)' : 'Anclar menú lateral fijo'}
-            aria-label={isPinned ? 'Desanclar menú lateral' : 'Anclar menú lateral fijo'}
-            aria-pressed={isPinned}
+            onClick={toggleDesktopCollapse}
+            className={`p-1.5 rounded-lg text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer shrink-0 ${FOCUS_RING}`}
+            title="Contraer barra lateral (68px)"
+            aria-label="Contraer barra lateral"
+            aria-expanded={true}
           >
-            {isPinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
+            <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
           </button>
-        )}
+        ) : null}
       </div>
 
-      {/* Navegación ordenada con ramificación por hover / tap */}
-      <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-2 px-1.5 space-y-3 no-scrollbar">
-        {/* 1. SERVICIOS MÉDICOS */}
-        {clinicalItems.length > 0 && (
-          <div className="space-y-1">
+      {/* Navegación principal: Operación / Gestión / Cuenta */}
+      <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-3 px-2 space-y-4 no-scrollbar">
+        {/* 1. Operación */}
+        {operationItems.length > 0 && (
+          <div className="space-y-0.5">
             {isExpanded && (
-              <div className="px-2.5 pt-1 pb-0.5 text-[9px] font-black uppercase tracking-wider text-slate-300 select-none">
-                Servicios Médicos
+              <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)]">
+                Operación
               </div>
             )}
-            {clinicalItems.map((s) =>
-              renderItemButton(s.id, s.label, s.icon, activeSection === s.id, isExpanded, isMobileMode, s.badge, s.alert),
-            )}
+            {operationItems.map((item) => renderNavItem(item, isExpanded, isMobileMode))}
           </div>
         )}
 
-        {!isExpanded && <div className="border-t border-white/10 w-8 mx-auto my-1" />}
-
-        {/* 2. SERVICIOS DIAGNÓSTICOS (rama al pasar el cursor o tocar) */}
-        {diagnosticItems.length > 0 && (
-          <div
-            className="space-y-1"
-            onMouseEnter={() => openBranchHover('diagnostico')}
-            onMouseLeave={() => closeBranchHover('diagnostico')}
-            onFocus={() => openBranchHover('diagnostico')}
-          >
-            {isExpanded && (
-              <div className="px-2.5 pt-1 pb-0.5 text-[9px] font-black uppercase tracking-wider text-slate-400 select-none">
-                Diagnóstico y Apoyo
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!isExpanded) {
-                  navigateAndClose(diagnosticItems[0].id, isMobileMode);
-                } else {
-                  toggleAccordion('diagnostico');
-                  if (!isDiagnosticActive && !isMobileMode) {
-                    onSectionChange(diagnosticItems[0].id);
-                  }
-                }
-              }}
-              className={`relative w-full flex items-center transition font-semibold rounded-xl text-xs min-h-[44px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
-                !isExpanded ? 'justify-center px-2 py-2' : 'px-3 py-2'
-              } ${
-                isDiagnosticActive
-                  ? 'bg-blue-600/90 text-white font-bold ring-1 ring-white/20 shadow-xs'
-                  : 'text-slate-300 hover:text-white hover:bg-white/10'
-              }`}
-              title="Servicios Diagnósticos (Laboratorio / Rayos X)"
-              aria-expanded={isDiagBranchOpen}
-            >
-              <FlaskConical className="w-4 h-4 shrink-0" strokeWidth={isDiagnosticActive ? 2.25 : 1.85} />
-              {isExpanded && (
-                <>
-                  <span className="truncate flex-1 text-left ml-3">Diagnóstico</span>
-                  {isDiagBranchOpen ? (
-                    <ChevronDown className="w-3.5 h-3.5 opacity-80 transition-transform" />
-                  ) : (
-                    <ChevronRight className="w-3.5 h-3.5 opacity-70 transition-transform" />
-                  )}
-                </>
-              )}
-            </button>
-
-            {isExpanded && (
-              <div
-                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
-                  isDiagBranchOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
-                }`}
-              >
-                <div className="overflow-hidden min-h-0">
-                  <div className="space-y-0.5 pt-0.5 border-l border-white/15 ml-3.5 my-0.5 pl-1">
-                    {diagnosticItems.map((s) =>
-                      renderItemButton(s.id, s.label, s.icon, activeSection === s.id, true, isMobileMode, undefined, s.alert, true),
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {!isExpanded && <div className="border-t border-white/10 w-8 mx-auto my-1" />}
-
-        {/* 3. GESTIÓN HOSPITALARIA (con rama anidada de Seguros) */}
+        {/* 2. Gestión */}
         {managementItems.length > 0 && (
-          <div
-            className="space-y-1"
-            onMouseEnter={() => openBranchHover('gestion')}
-            onMouseLeave={() => closeBranchHover('gestion')}
-            onFocus={() => openBranchHover('gestion')}
-          >
-            {isExpanded && (
-              <div className="px-2.5 pt-1 pb-0.5 text-[9px] font-black uppercase tracking-wider text-slate-400 select-none">
-                Gestión Hospitalaria
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                if (!isExpanded) {
-                  navigateAndClose(managementItems[0].id, isMobileMode);
-                } else {
-                  toggleAccordion('gestion');
-                  if (!isManagementActive && !isMobileMode) {
-                    onSectionChange(managementItems[0].id);
-                  }
-                }
-              }}
-              className={`relative w-full flex items-center transition font-semibold rounded-xl text-xs min-h-[44px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
-                !isExpanded ? 'justify-center px-2 py-2' : 'px-3 py-2'
-              } ${
-                isManagementActive
-                  ? 'bg-blue-600/90 text-white font-bold ring-1 ring-white/20 shadow-xs'
-                  : 'text-slate-300 hover:text-white hover:bg-white/10'
-              }`}
-              title="Gestión Hospitalaria (Seguros / Compras / Reportes)"
-              aria-expanded={isGestionBranchOpen}
-            >
-              <Building2 className="w-4 h-4 shrink-0" strokeWidth={isManagementActive ? 2.25 : 1.85} />
-              {isExpanded && (
-                <>
-                  <span className="truncate flex-1 text-left ml-3">Gestión</span>
-                  {isGestionBranchOpen ? (
-                    <ChevronDown className="w-3.5 h-3.5 opacity-80 transition-transform" />
-                  ) : (
-                    <ChevronRight className="w-3.5 h-3.5 opacity-70 transition-transform" />
-                  )}
-                </>
-              )}
-            </button>
-
-            {isExpanded && (
-              <div
-                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
-                  isGestionBranchOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
-                }`}
+          <div className="space-y-0.5 pt-2 border-t border-[var(--ms-border)]">
+            {isExpanded ? (
+              <button
+                type="button"
+                onClick={() => setGestionOpen((v) => !v)}
+                className={`w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)] hover:text-[var(--ms-text)] transition cursor-pointer ${FOCUS_RING}`}
+                aria-expanded={isGestionExpanded}
               >
-                <div className="overflow-hidden min-h-0">
-                  <div className="space-y-0.5 pt-0.5 border-l border-white/15 ml-3.5 my-0.5 pl-1">
-                    {managementItems.map((s) =>
-                      s.id === 'aseguradoras' ? (
-                        <div
-                          key={s.id}
-                          className="space-y-0.5"
-                          onMouseEnter={() => {
-                            openBranchHover('gestion');
-                            openBranchHover('seguros');
-                          }}
-                          onMouseLeave={() => closeBranchHover('seguros')}
-                          onFocus={() => {
-                            openBranchHover('gestion');
-                            openBranchHover('seguros');
-                          }}
-                        >
-                          <div className="flex items-center gap-0.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (isMobileMode && !isSegurosBranchOpen) {
-                                  toggleAccordion('seguros');
-                                } else {
-                                  navigateAndClose('aseguradoras', isMobileMode);
-                                }
-                              }}
-                              className={`relative flex-1 flex items-center transition font-semibold rounded-xl text-[11px] min-h-[44px] pl-4 pr-2 py-2 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
-                                activeSection === 'aseguradoras'
-                                  ? 'bg-blue-600 text-white font-black shadow-md border-l-4 border-cyan-400 ring-1 ring-white/20'
-                                  : 'text-slate-300 hover:text-white hover:bg-white/10'
-                              }`}
-                              title={s.label}
-                              aria-current={activeSection === 'aseguradoras' ? 'page' : undefined}
-                            >
-                              <ShieldCheck className="w-3.5 h-3.5 shrink-0 opacity-85" aria-hidden />
-                              <span className="truncate flex-1 text-left ml-2.5">{s.label}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => toggleAccordion('seguros')}
-                              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
-                              aria-label="Subopciones de Seguros"
-                              aria-expanded={isSegurosBranchOpen}
-                            >
-                              {isSegurosBranchOpen ? (
-                                <ChevronDown className="w-3.5 h-3.5 opacity-80" />
-                              ) : (
-                                <ChevronRight className="w-3.5 h-3.5 opacity-70" />
-                              )}
-                            </button>
-                          </div>
+                <span>Gestión</span>
+                {isGestionExpanded ? (
+                  <ChevronDown className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
+                )}
+              </button>
+            ) : null}
 
-                          <div
-                            className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
-                              isSegurosBranchOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0 pointer-events-none'
-                            }`}
-                          >
-                            <div className="overflow-hidden min-h-0">
-                              <div className="space-y-0.5 pl-2.5 border-l border-cyan-400/35 ml-3.5 my-0.5">
-                                {MODULOS_SEGUROS.filter((st) => segurosTabs.includes(st.id)).map((st) => {
-                                  const SubIcon =
-                                    st.id === 'cobranza'
-                                      ? Wallet
-                                      : st.id === 'tarifario'
-                                      ? DollarSign
-                                      : st.id === 'plantillas'
-                                      ? FileText
-                                      : ShieldCheck;
-                                  const subActive = activeSection === 'aseguradoras' && activeSegurosTab === st.id;
-                                  return (
-                                    <button
-                                      key={st.id}
-                                      type="button"
-                                      onClick={() => {
-                                        onSectionChange('aseguradoras');
-                                        onSegurosTabChange?.(st.id);
-                                        if (isMobileMode) closeMobileDrawer();
-                                      }}
-                                      aria-current={subActive ? 'page' : undefined}
-                                      className={`w-full flex items-center gap-2 pl-3 pr-2 py-2 rounded-xl text-[11px] font-semibold transition min-h-[44px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 ${
-                                        subActive
-                                          ? 'bg-cyan-500/20 text-cyan-200 font-bold ring-1 ring-cyan-400/40'
-                                          : 'text-slate-300 hover:text-white hover:bg-white/10'
-                                      }`}
-                                    >
-                                      <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-90" strokeWidth={subActive ? 2.25 : 1.85} aria-hidden />
-                                      <span className="truncate text-left">{st.label}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <div key={s.id}>
-                          {renderItemButton(s.id, s.label, s.icon, activeSection === s.id, true, isMobileMode, undefined, s.alert, true)}
-                        </div>
-                      ),
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
+            {(!isExpanded || isGestionExpanded) &&
+              managementItems.map((item) => renderNavItem(item, isExpanded, isMobileMode))}
           </div>
         )}
 
-        {!isExpanded && <div className="border-t border-white/10 w-8 mx-auto my-1" />}
-
-        {/* 4. GENERAL Y SISTEMA */}
-        {generalItems.length > 0 && (
-          <div className="space-y-1 pt-1">
+        {/* 3. Cuenta */}
+        {accountItems.length > 0 && (
+          <div className="space-y-0.5 pt-2 border-t border-[var(--ms-border)]">
             {isExpanded && (
-              <div className="px-2.5 pt-1 pb-0.5 text-[9px] font-black uppercase tracking-wider text-slate-400 select-none">
-                Sistema
+              <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)]">
+                Cuenta
               </div>
             )}
-            {generalItems.map((s) =>
-              renderItemButton(s.id, s.label, s.icon, activeSection === s.id, isExpanded, isMobileMode, s.badge, s.alert),
-            )}
+            {accountItems.map((item) => renderNavItem(item, isExpanded, isMobileMode))}
           </div>
         )}
       </nav>
+
+      {/* Pie fijo: ficha de clínica/sede + botón expandir cuando está colapsada */}
+      <div className="p-2 border-t border-[var(--ms-border)] space-y-1.5 shrink-0 bg-[var(--ms-surface)]">
+        {!isExpanded && !isMobileMode && (
+          <button
+            type="button"
+            onClick={toggleDesktopCollapse}
+            className={`w-full min-h-[40px] rounded-xl flex items-center justify-center text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition cursor-pointer ${FOCUS_RING}`}
+            title="Expandir barra lateral (224px)"
+            aria-label="Expandir barra lateral"
+            aria-expanded={false}
+          >
+            <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
+          </button>
+        )}
+
+        {isExpanded ? (
+          canSwitchTenant ? (
+            <button
+              type="button"
+              onClick={(e) => openTenantPopoverFrom(e.currentTarget)}
+              className={`w-full flex items-center gap-2.5 p-2.5 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-left transition cursor-pointer min-h-[44px] ${FOCUS_RING}`}
+              aria-expanded={tenantMenuOpen}
+              aria-haspopup="dialog"
+              title="Cambiar de hospital o sede"
+            >
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15 dark:border-white/20"
+                style={{ backgroundColor: activeTenant.theme.primary }}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-medium text-[var(--ms-text)] truncate">
+                  {institutionShort}
+                </div>
+                <div className="text-[11px] text-[var(--ms-muted)] truncate">
+                  {institutionLocation || 'Sede activa'}
+                </div>
+              </div>
+              <ChevronsUpDown className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="flex items-center gap-2.5 p-2.5 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-left min-w-0">
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15 dark:border-white/20"
+                style={{ backgroundColor: activeTenant.theme.primary }}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-medium text-[var(--ms-text)] truncate">
+                  {institutionShort}
+                </div>
+                <div className="text-[11px] text-[var(--ms-muted)] truncate">
+                  {institutionLocation || 'Sede activa'}
+                </div>
+              </div>
+            </div>
+          )
+        ) : (
+          <button
+            type="button"
+            onClick={(e) => {
+              if (canSwitchTenant) openTenantPopoverFrom(e.currentTarget);
+            }}
+            disabled={!canSwitchTenant}
+            className={`w-full min-h-[44px] rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] flex items-center justify-center transition ${
+              canSwitchTenant
+                ? 'hover:bg-[var(--ms-surface-alt)] cursor-pointer'
+                : 'cursor-default opacity-90'
+            } ${FOCUS_RING}`}
+            title={
+              canSwitchTenant
+                ? `${institutionShort} · Cambiar sede`
+                : `${institutionShort}${institutionLocation ? ` · ${institutionLocation}` : ''}`
+            }
+            aria-label={canSwitchTenant ? `Cambiar sede (${institutionShort})` : institutionShort}
+          >
+            <Building2 className="w-4 h-4 text-[var(--ms-muted)]" aria-hidden="true" />
+          </button>
+        )}
+      </div>
     </div>
   );
 
   return (
     <>
-      {/* Escritorio: la navegación reside en la barra superior unificada tipo HIS clásico */}
-      <aside
-        className="hidden"
-        aria-label="Contenedor de barra lateral"
-        onMouseEnter={handleRailEnter}
-        onMouseLeave={handleRailLeave}
-        onFocus={handleRailEnter}
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-            handleRailLeave();
-          }
-        }}
-      >
-        <div className={isPinned ? 'h-full w-60' : 'absolute inset-y-0 left-0 h-full'}>
-          {renderSidebarBody(isExpandedDesktop, false)}
-        </div>
+      {/* Escritorio y Tablet (>= 768px): zona izquierda del shell global */}
+      <aside className="hidden md:flex shrink-0 h-full min-h-0" aria-label="Barra lateral de navegación">
+        {renderSidebarBody(isExpandedDesktop, false)}
       </aside>
 
-      {/* Móvil (< md): Drawer deslizable accesible con ramificaciones táctiles */}
+      {/* Móvil (< 768px): Drawer deslizable */}
       <OverlayPortal open={Boolean(mobileOpen)}>
-        <div className="md:hidden fixed inset-0 z-[120] flex" role="dialog" aria-modal="true" aria-label="Menú lateral de módulos">
+        <div
+          className="md:hidden fixed inset-0 z-[120] flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menú lateral de módulos"
+        >
           <button
             type="button"
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-slate-950/55 backdrop-blur-xs transition-opacity"
             aria-label="Cerrar menú lateral"
             onClick={closeMobileDrawer}
           />
@@ -696,6 +587,145 @@ export function AppSidebar({
           >
             {renderSidebarBody(true, true)}
           </div>
+        </div>
+      </OverlayPortal>
+
+      {/* Popover conmutador de sede / hospital */}
+      <OverlayPortal open={tenantMenuOpen && canSwitchTenant}>
+        <button
+          type="button"
+          className="fixed inset-0 z-[130] bg-transparent"
+          aria-label="Cerrar selector de sede"
+          onClick={closeTenantMenu}
+        />
+        <div
+          ref={tenantPanelRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Marcas y sedes clínicas"
+          style={{ left: tenantAnchor.left, bottom: tenantAnchor.bottom }}
+          className="fixed z-[135] w-80 max-w-[calc(100vw-1rem)] rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] shadow-2xl p-2.5 space-y-2"
+        >
+          <div className="px-2.5 py-2 border-b border-[var(--ms-border)] flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ms-muted)] flex items-center gap-1.5">
+              <Building2 className="w-4 h-4 text-[var(--ms-primary)] dark:text-sky-400" aria-hidden="true" />
+              Marcas y sedes
+            </span>
+            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[var(--ms-surface-alt)] text-[var(--ms-muted)] border border-[var(--ms-border)]">
+              Multi-sede
+            </span>
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ms-muted)] px-2 flex items-center gap-1">
+              <Crown className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
+              Mi Marca Propia
+            </span>
+            {fleet
+              .filter((t) => t.isNeutral || t.id === 'mediswift-flagship')
+              .map((t) => {
+                const isCurrent = activeTenant.id === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      switchTenant(t.id);
+                      clinicalInstitutionService.setActiveInstitution(
+                        t.id === 'mediswift-flagship' ? 'mediswift' : t.id,
+                      );
+                      closeTenantMenu();
+                    }}
+                    className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition text-xs cursor-pointer min-h-[44px] ${FOCUS_RING} ${
+                      isCurrent
+                        ? 'bg-[var(--ms-surface-alt)] font-semibold border border-[var(--ms-border)]'
+                        : 'hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className="w-3 h-3 rounded-full shrink-0 border border-black/15 dark:border-white/25"
+                        style={{ backgroundColor: t.theme.primary }}
+                        aria-hidden="true"
+                      />
+                      <div className="truncate">
+                        <p className="font-medium truncate">{t.name}</p>
+                        <p className="text-[11px] text-[var(--ms-muted)] truncate">
+                          Plataforma independiente · Datos aislados
+                        </p>
+                      </div>
+                    </div>
+                    {isCurrent && <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
+                  </button>
+                );
+              })}
+          </div>
+
+          {fleet.some((t) => !t.isNeutral && t.id !== 'mediswift-flagship') && (
+            <div className="pt-1.5 border-t border-[var(--ms-border)] space-y-1">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ms-muted)] px-2 flex items-center gap-1">
+                <Building className="w-3.5 h-3.5" aria-hidden="true" />
+                Hospitales y sedes ({fleet.filter((t) => !t.isNeutral && t.id !== 'mediswift-flagship').length})
+              </span>
+              <div className="max-h-52 overflow-y-auto space-y-1 pr-1">
+                {fleet
+                  .filter((t) => !t.isNeutral && t.id !== 'mediswift-flagship')
+                  .map((t) => {
+                    const isCurrent = activeTenant.id === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          switchTenant(t.id);
+                          clinicalInstitutionService.setActiveInstitution(t.id);
+                          closeTenantMenu();
+                        }}
+                        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition text-xs cursor-pointer min-h-[44px] ${FOCUS_RING} ${
+                          isCurrent
+                            ? 'bg-[var(--ms-surface-alt)] font-semibold border border-[var(--ms-border)]'
+                            : 'hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className="w-3 h-3 rounded-full shrink-0 border border-black/15 dark:border-white/25"
+                            style={{ backgroundColor: t.theme.primary }}
+                            aria-hidden="true"
+                          />
+                          <div className="truncate">
+                            <p className="font-medium truncate">
+                              {t.name || appConfig.hospitalDisplayName || BRAND_NAME}
+                            </p>
+                            <p className="text-[11px] text-[var(--ms-muted)] truncate">
+                              {t.location || 'Sede Principal'} · Base segregada
+                            </p>
+                          </div>
+                        </div>
+                        {isCurrent && <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          {allowedSections.includes('ceo_console') && (
+            <div className="pt-2 border-t border-[var(--ms-border)]">
+              <button
+                type="button"
+                onClick={() => {
+                  onSectionChange('ceo_console');
+                  closeTenantMenu();
+                }}
+                className={`w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-[var(--ms-surface-alt)] hover:opacity-90 border border-[var(--ms-border)] transition cursor-pointer min-h-[40px] ${FOCUS_RING}`}
+              >
+                <ShieldCheck className="w-4 h-4 text-[var(--ms-primary)] dark:text-sky-400" aria-hidden="true" />
+                Consola CEO MediSwift
+              </button>
+            </div>
+          )}
         </div>
       </OverlayPortal>
     </>

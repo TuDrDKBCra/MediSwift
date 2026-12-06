@@ -5,6 +5,7 @@ import type { SessionIdentity } from '../types/comms';
 import type { StaffMember } from '../types/staff';
 import { ROLE_LABELS } from '../constants/permissions';
 import { APP_SECTIONS, SECONDARY_NAV, type AppSection } from '../constants/navigation';
+import { BRAND_SHORT } from '../constants/brandMeta';
 import {
   LogOut,
   KeyRound,
@@ -13,16 +14,16 @@ import {
   Eye,
   Palette,
   Keyboard,
-  Monitor,
   ShieldCheck,
-  FileText,
   Download,
   SlidersHorizontal,
   Building2,
-  Stethoscope,
-  RotateCcw,
+  ChevronDown,
+  X,
 } from '../constants/icons';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { useTenant } from '../hooks/useTenant';
+import { useAppConfig } from '../hooks/useAppConfig';
 import { ThemeToggle } from './ThemeToggle';
 import type { AttentionPriority } from '../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../constants/attention';
@@ -64,6 +65,21 @@ interface Props {
   sectionAlerts?: Partial<Record<AppSection, AttentionPriority | null>>;
 }
 
+const FOCUS_RING =
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-700 dark:focus-visible:outline-sky-300';
+
+const MENU_ITEM_CLASS = `w-full flex items-center gap-2.5 px-3 py-2 min-h-[44px] text-left text-xs font-medium text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition cursor-pointer ${FOCUS_RING}`;
+
+function getInitials(name: string): string {
+  const cleaned = name
+    .replace(/^(dr\.?|dra\.?|enf\.?|lic\.?)\s+/i, '')
+    .trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase();
+}
+
 export function UserAccountMenu({
   profile,
   identity,
@@ -92,6 +108,7 @@ export function UserAccountMenu({
   sectionAlerts = {},
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [installHelpOpen, setInstallHelpOpen] = useState(false);
   const [coords, setCoords] = useState<{ top: number; right: number; maxHeight: number }>({
     top: 0,
     right: 0,
@@ -99,12 +116,33 @@ export function UserAccountMenu({
   });
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuPanelRef = useRef<HTMLDivElement>(null);
+  const installHelpRef = useRef<HTMLDivElement>(null);
+
+  const { activeTenant } = useTenant();
+  const { config: appConfig } = useAppConfig();
+  const { canInstall, install, installed, isIos } = usePwaInstall();
+
+  const institutionShort =
+    (activeTenant.isNeutral
+      ? activeTenant.shortName
+      : activeTenant.id !== 'medicaciudad'
+        ? activeTenant.shortName
+        : appConfig.hospitalDisplayName || activeTenant.shortName) || BRAND_SHORT;
+
   const displayName = identity?.staffNombre ?? profile.nombre;
-  const { canInstall, install } = usePwaInstall();
+  const triggerLabel = profile.isDemoAccount
+    ? 'Exploración — Demostración'
+    : identity?.staffNombre || profile.nombre;
+  const initials = getInitials(profile.isDemoAccount ? 'Demo' : displayName);
 
   const close = useCallback(() => setOpen(false), []);
+  const closeInstallHelp = useCallback(() => setInstallHelpOpen(false), []);
+
   useExclusiveOverlay('account-menu', open, close);
   useFocusTrap(open, menuPanelRef, { onEscape: close });
+
+  useExclusiveOverlay('pwa-install-help', installHelpOpen && !canInstall, closeInstallHelp);
+  useFocusTrap(installHelpOpen && !canInstall, installHelpRef, { onEscape: closeInstallHelp });
 
   const updateCoords = useCallback(() => {
     const el = btnRef.current;
@@ -142,67 +180,79 @@ export function UserAccountMenu({
         ref={btnRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 min-h-[38px] border border-white/20 text-slate-100 transition cursor-pointer text-xs font-semibold shadow-xs"
+        className={`flex items-center gap-2 px-1.5 sm:px-2.5 py-1 rounded-xl bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] min-h-[44px] sm:min-h-[38px] border border-[var(--ms-border)] text-[var(--ms-text)] transition cursor-pointer text-xs font-medium ${FOCUS_RING}`}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label="Menú de cuenta y configuración"
+        aria-label={`Menú de cuenta y configuración: ${triggerLabel}`}
       >
-        <span className="truncate max-w-[160px] text-white">
-          {profile.isDemoAccount ? 'Exploración — Demostración' : (identity?.staffNombre || profile.nombre)}
+        <span
+          className="w-7 h-7 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)]"
+          aria-hidden="true"
+        >
+          {initials}
         </span>
+        <span className="hidden sm:inline truncate max-w-[130px]">{triggerLabel}</span>
+        <ChevronDown
+          className={`hidden sm:block w-3.5 h-3.5 text-[var(--ms-muted)] transition-transform duration-150 shrink-0 ${
+            open ? 'rotate-180' : ''
+          }`}
+          aria-hidden="true"
+        />
       </button>
 
       <OverlayPortal open={open}>
         <button
           type="button"
-          className="fixed inset-0 z-[60] bg-transparent"
+          className="fixed inset-0 z-[110] bg-transparent"
           aria-label="Cerrar menú"
           onClick={close}
         />
         <div
           ref={menuPanelRef}
           tabIndex={-1}
-          className="fixed z-[70] w-[min(18rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain rounded-xl border border-slate-500 bg-slate-800 shadow-2xl py-1 text-sm text-slate-100"
+          className="fixed z-[120] w-[min(19rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] shadow-2xl py-1 text-sm"
           style={{ top: coords.top, right: coords.right, maxHeight: coords.maxHeight }}
           role="menu"
           aria-label="Menú de cuenta"
         >
-          <div className="px-3 py-2.5 border-b border-slate-600">
-            <p className="font-semibold truncate">{displayName}</p>
-            <p className="text-[10px] text-cyan-300">{ROLE_LABELS[profile.role]}</p>
-            {identity?.area && <p className="text-[10px] text-slate-300 mt-0.5">{identity.area}</p>}
+          <div className="px-3.5 py-2.5 border-b border-[var(--ms-border)]">
+            <p className="font-semibold text-sm truncate text-[var(--ms-text)]">{displayName}</p>
+            <p className="text-xs text-[var(--ms-muted)]">{ROLE_LABELS[profile.role]}</p>
+            {identity?.area && (
+              <p className="text-[11px] text-[var(--ms-muted)] mt-0.5">{identity.area}</p>
+            )}
           </div>
 
           {/* Identidad de Turno en el menú de cuenta */}
-          <div className="p-3 border-b border-slate-600 bg-slate-900/50 space-y-2">
+          <div className="p-3 border-b border-[var(--ms-border)] bg-[var(--ms-surface-alt)] space-y-2">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)]">
                 Personal en Turno
               </span>
               {identity ? (
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-300">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
                   Subcuenta activa
                 </span>
               ) : (
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-sky-500/20 text-sky-300">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
                   Titular
                 </span>
               )}
             </div>
-            <p className="text-xs font-bold text-white truncate">
+            <p className="text-xs font-semibold text-[var(--ms-text)] truncate">
               {identity?.staffNombre || profile.nombre}
             </p>
             {identity?.especialidad && (
-              <p className="text-[10px] text-cyan-300 truncate">
+              <p className="text-[11px] text-[var(--ms-muted)] truncate">
                 {identity.especialidad}
                 {identity.cedulaProfesional ? ` · Céd: ${identity.cedulaProfesional}` : ''}
               </p>
             )}
 
-            {/* Subcuentas rápidas de guardia (1 clic) */}
+            {/* Subcuentas rápidas de guardia */}
             {staff && staff.filter((s) => s.activo).length > 0 && (
               <div className="pt-1 space-y-1">
-                <span className="text-[9px] uppercase tracking-wider text-slate-400 font-semibold block">
+                <span className="text-[10px] uppercase tracking-wider text-[var(--ms-muted)] font-medium block">
                   Cambio rápido de guardia:
                 </span>
                 <div className="flex flex-wrap gap-1">
@@ -222,10 +272,10 @@ export function UserAccountMenu({
                             }
                             close();
                           }}
-                          className={`px-2 py-0.5 rounded text-[10px] font-medium border transition cursor-pointer truncate max-w-[120px] ${
+                          className={`px-2 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer truncate max-w-[120px] min-h-[32px] ${FOCUS_RING} ${
                             isCur
-                              ? 'bg-emerald-600 text-white border-emerald-500'
-                              : 'bg-slate-700/60 hover:bg-slate-700 border-slate-600 text-slate-200'
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-[var(--ms-surface)] hover:bg-[var(--ms-bg-canvas)] border-[var(--ms-border)] text-[var(--ms-text)]'
                           }`}
                         >
                           {m.nombre.split(' ')[0]}
@@ -236,7 +286,7 @@ export function UserAccountMenu({
               </div>
             )}
 
-            <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-700/60">
+            <div className="flex items-center gap-1.5 pt-1.5 border-t border-[var(--ms-border)]">
               {onChangeIdentity && (
                 <button
                   type="button"
@@ -244,7 +294,7 @@ export function UserAccountMenu({
                     close();
                     onChangeIdentity();
                   }}
-                  className="flex-1 px-2 py-1 rounded-lg bg-mdc-blue hover:bg-mdc-blue/90 text-white text-[11px] font-bold transition text-center"
+                  className={`his-btn-primary !min-h-[36px] !py-1 !px-2.5 !text-xs flex-1 ${FOCUS_RING}`}
                 >
                   Cambiar turno
                 </button>
@@ -256,7 +306,7 @@ export function UserAccountMenu({
                     close();
                     onClearIdentity();
                   }}
-                  className="px-2 py-1 rounded-lg border border-slate-500 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold transition"
+                  className={`px-2.5 py-1 min-h-[36px] rounded-lg border border-[var(--ms-border)] bg-[var(--ms-surface)] hover:bg-[var(--ms-bg-canvas)] text-[var(--ms-text)] text-xs font-medium transition cursor-pointer ${FOCUS_RING}`}
                 >
                   Titular
                 </button>
@@ -264,7 +314,9 @@ export function UserAccountMenu({
             </div>
           </div>
 
-          <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Cuenta</p>
+          <p className="px-3.5 pt-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)]">
+            Cuenta
+          </p>
 
           {onOpenAccessibility && (
             <button
@@ -274,9 +326,9 @@ export function UserAccountMenu({
                 close();
                 onOpenAccessibility();
               }}
-              className="account-menu-item"
+              className={MENU_ITEM_CLASS}
             >
-              <SlidersHorizontal className="w-4 h-4 text-cyan-400" strokeWidth={2} />
+              <SlidersHorizontal className="w-4 h-4 text-[var(--ms-muted)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
               Accesibilidad
             </button>
           )}
@@ -289,34 +341,60 @@ export function UserAccountMenu({
                 close();
                 onOpenHospitalBranding();
               }}
-              className="account-menu-item"
+              className={MENU_ITEM_CLASS}
             >
-              <Building2 className="w-4 h-4 text-teal-300" strokeWidth={2} />
+              <Building2 className="w-4 h-4 text-[var(--ms-muted)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
               Marca del hospital
             </button>
           )}
 
           {canOpenAppearance && onOpenAppearance && (
-            <button role="menuitem" type="button" onClick={() => { close(); onOpenAppearance(); }} className="account-menu-item">
-              <Palette className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                close();
+                onOpenAppearance();
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <Palette className="w-4 h-4 text-[var(--ms-muted)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
               Apariencia
             </button>
           )}
 
           {onOpenShortcuts && (
-            <button role="menuitem" type="button" onClick={() => { close(); onOpenShortcuts(); }} className="account-menu-item">
-              <Keyboard className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                close();
+                onOpenShortcuts();
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <Keyboard className="w-4 h-4 text-[var(--ms-muted)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
               Atajos de teclado
             </button>
           )}
 
-          <button role="menuitem" type="button" onClick={() => { close(); onAccountSettings(); }} className="account-menu-item">
-            <User className="w-4 h-4" strokeWidth={1.75} />
+          <button
+            role="menuitem"
+            type="button"
+            onClick={() => {
+              close();
+              onAccountSettings();
+            }}
+            className={MENU_ITEM_CLASS}
+          >
+            <User className="w-4 h-4 text-[var(--ms-muted)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
             Configuración de cuenta
           </button>
 
-          <div className="px-3 py-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tema</p>
+          <div className="px-3.5 py-2">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)] mb-1.5">
+              Tema
+            </p>
             <ThemeToggle
               mode={themeMode}
               onChange={(m) => {
@@ -326,40 +404,70 @@ export function UserAccountMenu({
             />
           </div>
 
-          {canInstall && (
+          {!installed && (
             <button
               type="button"
               role="menuitem"
               onClick={() => {
                 close();
-                void install();
+                if (canInstall) {
+                  void install();
+                } else {
+                  setInstallHelpOpen(true);
+                }
               }}
-              className="account-menu-item"
+              className={MENU_ITEM_CLASS}
             >
-              <Download className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
-              Instalar en este dispositivo
+              <Download className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="flex-1">Instalar App</span>
             </button>
           )}
 
           {!profile.isDemoAccount && (
-            <button role="menuitem" type="button" onClick={() => { close(); onChangePassword(); }} className="account-menu-item">
-              <KeyRound className="w-4 h-4" strokeWidth={1.75} />
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                close();
+                onChangePassword();
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <KeyRound className="w-4 h-4 text-[var(--ms-muted)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
               Cambiar contraseña
             </button>
           )}
 
-          <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administración</p>
+          <p className="px-3.5 pt-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)] border-t border-[var(--ms-border)] mt-1">
+            Administración
+          </p>
 
           {onRolePreview && (
-            <button role="menuitem" type="button" onClick={() => { close(); onRolePreview(); }} className="account-menu-item text-amber-200">
-              <Eye className="w-4 h-4" strokeWidth={1.75} />
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                close();
+                onRolePreview();
+              }}
+              className={`${MENU_ITEM_CLASS} text-amber-700 dark:text-amber-300`}
+            >
+              <Eye className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               Vista previa de rol
             </button>
           )}
 
           {canOpenGeneralSettings && onOpenGeneralSettings && (
-            <button role="menuitem" type="button" onClick={() => { close(); onOpenGeneralSettings(); }} className="account-menu-item">
-              <Settings className="w-4 h-4 text-mdc-gold" strokeWidth={1.75} />
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                close();
+                onOpenGeneralSettings();
+              }}
+              className={MENU_ITEM_CLASS}
+            >
+              <Settings className="w-4 h-4 text-[var(--ms-muted)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
               Configuración general
             </button>
           )}
@@ -372,9 +480,9 @@ export function UserAccountMenu({
                 close();
                 onOpenModule('ceo_console');
               }}
-              className="account-menu-item text-emerald-300 font-bold"
+              className={`${MENU_ITEM_CLASS} text-emerald-700 dark:text-emerald-300 font-semibold`}
             >
-              <ShieldCheck className="w-4 h-4 text-[#7CB342]" strokeWidth={1.75} />
+              <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               Consola CEO MediSwift
             </button>
           )}
@@ -395,19 +503,19 @@ export function UserAccountMenu({
                     close();
                     onOpenModule(id);
                   }}
-                  className="account-menu-item relative"
+                  className={`${MENU_ITEM_CLASS} relative`}
                 >
-                  <Icon className="w-4 h-4 text-cyan-300" strokeWidth={1.75} />
+                  <Icon className="w-4 h-4 text-[var(--ms-muted)] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span className="flex-1">{s.label}</span>
                   {badge ? (
-                    <span className="min-w-[18px] h-[18px] rounded-full bg-amber-400 text-slate-950 text-[10px] font-black flex items-center justify-center px-1">
-                      {unreadMessages > 9 ? '9+' : unreadMessages}
+                    <span className="min-w-[20px] h-[20px] rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 text-[11px] font-semibold flex items-center justify-center px-1.5 tabular-nums">
+                      {unreadMessages > 99 ? '99+' : unreadMessages}
                     </span>
                   ) : null}
                   {alertPriority ? (
                     <span
                       className={`w-2 h-2 rounded-full ${ATTENTION_DOT_CLASS[alertPriority]}`}
-                      aria-hidden
+                      aria-hidden="true"
                     />
                   ) : null}
                 </button>
@@ -416,7 +524,9 @@ export function UserAccountMenu({
 
           {onOpenStatus && (
             <>
-              <p className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Sistema</p>
+              <p className="px-3.5 pt-2.5 pb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)] border-t border-[var(--ms-border)] mt-1">
+                Sistema
+              </p>
               <button
                 type="button"
                 role="menuitem"
@@ -424,40 +534,83 @@ export function UserAccountMenu({
                   close();
                   onOpenStatus();
                 }}
-                className="account-menu-item text-sky-300"
+                className={`${MENU_ITEM_CLASS} text-sky-700 dark:text-sky-300`}
               >
-                <ShieldCheck className="w-4 h-4 text-sky-400" strokeWidth={1.75} />
+                <ShieldCheck className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 Estado de Plataforma
               </button>
             </>
           )}
 
-          <div className="border-t border-slate-600 mt-1 pt-1">
-            <button role="menuitem" type="button" onClick={() => { close(); onLogout(); }} className="account-menu-item text-red-300 hover:bg-red-950/40">
-              <LogOut className="w-4 h-4" strokeWidth={1.75} />
+          <div className="border-t border-[var(--ms-border)] mt-1 pt-1">
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                close();
+                onLogout();
+              }}
+              className={`${MENU_ITEM_CLASS} text-red-700 dark:text-red-300 hover:bg-red-500/10`}
+            >
+              <LogOut className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               Cerrar sesión
             </button>
           </div>
         </div>
       </OverlayPortal>
 
-      <style>{`
-        .account-menu-item {
-          width: 100%;
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          padding: 0.625rem 0.75rem;
-          min-height: 44px;
-          text-align: left;
-          cursor: pointer;
-        }
-        .account-menu-item:hover { background: rgb(51 65 85); }
-        .account-menu-item:focus-visible {
-          outline: 2px solid #67e8f9;
-          outline-offset: -2px;
-        }
-      `}</style>
+      {/* Diálogo de ayuda PWA (Safari iOS / Chrome / Edge) */}
+      <OverlayPortal open={installHelpOpen && !canInstall}>
+        <div className="fixed inset-0 z-[130] flex items-center justify-center p-4">
+          <button
+            type="button"
+            className="fixed inset-0 bg-slate-950/55 backdrop-blur-xs"
+            aria-label="Cerrar guía de instalación"
+            onClick={closeInstallHelp}
+          />
+          <div
+            ref={installHelpRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Cómo instalar esta Web App"
+            className="relative z-10 w-full max-w-sm rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] shadow-2xl p-5 space-y-3"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-[var(--ms-surface-alt)] border border-[var(--ms-border)]">
+                  <Download className="w-4 h-4 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                </span>
+                <h2 className="text-sm font-semibold text-[var(--ms-text)]">
+                  Instalar {institutionShort}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={closeInstallHelp}
+                className={`p-1.5 rounded-lg text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer ${FOCUS_RING}`}
+                aria-label="Cerrar"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+            <p className="text-xs text-[var(--ms-muted)] leading-relaxed">
+              {isIos
+                ? 'En Safari toque el botón Compartir y seleccione "Agregar a pantalla de inicio". Se guardará con el icono exclusivo de esta institución.'
+                : 'En Chrome o Edge haga clic en el icono de instalar en la barra de direcciones (arriba a la derecha) o en Menú > Guardar y compartir > Instalar página como aplicación.'}
+            </p>
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={closeInstallHelp}
+                className={`his-btn-primary !min-h-[44px] !px-4 !py-2 !text-xs ${FOCUS_RING}`}
+              >
+                Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      </OverlayPortal>
     </div>
   );
 }

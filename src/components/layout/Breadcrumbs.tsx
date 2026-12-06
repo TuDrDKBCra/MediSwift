@@ -1,5 +1,5 @@
 import type { AppSection } from '../../constants/navigation';
-import { APP_SECTIONS } from '../../constants/navigation';
+import { APP_SECTIONS, ACCOUNT_SECTIONS } from '../../constants/navigation';
 import type { Patient, Theme } from '../../types';
 import { displayFolio } from '../../utils/patientFolio';
 import { ChevronRight, Home } from '../../constants/icons';
@@ -11,16 +11,25 @@ interface Props {
   theme?: Theme;
   onNavigateSection: (section: AppSection) => void;
   onClearPatient?: () => void;
+  /** Modo compacto embebido en la barra superior de 56px */
+  inline?: boolean;
 }
 
 const CLINICAL_TAB_LABELS: Record<string, string> = {
-  signos: '1. Signos',
-  nota: '2. Historia Clínica',
-  solicitudes: '3. Solicitudes',
-  receta: '4. Receta',
-  hub: '5. Resumen',
-  nom004: '6. Expediente',
+  hub: 'Resumen',
+  nota: 'Notas y HC',
+  solicitudes: 'Órdenes y Recetas',
+  resultados: 'Resultados',
+  seguros: 'Aseguradora y Caja',
+  signos: 'Signos',
+  receta: 'Receta',
+  nom004: 'Expediente',
+  informe: 'Informe médico',
+  finanzas: 'Finanzas',
 };
+
+const FOCUS_LINK =
+  'rounded-lg px-1.5 py-1 transition cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:focus-visible:outline-sky-300';
 
 export function Breadcrumbs({
   activeSection,
@@ -28,75 +37,90 @@ export function Breadcrumbs({
   clinicalTab,
   theme,
   onNavigateSection,
-  onClearPatient: _onClearPatient,
+  onClearPatient,
+  inline = true,
 }: Props) {
-  const currentSectionMeta = APP_SECTIONS.find((s) => s.id === activeSection);
-  const sectionLabel = currentSectionMeta?.shortLabel || currentSectionMeta?.label || activeSection;
+  const currentSectionMeta = [...APP_SECTIONS, ...ACCOUNT_SECTIONS].find((s) => s.id === activeSection);
+  const sectionLabel =
+    ('shortLabel' in (currentSectionMeta || {}) && (currentSectionMeta as { shortLabel?: string }).shortLabel) ||
+    currentSectionMeta?.label ||
+    activeSection;
+
+  const wrapperClass = inline
+    ? 'hidden md:flex items-center gap-1 text-xs min-w-0 overflow-hidden whitespace-nowrap select-none text-[var(--ms-muted)]'
+    : `hidden md:flex px-3 py-1.5 text-xs items-center gap-1.5 overflow-x-auto whitespace-nowrap shrink-0 h-9 min-h-[36px] max-h-[36px] no-scrollbar border-b border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-muted)] select-none ${theme?.border || ''}`;
 
   return (
-    <nav
-      aria-label="Ruta de navegación (Breadcrumbs)"
-      className={`hidden md:flex px-3 py-1.5 text-xs items-center gap-1.5 overflow-x-auto whitespace-nowrap shrink-0 h-9 min-h-[36px] max-h-[36px] no-scrollbar border-b border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-[#131D33]/80 text-slate-600 dark:text-slate-300 select-none ${theme?.border || ''}`}
-    >
+    <nav aria-label="Ruta de navegación (Breadcrumbs)" className={wrapperClass}>
       {/* 1. Inicio */}
       <button
         type="button"
         onClick={() => onNavigateSection('inicio')}
-        className="inline-flex items-center gap-1 hover:text-blue-600 dark:hover:text-teal-400 font-semibold transition"
+        className={`inline-flex items-center gap-1.5 shrink-0 hover:text-[var(--ms-text)] ${
+          activeSection === 'inicio' && !patient
+            ? 'text-[var(--ms-text)] font-semibold'
+            : 'font-medium text-[var(--ms-muted)]'
+        } ${FOCUS_LINK}`}
         title="Ir al Inicio"
+        aria-current={activeSection === 'inicio' && !patient ? 'page' : undefined}
       >
-        <Home className="w-3.5 h-3.5" />
-        <span className="hidden sm:inline">Inicio</span>
+        <Home className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span className="hidden lg:inline">Inicio</span>
       </button>
 
-      {/* 2. Sección Actual */}
+      {/* 2. Sección actual */}
       {activeSection !== 'inicio' && (
         <>
-          <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 opacity-55 shrink-0" aria-hidden="true" />
           <button
             type="button"
             onClick={() => {
-              if (patient && _onClearPatient) _onClearPatient();
+              if (patient && onClearPatient) onClearPatient();
               onNavigateSection(activeSection);
             }}
-            className={`font-bold transition hover:text-blue-600 dark:hover:text-teal-400 ${
-              !patient ? 'text-blue-600 dark:text-teal-400 font-black' : ''
-            }`}
+            className={`shrink-0 hover:text-[var(--ms-text)] ${
+              !patient
+                ? 'text-[var(--ms-text)] font-semibold'
+                : 'font-medium text-[var(--ms-muted)]'
+            } ${FOCUS_LINK}`}
+            aria-current={!patient ? 'page' : undefined}
           >
             {sectionLabel}
           </button>
         </>
       )}
 
-      {/* 3. Paciente Activo */}
+      {/* 3. Paciente activo */}
       {patient && (
         <>
-          <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
-          <button
-            type="button"
-            onClick={() => onNavigateSection('urgencias')}
-            className={`font-bold transition truncate max-w-[140px] sm:max-w-[200px] hover:text-blue-600 dark:hover:text-teal-400 ${
-              !clinicalTab ? 'text-blue-600 dark:text-teal-400 font-black' : ''
+          <ChevronRight className="w-3.5 h-3.5 opacity-55 shrink-0" aria-hidden="true" />
+          <span
+            className={`inline-flex items-center gap-1 truncate max-w-[140px] xl:max-w-[200px] px-1 ${
+              !clinicalTab ? 'text-[var(--ms-text)] font-semibold' : 'font-medium text-[var(--ms-text)]'
             }`}
             title={`${patient.nombre} (${displayFolio(patient)})`}
+            aria-current={!clinicalTab ? 'page' : undefined}
           >
-            <span>{patient.nombre}</span>
-            <span className="ml-1 text-[11px] font-mono opacity-70">({displayFolio(patient)})</span>
-          </button>
-        </>
-      )}
-
-      {/* 4. Pestaña o Submódulo Clínico */}
-      {patient && clinicalTab && (
-        <>
-          <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
-          <span className="font-black text-blue-600 dark:text-cyan-300">
-            {CLINICAL_TAB_LABELS[clinicalTab] || clinicalTab}
+            <span className="truncate">{patient.nombre}</span>
+            <span className="hidden 2xl:inline text-[11px] font-mono text-[var(--ms-muted)] shrink-0">
+              · {displayFolio(patient)}
+            </span>
           </span>
         </>
       )}
 
-      {/* El cierre del expediente vive en el cintillo (Salir), un control por acción. */}
+      {/* 4. Submódulo clínico */}
+      {patient && clinicalTab && (
+        <>
+          <ChevronRight className="w-3.5 h-3.5 opacity-55 shrink-0" aria-hidden="true" />
+          <span
+            className="font-semibold text-[var(--ms-text)] truncate max-w-[150px]"
+            aria-current="page"
+          >
+            {CLINICAL_TAB_LABELS[clinicalTab] || clinicalTab}
+          </span>
+        </>
+      )}
     </nav>
   );
 }

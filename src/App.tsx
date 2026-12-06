@@ -25,12 +25,10 @@ import { usePatientWorkflows } from './hooks/usePatientWorkflows';
 import { usePharmacyWorkflows } from './hooks/usePharmacyWorkflows';
 import { useAppModals } from './hooks/useAppModals';
 import { Header } from './components/layout/Header';
-import { HisDashboard } from './components/layout/HisDashboard';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { AppSidebar } from './components/layout/AppSidebar';
 import { AppSecurityBoundary } from './components/layout/AppSecurityBoundary';
 import { AppBanners } from './components/layout/AppBanners';
-import { Breadcrumbs } from './components/layout/Breadcrumbs';
 import { TenantWorkspaceBoundary } from './components/layout/TenantWorkspaceBoundary';
 import { CommandPalette } from './components/CommandPalette';
 import { segurosShortcutsFor, type SegurosShortcutTab } from './utils/segurosShortcuts';
@@ -104,7 +102,9 @@ export default function App() {
         sessionStorage.removeItem('mediswift_session_expired_message');
         return msg;
       }
-    } catch {}
+    } catch {
+      /* sessionStorage unavailable */
+    }
     return null;
   });
   const [sessionIdentity, setSessionIdentity] = useState<SessionIdentity | null>(() => {
@@ -245,7 +245,9 @@ export default function App() {
       if (ce.detail.settingsTab) {
         try {
           sessionStorage.setItem('mediswift_settings_initial_tab', ce.detail.settingsTab);
-        } catch {}
+        } catch {
+          /* sessionStorage unavailable */
+        }
       }
       const rawTarget = ce.detail.section || ce.detail.view;
       if (rawTarget) {
@@ -397,6 +399,9 @@ export default function App() {
     return () => window.removeEventListener('mediswift:open-new-patient', onOpenNewPatient);
   }, [permissions.canCreatePatient, modals, triggerNotification]);
 
+  const activeTenantId = activeTenant?.id;
+  const profileNombre = profile?.nombre;
+
   const handleSelectIdentity = useCallback(
     (
       staffId: string,
@@ -430,7 +435,7 @@ export default function App() {
           doctor: doctorPayload,
         });
         bc.close();
-        const instId = normalizeInstitutionId(activeTenant?.id);
+        const instId = normalizeInstitutionId(activeTenantId);
         const storage = createTenantStorage(instId);
         storage.setJSON('active_doctor_turn', doctorPayload);
         const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', instId);
@@ -442,11 +447,13 @@ export default function App() {
           },
           { merge: true },
         ).catch(() => {});
-      } catch {}
+      } catch {
+        /* storage or BroadcastChannel unavailable */
+      }
       setShowIdentityModal(false);
       triggerNotification(`Identidad de turno activa: ${staffNombre}`);
     },
-    [activeTenant?.id, effectiveRole, role, triggerNotification],
+    [activeTenantId, effectiveRole, role, triggerNotification],
   );
 
   const handleClearIdentity = useCallback(() => {
@@ -457,10 +464,10 @@ export default function App() {
       const bc = new BroadcastChannel('ache_swift_channel');
       bc.postMessage({
         type: 'DOCTOR_TURN_CLEARED',
-        titular: profile?.nombre || '',
+        titular: profileNombre || '',
       });
       bc.close();
-      const instId = normalizeInstitutionId(activeTenant?.id);
+      const instId = normalizeInstitutionId(activeTenantId);
       const storage = createTenantStorage(instId);
       storage.removeItem('active_doctor_turn');
       const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', instId);
@@ -472,9 +479,11 @@ export default function App() {
         },
         { merge: true },
       ).catch(() => {});
-    } catch {}
+    } catch {
+      /* storage or BroadcastChannel unavailable */
+    }
     triggerNotification('Se restableció la identidad a la cuenta titular');
-  }, [activeTenant?.id, profile?.nombre, triggerNotification]);
+  }, [activeTenantId, profileNombre, triggerNotification]);
 
   const handleChangeIdentity = useCallback(() => {
     modals.setShowAccountSettings(false);
@@ -746,72 +755,7 @@ export default function App() {
           connectionError={connectionError}
         />
 
-        <Header
-          connectionStatus={status}
-          connectionError={connectionError}
-          patientCount={patients.filter((p) => !p.anulado && p.estado !== 'Alta').length}
-          themeMode={mode}
-          activeSection={activeSection}
-          allowedSections={allowedSections}
-          profile={uiProfile!}
-          identity={sessionIdentity}
-          staff={staff}
-          onSelectIdentity={handleSelectIdentity}
-          onClearIdentity={handleClearIdentity}
-          onChangeIdentity={handleChangeIdentity}
-          unreadMessages={unreadCount}
-          pharmacyPending={pharmacyPending}
-          isAdminAccount={isAdminAccount}
-          canCreatePatient={permissions.canCreatePatient}
-          canGoBack={canGoBack}
-          canGoForward={canGoForward}
-          onGoBack={goBack}
-          onGoForward={goForward}
-          onSectionChange={handleSectionChange}
-          activeSegurosTab={activeSegurosTab}
-          onSegurosTabChange={handleSegurosTabChange}
-          segurosTabs={segurosSubTabsForRole(effectiveRole, isSuperAdmin)}
-          onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
-          onOpenMobileNav={() => setIsMobileAppNavOpen(true)}
-          onNewPatient={() => modals.setShowReceptionModal(true)}
-          onToggleTheme={toggleTheme}
-          onSetThemeMode={handleSetThemeMode}
-          onLogout={handleLogout}
-          onChangePassword={() => modals.setShowPasswordModal(true)}
-          onAccountSettings={() => modals.setShowAccountSettings(true)}
-          rolePreview={rolePreview}
-          onExitRolePreview={() => applyRolePreview(null)}
-          onRolePreview={isAdminAccount ? () => roleSim.setShowRolePreview(true) : undefined}
-          canOpenAppearance={allowedSections.includes('apariencia')}
-          canOpenGeneralSettings={allowedSections.includes('configuracion')}
-          onOpenAppearance={() => setActiveSection('apariencia')}
-          onOpenAccessibility={() => setIsAccessibilityModalOpen(true)}
-          onOpenHospitalBranding={() => setIsHospitalBrandingOpen(true)}
-          onOpenGeneralSettings={() => setActiveSection('configuracion')}
-          onOpenShortcuts={() => setIsShortcutsConfigOpen(true)}
-          onOpenStatus={() => setIsPlatformStatusOpen(true)}
-          showPatientCount={appConfig.showPatientCounter}
-          attentionItems={attention.visible}
-          attentionRecentSeen={attention.recentSeen}
-          attentionHistoryCount={attention.history.length}
-          onOpenAttentionHistory={() => setIsNotificationHistoryOpen(true)}
-          attentionFlash={
-            attention.incomingFlash?.id === 'hc:missing' &&
-            activeSection === 'urgencias' &&
-            nav.activeTab === 'nota' &&
-            activePatient &&
-            attention.incomingFlash.patientId === activePatient.id
-              ? null
-              : attention.incomingFlash
-          }
-          sectionAlerts={sectionAlerts}
-          onOpenAttentionItem={handleOpenAttentionItem}
-          onDismissAttentionItem={attention.dismissItem}
-          notification={notification}
-          onOpenUniversalSearch={() => setIsCommandPaletteOpen(true)}
-        />
-
-        <div id="contenido-principal" className="flex-1 flex overflow-hidden min-h-0" tabIndex={-1}>
+        <div className="flex-1 flex overflow-hidden min-h-0">
           <AppSidebar
             activeSection={activeSection}
             allowedSections={allowedSections}
@@ -836,31 +780,80 @@ export default function App() {
             onCloseMobile={() => setIsMobileAppNavOpen(false)}
           />
 
-          <TenantWorkspaceBoundary institutionId={activeTenant.id} isSuperAdmin={isSuperAdmin}>
-            <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-              {/* Global Wayfinding Breadcrumbs (oculto cuando ya está abierto el PatientBanner en Urgencias para ahorrar altura) */}
-            {!(activeSection === 'urgencias' && activePatient) && (
-              <Breadcrumbs
-                activeSection={activeSection}
-                patient={activePatient}
-                clinicalTab={activeSection === 'urgencias' ? nav.activeTab : null}
-                theme={theme}
-                onNavigateSection={(section) => {
-                  if (activePatient && section !== 'urgencias') {
-                    selectPatient('');
-                  }
-                  setActiveSection(section);
-                }}
-                onClearPatient={() => selectPatient('')}
-              />
-            )}
+          <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+            <Header
+              connectionStatus={status}
+              connectionError={connectionError}
+              patientCount={patients.filter((p) => !p.anulado && p.estado !== 'Alta').length}
+              themeMode={mode}
+              activeSection={activeSection}
+              allowedSections={allowedSections}
+              activePatient={activePatient}
+              clinicalTab={activeSection === 'urgencias' ? nav.activeTab : null}
+              onClearPatient={() => selectPatient('')}
+              profile={uiProfile!}
+              identity={sessionIdentity}
+              staff={staff}
+              onSelectIdentity={handleSelectIdentity}
+              onClearIdentity={handleClearIdentity}
+              onChangeIdentity={handleChangeIdentity}
+              unreadMessages={unreadCount}
+              pharmacyPending={pharmacyPending}
+              isAdminAccount={isAdminAccount}
+              canCreatePatient={permissions.canCreatePatient}
+              canGoBack={canGoBack}
+              canGoForward={canGoForward}
+              onGoBack={goBack}
+              onGoForward={goForward}
+              onSectionChange={handleSectionChange}
+              activeSegurosTab={activeSegurosTab}
+              onSegurosTabChange={handleSegurosTabChange}
+              segurosTabs={segurosSubTabsForRole(effectiveRole, isSuperAdmin)}
+              onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
+              onOpenMobileNav={() => setIsMobileAppNavOpen(true)}
+              onNewPatient={() => modals.setShowReceptionModal(true)}
+              onToggleTheme={toggleTheme}
+              onSetThemeMode={handleSetThemeMode}
+              onLogout={handleLogout}
+              onChangePassword={() => modals.setShowPasswordModal(true)}
+              onAccountSettings={() => modals.setShowAccountSettings(true)}
+              rolePreview={rolePreview}
+              onExitRolePreview={() => applyRolePreview(null)}
+              onRolePreview={isAdminAccount ? () => roleSim.setShowRolePreview(true) : undefined}
+              canOpenAppearance={allowedSections.includes('apariencia')}
+              canOpenGeneralSettings={allowedSections.includes('configuracion')}
+              onOpenAppearance={() => setActiveSection('apariencia')}
+              onOpenAccessibility={() => setIsAccessibilityModalOpen(true)}
+              onOpenHospitalBranding={() => setIsHospitalBrandingOpen(true)}
+              onOpenGeneralSettings={() => setActiveSection('configuracion')}
+              onOpenShortcuts={() => setIsShortcutsConfigOpen(true)}
+              onOpenStatus={() => setIsPlatformStatusOpen(true)}
+              showPatientCount={appConfig.showPatientCounter}
+              attentionItems={attention.visible}
+              attentionRecentSeen={attention.recentSeen}
+              attentionHistoryCount={attention.history.length}
+              onOpenAttentionHistory={() => setIsNotificationHistoryOpen(true)}
+              attentionFlash={
+                attention.incomingFlash?.id === 'hc:missing' &&
+                activeSection === 'urgencias' &&
+                nav.activeTab === 'nota' &&
+                activePatient &&
+                attention.incomingFlash.patientId === activePatient.id
+                  ? null
+                  : attention.incomingFlash
+              }
+              sectionAlerts={sectionAlerts}
+              onOpenAttentionItem={handleOpenAttentionItem}
+              onDismissAttentionItem={attention.dismissItem}
+              notification={notification}
+              onOpenUniversalSearch={() => setIsCommandPaletteOpen(true)}
+            />
 
-            {activeSection === 'urgencias' && allowedSections.includes('urgencias') && !activePatient && (
-              <HisDashboard patients={patients} isDark={isDark} />
-            )}
-
-            <ClinicalErrorBoundary fallbackTitle="Error en el contenido principal">
-            <AppMainContent
+            <div id="contenido-principal" className="flex-1 flex flex-col overflow-hidden min-h-0" tabIndex={-1}>
+              <TenantWorkspaceBoundary institutionId={activeTenant.id} isSuperAdmin={isSuperAdmin}>
+                <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+                  <ClinicalErrorBoundary fallbackTitle="Error en el contenido principal">
+                    <AppMainContent
             nav={nav}
             roleSim={roleSim}
             theme={theme}
@@ -938,9 +931,11 @@ export default function App() {
               }
             }}
           />
-          </ClinicalErrorBoundary>
+                  </ClinicalErrorBoundary>
+                </div>
+              </TenantWorkspaceBoundary>
+            </div>
           </div>
-          </TenantWorkspaceBoundary>
         </div>
 
         <MobileBottomNav
