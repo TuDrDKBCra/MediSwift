@@ -210,13 +210,7 @@ export function InterpretacionImagenModal({
             className="px-5 py-3.5 border-b flex items-center justify-between gap-3 shrink-0"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div
-                style={{
-                  backgroundColor: 'var(--ms-brand-soft)',
-                  color: 'var(--ms-primary)',
-                }}
-                className="p-2 rounded-xl shrink-0"
-              >
+              <div className="p-2 rounded-xl bg-sky-500/15 text-sky-700 dark:text-sky-300 shrink-0">
                 <Activity className="w-5 h-5" />
               </div>
               <div className="min-w-0">

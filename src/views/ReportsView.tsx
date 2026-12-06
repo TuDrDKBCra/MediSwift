@@ -333,13 +333,7 @@ export function ReportsView({
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
-            <div
-              style={{
-                backgroundColor: 'var(--ms-brand-soft)',
-                color: 'var(--ms-primary)',
-              }}
-              className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold"
-            >
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
               <BarChart3 className="w-4 h-4 shrink-0" />
               <span>Analítica e Indicadores Hospitalarios</span>
             </div>
@@ -628,8 +622,7 @@ export function ReportsView({
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 min-h-[40px] rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2"
-              style={{ color: 'var(--ms-primary)' }}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 min-h-[40px] rounded-xl text-sky-700 dark:text-sky-300 hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Restablecer filtros

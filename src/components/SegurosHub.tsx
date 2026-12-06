@@ -182,10 +182,7 @@ export function SegurosHub({
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div
-                  style={{ backgroundColor: 'var(--ms-brand-soft)', color: 'var(--ms-primary)' }}
-                  className="p-2 rounded-xl shrink-0"
-                >
+                <div className="p-2 rounded-xl bg-sky-500/15 text-sky-700 dark:text-sky-300 shrink-0">
                   <Users className="w-5 h-5" />
                 </div>
                 <div>
@@ -350,10 +347,7 @@ export function SegurosHub({
             className="p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3"
           >
             <div className="flex items-center gap-2.5">
-              <div
-                style={{ backgroundColor: 'var(--ms-brand-soft)', color: 'var(--ms-primary)' }}
-                className="p-2 rounded-xl shrink-0"
-              >
+              <div className="p-2 rounded-xl bg-sky-500/15 text-sky-700 dark:text-sky-300 shrink-0">
                 <Building2 className="w-5 h-5" />
               </div>
               <div>
