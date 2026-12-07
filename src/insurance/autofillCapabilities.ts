@@ -326,7 +326,36 @@ export async function fillDynamicPdfTemplateBytes(
     0.55,
   );
 
-  const combined = [...explicitFields, ...autoSuggested];
+  // Campos dinámicos capturados en HC (aseg_dyn_<slug>) para recuadros AcroForm personalizados sin mapeo previo
+  const coveredNames = new Set([
+    ...explicitFields.map((f) => f.pdfField),
+    ...autoSuggested.map((f) => f.pdfField),
+  ]);
+  const acheBag: Record<string, unknown> = {
+    ...((patient.acheSwift?.data as Record<string, unknown>) || {}),
+    ...((nota?.acheSwiftData as Record<string, unknown>) || {}),
+  };
+  const dynamicCustomFields: FormatField[] = [];
+  for (const acro of usable) {
+    if (coveredNames.has(acro.name)) continue;
+    const slug = normalizeInsurerKey(acro.name).replace(/[^a-z0-9]/g, '');
+    if (!slug) continue;
+    const dynKey = `aseg_dyn_${slug}`;
+    const rawVal = acheBag[dynKey];
+    if (rawVal != null && String(rawVal).trim() !== '') {
+      dynamicCustomFields.push({
+        id: acro.name,
+        pdfField: acro.name,
+        label: acro.name,
+        kind: acro.kind === 'checkbox' ? 'mark' : acro.multiline ? 'multiline' : 'text',
+        source: { type: 'canonical', key: dynKey },
+        maxLen: acro.maxLen,
+        origin: 'manual',
+      });
+    }
+  }
+
+  const combined = [...explicitFields, ...autoSuggested, ...dynamicCustomFields];
   if (!combined.length) {
     throw new Error(
       `La plantilla "${template.name}" tiene ${usable.length} recuadro(s) en el PDF, pero ninguno está asignado a la historia clínica todavía. Asigne al menos un campo en el editor de plantillas.`,

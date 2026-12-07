@@ -148,6 +148,7 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
     '#chubb_extra',
     '#pemex_extra',
     '[data-insurer-extra]',
+    '[name^="aseg_dyn_"]',
     'button:not(.keep-print)',
   ];
   clone.querySelectorAll(unwantedSelectors.join(', ')).forEach((el) => el.remove());

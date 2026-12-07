@@ -502,6 +502,8 @@
         case 'marcaX': return 'X';
         default:
           if (raw && raw[hcKey] != null) return String(raw[hcKey]);
+          var dynKey = 'aseg_dyn_' + normFieldKey(hcKey);
+          if (raw && raw[dynKey] != null) return String(raw[dynKey]);
           return '';
       }
     }
@@ -896,6 +898,8 @@
           valToSet = h.medNombre;
         } else if (h.raw && h.raw[rawName] != null && String(h.raw[rawName]).trim()) {
           valToSet = String(h.raw[rawName]);
+        } else if (h.raw && h.raw['aseg_dyn_' + k] != null && String(h.raw['aseg_dyn_' + k]).trim()) {
+          valToSet = String(h.raw['aseg_dyn_' + k]);
         }
 
         if (applyValueToPdfField(f, valToSet, fieldFontSize)) {

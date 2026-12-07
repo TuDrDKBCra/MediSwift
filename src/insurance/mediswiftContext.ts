@@ -305,6 +305,20 @@ export function buildCanonicalContext(
     ctx[hcCanonicalKey(f.key)] = resolveMappedHcValue(f.key, patient, profile, nota);
   }
 
+  // 4b) Campos adicionales dinámicos del formato de aseguradora capturados en HC (aseg_dyn_*)
+  const dynSources: Record<string, unknown> = {
+    ...((patient.acheSwift?.data as Record<string, unknown>) || {}),
+    ...((hc?.acheSwiftData as Record<string, unknown>) || {}),
+  };
+  for (const [k, rawVal] of Object.entries(dynSources)) {
+    if (!k.startsWith('aseg_dyn_')) continue;
+    const strVal = s(rawVal);
+    if (strVal) {
+      ctx[k] = strVal;
+      ctx[`hc.${k}`] = strVal;
+    }
+  }
+
   // 5) Datos de póliza en STANDBY: no se llenan (punto de extensión: ver seguro.* en canonical.ts)
   return ctx;
 }

@@ -2,11 +2,17 @@ import React, { useState, useEffect, useMemo } from 'react';
 import type { BaseSectionProps } from './types';
 import { AcheField } from './AcheField';
 import {
+  findCanonicalInsurerEntry,
   getAcheSwiftInsurerCatalog,
   resolveSelectInsurerOptions,
   type CanonicalInsurerEntry,
 } from '../../../constants/catalogs';
 import { registerNewInsurerInDatabase } from '../../../utils/insurerFormatOps';
+import {
+  resolveInsurerExtraFieldsAsync,
+  resolveInsurerExtraFieldsSync,
+  type InsurerExtraFieldDef,
+} from '../../../utils/insurerExtraFields';
 import { Settings, X, ArrowRight } from 'lucide-react';
 
 export const Section01Identificacion: React.FC<BaseSectionProps> = ({
@@ -72,17 +78,38 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
     );
   };
 
-  const expLower = (resolvedInsurerSelect.value || data.expediente || '').toLowerCase();
-  const showAsegExtra =
-    Boolean(expLower) &&
-    expLower !== 'consulta_privada' &&
-    expLower !== 'consultas privadas' &&
-    expLower !== 'particular' &&
-    !expLower.includes('sin seguro');
+  const selectedInsurerId = resolvedInsurerSelect.value || data.expediente || '';
+  const selectedInsurerEntry = useMemo(
+    () => findCanonicalInsurerEntry(selectedInsurerId, insurerCatalog),
+    [selectedInsurerId, insurerCatalog],
+  );
 
-  const isQualitas = expLower.includes('qualitas') || expLower.includes('quálitas');
-  const isChubb = expLower.includes('chubb');
-  const isPemex = expLower.includes('pemex') || expLower.includes('amhi');
+  const [extraFields, setExtraFields] = useState<InsurerExtraFieldDef[]>(() =>
+    resolveInsurerExtraFieldsSync({
+      insurerIdOrName: selectedInsurerId,
+      insurerEntry: selectedInsurerEntry,
+    }),
+  );
+
+  useEffect(() => {
+    setExtraFields(
+      resolveInsurerExtraFieldsSync({
+        insurerIdOrName: selectedInsurerId,
+        insurerEntry: selectedInsurerEntry,
+      }),
+    );
+    if (printPreviewMode || !selectedInsurerId) return;
+    let cancelled = false;
+    void resolveInsurerExtraFieldsAsync({
+      insurerIdOrName: selectedInsurerId,
+      insurerEntry: selectedInsurerEntry,
+    }).then((resolved) => {
+      if (!cancelled) setExtraFields(resolved);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedInsurerId, selectedInsurerEntry, printPreviewMode]);
 
   return (
     <div className="as-section-group" id="sec-identificacion">
@@ -305,313 +332,27 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
 
       <input type="hidden" name="nombre" id="nombre_completo" value={data.nombre || ''} />
 
-      {/* Bloque Condicional de Aseguradoras (solo captura para informes; omitido en impresión NOM-004) */}
-      {!printPreviewMode && showAsegExtra && (
+      {/* Campos adicionales del formato de aseguradora asignado (solo captura; omitidos en impresión NOM-004) */}
+      {!printPreviewMode && extraFields.length > 0 && (
         <div id="aseg_extra" className="no-print border-t-0" data-insurer-extra="true">
-          <div className="as-grid as-g3 border-t-0">
-            <AcheField
-              label="N° Siniestro"
-              name="n_siniestro"
-              value={data.n_siniestro}
-              onChange={(v) => onChangeField('n_siniestro', v)}
-              readOnly={readOnly}
-              printPreviewMode={printPreviewMode}
-            />
-            <AcheField
-              label="N° Póliza"
-              name="n_poliza"
-              value={data.n_poliza}
-              onChange={(v) => onChangeField('n_poliza', v)}
-              readOnly={readOnly}
-              printPreviewMode={printPreviewMode}
-            />
-            <AcheField
-              label="N° Reporte"
-              name="n_reporte"
-              value={data.n_reporte}
-              onChange={(v) => onChangeField('n_reporte', v)}
-              readOnly={readOnly}
-              printPreviewMode={printPreviewMode}
-            />
-            <AcheField
-              label="N° Inciso"
-              name="n_inciso"
-              value={data.n_inciso}
-              onChange={(v) => onChangeField('n_inciso', v)}
-              readOnly={readOnly}
-              printPreviewMode={printPreviewMode}
-            />
-            <AcheField
-              label="Fecha ocurrido siniestro"
-              name="fecha_ocurrido"
-              type="date"
-              value={data.fecha_ocurrido}
-              onChange={(v) => onChangeField('fecha_ocurrido', v)}
-              readOnly={readOnly}
-              printPreviewMode={printPreviewMode}
-            />
+          <div className="as-sub no-print">
+            Campos adicionales del formato de aseguradora (no se imprimen en la Historia Clínica)
           </div>
-
-          {/* Sub-bloque Quálitas */}
-          {isQualitas && (
-            <div className="as-grid as-g2 border-t-0" id="qualitas_extra">
+          <div className="as-grid as-g3 border-t-0" id="aseg_extra_grid">
+            {extraFields.map((field) => (
               <AcheField
-                label="Cinemática de trauma"
-                name="cinematica"
-                type="select"
-                value={data.cinematica || ''}
-                onChange={(v) => onChangeField('cinematica', v)}
-                options={[
-                  { label: '—', value: '' },
-                  { label: 'Colisión', value: 'colision' },
-                  { label: 'Atropello', value: 'atropello' },
-                  { label: 'Volcadura', value: 'volcadura' },
-                  { label: 'Caída', value: 'caida' },
-                  { label: 'Robo con violencia', value: 'robo' },
-                  { label: 'Otro', value: 'otro' },
-                ]}
+                key={field.name}
+                label={field.label}
+                name={field.name}
+                type={field.type}
+                options={field.options}
+                value={String(data[field.name] ?? '')}
+                onChange={(v) => onChangeField(field.name, v)}
                 readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
+                printPreviewMode={false}
               />
-              <AcheField
-                label="Tipo plan de manejo"
-                name="plan_tipo"
-                type="select"
-                value={data.plan_tipo || 'medico'}
-                onChange={(v) => onChangeField('plan_tipo', v)}
-                options={[
-                  { label: 'Médico', value: 'medico' },
-                  { label: 'Hospitalario', value: 'hospitalario' },
-                  { label: 'Quirúrgico', value: 'quirurgico' },
-                ]}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-            </div>
-          )}
-
-          <div className="as-grid border-t-0">
-            <AcheField
-              full
-              label="Padecimiento actual"
-              name="padecimiento_informe"
-              type="textarea"
-              minRows={3}
-              value={data.padecimiento_informe}
-              onChange={(v) => onChangeField('padecimiento_informe', v)}
-              placeholder=""
-              readOnly={readOnly}
-              printPreviewMode={printPreviewMode}
-            />
+            ))}
           </div>
-
-          {/* Sub-bloque CHUBB */}
-          {isChubb && (
-            <div className="as-grid as-g3 border-t-0" id="chubb_extra">
-              <AcheField
-                label="Causa de atención"
-                name="causa_atencion_chubb"
-                type="select"
-                value={data.causa_atencion_chubb || ''}
-                onChange={(v) => onChangeField('causa_atencion_chubb', v)}
-                options={[
-                  { label: '—', value: '' },
-                  { label: 'Embarazo', value: 'embarazo' },
-                  { label: 'Enfermedad', value: 'enfermedad' },
-                  { label: 'Accidente', value: 'accidente' },
-                ]}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Tipo de padecimiento"
-                name="tipo_padecimiento"
-                type="select"
-                value={data.tipo_padecimiento || ''}
-                onChange={(v) => onChangeField('tipo_padecimiento', v)}
-                options={[
-                  { label: '—', value: '' },
-                  { label: 'Agudo', value: 'agudo' },
-                  { label: 'Crónico', value: 'cronico' },
-                  { label: 'Adquirido', value: 'adquirido' },
-                  { label: 'Congénito', value: 'congenito' },
-                ]}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Referido por otro médico"
-                name="referido"
-                value={data.referido}
-                onChange={(v) => onChangeField('referido', v)}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Código CIE-10"
-                name="cie10"
-                value={data.cie10}
-                onChange={(v) => onChangeField('cie10', v)}
-                placeholder=""
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Relacionado con otro padecimiento"
-                name="relacionado_otro"
-                type="select"
-                value={data.relacionado_otro || ''}
-                onChange={(v) => onChangeField('relacionado_otro', v)}
-                options={[
-                  { label: '—', value: '' },
-                  { label: 'No', value: 'No' },
-                  { label: 'Sí', value: 'si' },
-                ]}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Cuál padecimiento (si relaciona)"
-                name="relacionado_otro_cual"
-                value={data.relacionado_otro_cual}
-                onChange={(v) => onChangeField('relacionado_otro_cual', v)}
-                placeholder=""
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Código CPT-4"
-                name="cpt"
-                value={data.cpt}
-                onChange={(v) => onChangeField('cpt', v)}
-                placeholder=""
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Complicaciones"
-                name="complicaciones"
-                value={data.complicaciones}
-                onChange={(v) => onChangeField('complicaciones', v)}
-                placeholder=""
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Incapacidad"
-                name="incapacidad_tipo"
-                type="select"
-                value={data.incapacidad_tipo || ''}
-                onChange={(v) => onChangeField('incapacidad_tipo', v)}
-                options={[
-                  { label: '—', value: '' },
-                  { label: 'Temporal', value: 'temporal' },
-                  { label: 'Permanente', value: 'permanente' },
-                ]}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Inicio incapacidad"
-                name="incapacidad_inicio"
-                type="date"
-                value={data.incapacidad_inicio}
-                onChange={(v) => onChangeField('incapacidad_inicio', v)}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Término incapacidad"
-                name="incapacidad_termino"
-                type="date"
-                value={data.incapacidad_termino}
-                onChange={(v) => onChangeField('incapacidad_termino', v)}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Inicio terapias rehabilitación"
-                name="terapias_inicio"
-                type="date"
-                value={data.terapias_inicio}
-                onChange={(v) => onChangeField('terapias_inicio', v)}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-            </div>
-          )}
-
-          {/* Sub-bloque PEMEX / AMHI */}
-          {isPemex && (
-            <div className="as-grid as-g3 border-t-0" id="pemex_extra">
-              <AcheField
-                label="Clave de Afiliación"
-                name="clave_afiliacion"
-                value={data.clave_afiliacion}
-                onChange={(v) => onChangeField('clave_afiliacion', v)}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Derechohabiente"
-                name="derechohabiente"
-                type="select"
-                value={data.derechohabiente || ''}
-                onChange={(v) => onChangeField('derechohabiente', v)}
-                options={[
-                  { label: '—', value: '' },
-                  { label: 'Titular', value: 'titular' },
-                  { label: 'Cónyuge', value: 'conyuge' },
-                  { label: 'Hijos', value: 'hijos' },
-                  { label: 'Padres', value: 'padres' },
-                ]}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Causa de atención"
-                name="causa_atencion"
-                type="select"
-                value={data.causa_atencion || ''}
-                onChange={(v) => onChangeField('causa_atencion', v)}
-                options={[
-                  { label: '—', value: '' },
-                  { label: 'Tx Médico', value: 'tx_medico' },
-                  { label: 'Cirugía Programada', value: 'cirugia_programada' },
-                  { label: 'Cirugía Urgencia', value: 'cirugia_urgencia' },
-                  { label: 'Ambulancia', value: 'ambulancia' },
-                  { label: 'Oxígeno', value: 'oxigeno' },
-                  { label: 'Accidente', value: 'accidente' },
-                ]}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Familiar Responsable"
-                name="familiar_responsable"
-                value={data.familiar_responsable}
-                onChange={(v) => onChangeField('familiar_responsable', v)}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Teléfono Familiar"
-                name="familiar_telefono"
-                value={data.familiar_telefono}
-                onChange={(v) => onChangeField('familiar_telefono', v)}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-              <AcheField
-                label="Referido por (Médico/Unidad)"
-                name="referido_unidad"
-                value={data.referido_unidad}
-                onChange={(v) => onChangeField('referido_unidad', v)}
-                readOnly={readOnly}
-                printPreviewMode={printPreviewMode}
-              />
-            </div>
-          )}
         </div>
       )}
 

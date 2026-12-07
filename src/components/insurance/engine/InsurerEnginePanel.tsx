@@ -45,7 +45,7 @@ function download(name: string, text: string) {
 }
 
 /**
- * Motor de mapeo de aseguradoras (Hito A): catálogo único, Quálitas y Chubb primero, versiones
+ * Motor de mapeo de aseguradoras (Hito A): todas las aseguradoras son principales, versiones
  * con flujo borrador → propuesta → publicada, rollback, paquete exportable/importable.
  */
 export function InsurerEnginePanel({ theme, onNotify }: Props) {
@@ -93,7 +93,7 @@ export function InsurerEnginePanel({ theme, onNotify }: Props) {
         aliases: [],
         tipo: id.includes('convenio') ? 'convenio' : 'aseguradora',
         activa: true,
-        priority: 'normal',
+        priority: 'alta',
         sortOrder: 100 + idx,
         integrationStatus: hasPdf ? 'en_integracion' : 'por_agregar',
         products: ['mediswift', 'acheswift'],

@@ -7341,10 +7341,6 @@
       </label>
       <select name="expediente" id="sel_aseg" onchange="toggleAsegFields()">
         <option value="">— Seleccione tipo de atención —</option>
-        <option value="consulta_privada">Consulta privada</option>
-        <option value="particular">Particular</option>
-        <option value="qualitas">Quálitas</option>
-        <option value="chubb">CHUBB</option>
       </select>
     </div>
     <div class="field">
@@ -7371,78 +7367,10 @@
   <!-- Campo oculto/combinado para compatibilidad con historial y PDF HC -->
   <input type="hidden" name="nombre" id="nombre_completo" value="">
 
-  <!-- Campos extra de aseguradora (solo captura para informes; omitidos en impresión NOM-004) -->
+  <!-- Campos adicionales del formato de aseguradora asignado (solo captura; omitidos en impresión NOM-004) -->
   <div id="aseg_extra" class="no-print" data-insurer-extra="true" style="display:none; margin-top:6px;">
-    <div class="grid g3">
-      <div class="field"><label>N° Siniestro</label><input name="n_siniestro" type="text"></div>
-      <div class="field"><label>N° Póliza</label><input name="n_poliza" type="text"></div>
-      <div class="field"><label>N° Reporte</label><input name="n_reporte" type="text"></div>
-      <div class="field"><label>N° Inciso</label><input name="n_inciso" type="text"></div>
-      <div class="field"><label>Fecha ocurrido siniestro</label><input name="fecha_ocurrido" type="date"></div>
-    </div>
-    <div class="grid g2" id="qualitas_extra" style="display:none;">
-      <div class="field"><label>Cinemática de trauma</label>
-        <select name="cinematica">
-          <option value="">—</option>
-          <option value="colision">Colisión</option>
-          <option value="atropello">Atropello</option>
-          <option value="volcadura">Volcadura</option>
-          <option value="caida">Caída</option>
-          <option value="robo">Robo con violencia</option>
-          <option value="otro">Otro</option>
-        </select>
-      </div>
-      <div class="field"><label>Tipo plan de manejo</label>
-        <select name="plan_tipo">
-          <option value="medico">Médico</option>
-          <option value="hospitalario">Hospitalario</option>
-          <option value="quirurgico">Quirúrgico</option>
-        </select>
-      </div>
-    </div>
-    <div class="grid" style="margin-top:6px;">
-      <div class="field full">
-        <label>Padecimiento actual</label>
-        <textarea name="padecimiento_informe" rows="3" class="auto-grow" placeholder="" oninput="if(typeof syncPadecimientoInformeHc==='function')syncPadecimientoInformeHc('informe')"></textarea>
-      </div>
-    </div>
-    <div class="grid g3" id="chubb_extra" style="display:none; margin-top:6px;">
-      <div class="field"><label>Causa de atención</label>
-        <select name="causa_atencion_chubb">
-          <option value="">—</option>
-          <option value="embarazo">Embarazo</option>
-          <option value="enfermedad">Enfermedad</option>
-          <option value="accidente">Accidente</option>
-        </select>
-      </div>
-      <div class="field"><label>Tipo de padecimiento</label>
-        <select name="tipo_padecimiento">
-          <option value="">—</option>
-          <option value="agudo">Agudo</option>
-          <option value="cronico">Crónico</option>
-          <option value="adquirido">Adquirido</option>
-          <option value="congenito">Congénito</option>
-        </select>
-      </div>
-      <div class="field"><label>Referido por otro médico</label><input name="referido" type="text" value=""></div>
-      <div class="field"><label>Código CIE-10</label><input name="cie10" type="text"></div>
-      <div class="field"><label>Relacionado con otro padecimiento</label>
-        <select name="relacionado_otro"><option value="">—</option><option value="No">No</option><option value="si">Sí</option></select>
-      </div>
-      <div class="field"><label>Cuál padecimiento (si relaciona)</label><input name="relacionado_otro_cual" type="text"></div>
-      <div class="field"><label>Código CPT-4</label><input name="cpt" type="text"></div>
-      <div class="field"><label>Complicaciones</label><input name="complicaciones" type="text"></div>
-      <div class="field"><label>Incapacidad</label>
-        <select name="incapacidad_tipo">
-          <option value="">—</option>
-          <option value="temporal">Temporal</option>
-          <option value="permanente">Permanente</option>
-        </select>
-      </div>
-      <div class="field"><label>Inicio incapacidad</label><input name="incapacidad_inicio" type="date"></div>
-      <div class="field"><label>Término incapacidad</label><input name="incapacidad_termino" type="date"></div>
-      <div class="field"><label>Inicio terapias rehabilitación</label><input name="terapias_inicio" type="date"></div>
-    </div>
+    <div class="sub no-print" id="aseg_extra_header" style="margin-top:0;">Campos adicionales del formato de aseguradora (no se imprimen en la Historia Clínica)</div>
+    <div class="grid g3" id="aseg_extra_grid"></div>
   </div>
 
   <div class="grid g3" style="margin-top:4px;">
@@ -10751,6 +10679,24 @@ function setFormData(data, opts) {
     });
   });
 
+  // Sincronizar buffer de campos extra de aseguradora para el paciente actual y construir controles dinámicos antes de poblar fieldMap
+  window._acheExtraFieldsBuffer = {};
+  try {
+    Object.keys(data).forEach(dk => {
+      if ((typeof INSURER_EXTRA_FIELD_CATALOG !== 'undefined' && INSURER_EXTRA_FIELD_CATALOG[dk]) || dk.indexOf('aseg_dyn_') === 0) {
+        if (data[dk] != null && String(data[dk]).trim() !== '') {
+          window._acheExtraFieldsBuffer[dk] = data[dk];
+        }
+      }
+    });
+    const rawExp = data.expediente || data.aseguradora || '';
+    const selAsegInit = document.getElementById('sel_aseg') || document.querySelector('#doc_hc [name="expediente"]');
+    if (selAsegInit && typeof setInsurerSelectValue === 'function') {
+      setInsurerSelectValue(selAsegInit, rawExp);
+    }
+    if (typeof toggleAsegFields === 'function') toggleAsegFields();
+  } catch (eBuf) {}
+
   const active = typeof getActiveDocPanel === 'function' ? getActiveDocPanel() : document.getElementById('print-area');
   const scopeRoot = active || document.getElementById('print-area') || document;
   const fieldMap = new Map();
@@ -12612,6 +12558,8 @@ function reiniciar() {
     if (!keep.has('fecha_hc')) fh.value = today;
   });
 
+  try { window._acheExtraFieldsBuffer = {}; } catch (e) {}
+  try { if (typeof toggleAsegFields === 'function') toggleAsegFields(); } catch (e) {}
   try {
     if (window.SwiftsClinicalCore && typeof window.SwiftsClinicalCore.refreshClinicalPanels === 'function') {
       window.SwiftsClinicalCore.refreshClinicalPanels();
@@ -14024,30 +13972,393 @@ function pickFileJSON() {
 }
 
 
+const INSURER_EXTRA_FIELD_CATALOG = {
+  n_siniestro: { name: 'n_siniestro', label: 'N° Siniestro', type: 'text' },
+  n_poliza: { name: 'n_poliza', label: 'N° Póliza', type: 'text' },
+  n_reporte: { name: 'n_reporte', label: 'N° Reporte', type: 'text' },
+  n_inciso: { name: 'n_inciso', label: 'N° Inciso', type: 'text' },
+  fecha_ocurrido: { name: 'fecha_ocurrido', label: 'Fecha ocurrido siniestro', type: 'date' },
+  cinematica: {
+    name: 'cinematica',
+    label: 'Cinemática de trauma',
+    type: 'select',
+    options: [
+      { value: '', label: '—' },
+      { value: 'colision', label: 'Colisión' },
+      { value: 'atropello', label: 'Atropello' },
+      { value: 'volcadura', label: 'Volcadura' },
+      { value: 'caida', label: 'Caída' },
+      { value: 'robo', label: 'Robo con violencia' },
+      { value: 'otro', label: 'Otro' }
+    ]
+  },
+  plan_tipo: {
+    name: 'plan_tipo',
+    label: 'Tipo plan de manejo',
+    type: 'select',
+    options: [
+      { value: '', label: '—' },
+      { value: 'medico', label: 'Médico' },
+      { value: 'hospitalario', label: 'Hospitalario' },
+      { value: 'quirurgico', label: 'Quirúrgico' }
+    ]
+  },
+  causa_atencion_chubb: {
+    name: 'causa_atencion_chubb',
+    label: 'Causa de atención',
+    type: 'select',
+    options: [
+      { value: '', label: '—' },
+      { value: 'embarazo', label: 'Embarazo' },
+      { value: 'enfermedad', label: 'Enfermedad' },
+      { value: 'accidente', label: 'Accidente' }
+    ]
+  },
+  tipo_padecimiento: {
+    name: 'tipo_padecimiento',
+    label: 'Tipo de padecimiento',
+    type: 'select',
+    options: [
+      { value: '', label: '—' },
+      { value: 'agudo', label: 'Agudo' },
+      { value: 'cronico', label: 'Crónico' },
+      { value: 'adquirido', label: 'Adquirido' },
+      { value: 'congenito', label: 'Congénito' }
+    ]
+  },
+  referido: { name: 'referido', label: 'Referido por otro médico', type: 'text' },
+  relacionado_otro: {
+    name: 'relacionado_otro',
+    label: 'Relacionado con otro padecimiento',
+    type: 'select',
+    options: [
+      { value: '', label: '—' },
+      { value: 'No', label: 'No' },
+      { value: 'si', label: 'Sí' }
+    ]
+  },
+  relacionado_otro_cual: { name: 'relacionado_otro_cual', label: 'Cuál padecimiento (si relaciona)', type: 'text' },
+  cpt: { name: 'cpt', label: 'Código CPT-4', type: 'text' },
+  complicaciones: { name: 'complicaciones', label: 'Complicaciones', type: 'text' },
+  incapacidad_tipo: {
+    name: 'incapacidad_tipo',
+    label: 'Incapacidad',
+    type: 'select',
+    options: [
+      { value: '', label: '—' },
+      { value: 'temporal', label: 'Temporal' },
+      { value: 'permanente', label: 'Permanente' }
+    ]
+  },
+  incapacidad_inicio: { name: 'incapacidad_inicio', label: 'Inicio incapacidad', type: 'date' },
+  incapacidad_termino: { name: 'incapacidad_termino', label: 'Término incapacidad', type: 'date' },
+  terapias_inicio: { name: 'terapias_inicio', label: 'Inicio terapias rehabilitación', type: 'date' },
+  clave_afiliacion: { name: 'clave_afiliacion', label: 'Clave de Afiliación', type: 'text' },
+  derechohabiente: {
+    name: 'derechohabiente',
+    label: 'Derechohabiente',
+    type: 'select',
+    options: [
+      { value: '', label: '—' },
+      { value: 'titular', label: 'Titular' },
+      { value: 'conyuge', label: 'Cónyuge' },
+      { value: 'hijos', label: 'Hijos' },
+      { value: 'padres', label: 'Padres' }
+    ]
+  },
+  causa_atencion: {
+    name: 'causa_atencion',
+    label: 'Causa de atención',
+    type: 'select',
+    options: [
+      { value: '', label: '—' },
+      { value: 'tx_medico', label: 'Tx Médico' },
+      { value: 'cirugia_programada', label: 'Cirugía Programada' },
+      { value: 'cirugia_urgencia', label: 'Cirugía Urgencia' },
+      { value: 'ambulancia', label: 'Ambulancia' },
+      { value: 'oxigeno', label: 'Oxígeno' },
+      { value: 'accidente', label: 'Accidente' }
+    ]
+  },
+  familiar_responsable: { name: 'familiar_responsable', label: 'Familiar Responsable', type: 'text' },
+  familiar_telefono: { name: 'familiar_telefono', label: 'Teléfono Familiar', type: 'text' },
+  referido_unidad: { name: 'referido_unidad', label: 'Referido por (Médico/Unidad)', type: 'text' }
+};
+
+// Campos que ya existen explícitamente en la Historia Clínica NOM-004 (no duplicar en #aseg_extra)
+const HC_EXPLICIT_FIELD_KEYS = new Set([
+  'nombre', 'nombres', 'apellidos', 'apellido_paterno', 'apellido_materno', 'edad', 'sexo', 'sexom', 'sexof',
+  'genero', 'curp', 'fnac', 'tel', 'telefono', 'correo', 'email', 'direccion', 'domicilio', 'residenciapaciente',
+  'etnico', 'origen', 'ocupacion', 'ecivil', 'religion', 'escolaridad', 'hemotipo', 'fuente', 'servicio',
+  'expediente', 'folio', 'alergias', 'alergias_lista', 'motivo', 'motivoconsulta', 'padecimiento',
+  'padecimientoactual', 'padecimiento_informe', 'signosysintomas', 'resumenmedico', 'resumennarrativo',
+  'ahf', 'ahf_otros', 'apnp', 'apnp_otros', 'app', 'app_otros', 'ago', 'go_otros', 'perinatales',
+  'antecedentesheredofamiliares', 'antecedentespersonalesnopatologicos', 'antecedentespersonalespatologicos',
+  'antecedentesginecoobstetricos', 'antecedentespatologicoslinea', 'antecedentesnopatologicosresumen',
+  'antecedentesginecoobstetricosresumen', 'antecedentesperinatales', 'antecedentesresumen',
+  'interrogatorioaparatossistemas', 'exploracionfisica', 'exploracionestudios', 'habitus', 'signosvitales',
+  'peso', 'talla', 'imc', 'pa', 'ta', 'fc', 'fr', 'temp', 'sato2', 'spo2',
+  'estudios', 'estudiosauxiliares', 'dx', 'diagnostico', 'diagnosticocie', 'cie10', 'codigocie10',
+  'pronostico', 'plan', 'tratamiento', 'tratamientoplan', 'marcax',
+  'hospital', 'hospitaldireccion', 'lugar', 'lugarfecha',
+  'med_nombre', 'med_cedula', 'med_universidad', 'med_caracter', 'med_firma', 'med_fecha', 'med_estab', 'med_dom', 'med_clues',
+  'mediconombre', 'medicocedula', 'medicoespecialidad', 'medicoemail', 'medicotelefono', 'medicocelular', 'medicorfc',
+  'fechahoydd', 'fechahoymm', 'fechahoyyyyy', 'fechaingresodd', 'fechaingresomm', 'fechaingresoyyyy',
+  'fechanacimientodd', 'fechanacimientomm', 'fechanacimientoyyyy', 'fechadiagnosticodd', 'fechadiagnosticomm', 'fechadiagnosticoyyyy',
+  'fechainiciodd', 'fechainiciomm', 'fechainicioyyyy', 'fechainicio',
+  'tratamientoiniciodd', 'tratamientoiniciomm', 'tratamientoinicioyyyy',
+  'hospingresodd', 'hospingresomm', 'hospingresoyyyy', 'hospingresohora', 'hospingresomin', 'hospingresominutos',
+  'hospegresodd', 'hospegresomm', 'hospegresoyyyy', 'hospegresohora', 'hospegresomin', 'hospegresominutos'
+]);
+
+// Descriptores registrados únicamente para formatos cuyas cajas PDF usan nombres opacos (ej. Text113..Text154)
+// o sin metadatos AcroForm aún descargados; se usan solo cuando la aseguradora no aporta fieldMap ni acroFieldNames propios.
+const REGISTERED_FORMAT_SOURCE_KEYS = {
+  qualitas: ['reporte', 'siniestro', 'poliza', 'inciso', 'fechaOcurridoDd', 'cinematicaColision', 'planMedico'],
+  chubb: ['causaAtencionAccidente', 'tipoPadecimientoAgudo', 'referidoPor', 'relacionadoOtroSi', 'relacionadoOtroCual', 'codigoCpt', 'complicaciones', 'incapacidadTemporal', 'incapacidadInicioDd', 'incapacidadTerminoDd', 'terapiasInicioDd'],
+  pemex: ['claveAfiliacion', 'derechohabienteTitular', 'causaTxMedico', 'referidoUnidad', 'familiarResponsable', 'familiarTelefono', 'tipoPadecimientoAgudo', 'relacionadoOtroSi', 'relacionadoOtroCual', 'codigoCpt', 'complicaciones']
+};
+
+function normExtraKeyToken(v) {
+  return String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+}
+
+function humanizeExtraFieldLabel(raw) {
+  return String(raw || '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\w/, c => c.toUpperCase());
+}
+
+function isExplicitHcSourceKey(rawKey) {
+  const k = normExtraKeyToken(rawKey);
+  if (!k) return true;
+  if (HC_EXPLICIT_FIELD_KEYS.has(k)) return true;
+  if (/^(ahf|apnp|app|go|dig|resp|cv|gu|sn|me|en|piel|hem|ef|ped|rn|med)/.test(k)) return true;
+  if (/^(apellidos|nombres|edad|sexo|ocupacion|diagnostico|tratamiento|estudios|antecedentes|signos|iniciosintomas|dx(dia|mes|anio|ano)|txinicio|hospingreso|hospegreso|lugaryfecha|nombredelhospital|nombrehospital|firmamedico|firmapaciente)/.test(k)) return true;
+  return false;
+}
+
+function mapSourceKeyToExtraFieldKey(rawKey) {
+  if (!rawKey) return null;
+  if (INSURER_EXTRA_FIELD_CATALOG[rawKey]) return rawKey;
+  if (isExplicitHcSourceKey(rawKey)) return null;
+  const k = normExtraKeyToken(rawKey);
+  if (k === 'siniestro' || k === 'nsiniestro' || k === 'nosiniestro') return 'n_siniestro';
+  if (k === 'poliza' || k === 'npoliza' || k === 'nopoliza') return 'n_poliza';
+  if (k === 'reporte' || k === 'nreporte' || k === 'noreporte') return 'n_reporte';
+  if (k === 'inciso' || k === 'ninciso' || k === 'noinciso') return 'n_inciso';
+  if (k === 'fechaocurrido' || k.startsWith('fechaocurrido')) return 'fecha_ocurrido';
+  if (k.startsWith('cinematica')) return 'cinematica';
+  if (k === 'plantipo' || k === 'planmedico' || k === 'planhospitalario' || k === 'planquirurgico') return 'plan_tipo';
+  if (k.startsWith('causaatencionchubb') || k === 'causaatencionembarazo' || k === 'causaatencionenfermedad' || k === 'causaatencionaccidente' || k === 'causaembarazo' || k === 'causaenfermedad' || k === 'causaaccidente') return 'causa_atencion_chubb';
+  if (k.startsWith('tipopadecimiento') || k === 'tipocongenito' || k === 'tipoadquirido' || k === 'tipoagudo' || k === 'tipocronico') return 'tipo_padecimiento';
+  if (k === 'referido' || k === 'referidopor' || k === 'referidosi' || k === 'referidono' || k === 'referidocual') return 'referido';
+  if (k === 'relacionadootro' || k === 'relacionadootrosi' || k === 'relacionadootrono' || k === 'relacionadosi' || k === 'relacionadono') return 'relacionado_otro';
+  if (k === 'relacionadootrocual' || k === 'relacionadocual') return 'relacionado_otro_cual';
+  if (k === 'cpt' || k === 'codigocpt' || k === 'codigoctp4' || k === 'codigocpt4') return 'cpt';
+  if (k === 'complicaciones' || k === 'complicacionessi' || k === 'complicacionesno' || k === 'descripcioncomplicaciones') return 'complicaciones';
+  if (k.startsWith('incapacidadinicio')) return 'incapacidad_inicio';
+  if (k.startsWith('incapacidadtermino')) return 'incapacidad_termino';
+  if (k.startsWith('incapacidad')) return 'incapacidad_tipo';
+  if (k.startsWith('terapiasinicio')) return 'terapias_inicio';
+  if (k === 'claveafiliacion') return 'clave_afiliacion';
+  if (k.startsWith('derechohabiente')) return 'derechohabiente';
+  if (k === 'causaatencion' || k === 'causatxmedico' || k === 'causacirugiaprogramada' || k === 'causacirugiaurgencia' || k === 'causaambulancia' || k === 'causaoxigeno') return 'causa_atencion';
+  if (k === 'familiarresponsable') return 'familiar_responsable';
+  if (k === 'familiartelefono') return 'familiar_telefono';
+  if (k === 'referidounidad') return 'referido_unidad';
+  return null;
+}
+
+function mapPdfFieldToExtraDescriptor(pdfFieldName, labelHint, hcKeyHint) {
+  const mappedKey = mapSourceKeyToExtraFieldKey(hcKeyHint) || mapSourceKeyToExtraFieldKey(pdfFieldName);
+  if (mappedKey && INSURER_EXTRA_FIELD_CATALOG[mappedKey]) {
+    return INSURER_EXTRA_FIELD_CATALOG[mappedKey];
+  }
+  if (hcKeyHint && isExplicitHcSourceKey(hcKeyHint)) return null;
+  if (!hcKeyHint && isExplicitHcSourceKey(pdfFieldName)) return null;
+
+  const rawRef = String(pdfFieldName || hcKeyHint || '').trim();
+  if (!rawRef || /^(text|field|checkbox|check|box|campo|radio|btn|firma)\d*$/i.test(rawRef)) return null;
+  const slug = normExtraKeyToken(rawRef);
+  if (!slug || isExplicitHcSourceKey(slug)) return null;
+  return {
+    name: 'aseg_dyn_' + slug,
+    label: humanizeExtraFieldLabel(labelHint || rawRef),
+    type: 'text',
+    pdfField: rawRef
+  };
+}
+
+function resolveBuiltinRegisteredKey(resolvedId, vNorm) {
+  const idLow = String(resolvedId || '').toLowerCase();
+  const s = (vNorm || idLow).toLowerCase();
+  if (s.includes('qualitas')) return 'qualitas';
+  if (s.includes('chubb')) return 'chubb';
+  if (s.includes('pemex') || s.includes('amhi')) return 'pemex';
+  return null;
+}
+
+window._acheExtraFieldsBuffer = window._acheExtraFieldsBuffer || {};
+window._achePdfAcroNamesCache = window._achePdfAcroNamesCache || {};
+window._achePdfInspectInFlight = window._achePdfInspectInFlight || {};
+
+function resolveExtraFieldsForInsurerSync(resolvedId, asegObj, vNorm) {
+  const fullAseg = typeof resolveAsegWithCloudMeta === 'function' ? resolveAsegWithCloudMeta(resolvedId) : (asegObj || {});
+  const mergedAseg = Object.assign({}, asegObj || {}, fullAseg || {});
+  const bindings = [];
+  if (Array.isArray(mergedAseg.fieldMap)) bindings.push(...mergedAseg.fieldMap);
+  if (Array.isArray(mergedAseg.formatos)) {
+    mergedAseg.formatos.forEach(fmt => {
+      if (fmt && Array.isArray(fmt.fieldMap)) bindings.push(...fmt.fieldMap);
+    });
+  }
+  const acroNames = []
+    .concat(Array.isArray(mergedAseg.tplMeta?.acroFieldNames) ? mergedAseg.tplMeta.acroFieldNames : [])
+    .concat(Array.isArray(window._achePdfAcroNamesCache[resolvedId]) ? window._achePdfAcroNamesCache[resolvedId] : []);
+
+  const out = [];
+  const seen = new Set();
+  const pushDesc = (desc) => {
+    if (!desc || !desc.name || seen.has(desc.name)) return;
+    seen.add(desc.name);
+    out.push(desc);
+  };
+
+  if (bindings.length > 0) {
+    bindings.forEach(b => {
+      if (!b) return;
+      if (b.hcKey && isExplicitHcSourceKey(b.hcKey)) return;
+      const desc = mapPdfFieldToExtraDescriptor(b.pdfField || b.hcKey, b.label, b.hcKey);
+      if (desc) pushDesc(desc);
+    });
+  }
+  if (acroNames.length > 0) {
+    acroNames.forEach(nm => {
+      const desc = mapPdfFieldToExtraDescriptor(nm, nm, null);
+      if (desc) pushDesc(desc);
+    });
+  }
+  if (!bindings.length && !acroNames.length) {
+    const regKey = resolveBuiltinRegisteredKey(resolvedId, vNorm);
+    const regList = regKey && REGISTERED_FORMAT_SOURCE_KEYS[regKey];
+    if (Array.isArray(regList)) {
+      regList.forEach(srcKey => {
+        const extraKey = mapSourceKeyToExtraFieldKey(srcKey);
+        if (extraKey && INSURER_EXTRA_FIELD_CATALOG[extraKey]) pushDesc(INSURER_EXTRA_FIELD_CATALOG[extraKey]);
+      });
+    }
+  }
+  return out;
+}
+
+async function inspectInsurerPdfAcroNamesAsync(resolvedId, asegObj) {
+  if (!resolvedId || typeof PDFLib === 'undefined' || window._achePdfAcroNamesCache[resolvedId] || window._achePdfInspectInFlight[resolvedId]) return;
+  window._achePdfInspectInFlight[resolvedId] = true;
+  try {
+    const ab = typeof loadTplForInsurer === 'function' ? await loadTplForInsurer(resolvedId, asegObj, true) : null;
+    if (!ab) return;
+    const doc = await PDFLib.PDFDocument.load(ab, { ignoreEncryption: true });
+    const names = doc.getForm().getFields().map(f => (f.getName ? f.getName() : '')).filter(Boolean);
+    window._achePdfAcroNamesCache[resolvedId] = names;
+    const sel = document.getElementById('sel_aseg');
+    const curVal = sel ? sel.value : '';
+    const curResolved = typeof resolveAsegOptionValue === 'function' ? resolveAsegOptionValue(curVal) : curVal;
+    if (curResolved === resolvedId && typeof toggleAsegFields === 'function') {
+      toggleAsegFields();
+    }
+  } catch (e) {
+    // PDF plano o sin AcroForm; no bloquear UI
+  } finally {
+    delete window._achePdfInspectInFlight[resolvedId];
+  }
+}
+
 function toggleAsegFields() {
   const sel = document.getElementById('sel_aseg');
   const v = sel ? sel.value : '';
   const extra = document.getElementById('aseg_extra');
-  const q = document.getElementById('qualitas_extra');
-  const c = document.getElementById('chubb_extra');
-  const pm = document.getElementById('pemex_extra');
-  if (!extra) return;
+  const grid = document.getElementById('aseg_extra_grid');
+  if (!extra || !grid) return;
+
+  // Resguardar valores ya capturados antes de reconstruir controles del formato
+  grid.querySelectorAll('input, select, textarea').forEach(el => {
+    if (el.name) window._acheExtraFieldsBuffer[el.name] = el.value;
+  });
+
   const resolvedId = typeof resolveAsegOptionValue === 'function' ? resolveAsegOptionValue(v) : v;
   const asegList = typeof getAseguradorasList === 'function' ? getAseguradorasList() : [];
   const asegObj = asegList.find(a => a && a.id === resolvedId);
   const vNorm = typeof normAsegLookup === 'function'
     ? normAsegLookup([v, resolvedId, asegObj && asegObj.alias, asegObj && asegObj.nombre].filter(Boolean).join(' '))
     : String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  // Sin campos de siniestro/póliza en atención privada o particular
+
   const sinCamposAseg = !vNorm || vNorm === 'consulta privada' || vNorm === 'consultas privadas' || vNorm === 'particular' || vNorm.includes('sin seguro') || vNorm === 'ninguna';
   if (sinCamposAseg) {
     extra.style.display = 'none';
+    grid.innerHTML = '';
+    grid.dataset.renderSig = '';
     return;
   }
+
+  const fields = resolveExtraFieldsForInsurerSync(resolvedId, asegObj, vNorm);
+  if (!fields.length) {
+    extra.style.display = 'none';
+    grid.innerHTML = '';
+    grid.dataset.renderSig = '';
+    void inspectInsurerPdfAcroNamesAsync(resolvedId, asegObj);
+    return;
+  }
+
+  const sig = resolvedId + ':' + fields.map(f => f.name).join('|');
+  if (grid.dataset.renderSig !== sig) {
+    grid.innerHTML = '';
+    fields.forEach(def => {
+      const wrap = document.createElement('div');
+      wrap.className = 'field';
+      const lbl = document.createElement('label');
+      lbl.textContent = def.label;
+      wrap.appendChild(lbl);
+
+      let ctrl;
+      if (def.type === 'select') {
+        ctrl = document.createElement('select');
+        (def.options || []).forEach(opt => {
+          const o = document.createElement('option');
+          o.value = opt.value;
+          o.textContent = opt.label;
+          ctrl.appendChild(o);
+        });
+      } else {
+        ctrl = document.createElement('input');
+        ctrl.type = def.type === 'date' ? 'date' : 'text';
+      }
+      ctrl.name = def.name;
+      if (def.pdfField) ctrl.dataset.pdfField = def.pdfField;
+
+      const bufVal = window._acheExtraFieldsBuffer[def.name];
+      if (bufVal != null && String(bufVal) !== '') {
+        ctrl.value = String(bufVal);
+      }
+
+      const syncBuf = () => {
+        window._acheExtraFieldsBuffer[def.name] = ctrl.value;
+        if (typeof scheduleAutosave === 'function') scheduleAutosave();
+      };
+      ctrl.addEventListener('input', syncBuf);
+      ctrl.addEventListener('change', syncBuf);
+
+      wrap.appendChild(ctrl);
+      grid.appendChild(wrap);
+    });
+    grid.dataset.renderSig = sig;
+  }
+
   extra.style.display = 'block';
-  if (q) q.style.display = vNorm.includes('qualitas') ? 'grid' : 'none';
-  if (c) c.style.display = vNorm.includes('chubb') ? 'grid' : 'none';
-  if (pm) pm.style.display = (vNorm.includes('pemex') || vNorm.includes('amhi')) ? 'grid' : 'none';
+  void inspectInsurerPdfAcroNamesAsync(resolvedId, asegObj);
 }
 
 function nombreCompletoDesdeForm() {
@@ -14732,7 +15043,7 @@ function getAllInsurerTemplateKeys() {
   const ids = list
     .map(a => String(a.id || '').trim())
     .filter(id => id && !['consulta_privada', 'particular'].includes(id.toLowerCase()));
-  return ids.length ? Array.from(new Set(ids)) : ['qualitas', 'chubb'];
+  return Array.from(new Set(ids));
 }
 
 /** Precarga plantillas en recepción/médico si hay nube (100% silenciosa y permanente). */
@@ -14792,26 +15103,12 @@ function pickFile() {
 
 async function cargarPlantillas() {
   try {
+    if (typeof abrirGestorAseguradoras === 'function') {
+      abrirGestorAseguradoras();
+      toast('Seleccione cualquier aseguradora para adjuntar o actualizar su plantilla PDF');
+      return;
+    }
     const keys = getAllInsurerTemplateKeys();
-    const targets = ['qualitas', 'chubb'];
-    if (!keys.includes('qualitas') && !keys.includes('chubb') && keys.length) {
-      targets.splice(0, targets.length, ...keys.slice(0, 4));
-    }
-    toast('Selecciona la plantilla de Quálitas (o cancela para continuar)…');
-    const fq = await pickFile();
-    if (fq) {
-      const ab = await fq.arrayBuffer();
-      const r = await saveTpl('qualitas', ab);
-      toast(r.cloud ? 'Quálitas guardada (local + nube)' : 'Quálitas guardada en este equipo');
-    }
-    await new Promise(r => setTimeout(r, 300));
-    toast('Selecciona la plantilla de CHUBB (o abre el Gestor para otras aseguradoras)…');
-    const fc = await pickFile();
-    if (fc) {
-      const ab = await fc.arrayBuffer();
-      const r = await saveTpl('chubb', ab);
-      toast(r.cloud ? 'CHUBB guardada (local + nube)' : 'CHUBB guardada en este equipo');
-    }
     if (getFirebaseConfigStored()) {
       for (const k of keys) {
         const ab = await loadTplLocal(k);
@@ -16659,13 +16956,15 @@ async function renderGestorAseguradoras() {
   updateEliminarAsegButtonState();
 }
 
-async function inspectAcroCountSafe(ab) {
+async function inspectAcroInfoSafe(ab) {
   try {
-    if (!ab || typeof PDFLib === 'undefined') return null;
+    if (!ab || typeof PDFLib === 'undefined') return { count: null, names: [] };
     const doc = await PDFLib.PDFDocument.load(ab, { ignoreEncryption: true });
-    return doc.getForm().getFields().length;
+    const flds = doc.getForm().getFields();
+    const names = flds.map(f => (f.getName ? f.getName() : '')).filter(Boolean);
+    return { count: flds.length, names };
   } catch (e) {
-    return null;
+    return { count: null, names: [] };
   }
 }
 
@@ -16681,7 +16980,11 @@ async function adjuntarPlantillaAseguradoraDirecta(id) {
 
     const ab = await file.arrayBuffer();
     const saveRes = await saveTpl(id, ab);
-    const fieldCount = await inspectAcroCountSafe(ab);
+    const acroInfo = await inspectAcroInfoSafe(ab);
+    const fieldCount = acroInfo.count;
+    if (acroInfo.names.length) {
+      window._achePdfAcroNamesCache[id] = acroInfo.names;
+    }
 
     if (aseg) {
       const cloudMap = typeof getCloudInsurersMetaMap === 'function' ? getCloudInsurersMetaMap() : {};
@@ -16712,6 +17015,7 @@ async function adjuntarPlantillaAseguradoraDirecta(id) {
         name: file.name,
         size: file.size,
         acroFieldCount: fieldCount,
+        acroFieldNames: acroInfo.names,
         updatedAt: new Date().toLocaleDateString('es-MX')
       };
       aseg.formatos = nextFormatos;
@@ -16719,6 +17023,7 @@ async function adjuntarPlantillaAseguradoraDirecta(id) {
         saveCloudInsurersMetaFromArr([{ id, nombre: aseg.alias || aseg.nombre || id, formatos: nextFormatos }]);
       }
       saveAseguradorasList(list);
+      if (typeof toggleAsegFields === 'function') toggleAsegFields();
     }
 
     toast(fieldCount != null && fieldCount > 0
@@ -16987,9 +17292,7 @@ async function generarInformeAseg(opts = {}) {
     
     // Si no hay plantilla guardada para esta aseguradora, ofrecer cargarla
     if (!tpl) {
-      if (tipoLow === 'qualitas' || isChubbTipo) {
-        toast('Carga la plantilla oficial de ' + nomAseg);
-      }
+      toast('Carga la plantilla oficial de ' + nomAseg);
       const ok = confirm('No hay plantilla PDF guardada para ' + nomAseg + '.\n¿Deseas seleccionarla ahora para autollenado?');
       if (ok) {
         const f = await pickFile();
@@ -20940,6 +21243,8 @@ function reiniciarSinConfirm() {
     if (typeof renderCIETags === 'function') renderCIETags();
   }
 
+  try { window._acheExtraFieldsBuffer = {}; } catch (eBuf) {}
+  try { if (typeof toggleAsegFields === 'function') toggleAsegFields(); } catch (eTgl) {}
   const today = localISODate();
   document.querySelectorAll('#print-area [name="fecha_hc"]').forEach(fh => {
     if (!keep.has('fecha_hc')) fh.value = today;
@@ -23540,7 +23845,11 @@ function sanitizeHistoriaClinicaCloneForNom004(clone, formData) {
   if (!isHcTree) return;
 
   // Eliminar cualquier bloque o campo exclusivo de aseguradora (incapacidad, póliza, siniestro, etc.)
-  clone.querySelectorAll('#aseg_extra, #qualitas_extra, #chubb_extra, #pemex_extra, [data-insurer-extra]').forEach(el => el.remove());
+  clone.querySelectorAll('#aseg_extra, #qualitas_extra, #chubb_extra, #pemex_extra, [data-insurer-extra], [name^="aseg_dyn_"]').forEach(el => {
+    const fieldBox = el.closest ? el.closest('.field, .as-field') : null;
+    if (fieldBox && el.matches('[name^="aseg_dyn_"]')) fieldBox.remove();
+    else el.remove();
+  });
 
   HC_NOM004_INSURER_EXTRA_NAMES.forEach(name => {
     clone.querySelectorAll('[name="' + name + '"]').forEach(ctrl => {
