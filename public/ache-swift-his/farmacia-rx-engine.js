@@ -742,6 +742,7 @@
     drawer.setAttribute('aria-modal', 'true');
     drawer.setAttribute('aria-label', 'Farmacia e Inventario en Tiempo Real');
     drawer.setAttribute('aria-hidden', 'true');
+    drawer.setAttribute('inert', '');
     drawer.innerHTML =
       '<div class="afd-backdrop" onclick="AcheFarmacia.closeDrawer()"></div>' +
       '<div class="afd-content">' +
@@ -786,6 +787,7 @@
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-labelledby', 'apm_title');
     modal.setAttribute('aria-hidden', 'true');
+    modal.setAttribute('inert', '');
     modal.innerHTML =
       '<div class="apm-backdrop" onclick="AcheFarmacia.closePosologyModal()"></div>' +
       '<div class="apm-dialog">' +
@@ -872,6 +874,7 @@
     if (drawer) {
       drawer.classList.add('open');
       drawer.setAttribute('aria-hidden', 'false');
+      drawer.removeAttribute('inert');
       renderDrawerCatalog(true);
       setTimeout(function () {
         var inp = document.getElementById('afd_search_input');
@@ -885,6 +888,7 @@
     if (drawer) {
       drawer.classList.remove('open');
       drawer.setAttribute('aria-hidden', 'true');
+      drawer.setAttribute('inert', '');
     }
     if (typeof window.exitFarmaciaView === 'function') {
       window.exitFarmaciaView();
@@ -983,6 +987,7 @@
     var modal = document.getElementById('ache_posology_modal');
     if (!modal) return;
     modal.setAttribute('aria-hidden', 'false');
+    modal.removeAttribute('inert');
 
     var isIns = esInsumo(med);
     document.getElementById('apm_title').textContent = isIns ? 'Agregar Insumo Clínico' : 'Prescribir Medicamento';
@@ -1041,6 +1046,7 @@
     if (modal) {
       modal.classList.remove('open');
       modal.setAttribute('aria-hidden', 'true');
+      modal.setAttribute('inert', '');
     }
     _currentPrescribingMed = null;
   }

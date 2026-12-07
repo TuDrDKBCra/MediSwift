@@ -279,14 +279,16 @@ export function Header({
           onClick={onOpenUniversalSearch}
           className={`hidden lg:flex flex-[1_1_160px] min-w-[120px] max-w-[220px] xl:max-w-[300px] 2xl:max-w-md h-9 px-3.5 rounded-full border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-muted)] hover:text-[var(--ms-text)] items-center gap-2 text-xs transition cursor-pointer ${FOCUS_RING}`}
           title="Buscar pacientes o módulos (Ctrl+K)"
-          aria-label="Buscar pacientes o módulos"
         >
           <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate flex-1 text-left">
             <span className="hidden xl:inline">Buscar paciente, folio o estudio…</span>
             <span className="xl:hidden">Buscar paciente o folio…</span>
           </span>
-          <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded-md border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[10px] font-mono text-[var(--ms-muted)] shrink-0">
+          <kbd
+            aria-hidden="true"
+            className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded-md border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[10px] font-mono text-[var(--ms-muted)] shrink-0"
+          >
             Ctrl+K
           </kbd>
         </button>
@@ -426,10 +428,10 @@ export function Header({
             type="button"
             onClick={onNewPatient}
             className={`his-btn-primary !min-h-[44px] lg:!min-h-[38px] !min-w-[44px] lg:!min-w-0 !px-2.5 sm:!px-3 !py-1.5 !text-xs !rounded-xl flex items-center justify-center gap-1.5 font-semibold shrink-0 cursor-pointer ${FOCUS_RING}`}
-            aria-label="Registrar nuevo ingreso de paciente"
             title="Nuevo paciente / Ingreso"
           >
             <Plus className="w-3.5 h-3.5 shrink-0" strokeWidth={2.25} aria-hidden="true" />
+            <span className="sr-only sm:hidden">Nuevo paciente</span>
             <span className="hidden sm:inline xl:hidden">Ingreso</span>
             <span className="hidden xl:inline">Nuevo paciente</span>
           </button>

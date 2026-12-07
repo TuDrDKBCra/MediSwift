@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useCallback, useMemo, useEffect, lazy, Suspense } from 'react';
 import type { Notification } from './types';
 import type { SessionIdentity } from './types/comms';
 import { useTheme } from './contexts/ThemeContext';
@@ -36,8 +36,10 @@ import { AppMainContent } from './components/layout/AppMainContent';
 import { ClinicalErrorBoundary } from './components/layout/ClinicalErrorBoundary';
 import { AppModalsContainer } from './components/modals/AppModalsContainer';
 import { AccessibilityModal } from './components/modals/AccessibilityModal';
-import { HospitalBrandingModal } from './components/modals/HospitalBrandingModal';
 import { IdentitySelectModal } from './components/modals/IdentitySelectModal';
+const HospitalBrandingModal = lazy(() =>
+  import('./components/modals/HospitalBrandingModal').then((m) => ({ default: m.HospitalBrandingModal })),
+);
 import { PlatformStatusModal } from './components/layout/PlatformStatusModal';
 import { NotificationHistoryModal } from './components/NotificationHistoryModal';
 import { InstallAppBanner } from './components/InstallAppBanner';
@@ -59,9 +61,15 @@ import { useUserAccessibility } from './hooks/useUserAccessibility';
 import { publishAndroidWidgetSnapshot } from './utils/androidWidgetBridge';
 import { isKioskRoute, isPortalRoute } from './utils/kioskSanitizer';
 import { isOriginLockedToSingleTenant } from './utils/bootBrandingSync';
-import { PublicKioskView } from './views/PublicKioskView';
-import { PublicPortalView } from './views/PublicPortalView';
-import { VisualInspectorTool } from './components/ui/VisualInspectorTool';
+const PublicKioskView = lazy(() =>
+  import('./views/PublicKioskView').then((m) => ({ default: m.PublicKioskView })),
+);
+const PublicPortalView = lazy(() =>
+  import('./views/PublicPortalView').then((m) => ({ default: m.PublicPortalView })),
+);
+const VisualInspectorTool = lazy(() =>
+  import('./components/ui/VisualInspectorTool').then((m) => ({ default: m.VisualInspectorTool })),
+);
 import { restoreSegurosSubTab } from './engine/insurance/access';
 import { useSolicitudPrintSync } from './hooks/useSolicitudPrintSync';
 
@@ -693,30 +701,34 @@ export default function App() {
 
   if (kioskRoute.isKiosk) {
     return (
-      <PublicKioskView
-        kioskId={kioskRoute.kioskId}
-        profile={profile}
-        onExitToLogin={() => {
-          if (typeof window !== 'undefined') {
-            window.history.pushState({}, '', '/');
-            setKioskRoute({ isKiosk: false });
-          }
-        }}
-      />
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#090D16] text-slate-200 text-sm">Cargando pantalla pública…</div>}>
+        <PublicKioskView
+          kioskId={kioskRoute.kioskId}
+          profile={profile}
+          onExitToLogin={() => {
+            if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/');
+              setKioskRoute({ isKiosk: false });
+            }
+          }}
+        />
+      </Suspense>
     );
   }
 
   if (portalRoute.isPortal && portalRoute.patientId) {
     return (
-      <PublicPortalView
-        patientId={portalRoute.patientId}
-        onExit={() => {
-          if (typeof window !== 'undefined') {
-            window.history.pushState({}, '', '/');
-            setPortalRoute({ isPortal: false, patientId: '' });
-          }
-        }}
-      />
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-[#090D16] text-slate-200 text-sm">Cargando portal del paciente…</div>}>
+        <PublicPortalView
+          patientId={portalRoute.patientId}
+          onExit={() => {
+            if (typeof window !== 'undefined') {
+              window.history.pushState({}, '', '/');
+              setPortalRoute({ isPortal: false, patientId: '' });
+            }
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -1020,13 +1032,17 @@ export default function App() {
           onResetToDefaults={resetA11yDefaults}
         />
 
-        <HospitalBrandingModal
-          isOpen={isHospitalBrandingOpen}
-          onClose={() => setIsHospitalBrandingOpen(false)}
-          theme={theme}
-          isDark={isDark}
-          role={effectiveRole ?? profile?.role}
-        />
+        {isHospitalBrandingOpen && (
+          <Suspense fallback={null}>
+            <HospitalBrandingModal
+              isOpen={isHospitalBrandingOpen}
+              onClose={() => setIsHospitalBrandingOpen(false)}
+              theme={theme}
+              isDark={isDark}
+              role={effectiveRole ?? profile?.role}
+            />
+          </Suspense>
+        )}
 
         <NotificationHistoryModal
           open={isNotificationHistoryOpen}
@@ -1075,7 +1091,11 @@ export default function App() {
         />
 
         {/* Herramienta de Señalador Visual con Cursor y Sugerencias */}
-        {isAdminAccount && appConfig.enableVisualInspector && <VisualInspectorTool />}
+        {isAdminAccount && appConfig.enableVisualInspector && (
+          <Suspense fallback={null}>
+            <VisualInspectorTool />
+          </Suspense>
+        )}
         </div>
       </BedProvider>
     </AppSecurityBoundary>

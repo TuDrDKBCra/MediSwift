@@ -183,7 +183,7 @@ export function UserAccountMenu({
         className={`flex items-center gap-2 px-1.5 xl:px-2.5 py-1 rounded-xl bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] min-h-[44px] min-w-[44px] lg:min-h-[38px] lg:min-w-[38px] xl:min-w-0 justify-center border border-[var(--ms-border)] text-[var(--ms-text)] transition cursor-pointer text-xs font-medium ${FOCUS_RING}`}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label={`Menú de cuenta y configuración: ${triggerLabel}`}
+        title={`Cuenta y configuración: ${triggerLabel}`}
       >
         <span
           className="w-7 h-7 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)]"
@@ -191,6 +191,7 @@ export function UserAccountMenu({
         >
           {initials}
         </span>
+        <span className="sr-only xl:hidden">Cuenta: {triggerLabel}</span>
         <span className="hidden xl:inline truncate max-w-[130px]">{triggerLabel}</span>
         <ChevronDown
           className={`hidden xl:block w-3.5 h-3.5 text-[var(--ms-muted)] transition-transform duration-150 shrink-0 ${

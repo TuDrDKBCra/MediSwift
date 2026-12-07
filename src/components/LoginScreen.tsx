@@ -104,7 +104,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   value={activeTenant.id}
                   onChange={(e) => switchTenant(e.target.value)}
                   aria-label="Seleccionar sede hospitalaria o institución"
-                  className="w-full appearance-none bg-slate-900 border border-slate-700 hover:border-slate-500 text-white text-xs font-bold rounded-xl pl-8 pr-8 py-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-lg min-h-[38px] truncate"
+                  className="w-full appearance-none bg-slate-900 border border-slate-700 hover:border-slate-500 text-white text-xs font-bold rounded-xl pl-8 pr-8 py-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-lg min-h-[44px] truncate"
                 >
                   {fleet.map((t) => {
                     const displayName =
@@ -150,10 +150,10 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
       <main className="w-full max-w-md my-4 animate-in fade-in zoom-in-95 duration-200">
         <div className="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6">
           <div className="border-b border-slate-800 pb-3">
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <Lock className="w-4 h-4 text-blue-400" />
+            <h1 className="text-lg font-bold text-white flex items-center gap-2">
+              <Lock className="w-4 h-4 text-blue-400" aria-hidden="true" />
               Acceso al Sistema Hospitalario
-            </h2>
+            </h1>
           </div>
 
           {error && (() => {
@@ -251,18 +251,17 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-200 transition cursor-pointer"
+                  className="absolute inset-y-0 right-0 min-w-[44px] min-h-[44px] px-3 flex items-center justify-center text-slate-400 hover:text-slate-200 transition cursor-pointer rounded-r-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400"
                   aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
-                  tabIndex={-1}
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showPassword ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </button>
               </div>
             </div>
 
             {/* Checkbox: Recordar Usuario */}
             <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+              <label className="flex items-center gap-2.5 min-h-[44px] text-xs text-slate-300 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={rememberUser}
@@ -309,7 +308,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                 <button
                   type="button"
                   onClick={() => void install()}
-                  className="w-full border border-blue-500/40 hover:border-blue-400 bg-blue-500/5 hover:bg-blue-500/10 text-blue-300 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-2 min-h-[40px] cursor-pointer"
+                  className="w-full border border-blue-500/40 hover:border-blue-400 bg-blue-500/5 hover:bg-blue-500/10 text-blue-300 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-2 min-h-[44px] cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" strokeWidth={2} aria-hidden />
                   Descargar e instalar Web App
@@ -330,7 +329,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                 type="button"
                 disabled={loading}
                 onClick={() => onDemoLogin()}
-                className="w-full border border-blue-500/40 hover:border-blue-400 bg-blue-500/5 hover:bg-blue-500/10 text-blue-300 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-2 min-h-[40px] disabled:opacity-50 cursor-pointer"
+                className="w-full border border-blue-500/40 hover:border-blue-400 bg-blue-500/5 hover:bg-blue-500/10 text-blue-300 font-bold py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-2 min-h-[44px] disabled:opacity-50 cursor-pointer"
               >
                 <Shield className="w-3.5 h-3.5" />
                 <span>Explorar en modo demostración (Demo)</span>

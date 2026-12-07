@@ -15,10 +15,13 @@ import type { RoleSimulationState } from '../../hooks/useRoleSimulation';
 import { getAllowedTabs, canAccessSection } from '../../constants/permissions';
 import { tenantService } from '../../services/tenantService';
 import { HomeDashboard } from './HomeDashboard';
-import { SegurosHub } from '../SegurosHub';
 import type { SegurosSubTab } from '../../constants/catalogs';
-import { UrgenciasWorkspace } from './UrgenciasWorkspace';
 import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
+
+const SegurosHub = React.lazy(() => import('../SegurosHub').then((m) => ({ default: m.SegurosHub })));
+const UrgenciasWorkspace = React.lazy(() =>
+  import('./UrgenciasWorkspace').then((m) => ({ default: m.UrgenciasWorkspace })),
+);
 
 const PharmacyView = React.lazy(() => import('../../views/PharmacyView').then(m => ({ default: m.PharmacyView })));
 const PurchasesView = React.lazy(() => import('../../views/PurchasesView').then(m => ({ default: m.PurchasesView })));
@@ -284,45 +287,47 @@ export function AppMainContent({
 
       {activeSection === 'urgencias' && allowedSections.includes('urgencias') && (
         <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Admisión">
-          <UrgenciasWorkspace
-            theme={theme}
-            isDark={isDark}
-            activePatient={activePatient}
-            filteredPatients={filteredPatients}
-            patients={patients}
-            selectedPatientId={selectedPatientId}
-            searchQuery={searchQuery}
-            statusFilter={statusFilter}
-            isSidebarOpen={isSidebarOpen}
-            loadingPatients={loadingPatients}
-            activeTab={activeTab}
-            allowedTabs={allowedTabs}
-            tabReadOnly={tabReadOnly}
-            canCreatePatient={canCreatePatient}
-            canChangeStatus={canChangeStatus}
-            canDeletePatient={canDeletePatient}
-            canEditPatientDemographics={canEditPatientDemographics}
-            canRequestPharmacy={canRequestPharmacy}
-            uiProfile={uiProfile}
-            senderName={senderName}
-            medStock={medStock}
-            medStockLoading={medStockLoading}
-            servicePrices={servicePrices}
-            setIsSidebarOpen={setIsSidebarOpen}
-            setSearchQuery={setSearchQuery}
-            setStatusFilter={setStatusFilter}
-            onSelectPatient={onSelectPatient}
-            onTabChange={onTabChange}
-            onEditDemographics={onEditDemographics}
-            onStatusChange={onStatusChange}
-            onDeletePatient={onDeletePatient}
-            onSavePatient={onSavePatient}
-            onPharmacyRequest={onPharmacyRequest}
-            onCancelPharmacyRequest={onCancelPharmacyRequest}
-            pharmacyRequests={pharmacyRequests}
-            onNewPatient={onNewPatient}
-            onViewClinicalTab={onViewClinicalTab}
-          />
+          <SuspenseWithRetry>
+            <UrgenciasWorkspace
+              theme={theme}
+              isDark={isDark}
+              activePatient={activePatient}
+              filteredPatients={filteredPatients}
+              patients={patients}
+              selectedPatientId={selectedPatientId}
+              searchQuery={searchQuery}
+              statusFilter={statusFilter}
+              isSidebarOpen={isSidebarOpen}
+              loadingPatients={loadingPatients}
+              activeTab={activeTab}
+              allowedTabs={allowedTabs}
+              tabReadOnly={tabReadOnly}
+              canCreatePatient={canCreatePatient}
+              canChangeStatus={canChangeStatus}
+              canDeletePatient={canDeletePatient}
+              canEditPatientDemographics={canEditPatientDemographics}
+              canRequestPharmacy={canRequestPharmacy}
+              uiProfile={uiProfile}
+              senderName={senderName}
+              medStock={medStock}
+              medStockLoading={medStockLoading}
+              servicePrices={servicePrices}
+              setIsSidebarOpen={setIsSidebarOpen}
+              setSearchQuery={setSearchQuery}
+              setStatusFilter={setStatusFilter}
+              onSelectPatient={onSelectPatient}
+              onTabChange={onTabChange}
+              onEditDemographics={onEditDemographics}
+              onStatusChange={onStatusChange}
+              onDeletePatient={onDeletePatient}
+              onSavePatient={onSavePatient}
+              onPharmacyRequest={onPharmacyRequest}
+              onCancelPharmacyRequest={onCancelPharmacyRequest}
+              pharmacyRequests={pharmacyRequests}
+              onNewPatient={onNewPatient}
+              onViewClinicalTab={onViewClinicalTab}
+            />
+          </SuspenseWithRetry>
         </ClinicalErrorBoundary>
       )}
 
@@ -545,33 +550,35 @@ export function AppMainContent({
       {activeSection === 'aseguradoras' && (
         <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto overscroll-contain p-3 sm:p-4 lg:p-5 pb-24 md:pb-5 ${theme.content} space-y-4`}>
           <ClinicalErrorBoundary fallbackTitle="No se pudo abrir Seguros" onBack={() => onNavigate('inicio')} backLabel="Volver al inicio">
-            <SegurosHub
-              theme={theme}
-              patients={patients}
-              hasPatient={!!activePatient}
-              patient={activePatient}
-              canManagePrices={canManageServicePrices}
-              canOpenPatientInforme={
-                !!effectiveRole && canAccessSection(effectiveRole, 'urgencias')
-                  ? getAllowedTabs(effectiveRole).includes('informe')
-                  : false
-              }
-              canOpenPatientFinanzas={
-                !!effectiveRole && getAllowedTabs(effectiveRole).includes('finanzas')
-              }
-              onGoUrgencias={() => onNavigate('urgencias')}
-              onSelectPatient={nav.selectPatientQuiet}
-              onOpenPatientTab={(tab) => {
-                onNavigate('urgencias');
-                onTabChange(tab);
-              }}
-              onSavePatient={onSavePatient}
-              servicePrices={servicePrices}
-              profile={uiProfile}
-              onNotify={triggerNotification}
-              activeSubTab={activeSegurosTab}
-              onSubTabChange={onSegurosTabChange}
-            />
+            <SuspenseWithRetry>
+              <SegurosHub
+                theme={theme}
+                patients={patients}
+                hasPatient={!!activePatient}
+                patient={activePatient}
+                canManagePrices={canManageServicePrices}
+                canOpenPatientInforme={
+                  !!effectiveRole && canAccessSection(effectiveRole, 'urgencias')
+                    ? getAllowedTabs(effectiveRole).includes('informe')
+                    : false
+                }
+                canOpenPatientFinanzas={
+                  !!effectiveRole && getAllowedTabs(effectiveRole).includes('finanzas')
+                }
+                onGoUrgencias={() => onNavigate('urgencias')}
+                onSelectPatient={nav.selectPatientQuiet}
+                onOpenPatientTab={(tab) => {
+                  onNavigate('urgencias');
+                  onTabChange(tab);
+                }}
+                onSavePatient={onSavePatient}
+                servicePrices={servicePrices}
+                profile={uiProfile}
+                onNotify={triggerNotification}
+                activeSubTab={activeSegurosTab}
+                onSubTabChange={onSegurosTabChange}
+              />
+            </SuspenseWithRetry>
           </ClinicalErrorBoundary>
         </main>
       )}

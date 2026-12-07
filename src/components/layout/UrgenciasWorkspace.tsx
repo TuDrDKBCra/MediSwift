@@ -19,10 +19,18 @@ const HistoriaClinicaSuite = lazy(() =>
   import('../clinical/HistoriaClinicaSuite').then((m) => ({ default: m.HistoriaClinicaSuite })),
 );
 import { ClinicalErrorBoundary } from './ClinicalErrorBoundary';
-import { ResultadosTab } from '../clinical/ResultadosTab';
-import { OrdenesYRecetasTab } from '../clinical/OrdenesYRecetasTab';
-import { SegurosHub } from '../SegurosHub';
-import { Nom004Tab } from '../Nom004Tab';
+const ResultadosTab = lazy(() =>
+  import('../clinical/ResultadosTab').then((m) => ({ default: m.ResultadosTab })),
+);
+const OrdenesYRecetasTab = lazy(() =>
+  import('../clinical/OrdenesYRecetasTab').then((m) => ({ default: m.OrdenesYRecetasTab })),
+);
+const SegurosHub = lazy(() =>
+  import('../SegurosHub').then((m) => ({ default: m.SegurosHub })),
+);
+const Nom004Tab = lazy(() =>
+  import('../Nom004Tab').then((m) => ({ default: m.Nom004Tab })),
+);
 import { TriageDashboard } from './TriageDashboard';
 import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 import { Activity, Check } from '../../constants/icons';
@@ -413,29 +421,33 @@ export function UrgenciasWorkspace({
                     )}
 
                     {(activeTab === 'resultados' || activeTab === 'laboratorio' || activeTab === 'imagenologia') && (
-                      <ResultadosTab
-                        patient={activePatient}
-                        theme={theme}
-                        readOnly={tabReadOnly}
-                        profile={uiProfile}
-                      />
+                      <Suspense fallback={<div className="p-6 text-sm text-[var(--ms-muted)]">Cargando resultados…</div>}>
+                        <ResultadosTab
+                          patient={activePatient}
+                          theme={theme}
+                          readOnly={tabReadOnly}
+                          profile={uiProfile}
+                        />
+                      </Suspense>
                     )}
 
                     {(activeTab === 'solicitudes' || activeTab === 'receta') && (
                       <div className="w-full h-full min-h-0 flex flex-col overflow-hidden">
                         <ClinicalErrorBoundary fallbackTitle="No se pudieron cargar las Órdenes y Recetas">
-                          <OrdenesYRecetasTab
-                            patient={activePatient}
-                            onSave={handleSavePatient}
-                            onPharmacyRequest={handlePharmacyRequest}
-                            onCancelPharmacyRequest={_onCancelPharmacyRequest}
-                            pharmacyRequests={_pharmacyRequests}
-                            theme={theme}
-                            medStock={medStock}
-                            medStockLoading={medStockLoading}
-                            readOnly={tabReadOnly}
-                            profile={uiProfile}
-                          />
+                          <Suspense fallback={<div className="p-6 text-sm text-[var(--ms-muted)]">Cargando órdenes y recetas…</div>}>
+                            <OrdenesYRecetasTab
+                              patient={activePatient}
+                              onSave={handleSavePatient}
+                              onPharmacyRequest={handlePharmacyRequest}
+                              onCancelPharmacyRequest={_onCancelPharmacyRequest}
+                              pharmacyRequests={_pharmacyRequests}
+                              theme={theme}
+                              medStock={medStock}
+                              medStockLoading={medStockLoading}
+                              readOnly={tabReadOnly}
+                              profile={uiProfile}
+                            />
+                          </Suspense>
                         </ClinicalErrorBoundary>
                       </div>
                     )}
@@ -443,23 +455,27 @@ export function UrgenciasWorkspace({
                     {(activeTab === 'seguros' || activeTab === 'finanzas' || activeTab === 'informe') && (
                       <div className="w-full h-full min-h-0 flex flex-col overflow-hidden">
                         <ClinicalErrorBoundary fallbackTitle="No se pudo cargar Aseguradora y Caja">
-                          <SegurosHub
-                            theme={theme}
-                            patients={patients}
-                            patient={activePatient}
-                            canOpenPatientInforme={true}
-                            canOpenPatientFinanzas={true}
-                            onSelectPatient={onSelectPatient}
-                            onSavePatient={handleSavePatient}
-                            servicePrices={servicePrices}
-                            profile={uiProfile}
-                          />
+                          <Suspense fallback={<div className="p-6 text-sm text-[var(--ms-muted)]">Cargando seguros y finanzas…</div>}>
+                            <SegurosHub
+                              theme={theme}
+                              patients={patients}
+                              patient={activePatient}
+                              canOpenPatientInforme={true}
+                              canOpenPatientFinanzas={true}
+                              onSelectPatient={onSelectPatient}
+                              onSavePatient={handleSavePatient}
+                              servicePrices={servicePrices}
+                              profile={uiProfile}
+                            />
+                          </Suspense>
                         </ClinicalErrorBoundary>
                       </div>
                     )}
 
                     {activeTab === 'nom004' && (
-                      <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
+                      <Suspense fallback={<div className="p-6 text-sm text-[var(--ms-muted)]">Cargando expediente…</div>}>
+                        <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
+                      </Suspense>
                     )}
                   </main>
                 </div>

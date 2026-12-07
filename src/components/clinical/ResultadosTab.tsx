@@ -19,7 +19,9 @@ import {
   AlertCircle,
   Trash2,
 } from 'lucide-react';
-import { DicomViewer } from '../dicom/DicomViewer';
+const DicomViewer = React.lazy(() =>
+  import('../dicom/DicomViewer').then((m) => ({ default: m.DicomViewer })),
+);
 import { uploadFile } from '../../services/uploadService';
 import { tenantService } from '../../services/tenantService';
 import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
@@ -207,11 +209,19 @@ export function ResultadosTab({ patient, theme, readOnly = false, profile }: Pro
     <div className="space-y-4 animate-in fade-in duration-300">
       {/* Modal Visor DICOM */}
       {viewingDicomUrl && (
-        <DicomViewer
-          url={viewingDicomUrl}
-          patient={patient}
-          onClose={() => setViewingDicomUrl(null)}
-        />
+        <React.Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 text-white text-sm">
+              Cargando visor PACS…
+            </div>
+          }
+        >
+          <DicomViewer
+            url={viewingDicomUrl}
+            patient={patient}
+            onClose={() => setViewingDicomUrl(null)}
+          />
+        </React.Suspense>
       )}
 
       {/* Modal de Captura y Edición de Laboratorio */}

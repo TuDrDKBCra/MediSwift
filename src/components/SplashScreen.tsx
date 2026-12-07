@@ -8,8 +8,8 @@ export function SplashScreen() {
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-center transition-colors"
       style={{
-        backgroundColor: isDark ? 'var(--swift-navy, #0f1f33)' : 'var(--app-bg-light, #f8fafc)',
-        color: isDark ? '#f8fafc' : 'var(--swift-primary, #0B1F3A)',
+        backgroundColor: isDark ? 'var(--ms-bg-canvas, #090D16)' : 'var(--ms-bg-canvas, #F8FAFC)',
+        color: isDark ? 'var(--ms-text, #F8FAFC)' : 'var(--ms-text, #0F172A)',
       }}
     >
       <div className="flex flex-col items-center splash-enter">

@@ -2,7 +2,7 @@
 
 José escribe en español informal. Responde en español claro, con los pasos que importan. MediSwift es el producto. MedicaCiudad es esta carpeta.
 
-Abre Grok desde esta carpeta (`C:\Users\Jose\Desktop\Proyectos\MedicaCiudad`) para que estas reglas carguen.
+Abre Antigravity desde esta carpeta (`C:\Users\Jose\Desktop\Proyectos\MediSwift`) para que estas reglas carguen. AcheSwift vive aparte en `C:\Users\Jose\OneDrive\Desktop\ache-swift\`.
 
 ## Regla Maestra: "Swifts" / "Los Swifts" / "Swift" y Prioridad AcheSwift-First
 - **Término Unificado**: Cuando José mencione "swifts", "los swifts" o "swift", se refiere estrictamente a **ambos programas de manera unificada (MediSwift y AcheSwift)** para cualquier edición en lo que compartan o tengan en común.

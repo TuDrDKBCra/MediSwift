@@ -771,7 +771,7 @@
     --ms-border: #E2E8F0;
     --ms-border-strong: #CBD5E1;
     --ms-text: #0F172A;
-    --ms-muted: #64748B;
+    --ms-muted: #475569;
     --md3-primary: #1F4E79;
     --md3-primary-container: #e0f2fe;
     --md3-surface: var(--ms-bg-canvas);
@@ -6201,10 +6201,10 @@
     <div class="lr-branch-group" data-branch="menu">
       <div class="lr-nav-row">
         <button type="button" class="lr-nav-btn" id="btn_nav_menu"
-          onclick="irAMenuPrincipal()" title="Pacientes (Alt+1)" aria-label="Pacientes">
+          onclick="irAMenuPrincipal()" title="Pacientes (Alt+1)">
           <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           <span>Pacientes</span>
-          <span class="lr-nav-hint">1</span>
+          <span class="lr-nav-hint" aria-hidden="true">1</span>
         </button>
         <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-expanded="false" aria-label="Subopciones de Pacientes">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -6223,10 +6223,10 @@
     <div class="lr-branch-group" data-branch="documento">
       <div class="lr-nav-row">
         <button type="button" class="lr-nav-btn tb-nav-active" id="btn_nav_doc" aria-current="page"
-          onclick="irADocumentoActivo()" title="Consulta / Expediente (Alt+2)" aria-label="Consulta y Expediente">
+          onclick="irADocumentoActivo()" title="Consulta / Expediente (Alt+2)">
           <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 14h6"/><path d="M12 11v6"/></svg>
           <span>Consulta / Expediente</span>
-          <span class="lr-nav-hint">2</span>
+          <span class="lr-nav-hint" aria-hidden="true">2</span>
         </button>
         <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-expanded="false" aria-label="Subopciones de Consulta y Expediente">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -6264,10 +6264,10 @@
     <div class="lr-branch-group" data-branch="recepcion">
       <div class="lr-nav-row">
         <button type="button" class="lr-nav-btn" id="btn_nav_rec"
-          onclick="irARecepcion()" title="Recepción (Alt+3)" aria-label="Recepción">
+          onclick="irARecepcion()" title="Recepción (Alt+3)">
           <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
           <span>Recepción</span>
-          <span class="lr-nav-hint">3</span>
+          <span class="lr-nav-hint" aria-hidden="true">3</span>
         </button>
         <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-expanded="false" aria-label="Subopciones de Recepción">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -6284,10 +6284,10 @@
     <div class="lr-branch-group" data-branch="farmacia">
       <div class="lr-nav-row">
         <button type="button" class="lr-nav-btn" id="btn_nav_farmacia"
-          onclick="irAFarmacia()" title="Farmacia / Recetas (Alt+4)" aria-label="Farmacia y Recetas">
+          onclick="irAFarmacia()" title="Farmacia / Recetas (Alt+4)">
           <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></svg>
           <span>Farmacia / Recetas</span>
-          <span class="lr-nav-hint">4</span>
+          <span class="lr-nav-hint" aria-hidden="true">4</span>
         </button>
         <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-expanded="false" aria-label="Subopciones de Farmacia">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -6304,10 +6304,10 @@
     <div class="lr-branch-group" data-branch="config">
       <div class="lr-nav-row">
         <button type="button" class="lr-nav-btn" id="btn_nav_config"
-          onclick="irAConfiguracion()" title="Configuración (Alt+5)" aria-label="Configuración">
+          onclick="irAConfiguracion()" title="Configuración (Alt+5)">
           <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
           <span>Configuración</span>
-          <span class="lr-nav-hint">5</span>
+          <span class="lr-nav-hint" aria-hidden="true">5</span>
         </button>
         <button type="button" class="lr-branch-toggle" onclick="toggleBranchGroup(this.closest('.lr-branch-group'))" aria-expanded="false" aria-label="Subopciones de Configuración">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
@@ -6412,13 +6412,13 @@
   <div class="as-topbar-left">
     <span class="as-topbar-crumb" id="as_topbar_crumb">Consulta / Expediente</span>
   </div>
-  <button type="button" class="as-topbar-search" id="btn_topbar_cmd_palette" onclick="abrirCommandPalette()" title="Paleta de comandos (Ctrl+K)" aria-label="Buscar paciente o comando (Ctrl+K)">
+  <button type="button" class="as-topbar-search" id="btn_topbar_cmd_palette" onclick="abrirCommandPalette()" title="Paleta de comandos (Ctrl+K)">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <circle cx="11" cy="11" r="8"></circle>
       <path d="m21 21-4.3-4.3"></path>
     </svg>
     <span>Buscar paciente o comando…</span>
-    <kbd>Ctrl+K</kbd>
+    <kbd aria-hidden="true">Ctrl+K</kbd>
   </button>
   <div class="as-topbar-actions">
     <button type="button" class="as-topbar-theme-btn" id="btn_ache_theme_toggle" onclick="toggleAcheTheme()" aria-pressed="false" aria-label="Cambiar entre tema claro y oscuro Obsidian" title="Cambiar tema claro u oscuro Obsidian">
@@ -6466,7 +6466,7 @@
   </div>
 </div>
 
-<section class="recepcion-panel" id="recepcion_panel" aria-label="Perfil Recepción — documentos publicados" hidden>
+<section class="recepcion-panel" id="recepcion_panel" role="main" aria-label="Perfil Recepción — documentos publicados" hidden>
   <div class="rec-hero">
     <div class="rec-hero-main">
       <div class="rec-hero-kicker">Perfil de trabajo · Ache-Swift</div>
@@ -6805,7 +6805,7 @@
 </div>
 
 <!-- Panel Configuración Unificado y Ligero -->
-<section class="config-panel no-print" id="config_panel" aria-label="Configuración del sistema" hidden>
+<section class="config-panel no-print" id="config_panel" role="main" aria-label="Configuración del sistema" hidden>
   <div class="config-wrap">
     <div class="as-cfg-header">
       <div class="as-cfg-header-left">
@@ -7082,7 +7082,7 @@
 </div>
 
 
-<div class="historial-panel menu-section" id="historial_panel" data-menu-section="pacientes">
+<div class="historial-panel menu-section" id="historial_panel" role="main" aria-label="Lista de pacientes" data-menu-section="pacientes">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
     <button type="button" class="menu-section-head" id="btn_toggle_sec_pacientes" onclick="toggleMenuSection('pacientes')" aria-expanded="true" aria-controls="menu_sec_pacientes_body" style="flex:1 1 280px;">
       <span class="menu-section-chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
@@ -7146,12 +7146,12 @@
       </select>
     </div>
     <div style="flex:0.8;min-width:120px;">
-      <label class="hist-filter-field-lbl">Desde</label>
-      <input type="date" id="desde_filter_hist" onchange="onHistorialFilterChange(true)" style="width:100%;box-sizing:border-box;">
+      <label for="desde_filter_hist" class="hist-filter-field-lbl">Desde</label>
+      <input type="date" id="desde_filter_hist" aria-label="Fecha desde" onchange="onHistorialFilterChange(true)" style="width:100%;box-sizing:border-box;">
     </div>
     <div style="flex:0.8;min-width:120px;">
-      <label class="hist-filter-field-lbl">Hasta</label>
-      <input type="date" id="hasta_filter_hist" onchange="onHistorialFilterChange(true)" style="width:100%;box-sizing:border-box;">
+      <label for="hasta_filter_hist" class="hist-filter-field-lbl">Hasta</label>
+      <input type="date" id="hasta_filter_hist" aria-label="Fecha hasta" onchange="onHistorialFilterChange(true)" style="width:100%;box-sizing:border-box;">
     </div>
     <div style="display:flex;align-items:flex-end;gap:6px;height:100%;margin-top:16px;flex-wrap:wrap;">
       <button type="button" class="btn-ui muted" onclick="filtrarHoyHistorial()" style="padding:6px 12px;font-size:11px;font-weight:600;" title="Filtrar solo atenciones de hoy">
@@ -7222,7 +7222,7 @@
 
 <div class="readonly-banner" id="readonly_banner">Vista de consulta · documento bloqueado. <button type="button" class="btn-ui soft-blue" style="margin-left:10px;padding:3px 10px;font-size:11px;" onclick="activarEdicionDocumento()">Editar documento</button></div>
 
-<div class="app-shell" id="app_shell">
+<div class="app-shell" id="app_shell" role="main" aria-label="Estación clínica de expediente">
 <div class="app-main">
 <!-- Contexto del paciente (fuera del rail izquierdo) -->
 <div class="doc-context-bar no-print" id="doc_context_bar" aria-live="polite">
@@ -20392,7 +20392,7 @@ function renderHistorial() {
         <thead>
           <tr style="font-size:11.5px;letter-spacing:0.2px;">
             <th class="hist-th-chk" style="padding:10px 8px;text-align:center;width:40px;min-width:40px;">
-              <input type="checkbox" id="chk_hist_master" onclick="toggleSeleccionarTodosHistorial(this)" title="Seleccionar/Deseleccionar todos los pacientes">
+              <input type="checkbox" id="chk_hist_master" aria-label="Seleccionar todos los pacientes" onclick="toggleSeleccionarTodosHistorial(this)" title="Seleccionar/Deseleccionar todos los pacientes">
             </th>
             <th class="hist-th-fecha" style="padding:10px 12px;font-weight:600;white-space:nowrap;min-width:140px;">Última Atención</th>
             <th class="hist-th-paciente" style="padding:10px 12px;font-weight:600;min-width:220px;">Paciente (Expedientes)</th>
