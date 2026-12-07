@@ -27,11 +27,40 @@ import {
   buildConfigurableTopMarginHtml,
 } from '../types/printConfig';
 
+const HC_NOM004_INSURER_EXTRA_NAMES = [
+  'n_siniestro',
+  'n_poliza',
+  'n_reporte',
+  'n_inciso',
+  'fecha_ocurrido',
+  'cinematica',
+  'plan_tipo',
+  'padecimiento_informe',
+  'causa_atencion_chubb',
+  'tipo_padecimiento',
+  'referido',
+  'relacionado_otro',
+  'relacionado_otro_cual',
+  'cpt',
+  'complicaciones',
+  'incapacidad_tipo',
+  'incapacidad_inicio',
+  'incapacidad_termino',
+  'terapias_inicio',
+  'clave_afiliacion',
+  'derechohabiente',
+  'causa_atencion',
+  'familiar_responsable',
+  'familiar_telefono',
+  'referido_unidad',
+];
+
 /**
  * Imprime la hoja nativa (.as-doc) igual que vistaPreviaHC de AcheSwift:
  * clona el documento en pantalla con sus estilos dentro del motor único openAsDocWin.
+ * Omite cualquier campo exclusivo de aseguradora para cumplir estrictamente NOM-004-SSA3-2012.
  */
-export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: string }): boolean {
+export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: string; folio?: string }): boolean {
   if (typeof document === 'undefined') return false;
   const rootId = opts?.rootId || 'print-area';
   const root = document.getElementById(rootId);
@@ -71,7 +100,21 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
   copyControl(src.querySelectorAll('textarea'), clone.querySelectorAll('textarea'));
   copyControl(src.querySelectorAll('input'), clone.querySelectorAll('input'));
 
-  // Limpieza de elementos interactivos indeseados (buscadores de medicamentos, CIE, botones interactivos)
+  // Copiar selects ANTES de podar elementos para mantener alineación 1:1 de índices
+  const srcSelects = src.querySelectorAll('select');
+  const cloneSelects = clone.querySelectorAll('select');
+  srcSelects.forEach((orig, i) => {
+    const dest = cloneSelects[i];
+    if (!dest) return;
+    dest.value = orig.value;
+    Array.from(dest.options).forEach((opt) => {
+      opt.selected = opt.value === orig.value;
+      if (opt.selected) opt.setAttribute('selected', 'selected');
+      else opt.removeAttribute('selected');
+    });
+  });
+
+  // Limpieza de elementos interactivos y bloques exclusivos de aseguradora (NOM-004-SSA3-2012)
   const unwantedSelectors = [
     '.no-print',
     '.no-print-dx',
@@ -100,19 +143,51 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
     '.doc-context-bar',
     '.rx-cell-actions',
     '.rx-row-del',
+    '#aseg_extra',
+    '#qualitas_extra',
+    '#chubb_extra',
+    '#pemex_extra',
+    '[data-insurer-extra]',
     'button:not(.keep-print)',
   ];
   clone.querySelectorAll(unwantedSelectors.join(', ')).forEach((el) => el.remove());
 
-  // Reemplazar selects por divs con el texto exacto de la opción seleccionada (sin flecha de dropdown)
+  HC_NOM004_INSURER_EXTRA_NAMES.forEach((fieldName) => {
+    clone.querySelectorAll(`[name="${fieldName}"]`).forEach((ctrl) => {
+      const fieldBox = ctrl.closest('.as-field, .field');
+      if (fieldBox) fieldBox.remove();
+      else ctrl.remove();
+    });
+  });
+
+  // En impresión NOM-004, Expediente / Aseguradora muestra únicamente N° Expediente (folio limpio)
+  const cleanFolioText = (opts?.folio || '').trim() || '—';
+  clone.querySelectorAll('select[name="expediente"]').forEach((sel) => {
+    const fieldBox = sel.closest('.as-field, .field');
+    if (fieldBox) {
+      const lbl = fieldBox.querySelector('label');
+      if (lbl) lbl.textContent = 'N° Expediente';
+      const existingPrint = fieldBox.querySelector('.as-select-print') as HTMLElement | null;
+      if (existingPrint) {
+        existingPrint.textContent = cleanFolioText;
+        existingPrint.classList.remove('hidden');
+        existingPrint.style.display = 'block';
+        sel.remove();
+        return;
+      }
+    }
+    const replacement = document.createElement('div');
+    replacement.className = 'as-val print-val';
+    replacement.textContent = cleanFolioText;
+    replacement.style.cssText = 'min-height:18px; padding:2px 4px; font-size:inherit; color:#111; line-height:1.2; word-break:break-word; border:none; background:transparent;';
+    sel.parentNode?.replaceChild(replacement, sel);
+  });
+
+  // Reemplazar selects restantes por divs con el texto exacto de la opción seleccionada (sin flecha de dropdown)
   // EVITAR DUPLICADOS: Si en el contenedor ya existe .as-select-print, actualizar su valor y remover el select.
-  const srcSelects = src.querySelectorAll('select');
-  const cloneSelects = clone.querySelectorAll('select');
-  srcSelects.forEach((orig, i) => {
-    const dest = cloneSelects[i];
-    if (!dest) return;
-    const selectedOpt = orig.options[orig.selectedIndex];
-    const text = (selectedOpt ? selectedOpt.text : orig.value) || '';
+  clone.querySelectorAll('select').forEach((dest) => {
+    const selectedOpt = dest.options[dest.selectedIndex];
+    const text = (selectedOpt ? selectedOpt.text : dest.value) || '';
 
     const parent = dest.parentElement;
     const existingPrint = parent?.querySelector('.as-select-print') as HTMLElement | null;
@@ -229,8 +304,7 @@ export function printAcheSwiftHistoriaClinica(
   const edad = ageLabel(patient) || firstNonEmpty(acheData.edad) || (patient.edad ? `${patient.edad} años` : '—');
   const genero = patient.sexo === 'M' ? 'Masculino' : patient.sexo === 'F' ? 'Femenino' : firstNonEmpty(patient.sexo, acheData.genero) || '—';
   const curp = firstNonEmpty(patient.curp, acheData.curp) || '—';
-  const aseguradora = firstNonEmpty(patient.aseguradora, acheData.expediente) || 'Particular';
-  const poliza = firstNonEmpty(patient.poliza, acheData.n_poliza) || '—';
+  const folioClinico = sanitizePrintFolio(patient);
   const fechaHc = firstNonEmpty(patient.fechaIngreso, acheData.fecha_hc) || new Date().toISOString().split('T')[0];
   const fnac = firstNonEmpty(patient.fechaNacimiento, acheData.fnac) || '—';
   const telefono = firstNonEmpty(patient.telefono, acheData.tel) || '—';
@@ -279,21 +353,14 @@ export function printAcheSwiftHistoriaClinica(
       ${renderField('Apellido paterno', apellidoPaterno)}
       ${renderField('Apellido materno', apellidoMaterno)}
       ${renderField('Nombre(s)', nombres)}
-      ${renderField('Expediente / Aseguradora', aseguradora)}
+      ${renderField('N° Expediente', folioClinico)}
       ${renderField('Fecha HC', fechaHc)}
       ${renderField('Fecha nacimiento', fnac)}
       ${renderField('Edad', edad)}
       ${renderField('CURP / ID Paciente', curp)}
       ${renderField('Alergias (lista)', alergias)}
     </div>
-    ${(aseguradora.toLowerCase().includes('qualitas') || aseguradora.toLowerCase().includes('chubb') || (poliza && poliza !== '—')) ? `
-    <div class="as-grid as-g3">
-      ${renderField('N° Póliza', poliza)}
-      ${renderField('N° Siniestro / Reporte', (acheData.n_siniestro as string) || (acheData.n_reporte as string) || '—')}
-      ${renderField('Tipo de atención', aseguradora)}
-    </div>` : ''}
-    <div class="as-grid as-g3">
-      ${renderField('Folio', sanitizePrintFolio(patient))}
+    <div class="as-grid as-g3" data-block="identificacion_paciente">
       ${renderField('Género', genero)}
       ${renderField('Teléfono', telefono)}
       ${renderField('Dirección', direccion, true)}

@@ -260,4 +260,12 @@
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
+
+  #aseg_extra,
+  #qualitas_extra,
+  #chubb_extra,
+  #pemex_extra,
+  [data-insurer-extra] {
+    display: none !important;
+  }
 }

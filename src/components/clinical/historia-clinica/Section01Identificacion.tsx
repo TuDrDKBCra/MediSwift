@@ -119,47 +119,58 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           printPreviewMode={printPreviewMode}
         />
 
-        <AcheField
-          label={
-            <div className="flex justify-between items-center w-full">
-              <span>Expediente / Aseguradora</span>
-              {!readOnly && !printPreviewMode && (
-                <div className="flex items-center gap-1 font-normal">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsAddModalOpen(true);
-                    }}
-                    className="px-1.5 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-medium transition-colors cursor-pointer border border-sky-300"
-                    title="Registrar una nueva aseguradora o convenio en la base de datos"
-                  >
-                    + Agregar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleNavigateToSettings();
-                    }}
-                    className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] transition-colors cursor-pointer border border-slate-300 inline-flex items-center gap-1"
-                    title="Ir al módulo administrativo de aseguradoras y formatos oficiales"
-                  >
-                    <Settings className="w-2.5 h-2.5 text-slate-600" />
-                    <span>Gestionar</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          }
-          name="expediente"
-          type="select"
-          value={resolvedInsurerSelect.value || 'particular'}
-          onChange={(v) => onChangeField('expediente', v)}
-          options={insurerOptions}
-          readOnly={readOnly}
-          printPreviewMode={printPreviewMode}
-        />
+        {printPreviewMode ? (
+          <AcheField
+            label="N° Expediente"
+            name="folio_print"
+            value="—"
+            onChange={() => {}}
+            readOnly
+            printPreviewMode
+          />
+        ) : (
+          <AcheField
+            label={
+              <div className="flex justify-between items-center w-full">
+                <span>Expediente / Aseguradora</span>
+                {!readOnly && (
+                  <div className="flex items-center gap-1 font-normal">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsAddModalOpen(true);
+                      }}
+                      className="px-1.5 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-medium transition-colors cursor-pointer border border-sky-300"
+                      title="Registrar una nueva aseguradora o convenio en la base de datos"
+                    >
+                      + Agregar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleNavigateToSettings();
+                      }}
+                      className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] transition-colors cursor-pointer border border-slate-300 inline-flex items-center gap-1"
+                      title="Ir al módulo administrativo de aseguradoras y formatos oficiales"
+                    >
+                      <Settings className="w-2.5 h-2.5 text-slate-600" />
+                      <span>Gestionar</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            }
+            name="expediente"
+            type="select"
+            value={resolvedInsurerSelect.value || 'particular'}
+            onChange={(v) => onChangeField('expediente', v)}
+            options={insurerOptions}
+            readOnly={readOnly}
+            printPreviewMode={printPreviewMode}
+          />
+        )}
 
         {/* Modal de Alta Rápida de Aseguradora */}
         {isAddModalOpen && (
@@ -294,18 +305,9 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
 
       <input type="hidden" name="nombre" id="nombre_completo" value={data.nombre || ''} />
 
-      {/* Bloque Condicional de Aseguradoras (oculto en Particular incluso en vista previa si no tiene datos) */}
-      {(showAsegExtra ||
-        (printPreviewMode &&
-          Boolean(
-            data.n_siniestro ||
-              data.n_poliza ||
-              data.n_reporte ||
-              data.n_inciso ||
-              data.fecha_ocurrido ||
-              data.padecimiento_informe,
-          ))) && (
-        <div id="aseg_extra" className="border-t-0">
+      {/* Bloque Condicional de Aseguradoras (solo captura para informes; omitido en impresión NOM-004) */}
+      {!printPreviewMode && showAsegExtra && (
+        <div id="aseg_extra" className="no-print border-t-0" data-insurer-extra="true">
           <div className="as-grid as-g3 border-t-0">
             <AcheField
               label="N° Siniestro"
@@ -351,7 +353,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           </div>
 
           {/* Sub-bloque Quálitas */}
-          {(isQualitas || (printPreviewMode && (data.cinematica || data.plan_tipo))) && (
+          {isQualitas && (
             <div className="as-grid as-g2 border-t-0" id="qualitas_extra">
               <AcheField
                 label="Cinemática de trauma"
@@ -404,20 +406,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           </div>
 
           {/* Sub-bloque CHUBB */}
-          {(isChubb ||
-            (printPreviewMode &&
-              (data.causa_atencion_chubb ||
-                data.tipo_padecimiento ||
-                data.referido ||
-                data.cie10 ||
-                data.relacionado_otro ||
-                data.relacionado_otro_cual ||
-                data.cpt ||
-                data.complicaciones ||
-                data.incapacidad_tipo ||
-                data.incapacidad_inicio ||
-                data.incapacidad_termino ||
-                data.terapias_inicio))) && (
+          {isChubb && (
             <div className="as-grid as-g3 border-t-0" id="chubb_extra">
               <AcheField
                 label="Causa de atención"
@@ -553,14 +542,7 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
           )}
 
           {/* Sub-bloque PEMEX / AMHI */}
-          {(isPemex ||
-            (printPreviewMode &&
-              (data.clave_afiliacion ||
-                data.derechohabiente ||
-                data.causa_atencion ||
-                data.familiar_responsable ||
-                data.familiar_telefono ||
-                data.referido_unidad))) && (
+          {isPemex && (
             <div className="as-grid as-g3 border-t-0" id="pemex_extra">
               <AcheField
                 label="Clave de Afiliación"

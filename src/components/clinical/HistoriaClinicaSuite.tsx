@@ -100,6 +100,7 @@ import {
   printAcheSwiftHcRn,
   printNativeAcheSwiftSheet,
 } from '../../utils/clinicalPrint';
+import { sanitizePrintFolio } from '../../utils/printOfficialClinical';
 import {
   makeClinicalEvent,
   appendClinicalEvent,
@@ -1851,10 +1852,11 @@ export function HistoriaClinicaSuite(props: Props) {
         profile,
         nota: targetNota,
       });
-      if (!success && !printNativeAcheSwiftSheet({ title: `Historia Clínica — ${targetPatient.nombre || 'Paciente'}` })) {
+      const folioClinico = sanitizePrintFolio(targetPatient);
+      if (!success && !printNativeAcheSwiftSheet({ title: `Historia Clínica — ${targetPatient.nombre || 'Paciente'}`, folio: folioClinico })) {
         printFallbackByModalidad();
       }
-    } else if (!printNativeAcheSwiftSheet({ title: `Historia Clínica — ${targetPatient.nombre || 'Paciente'}` })) {
+    } else if (!printNativeAcheSwiftSheet({ title: `Historia Clínica — ${targetPatient.nombre || 'Paciente'}`, folio: sanitizePrintFolio(targetPatient) })) {
       printFallbackByModalidad();
     }
   };

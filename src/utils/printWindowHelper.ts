@@ -84,12 +84,18 @@ export function openHtmlInPrintWindow(
 
   let win: Window | null = null;
 
-  // Intento 1: Ventana emergente con geometría de formato
+  // Intento 1: Ventana secundaria centrada (popup) con geometría de formato
   try {
+    const availW = typeof window !== 'undefined' && window.screen?.availWidth ? window.screen.availWidth : 1280;
+    const availH = typeof window !== 'undefined' && window.screen?.availHeight ? window.screen.availHeight : 960;
+    const popW = width;
+    const popH = Math.min(height, Math.max(700, availH - 60));
+    const left = Math.max(0, Math.round((availW - popW) / 2));
+    const top = Math.max(0, Math.round((availH - popH) / 2));
     win = window.open(
       '',
       '_blank',
-      `width=${width},height=${height},menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes`
+      `popup=yes,width=${popW},height=${popH},left=${left},top=${top},menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes`
     );
   } catch {
     win = null;

@@ -877,10 +877,38 @@
   }
 
   /**
+   * Abre una ventana secundaria centrada (popup) lista para imprimir sin barras de navegación
+   * con respaldo automático a nueva pestaña si el navegador bloquea el popup.
+   */
+  function openSecondaryPrintPopup(width, height) {
+    var w = Number(width) || 940;
+    var availW = (global.screen && global.screen.availWidth) || 1280;
+    var availH = (global.screen && global.screen.availHeight) || 960;
+    var h = Number(height) || Math.min(1080, Math.max(700, availH - 60));
+    var left = Math.max(0, Math.round((availW - w) / 2));
+    var top = Math.max(0, Math.round((availH - h) / 2));
+    var features = 'popup=yes,width=' + w + ',height=' + h + ',left=' + left + ',top=' + top + ',menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes';
+    var win = null;
+    try {
+      win = window.open('', '_blank', features);
+    } catch (ePop) {
+      win = null;
+    }
+    if (!win) {
+      try {
+        win = window.open('', '_blank');
+      } catch (eTab) {
+        win = null;
+      }
+    }
+    return win;
+  }
+
+  /**
    * Abre la vista de impresión con el Toolbar Selectivo y Temporizador NOM-004
    */
   function openHtmlInPrintWindow(htmlContent, title) {
-    var win = window.open('', '_blank');
+    var win = openSecondaryPrintPopup(940);
     if (!win) {
       if (typeof global.toast === 'function') {
         global.toast('Permite ventanas emergentes para la vista previa de impresión.');
@@ -895,6 +923,7 @@
     if (title) {
       try { win.document.title = title; } catch (e) {}
     }
+    try { win.focus(); } catch (e) {}
     return true;
   }
 
@@ -1681,7 +1710,7 @@
         pageTitle: exportDocName,
         brand: brand,
         logoUrl: cfg.logoUrl,
-        accentColor: accentColor,
+        accentColor: cfg.accentColor,
         bodyHtml: body,
         toolbarHtml: toolbar,
         extraCss: options.extraCss || '',
@@ -1704,8 +1733,10 @@
   }
 
   // Exportar al ámbito global
+  global.openSecondaryPrintPopup = openSecondaryPrintPopup;
   global.openAsDocWin = openAsDocWin;
   global.AchePrintSuite = {
+    openSecondaryPrintPopup: openSecondaryPrintPopup,
     openAsDocWin: openAsDocWin,
     buildPrintToolbarHtml: buildPrintToolbarHtml,
     openHtmlInPrintWindow: openHtmlInPrintWindow

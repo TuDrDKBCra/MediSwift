@@ -196,7 +196,7 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
     const isChubb = exp.includes('chubb');
     const isPemex = exp.includes('pemex') || exp.includes('amhi');
     return (
-      <div id="aseg_extra" style={{ display: isParticular ? 'none' : 'block', marginTop: '6px' }}>
+      <div id="aseg_extra" className="no-print" data-insurer-extra="true" style={{ display: isParticular ? 'none' : 'block', marginTop: '6px' }}>
         <div className="grid g3">
           <div className="field"><label>N° Siniestro</label><input name="n_siniestro" type="text" value={localData.n_siniestro || ''} onChange={e => handleLocalChange('n_siniestro', e.target.value)} /></div>
           <div className="field"><label>N° Póliza</label><input name="n_poliza" type="text" value={localData.n_poliza || ''} onChange={e => handleLocalChange('n_poliza', e.target.value)} /></div>

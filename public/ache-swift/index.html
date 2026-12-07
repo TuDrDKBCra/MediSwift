@@ -4185,7 +4185,12 @@
     #btn_cie11,
     #btn_cie11_oms,
     #cie_tags,
-    #cie_status {
+    #cie_status,
+    #aseg_extra,
+    #qualitas_extra,
+    #chubb_extra,
+    #pemex_extra,
+    [data-insurer-extra] {
       display: none !important;
     }
   }
@@ -7366,8 +7371,8 @@
   <!-- Campo oculto/combinado para compatibilidad con historial y PDF HC -->
   <input type="hidden" name="nombre" id="nombre_completo" value="">
 
-  <!-- Campos extra de aseguradora (se muestran para cualquier aseguradora o convenio no particular) -->
-  <div id="aseg_extra" style="display:none; margin-top:6px;">
+  <!-- Campos extra de aseguradora (solo captura para informes; omitidos en impresión NOM-004) -->
+  <div id="aseg_extra" class="no-print" data-insurer-extra="true" style="display:none; margin-top:6px;">
     <div class="grid g3">
       <div class="field"><label>N° Siniestro</label><input name="n_siniestro" type="text"></div>
       <div class="field"><label>N° Póliza</label><input name="n_poliza" type="text"></div>
@@ -13661,9 +13666,13 @@ function prepareExportClone(options = {}) {
   }
 
   // Remove UI elements in clone
-  cloneNode.querySelectorAll('.no-print, .no-print-dx, .med-firmante-select, .med-firmante-wrap, [name="med_firmante_id"], #cie_search, #cie_lista, #cie_status, #btn_cie10, #btn_cie11, #btn_cie11_oms, #cie_tags, .skip-link, .prefill-banner, .prefill-hint, button:not(.keep-print)').forEach(el => {
+  cloneNode.querySelectorAll('.no-print, .no-print-dx, .med-firmante-select, .med-firmante-wrap, [name="med_firmante_id"], #cie_search, #cie_lista, #cie_status, #btn_cie10, #btn_cie11, #btn_cie11_oms, #cie_tags, .skip-link, .prefill-banner, .prefill-hint, #aseg_extra, #qualitas_extra, #chubb_extra, #pemex_extra, [data-insurer-extra], button:not(.keep-print)').forEach(el => {
     el.remove();
   });
+
+  if (typeof sanitizeHistoriaClinicaCloneForNom004 === 'function') {
+    sanitizeHistoriaClinicaCloneForNom004(cloneNode);
+  }
 
   if (scope === 'visible') {
     cloneNode.querySelectorAll('.modo-rapida-oculto').forEach(el => {
@@ -19674,7 +19683,9 @@ function generarResumenMedico(mode) {
   const dxStr = (g('dx') || g('ne_dx') || '').trim() || '—';
 
   if (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.renderOfficialDocumentHtml === 'function') {
-    const w = window.open('', '_blank');
+    const w = (typeof window.openSecondaryPrintPopup === 'function')
+      ? window.openSecondaryPrintPopup(940)
+      : (window.open('', '_blank', 'popup=yes,width=940,height=1000,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes') || window.open('', '_blank'));
     if (!w) { toast('Permite ventanas emergentes'); return; }
     const fmt = window.AcheClinicalFormat;
     const toolbarHtml = (typeof window.buildPrintToolbarHtml === 'function')
@@ -19741,6 +19752,7 @@ function generarResumenMedico(mode) {
     w.document.write(fullDoc);
     w.document.close();
     try { w.document.title = rmDocTitle; } catch (e) {}
+    try { w.focus(); } catch (e) {}
     toast('Resumen listo');
     return;
   }
@@ -23493,6 +23505,76 @@ async function updateEstadoFirestore(id, estado) {
   return true;
 }
 
+const HC_NOM004_INSURER_EXTRA_NAMES = [
+  'n_siniestro',
+  'n_poliza',
+  'n_reporte',
+  'n_inciso',
+  'fecha_ocurrido',
+  'cinematica',
+  'plan_tipo',
+  'padecimiento_informe',
+  'causa_atencion_chubb',
+  'tipo_padecimiento',
+  'referido',
+  'relacionado_otro',
+  'relacionado_otro_cual',
+  'cpt',
+  'complicaciones',
+  'incapacidad_tipo',
+  'incapacidad_inicio',
+  'incapacidad_termino',
+  'terapias_inicio',
+  'clave_afiliacion',
+  'derechohabiente',
+  'causa_atencion',
+  'familiar_responsable',
+  'familiar_telefono',
+  'referido_unidad'
+];
+
+function sanitizeHistoriaClinicaCloneForNom004(clone, formData) {
+  if (!clone) return;
+  const isHcTree = (clone.matches && clone.matches('#doc_hc, #doc_hc_ped, #doc_hc_rn')) ||
+    Boolean(clone.querySelector && clone.querySelector('#doc_hc, #doc_hc_ped, #doc_hc_rn'));
+  if (!isHcTree) return;
+
+  // Eliminar cualquier bloque o campo exclusivo de aseguradora (incapacidad, póliza, siniestro, etc.)
+  clone.querySelectorAll('#aseg_extra, #qualitas_extra, #chubb_extra, #pemex_extra, [data-insurer-extra]').forEach(el => el.remove());
+
+  HC_NOM004_INSURER_EXTRA_NAMES.forEach(name => {
+    clone.querySelectorAll('[name="' + name + '"]').forEach(ctrl => {
+      const fieldBox = ctrl.closest('.field, .as-field');
+      if (fieldBox) fieldBox.remove();
+      else ctrl.remove();
+    });
+  });
+
+  // En impresión NOM-004, Expediente / Aseguradora muestra únicamente el N° Expediente (folio limpio), nunca la aseguradora
+  const curData = formData || (typeof getFormData === 'function' ? getFormData() : {});
+  const cleanFolio = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.resolveCleanFolio === 'function')
+    ? window.AcheClinicalFormat.resolveCleanFolio(curData, [
+        typeof selectedPatientKey === 'string' ? selectedPatientKey : '',
+        typeof currentDocHistorialId !== 'undefined' ? currentDocHistorialId : ''
+      ])
+    : (String(curData.folio || '').trim() || '—');
+
+  clone.querySelectorAll('select[name="expediente"]').forEach(sel => {
+    const fieldBox = sel.closest('.field, .as-field');
+    if (fieldBox) {
+      const lbl = fieldBox.querySelector('label');
+      if (lbl) lbl.textContent = 'N° Expediente';
+    }
+    const inputEl = document.createElement('input');
+    inputEl.type = 'text';
+    inputEl.name = 'expediente_folio';
+    inputEl.readOnly = true;
+    inputEl.value = cleanFolio || '—';
+    inputEl.setAttribute('value', cleanFolio || '—');
+    if (sel.parentNode) sel.parentNode.replaceChild(inputEl, sel);
+  });
+}
+
 function vistaPreviaHC(opts) {
   opts = opts || {};
   const soloLectura = !!opts.soloLectura;
@@ -23557,7 +23639,9 @@ function vistaPreviaHC(opts) {
   const src = activePanel || document.getElementById('print-area');
   if (!src) return;
 
-  const w = window.open('', '_blank');
+  const w = (typeof window.openSecondaryPrintPopup === 'function')
+    ? window.openSecondaryPrintPopup(940)
+    : (window.open('', '_blank', 'popup=yes,width=940,height=1000,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes') || window.open('', '_blank'));
   if (!w) { toast('Permite ventanas emergentes para la vista previa'); return; }
   const styles = [...document.querySelectorAll('style')].map(s => s.innerHTML).join('\n');
   const clone = src.cloneNode(true);
@@ -23650,9 +23734,16 @@ function vistaPreviaHC(opts) {
     '.doc-context-bar',
     '.rx-cell-actions',
     '.rx-row-del',
+    '#aseg_extra',
+    '#qualitas_extra',
+    '#chubb_extra',
+    '#pemex_extra',
+    '[data-insurer-extra]',
     'button:not(.keep-print)'
   ];
   clone.querySelectorAll(unwantedSelectors.join(', ')).forEach(el => el.remove());
+
+  sanitizeHistoriaClinicaCloneForNom004(clone, typeof getFormData === 'function' ? getFormData() : {});
 
   // Signos vitales vacíos: mostrar guion largo '—' sin unidades huérfanas
   clone.querySelectorAll('.ne-sv-box input, .ne-sv-grid input, [name="sv_peso"], [name="sv_talla"], [name="sv_imc"], [name="sv_ta"], [name="sv_fc"], [name="sv_fr"], [name="sv_temp"], [name="sv_spo2"]').forEach(inp => {
@@ -23804,6 +23895,7 @@ function vistaPreviaHC(opts) {
   const safeAccent = accentColor.replace(/[^#a-zA-Z0-9(),.\s%-]/g, '') || '#1F4E79';
   const pageMargin = isCompactPaper ? '7mm 9mm 9mm 9mm' : '10mm 12mm 12mm 12mm';
 
+  w.document.open();
   w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><base href="${baseHref}"><title>${docTitle}</title>
     <style>${styles}
       :root {
@@ -23877,7 +23969,7 @@ function vistaPreviaHC(opts) {
       @media print {
         .no-print, .bar, .ache-rx-bar-quick, .arb-search-box, .arb-quick-input, .arb-dropdown, .arb-btn-drawer,
         #cie_search, #cie_lista, #cie_status, #cie_tags, #btn_cie10, #btn_cie11, #btn_cie11_oms, #btn_ef_normal,
-        .ne-autofill-btn, .rx-cell-actions, .rx-row-del, button:not(.keep-print) { display:none !important; }
+        .ne-autofill-btn, .rx-cell-actions, .rx-row-del, #aseg_extra, #qualitas_extra, #chubb_extra, #pemex_extra, [data-insurer-extra], button:not(.keep-print) { display:none !important; }
         @page { size:letter portrait; margin:${pageMargin}; }
         html, body {
           background:#fff !important; margin:0 !important; padding:0 !important;
@@ -23941,6 +24033,7 @@ function vistaPreviaHC(opts) {
     </body></html>`);
   w.document.close();
   try { w.document.title = docTitle; } catch (e) {}
+  try { w.focus(); } catch (e) {}
 }
 
 window.recibirEdicionImpresion = function (data) {
