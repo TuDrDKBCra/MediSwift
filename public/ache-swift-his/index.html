@@ -1589,25 +1589,26 @@
   .recent-patients {
     display: block;
     max-width: none;
-    margin: 0 0 12px;
+    margin: 0 0 8px;
     padding: 0;
   }
   .recent-patients-inner {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
-    padding: 10px 12px;
+    padding: 6px 10px;
   }
   .recent-patients-inner h3 {
-    margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: #64748b;
+    margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: #64748b;
   }
   /* Embebido en lista de pacientes (vista menú) */
   body.app-view-menu .recent-patients { display: block; }
+  body.app-view-menu .recent-patients.is-empty { display: none !important; }
   body:not(.app-view-menu) .recent-patients { display: none; }
-  .recent-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .recent-chips { display: flex; flex-wrap: wrap; gap: 5px; }
   .recent-chip {
     border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 999px;
-    padding: 6px 12px; font-size: 12px; font-weight: 650; cursor: pointer; color: #1e3a8a;
+    padding: 3px 9px; font-size: 11.5px; font-weight: 600; cursor: pointer; color: #1e3a8a;
   }
   .recent-chip:hover { background: #eff6ff; border-color: #93c5fd; }
   /* Contenedor y tabla de pacientes (AcheSwift) */
@@ -1621,9 +1622,9 @@
   }
   .hist-table-responsive {
     width: 100%;
-    min-width: 960px;
+    min-width: 780px;
     border-collapse: collapse;
-    font-size: 12.5px;
+    font-size: 12px;
     text-align: left;
     background: #ffffff;
     table-layout: auto;
@@ -1632,9 +1633,10 @@
     box-sizing: border-box;
   }
   .hist-table-responsive .hist-pac-name {
-    font-weight: 800;
+    font-weight: 700;
     color: #1e3a8a;
-    font-size: 13.5px;
+    font-size: 12.5px;
+    line-height: 1.2;
     word-break: normal;
     overflow-wrap: break-word;
   }
@@ -4416,26 +4418,27 @@
   .filter-bar {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px;
     align-items: center;
     background: var(--ms-surface-alt);
     border: 1px solid var(--ms-border);
-    border-radius: 12px;
-    padding: 10px 12px;
-    margin-bottom: 12px;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
   }
   .filter-bar input[type="search"],
   .filter-bar input[type="date"],
   .filter-bar select {
-    padding: 6px 9px;
+    padding: 4px 8px;
+    min-height: 30px;
     border: 1px solid var(--ms-border);
-    border-radius: 10px;
+    border-radius: 8px;
     font-size: 12px;
     background: var(--surface);
     color: var(--text);
   }
   .filter-bar label {
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 500;
     color: var(--muted);
     display: inline-flex;
@@ -4446,56 +4449,58 @@
   .historial-panel {
     display: none;
     max-width: 1440px;
-    margin: 12px 18px 12px;
+    margin: 8px 14px 10px;
     background: var(--surface);
     border: 1px solid var(--ms-border);
     box-shadow: none;
-    border-radius: 14px;
-    padding: 16px 24px 20px;
+    border-radius: 12px;
+    padding: 12px 16px 14px;
     color: var(--text);
   }
   .historial-panel.visible { display: block; }
   .historial-panel .menu-section-head {
     border-bottom: 1px solid var(--ms-border);
-    padding-bottom: 10px;
+    padding-bottom: 8px;
     margin-bottom: 0;
   }
   .historial-panel h2,
   .historial-panel .menu-section-h2 {
     color: var(--text);
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 600;
     margin: 0;
     letter-spacing: -0.01em;
     line-height: 1.25;
   }
   .historial-panel .menu-section-sub {
-    font-size: 11.5px;
+    font-size: 11px;
     color: var(--muted);
-    margin-top: 2px;
+    margin-top: 1px;
     font-weight: 500;
   }
   .historial-panel.is-collapsed {
-    padding-bottom: 14px;
+    padding-bottom: 12px;
   }
   .historial-panel table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 13px;
+    font-size: 12px;
   }
   .historial-panel th {
     background: var(--ms-surface-alt);
     color: var(--muted);
     border-bottom: 1px solid var(--ms-border);
-    padding: 10px 8px;
+    padding: 6px 8px;
     text-align: left;
     font-weight: 600;
-    font-size: 11.5px;
+    font-size: 11px;
+    white-space: nowrap;
   }
   .historial-panel td {
     border-bottom: 1px solid var(--ms-border);
-    padding: 9px 8px;
+    padding: 5px 8px;
     vertical-align: middle;
+    line-height: 1.25;
     color: var(--text);
   }
   .historial-panel tr:hover td { background: var(--ms-surface-alt); }
@@ -4503,7 +4508,7 @@
     cursor: pointer;
     background: var(--surface);
     content-visibility: auto;
-    contain-intrinsic-size: 0 46px;
+    contain-intrinsic-size: 0 36px;
   }
   .historial-panel tr.hist-row-clickable:hover td {
     background: var(--ms-surface-alt) !important;
@@ -4515,21 +4520,48 @@
   .hist-table-wrap {
     background: var(--surface);
     border: 1px solid var(--ms-border);
-    border-radius: 12px;
+    border-radius: 10px;
     box-shadow: none;
   }
   .hist-table-responsive {
     background: var(--surface);
     color: var(--text);
   }
-  .hist-cell-fecha { color: var(--text); }
+  .hist-cell-fecha { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hist-cell-folio { white-space: nowrap; }
+  .hist-folio-code {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+    color: #1e3a8a;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 5px;
+    padding: 1px 6px;
+    line-height: 1.3;
+  }
+  .hist-folio-code.is-empty {
+    color: var(--muted);
+    background: transparent;
+    border-color: transparent;
+    font-weight: 500;
+    padding: 1px 2px;
+  }
+  html[data-theme="dark"]:not(.embed-hc) .hist-folio-code:not(.is-empty) {
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.16);
+    border-color: rgba(59, 130, 246, 0.35);
+  }
   .hist-pac-name-row { color: var(--text); }
-  .hist-table-responsive .hist-pac-name { color: var(--text); font-weight: 600; }
-  .hist-cell-demog, .hist-cell-dx { color: var(--muted); }
+  .hist-table-responsive .hist-pac-name { color: var(--text); font-weight: 600; font-size: 12.5px; }
+  .hist-cell-demog, .hist-cell-dx { color: var(--muted); font-size: 11.5px; }
   .hist-aseg-badge {
     font-weight: 600;
-    font-size: 11px;
-    padding: 2px 8px;
+    font-size: 10.5px;
+    padding: 1px 6px;
     border-radius: 9999px;
     background: var(--ms-surface-alt);
     color: var(--text);
@@ -4538,8 +4570,8 @@
   }
   .hist-pac-badge {
     font-weight: 600;
-    font-size: 10.5px;
-    padding: 2px 7px;
+    font-size: 10px;
+    padding: 1px 5px;
     border-radius: 9999px;
     background: rgba(16, 185, 129, 0.14);
     color: #047857;
@@ -4554,21 +4586,21 @@
     text-align: center;
     background: var(--ms-surface-alt);
     border: 1px dashed var(--ms-border-strong);
-    border-radius: 12px;
+    border-radius: 10px;
     color: var(--muted);
   }
   .hist-filtros-hint {
-    font-size: 11.5px;
+    font-size: 11px;
     color: var(--muted);
-    margin: -4px 0 12px;
+    margin: 0 0 6px;
     font-weight: 500;
   }
   .hist-filter-field-lbl {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 500;
     color: var(--muted);
     display: block;
-    margin-bottom: 3px;
+    margin-bottom: 2px;
   }
   .hist-footer-bar {
     margin-top: 12px;
@@ -6099,7 +6131,7 @@
   .hist-table-wrap tbody tr,
   .rec-card {
     content-visibility: auto;
-    contain-intrinsic-size: auto 56px;
+    contain-intrinsic-size: auto 36px;
   }
   /* ===== /ACHE-SWIFT PRINT / PDF v2 ===== */
 
@@ -7128,7 +7160,7 @@
   <!-- Barra de Filtros Avanzados -->
   <div class="filter-bar" role="search" aria-label="Filtros del registro">
     <div style="flex:1.4;min-width:190px;">
-      <label for="q_filter_hist" class="hist-filter-field-lbl">Buscar Paciente / CIE-10</label>
+      <label for="q_filter_hist" class="hist-filter-field-lbl">Buscar folio, paciente o Dx / CIE-10</label>
       <input type="search" id="q_filter_hist" placeholder="" oninput="onHistorialFilterChange()" onkeydown="if(event.key==='Enter'){event.preventDefault();onHistorialFilterChange(true);}" style="width:100%;box-sizing:border-box;">
     </div>
     <div style="flex:1;min-width:170px;">
@@ -15880,9 +15912,16 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
     if (normSel(preserved.relacionado_otro) === 'no') return 'No';
     return '';
   })();
+  const _mfPref = String(mDoc.folioPrefijo || preserved.folioPrefijo || '').trim().toUpperCase().replace(/\s+/g, '');
+  const _mfNumRaw = String(mDoc.folioNumero || preserved.folioNumero || '').trim();
+  const _mfNumPad = /^\d+$/.test(_mfNumRaw) ? _mfNumRaw.padStart(4, '0') : _mfNumRaw.toUpperCase();
+  const _mfComposed = (_mfPref && _mfNumPad) ? (_mfPref + _mfNumPad) : (_mfPref || _mfNumPad);
+  const _mfFolio = _mfComposed || String(mDoc.folio || preserved.folio || '').trim() || docId;
   const d = Object.assign({}, preserved, {
     id: docId,
-    folio: docId,
+    folio: _mfFolio,
+    folioPrefijo: _mfPref || '',
+    folioNumero: _mfNumRaw || '',
     apellido_paterno: mDoc.apellidoPaterno || preserved.apellido_paterno || '',
     apellido_materno: mDoc.apellidoMaterno || preserved.apellido_materno || '',
     nombres: givenNames || preserved.nombres || '',
@@ -16035,6 +16074,9 @@ function convertMediSwiftDocToAcheEntry(mDoc, id) {
   });
   return {
     id: docId,
+    folio: _mfFolio,
+    folioPrefijo: _mfPref || '',
+    folioNumero: _mfNumRaw || '',
     fecha: mDoc.fechaIngreso ? String(mDoc.fechaIngreso).slice(0, 10) : (preserved.fecha_hc || localISODate()),
     nombre: mDoc.nombre || preserved.nombre || 'Paciente',
     edad: d.edad,
@@ -17811,8 +17853,14 @@ function indexHistorialItem(item) {
     const nom = item.nombre || '';
     const dx = item.dx || (item.data && (item.data.dx || item.data.ne_dx || item.data.ic_diagnostico || item.data.rm_dx)) || '';
     const pk = item.patientKey || '';
-    const aseg = item.aseguradora || (item.data && item.data.aseguradora) || '';
-    defineNonEnum(item, '_normKey', normBusqueda(nom + ' ' + dx + ' ' + pk + ' ' + aseg));
+    const aseg = item.aseguradora || (item.data && (item.data.expediente || item.data.aseguradora)) || '';
+    const asegDisplay = (typeof formatAseguradoraLabel === 'function' ? formatAseguradoraLabel(aseg) : '') || '';
+    const fPref = String(item.folioPrefijo || (item.data && item.data.folioPrefijo) || '').trim().toUpperCase().replace(/\s+/g, '');
+    const fNumRaw = String(item.folioNumero || (item.data && item.data.folioNumero) || '').trim();
+    const fNumPad = /^\d+$/.test(fNumRaw) ? fNumRaw.padStart(4, '0') : fNumRaw.toUpperCase();
+    const fComp = (fPref && fNumPad) ? (fPref + fNumPad) : '';
+    const fText = [fComp, item.folio, item.data && item.data.folio, item.data && item.data.ne_folio, item.id].filter(Boolean).join(' ');
+    defineNonEnum(item, '_normKey', normBusqueda(fText + ' ' + nom + ' ' + dx + ' ' + pk + ' ' + aseg + ' ' + asegDisplay));
     defineNonEnum(item, '_normAseg', normBusqueda(aseg));
     defineNonEnum(item, '_normDocTipo', (item.tipo || (item.data && item.data._doc_tipo) || '').toLowerCase());
     defineNonEnum(item, '_fechaSlice', String(item.fecha || (item.data ? (item.data.fecha_hc || item.data.ne_fecha || item.data.ic_fecha_hora) : '') || '').slice(0, 10));
@@ -18955,9 +19003,18 @@ function saveToHistorial(opts) {
     const medicoConfirm = (typeof getMedicoSesion === 'function' ? (getMedicoSesion().med_nombre || '') : '') || data.med_nombre || 'Médico';
     const resolvedAsegSave = (typeof resolveActiveInsurerValue === 'function' ? resolveActiveInsurerValue({ data, prev }) : '') || data.expediente || data.aseguradora || (prev && prev.aseguradora) || '';
     if (resolvedAsegSave) data.expediente = resolvedAsegSave;
+    const resolvedFolio = String(data.folio || (prev && prev.folio) || '').trim();
+    const resolvedFolioPref = String(data.folioPrefijo || (prev && prev.folioPrefijo) || '').trim();
+    const resolvedFolioNum = String(data.folioNumero || (prev && prev.folioNumero) || '').trim();
+    if (resolvedFolio && !data.folio) data.folio = resolvedFolio;
+    if (resolvedFolioPref && !data.folioPrefijo) data.folioPrefijo = resolvedFolioPref;
+    if (resolvedFolioNum && !data.folioNumero) data.folioNumero = resolvedFolioNum;
     data.creacionConfirmada = true;
     const entry = {
       id: id,
+      folio: resolvedFolio,
+      folioPrefijo: resolvedFolioPref,
+      folioNumero: resolvedFolioNum,
       fecha: data.fecha_hc || data.ne_fecha || data.ci_fecha || localISODate(),
       nombre: nombre,
       edad: data.edad || '',
@@ -20390,7 +20447,7 @@ function _runHistorialFilterChange() {
     historialFilters: { q, aseg, docTipo, desde, hasta }
   });
   actualizarHintFiltrosHistorial();
-  window._historialRenderLimit = 35;
+  window._historialRenderLimit = typeof HIST_PAGE_SIZE !== 'undefined' ? HIST_PAGE_SIZE : 50;
   renderHistorial();
 }
 
@@ -20407,7 +20464,7 @@ function limpiarFiltrosHistorial() {
     historialFilters: { q: '', aseg: '', docTipo: '', desde: '', hasta: '' }
   });
   actualizarHintFiltrosHistorial();
-  window._historialRenderLimit = 35;
+  window._historialRenderLimit = typeof HIST_PAGE_SIZE !== 'undefined' ? HIST_PAGE_SIZE : 50;
   renderHistorial();
   toast('Filtros quitados · listado completo en orden cronológico');
 }
@@ -20463,7 +20520,8 @@ function getHistorialFiltrado() {
     if (fDesde && itemFecha && itemFecha < fDesde) return false;
     if (fHasta && itemFecha && itemFecha > fHasta) return false;
     if (qNorm) {
-      const normKey = item._normKey !== undefined ? item._normKey : normBusqueda((item.nombre || '') + ' ' + (item.dx || '') + ' ' + (item.patientKey || '') + ' ' + (item.aseguradora || ''));
+      const fFallback = [item.folioPrefijo && item.folioNumero ? (String(item.folioPrefijo) + String(item.folioNumero).padStart(4, '0')) : '', item.folio, item.data && item.data.folio, item.id].filter(Boolean).join(' ');
+      const normKey = item._normKey !== undefined ? item._normKey : normBusqueda(fFallback + ' ' + (item.nombre || '') + ' ' + (item.dx || '') + ' ' + (item.patientKey || '') + ' ' + (item.aseguradora || ''));
       if (!normKey.includes(qNorm)) return false;
     }
     return true;
@@ -20759,8 +20817,8 @@ function restoreMenuSectionsCollapse() {
 }
 window.restoreMenuSectionsCollapse = restoreMenuSectionsCollapse;
 
-const HIST_PAGE_SIZE = 35;
-const HIST_PAGE_STEP = 30;
+const HIST_PAGE_SIZE = 50;
+const HIST_PAGE_STEP = 35;
 if (typeof window._historialRenderLimit === 'undefined') {
   window._historialRenderLimit = HIST_PAGE_SIZE;
 }
@@ -20796,14 +20854,88 @@ function formatAseguradoraLabel(rawAseg) {
 window.formatEdadAnios = formatEdadAnios;
 window.formatAseguradoraLabel = formatAseguradoraLabel;
 
+function resolvePatientGroupFolio(g) {
+  const items = (g && Array.isArray(g.items)) ? g.items : [];
+  const fmt = typeof window !== 'undefined' ? window.AcheClinicalFormat : null;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if (!it) continue;
+    const d = (it.data && typeof it.data === 'object') ? it.data : {};
+    const pref = String(it.folioPrefijo || d.folioPrefijo || '').trim().toUpperCase().replace(/\s+/g, '');
+    const numRaw = String(it.folioNumero || d.folioNumero || '').trim();
+    const numPad = /^\d+$/.test(numRaw) ? numRaw.padStart(4, '0') : numRaw.toUpperCase();
+    const composed = (pref && numPad) ? (pref + numPad) : (pref || numPad);
+    if (composed) return composed;
+
+    const candidates = [it.folio, d.folio, d.ne_folio, it.folioClinico, d.folioClinico, it.id];
+    if (fmt && typeof fmt.resolveCleanFolio === 'function') {
+      const clean = fmt.resolveCleanFolio(
+        { folio: candidates[0], folioNumero: it.folioNumero || d.folioNumero, aseguradora: it.aseguradora || d.expediente },
+        candidates
+      );
+      if (clean && clean !== '—') return clean;
+    } else {
+      for (let j = 0; j < candidates.length; j++) {
+        const s = String(candidates[j] == null ? '' : candidates[j]).trim();
+        if (!s || /^1[5-9]\d{11,}$/.test(s) || /^[A-Za-z0-9_-]{20,}$/.test(s) || /^\d{4}-\d{2}-\d{2}/.test(s)) continue;
+        return s;
+      }
+    }
+  }
+  return '—';
+}
+window.resolvePatientGroupFolio = resolvePatientGroupFolio;
+
+function formatFechaCompactaLista(fechaStr, timestampId) {
+  const numId = timestampId ? Number(timestampId) : 0;
+  const useTs = numId > 1600000000000 && !isNaN(numId);
+  let dateObj = null;
+  if (useTs) {
+    dateObj = new Date(numId);
+  } else if (fechaStr) {
+    dateObj = new Date(fechaStr + (String(fechaStr).includes('T') ? '' : 'T12:00:00'));
+  }
+  if (!dateObj || isNaN(dateObj.getTime())) return '—';
+  const dd = String(dateObj.getDate()).padStart(2, '0');
+  const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const yy = String(dateObj.getFullYear()).slice(-2);
+  if (useTs || (fechaStr && String(fechaStr).includes('T'))) {
+    const hh = String(dateObj.getHours()).padStart(2, '0');
+    const mi = String(dateObj.getMinutes()).padStart(2, '0');
+    return `${dd}/${mm}/${yy} ${hh}:${mi}`;
+  }
+  return `${dd}/${mm}/${yy}`;
+}
+
+function formatDemogCompacto(edad, genero) {
+  const eRaw = String(edad == null ? '' : edad).trim();
+  let eOut = '';
+  if (eRaw) {
+    const numOnly = eRaw.match(/^(\d+(?:[.,]\d+)?)\s*(?:a[ñn]os?)?$/i);
+    eOut = numOnly ? `${numOnly[1]}a` : eRaw;
+  }
+  const gRaw = String(genero == null ? '' : genero).trim();
+  const gLow = gRaw.toLowerCase();
+  let gOut = '';
+  if (gLow === 'masculino' || gLow === 'm' || gLow.startsWith('hom')) gOut = 'M';
+  else if (gLow === 'femenino' || gLow === 'f' || gLow.startsWith('muj')) gOut = 'F';
+  else if (gRaw) gOut = gRaw.slice(0, 1).toUpperCase();
+  return [eOut, gOut].filter(Boolean).join(' · ') || '—';
+}
+
 function renderHistorialRowHtml(g, idx) {
   const latest = g.items[0];
   const rawFecha = latest.fecha || (latest.data ? (latest.data.fecha_hc || latest.data.ne_fecha || latest.data.ic_fecha_hora) : '');
-  const dateFormatted = formatearFechaEmisionDetallada(rawFecha, latest.id);
+  const dateDetailed = formatearFechaEmisionDetallada(rawFecha, latest.id);
+  const dateCompact = formatFechaCompactaLista(rawFecha, latest.id);
+  const folioLabel = resolvePatientGroupFolio(g);
   const dxText = latest.dx || (latest.data ? (latest.data.dx || latest.data.ne_dx || latest.data.ic_diagnostico || latest.data.rm_dx) : '—');
-  const asegRaw = latest.aseguradora || (latest.data ? latest.data.aseguradora : '') || '';
+  const asegRaw = latest.aseguradora || (latest.data ? (latest.data.expediente || latest.data.aseguradora) : '') || '';
   const aseg = formatAseguradoraLabel(asegRaw);
-  const edadLabel = formatEdadAnios(latest.edad);
+  const edadFull = formatEdadAnios(latest.edad);
+  const demogFull = [edadFull, latest.genero].filter(Boolean).join(' · ') || '—';
+  const demogShort = formatDemogCompacto(latest.edad, latest.genero);
+  const docCount = g.items.length;
   const allIds = g.items.map(x => x.id).join(',');
 
   return `
@@ -20811,45 +20943,48 @@ function renderHistorialRowHtml(g, idx) {
       data-hist-row="1"
       data-doc-id="${escapeHtml(String(latest.id))}"
       data-patient-key="${escapeHtml(String(g.key || ''))}"
-      title="Clic para abrir el expediente del paciente">
-      <td class="hist-cell-checkbox hist-no-row-open" style="padding:10px 8px;text-align:center;width:40px;min-width:40px;" onclick="event.stopPropagation()">
+      title="Clic para abrir el expediente de ${escapeHtml(g.nombre)}">
+      <td class="hist-cell-checkbox hist-no-row-open" style="padding:5px 6px;text-align:center;width:32px;min-width:32px;" onclick="event.stopPropagation()">
         <input type="checkbox" class="chk-hist-row" value="${allIds}" onchange="updateMultiDeleteButtonState()" aria-label="Seleccionar expediente de ${escapeHtml(g.nombre)}" title="Seleccionar para papelera">
       </td>
-      <td class="hist-cell-fecha" style="padding:10px 12px;font-weight:500;white-space:nowrap;min-width:140px;">
-        ${escapeHtml(dateFormatted)}
+      <td class="hist-cell-folio" style="padding:5px 8px;white-space:nowrap;width:1%;min-width:86px;">
+        <span class="hist-folio-code${folioLabel === '—' ? ' is-empty' : ''}" title="Folio del paciente">${escapeHtml(folioLabel)}</span>
       </td>
-      <td class="hist-cell-paciente" style="padding:10px 12px;min-width:220px;word-break:normal;overflow-wrap:break-word;">
-        <div class="hist-pac-name-row" style="font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+      <td class="hist-cell-paciente" style="padding:5px 8px;min-width:170px;word-break:normal;overflow-wrap:break-word;">
+        <div class="hist-pac-name-row" style="font-weight:600;font-size:12.5px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
           <span class="hist-pac-name">${escapeHtml(g.nombre)}</span>
-          <span class="hist-pac-badge" title="Atención(es) previa(s) en esta unidad">
-            Previa · ${g.items.length} doc(s)
+          <span class="hist-pac-badge" title="${docCount} documento(s) registrados en esta unidad">
+            ${docCount} ${docCount === 1 ? 'doc' : 'docs'}
           </span>
         </div>
       </td>
-      <td class="hist-cell-demog" style="padding:10px 12px;white-space:nowrap;min-width:110px;">
-        ${escapeHtml([edadLabel, latest.genero].filter(Boolean).join(' · ') || '—')}
+      <td class="hist-cell-demog" style="padding:5px 8px;white-space:nowrap;min-width:68px;" title="${escapeHtml(demogFull)}">
+        ${escapeHtml(demogShort)}
       </td>
-      <td class="hist-cell-aseg" style="padding:10px 12px;min-width:110px;">
+      <td class="hist-cell-aseg" style="padding:5px 8px;white-space:nowrap;min-width:90px;">
         <span class="hist-aseg-badge">
           ${escapeHtml(aseg)}
         </span>
       </td>
-      <td class="hist-cell-dx" style="padding:10px 12px;min-width:180px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(dxText)}">
+      <td class="hist-cell-dx" style="padding:5px 8px;min-width:140px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(dxText)}">
         ${escapeHtml(dxText)}
       </td>
-      <td class="hist-cell-actions hist-no-row-open" style="padding:10px 12px;text-align:center;white-space:nowrap;min-width:220px;">
-        <div class="hist-row-actions" style="display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:center;">
-          <button type="button" class="btn-ui soft-blue" data-hist-act="open-last" data-doc-id="${escapeHtml(String(latest.id))}" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:600;" title="Consultar última atención">
+      <td class="hist-cell-fecha" style="padding:5px 8px;white-space:nowrap;min-width:102px;" title="${escapeHtml(dateDetailed)}">
+        ${escapeHtml(dateCompact)}
+      </td>
+      <td class="hist-cell-actions hist-no-row-open" style="padding:4px 8px;text-align:right;white-space:nowrap;width:1%;">
+        <div class="hist-row-actions" style="display:inline-flex;gap:4px;align-items:center;flex-wrap:nowrap;justify-content:flex-end;">
+          <button type="button" class="btn-ui soft-blue" data-hist-act="open-last" data-doc-id="${escapeHtml(String(latest.id))}" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:3px 7px;font-size:11px;font-weight:600;min-height:24px;" title="Consultar última atención">
             Abrir
           </button>
-          <button type="button" class="btn-ui primary" data-hist-act="nueva-hc" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:4px;" title="Nueva HC con ficha del paciente">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>Nueva HC
+          <button type="button" class="btn-ui primary" data-hist-act="nueva-hc" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:3px 7px;font-size:11px;font-weight:600;min-height:24px;display:inline-flex;align-items:center;gap:3px;" title="Nueva HC con ficha del paciente">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>HC
           </button>
-          <button type="button" class="btn-ui muted" data-hist-act="previa" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 8px;font-size:11px;font-weight:600;" title="Ver todas las atenciones previas">
-            Previa (${g.items.length})
+          <button type="button" class="btn-ui muted" data-hist-act="previa" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:3px 6px;font-size:11px;font-weight:600;min-height:24px;" title="Ver todas las atenciones previas">
+            Hist. (${docCount})
           </button>
-          <button type="button" class="btn-ui muted" data-hist-act="papelera" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:4px 7px;font-size:11px;color:#9a3412;display:inline-flex;align-items:center;gap:3px;" aria-label="Enviar a papelera" title="Enviar a papelera (30 días)">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px;" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>
+          <button type="button" class="btn-ui muted" data-hist-act="papelera" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:3px 5px;font-size:11px;min-height:24px;color:#9a3412;display:inline-flex;align-items:center;" aria-label="Enviar a papelera" title="Enviar a papelera (30 días)">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:12px;height:12px;" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></svg>
           </button>
         </div>
       </td>
@@ -20866,9 +21001,9 @@ function renderHistorial() {
   const groups = getPacientesAgrupadosFiltrados();
   if (!groups.length) {
     const emptyHtml = `
-      <div class="hist-empty-box" style="padding:40px 20px;">
-        <div style="font-weight:600;font-size:14px;color:var(--text);margin-bottom:4px;">No se encontraron registros de pacientes</div>
-        <div style="font-size:12px;">Sin filtros activos se listan todos en orden cronológico. Use «Nueva HC» en un paciente con previa atención, o «+ Nuevo documento».</div>
+      <div class="hist-empty-box" style="padding:28px 16px;">
+        <div style="font-weight:600;font-size:13.5px;color:var(--text);margin-bottom:4px;">No se encontraron registros de pacientes</div>
+        <div style="font-size:11.5px;">Sin filtros activos se listan todos en orden cronológico. Use «+ HC» en un paciente previo o «+ Nuevo documento».</div>
       </div>`;
     if (box._lastRenderedHtml !== emptyHtml) {
       box._lastRenderedHtml = emptyHtml;
@@ -20891,18 +21026,19 @@ function renderHistorial() {
 
   let html = `
     <div class="hist-table-wrap" style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
-      <table class="hist-table-responsive" style="width:100%;min-width:960px;border-collapse:collapse;font-size:12.5px;text-align:left;table-layout:auto;">
+      <table class="hist-table-responsive" style="width:100%;min-width:780px;border-collapse:collapse;font-size:12px;text-align:left;table-layout:auto;">
         <thead>
-          <tr style="font-size:11.5px;letter-spacing:0.2px;">
-            <th class="hist-th-chk" style="padding:10px 8px;text-align:center;width:40px;min-width:40px;">
+          <tr style="font-size:11px;letter-spacing:0.2px;">
+            <th class="hist-th-chk" style="padding:6px;text-align:center;width:32px;min-width:32px;">
               <input type="checkbox" id="chk_hist_master" aria-label="Seleccionar todos los pacientes" onclick="toggleSeleccionarTodosHistorial(this)" title="Seleccionar/Deseleccionar todos los pacientes">
             </th>
-            <th class="hist-th-fecha" style="padding:10px 12px;font-weight:600;white-space:nowrap;min-width:140px;">Última Atención</th>
-            <th class="hist-th-paciente" style="padding:10px 12px;font-weight:600;min-width:220px;">Paciente (Expedientes)</th>
-            <th class="hist-th-demog" style="padding:10px 12px;font-weight:600;white-space:nowrap;min-width:110px;">Edad / Sexo</th>
-            <th class="hist-th-aseg" style="padding:10px 12px;font-weight:600;min-width:110px;">Aseguradora</th>
-            <th class="hist-th-dx" style="padding:10px 12px;font-weight:600;min-width:180px;">Último Diagnóstico</th>
-            <th class="hist-th-actions" style="padding:10px 12px;font-weight:600;text-align:center;min-width:220px;white-space:nowrap;">Acciones / Historial</th>
+            <th class="hist-th-folio" style="padding:6px 8px;font-weight:600;white-space:nowrap;width:1%;min-width:86px;">Folio</th>
+            <th class="hist-th-paciente" style="padding:6px 8px;font-weight:600;min-width:170px;">Paciente</th>
+            <th class="hist-th-demog" style="padding:6px 8px;font-weight:600;white-space:nowrap;min-width:68px;">Edad</th>
+            <th class="hist-th-aseg" style="padding:6px 8px;font-weight:600;white-space:nowrap;min-width:90px;">Aseguradora</th>
+            <th class="hist-th-dx" style="padding:6px 8px;font-weight:600;min-width:140px;">Diagnóstico</th>
+            <th class="hist-th-fecha" style="padding:6px 8px;font-weight:600;white-space:nowrap;min-width:102px;">Últ. Atención</th>
+            <th class="hist-th-actions" style="padding:6px 8px;font-weight:600;text-align:right;white-space:nowrap;">Acciones</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -26977,10 +27113,13 @@ function renderRecentPatients() {
       }
     } catch (e) {}
   }
+  const wrap = document.getElementById('recent_patients');
   if (!arr.length) {
-    host.innerHTML = '<span style="font-size:12px;color:#94a3b8;">Aún no hay pacientes recientes</span>';
+    if (wrap) wrap.classList.add('is-empty');
+    host.innerHTML = '';
     return;
   }
+  if (wrap) wrap.classList.remove('is-empty');
   host.innerHTML = arr.slice(0, 8).map((p, i) =>
     '<button type="button" class="recent-chip" data-ri="' + i + '">' +
     String(p.name).replace(/[<>&]/g, s => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[s])) +

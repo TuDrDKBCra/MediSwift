@@ -664,30 +664,30 @@ export function PatientsView({
           <div className="hidden md:block rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-[12px] font-medium text-[var(--ms-muted)]">
+                <tr className="border-b border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-[11px] font-semibold text-[var(--ms-muted)]">
                   {canDelete && (
-                    <th className="py-3 pl-3 pr-2 w-10 text-center font-medium">
+                    <th className="py-1.5 pl-2.5 pr-1.5 w-8 text-center font-semibold">
                       <input
                         type="checkbox"
                         checked={allFilteredSelected}
                         onChange={handleToggleSelectAll}
-                        className="w-4 h-4 rounded cursor-pointer"
+                        className="w-3.5 h-3.5 rounded cursor-pointer"
                         title="Seleccionar / Deseleccionar todos"
                         aria-label="Seleccionar todos los pacientes visibles"
                       />
                     </th>
                   )}
-                  <th className="py-3 px-3 font-medium">Folio</th>
-                  <th className="py-3 px-3 font-medium">Paciente</th>
-                  <th className="py-3 px-3 font-medium">Edad</th>
-                  <th className="py-3 px-3 font-medium hidden xl:table-cell">Nacimiento</th>
-                  <th className="py-3 px-3 font-medium">Recepción</th>
-                  <th className="py-3 px-3 font-medium">Triage</th>
-                  <th className="py-3 px-3 font-medium hidden lg:table-cell">Cama</th>
-                  <th className="py-3 px-3 font-medium">Estado</th>
-                  <th className="py-3 px-3 font-medium">Aseguradora</th>
-                  <th className="py-3 px-3 font-medium">Cobro</th>
-                  <th className="py-3 px-3 font-medium text-right">Acciones</th>
+                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap">Folio</th>
+                  <th className="py-1.5 px-2 font-semibold">Paciente</th>
+                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap">Edad</th>
+                  <th className="py-1.5 px-2 font-semibold hidden xl:table-cell whitespace-nowrap">Nacimiento</th>
+                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap">Recepción</th>
+                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap">Triage</th>
+                  <th className="py-1.5 px-2 font-semibold hidden lg:table-cell whitespace-nowrap">Cama</th>
+                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap">Estado</th>
+                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap">Aseguradora</th>
+                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap">Cobro</th>
+                  <th className="py-1.5 px-2 font-semibold text-right whitespace-nowrap">Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -705,7 +705,7 @@ export function PatientsView({
                       }`}
                     >
                       {canDelete && (
-                        <td className="py-3 pl-3 pr-2 text-center" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-1.5 pl-2.5 pr-1.5 text-center" onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             checked={isSelected}
@@ -713,48 +713,48 @@ export function PatientsView({
                               handleToggleSelectPatient(p.id, e as unknown as React.MouseEvent)
                             }
                             aria-label={`Seleccionar a ${p.nombre}`}
-                            className="w-4 h-4 rounded cursor-pointer"
+                            className="w-3.5 h-3.5 rounded cursor-pointer"
                           />
                         </td>
                       )}
                       <td
                         onClick={() => openFromList(p.id)}
-                        className="py-3 px-3 font-mono text-xs tabular-nums text-[var(--ms-muted)] cursor-pointer whitespace-nowrap"
+                        className="py-1.5 px-2 font-mono text-[11px] font-semibold tabular-nums text-[var(--ms-muted)] cursor-pointer whitespace-nowrap"
                       >
                         {displayFolio(p)}
                       </td>
                       <td
                         onClick={() => openFromList(p.id)}
-                        className="py-3 px-3 text-sm font-medium text-[var(--ms-text)] cursor-pointer"
+                        className="py-1.5 px-2 text-xs font-semibold text-[var(--ms-text)] cursor-pointer leading-tight"
                       >
                         {p.nombre}
                       </td>
                       <td
                         onClick={() => openFromList(p.id)}
-                        className="py-3 px-3 text-xs text-[var(--ms-text)] tabular-nums cursor-pointer whitespace-nowrap"
+                        className="py-1.5 px-2 text-[11px] text-[var(--ms-text)] tabular-nums cursor-pointer whitespace-nowrap"
                       >
                         {ageLabel(p)}
                       </td>
                       <td
                         onClick={() => openFromList(p.id)}
-                        className="py-3 px-3 text-xs text-[var(--ms-muted)] tabular-nums cursor-pointer hidden xl:table-cell whitespace-nowrap"
+                        className="py-1.5 px-2 text-[11px] text-[var(--ms-muted)] tabular-nums cursor-pointer hidden xl:table-cell whitespace-nowrap"
                       >
                         <DateValue value={formatBirthDate(p.fechaNacimiento)} />
                       </td>
                       <td
                         onClick={() => openFromList(p.id)}
-                        className="py-3 px-3 cursor-pointer whitespace-nowrap"
+                        className="py-1.5 px-2 cursor-pointer whitespace-nowrap text-[11px]"
                       >
-                        <span className="text-xs font-medium text-[var(--ms-text)] tabular-nums">
-                          <DateValue value={hora} />
-                        </span>
-                        <span className="text-[11px] block text-[var(--ms-muted)] tabular-nums">
+                        <span className="font-medium text-[var(--ms-text)] tabular-nums">
                           <DateValue value={fecha} />
                         </span>
+                        <span className="text-[var(--ms-muted)] tabular-nums ml-1">
+                          <DateValue value={hora} />
+                        </span>
                       </td>
-                      <td onClick={() => openFromList(p.id)} className="py-3 px-3 cursor-pointer">
+                      <td onClick={() => openFromList(p.id)} className="py-1.5 px-2 cursor-pointer">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${triage.chip}`}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${triage.chip}`}
                         >
                           <span className={`w-1.5 h-1.5 rounded-full ${triage.dot}`} aria-hidden />
                           <span>{triage.label}</span>
@@ -762,36 +762,36 @@ export function PatientsView({
                       </td>
                       <td
                         onClick={() => openFromList(p.id)}
-                        className="py-3 px-3 cursor-pointer text-xs hidden lg:table-cell whitespace-nowrap"
+                        className="py-1.5 px-2 cursor-pointer text-[11px] hidden lg:table-cell whitespace-nowrap"
                       >
                         {p.camaLabel ? (
                           <span className="font-medium text-[var(--ms-text)] inline-flex items-center gap-1">
-                            <Bed className="w-3.5 h-3.5 text-[var(--ms-muted)]" aria-hidden />
+                            <Bed className="w-3 h-3 text-[var(--ms-muted)]" aria-hidden />
                             <span>{p.camaLabel}</span>
                             {p.habitacion && (
-                              <span className="text-[11px] text-[var(--ms-muted)]">({p.habitacion})</span>
+                              <span className="text-[10.5px] text-[var(--ms-muted)]">({p.habitacion})</span>
                             )}
                           </span>
                         ) : (
-                          <span className="text-xs text-[var(--ms-muted)]">Sin cama</span>
+                          <span className="text-[11px] text-[var(--ms-muted)]">Sin cama</span>
                         )}
                       </td>
-                      <td onClick={() => openFromList(p.id)} className="py-3 px-3 cursor-pointer">
+                      <td onClick={() => openFromList(p.id)} className="py-1.5 px-2 cursor-pointer">
                         <span
-                          className={`text-xs font-medium px-2.5 py-0.5 rounded-full border whitespace-nowrap ${statusBadgeClass(p.estado)}`}
+                          className={`text-[11px] font-medium px-2 py-0.5 rounded-full border whitespace-nowrap ${statusBadgeClass(p.estado)}`}
                         >
                           {p.estado}
                         </span>
                       </td>
                       <td
                         onClick={() => openFromList(p.id)}
-                        className="py-3 px-3 text-xs text-[var(--ms-muted)] cursor-pointer"
+                        className="py-1.5 px-2 text-[11px] text-[var(--ms-muted)] cursor-pointer whitespace-nowrap"
                       >
                         {insurerDisplayName(p.aseguradora)}
                       </td>
                       <td
                         onClick={() => openFromList(p.id)}
-                        className="py-3 px-3 cursor-pointer text-xs whitespace-nowrap"
+                        className="py-1.5 px-2 cursor-pointer text-[11px] whitespace-nowrap"
                       >
                         {!snap.hasAccount ? (
                           <span className="text-[var(--ms-muted)]">Sin cuenta</span>
@@ -805,8 +805,8 @@ export function PatientsView({
                           </span>
                         )}
                       </td>
-                      <td className="py-3 px-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                      <td className="py-1.5 px-2 text-right">
+                        <div className="inline-flex items-center justify-end gap-1">
                           {viewMode !== 'papelera' && (
                             <button
                               type="button"
@@ -814,7 +814,7 @@ export function PatientsView({
                                 e.stopPropagation();
                                 openFromList(p.id);
                               }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[var(--ms-text)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] transition cursor-pointer whitespace-nowrap min-h-[44px] lg:min-h-[36px]"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium text-[var(--ms-text)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] transition cursor-pointer whitespace-nowrap min-h-[36px] lg:min-h-[28px]"
                               title={`Abrir expediente clínico de ${p.nombre}`}
                             >
                               <Eye className="w-3.5 h-3.5 text-[var(--ms-muted)]" strokeWidth={1.8} aria-hidden />

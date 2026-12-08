@@ -628,7 +628,7 @@
   .historial-panel table.hist-table-responsive tbody {
     display: flex !important;
     flex-direction: column !important;
-    gap: 12px !important;
+    gap: 8px !important;
     width: 100% !important;
     box-sizing: border-box !important;
   }
@@ -638,16 +638,16 @@
     flex-direction: column !important;
     background: var(--surface) !important;
     border: 1px solid var(--ms-border) !important;
-    border-radius: 14px !important;
-    padding: 12px 14px !important;
+    border-radius: 12px !important;
+    padding: 9px 11px !important;
     box-shadow: none !important;
-    gap: 8px !important;
+    gap: 5px !important;
     position: relative !important;
     width: 100% !important;
     box-sizing: border-box !important;
     transition: border-color 0.15s ease !important;
     content-visibility: auto;
-    contain-intrinsic-size: 0 160px;
+    contain-intrinsic-size: 0 130px;
   }
 
   .historial-panel table.hist-table-responsive tr.hist-row-clickable:hover,
@@ -685,6 +685,12 @@
     cursor: pointer !important;
     accent-color: #0284c7;
     margin: 0 !important;
+  }
+
+  /* Folio al principio de cada tarjeta móvil (antes del nombre, sin chocar con el checkbox) */
+  .historial-panel table.hist-table-responsive td.hist-cell-folio {
+    padding-right: 34px !important;
+    width: auto !important;
   }
 
   /* Nombre del paciente completo y destacado */
