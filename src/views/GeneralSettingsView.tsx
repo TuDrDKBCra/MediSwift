@@ -3010,10 +3010,10 @@ export function GeneralSettingsView({
               <button type="button" className="his-btn-secondary text-xs px-3 py-1.5">
                  Superficie Secundaria
               </button>
-              <span className="px-2.5 py-1 rounded-lg bg-mdc-teal/15 text-mdc-teal text-xs font-semibold">
+              <span className="px-2.5 py-1 rounded-lg bg-[var(--ms-brand-soft)] text-[var(--ms-accent-ink)] text-xs font-semibold">
                 Insignia de Acento Clínico
               </span>
-              <Activity className="w-5 h-5 text-mdc-teal" />
+              <Activity className="w-5 h-5 text-[var(--ms-accent-ink)]" />
             </div>
           </section>
         </div>

@@ -991,7 +991,7 @@
       '.field label, .as-lbl { font-size: ' + lblSize + 'px !important; }' +
       '.field input, .field textarea, .field select, .row-sys .cont textarea, .ne-block-body textarea, .as-val, .as-field input, .as-field textarea, .as-field select { font-size: ' + valSize + 'px !important; padding: ' + padY + 'px ' + padX + 'px !important; font-family: ' + fontCss + ' !important; }' +
       '.field textarea, .row-sys .cont textarea, .ne-block-body textarea, textarea.auto-grow, textarea { min-height: ' + minH + 'px !important; }' +
-      '.header .logo-box img, #doc_hc .logo-box img, #ne_logo_img, #ic_logo_img, #rm_logo, #doc_hc_ped .logo-box img, #doc_hc_rn .logo-box img, #doc_consent .logo-box img, #rx_logo_img, #doc_receta .logo-box img, .print-running-header img { height: ' + logoH + 'px !important; max-height: ' + (logoH + 6) + 'px !important; max-width: 380px !important; object-fit: contain !important; }' +
+      '.header .logo-box img, #doc_hc .logo-box img, #ne_logo_img, #ic_logo_img, #rm_logo, #doc_hc_ped .logo-box img, #doc_hc_rn .logo-box img, #doc_consent .logo-box img, #rx_logo_img, #doc_receta .logo-box img, .print-running-header img { height: var(--as-logo-max-h, ' + logoH + 'px) !important; max-height: var(--as-logo-max-h, ' + (logoH + 6) + 'px) !important; max-width: min(340px, 100%, calc(var(--as-logo-max-h, ' + logoH + 'px) * 4.2)) !important; width: auto !important; object-fit: contain !important; }' +
       '@media print { @page { margin: ' + pageMarginCss + '; } }';
 
     if (styleEl.textContent !== nextCss) {

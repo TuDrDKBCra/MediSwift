@@ -643,11 +643,11 @@
         if (persist) {
           document.body.classList.add('logo-size-custom');
         }
-        document.querySelectorAll('.msw-print-logo, .as-header-logo img, .header .logo-box img').forEach(function(img) {
-          img.style.height = val + 'px';
-          img.style.maxHeight = val + 'px';
-          img.style.maxWidth = Math.min(360, Math.round(val * 4.2)) + 'px';
-          img.style.width = 'auto';
+        document.querySelectorAll('.msw-print-logo, .as-header-logo img, .as-header img, .header .logo-box img, .header img, #doc_hc .logo-box img, #ne_logo_img, #ic_logo_img, #rm_logo, #doc_hc_ped .logo-box img, #doc_hc_rn .logo-box img, #doc_consent .logo-box img, #rx_logo_img, #doc_receta .logo-box img, .print-running-header img').forEach(function(img) {
+          img.style.setProperty('height', val + 'px', 'important');
+          img.style.setProperty('max-height', val + 'px', 'important');
+          img.style.setProperty('max-width', Math.min(340, Math.round(val * 4.2)) + 'px', 'important');
+          img.style.setProperty('width', 'auto', 'important');
         });
         var rng = document.getElementById('printLogoSizeRange');
         if (rng) rng.value = String(val);

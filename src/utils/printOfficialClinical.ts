@@ -315,9 +315,9 @@ export function buildAsPrintCss(branding?: ResolvedPrintBranding, extraCss?: str
   }
   .as-header, .header {
     display: grid;
-    grid-template-columns: minmax(135px, 1fr) auto minmax(135px, 1fr);
+    grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
     align-items: center;
-    gap: 12px;
+    gap: 16px;
     border-bottom: 2px solid var(--as-accent);
     padding-bottom: 8px;
     margin-bottom: 10px;
@@ -344,11 +344,13 @@ export function buildAsPrintCss(branding?: ResolvedPrintBranding, extraCss?: str
     align-items: center;
     justify-content: flex-start;
     min-height: 44px;
+    min-width: 0;
+    max-width: 340px;
   }
   .as-header-logo img, .as-header img, .header .logo-box img, .msw-print-logo {
     height: var(--as-logo-max-h, 64px);
     max-height: var(--as-logo-max-h, 64px);
-    max-width: min(360px, calc(var(--as-logo-max-h, 64px) * 4.2));
+    max-width: min(340px, 100%, calc(var(--as-logo-max-h, 64px) * 4.2));
     width: auto;
     object-fit: contain;
     background: transparent;
@@ -357,6 +359,7 @@ export function buildAsPrintCss(branding?: ResolvedPrintBranding, extraCss?: str
   }
   .as-header-center, .header .header-center {
     text-align: center;
+    min-width: 0;
   }
   .as-header-center h2, .as-header h2, .header h2, .ne-title {
     margin: 0;
@@ -378,7 +381,7 @@ export function buildAsPrintCss(branding?: ResolvedPrintBranding, extraCss?: str
     text-align: center;
   }
   .as-header-spacer, .header .header-spacer {
-    min-width: 1px;
+    display: none;
   }
   .as-sec, .sec {
     background: var(--as-accent);
@@ -673,7 +676,7 @@ export function buildAsPrintCss(branding?: ResolvedPrintBranding, extraCss?: str
     .as-header-logo img, .as-header img, .header .logo-box img, .msw-print-logo {
       height: var(--as-logo-max-h, 64px) !important;
       max-height: var(--as-logo-max-h, 64px) !important;
-      max-width: min(360px, calc(var(--as-logo-max-h, 64px) * 4.2)) !important;
+      max-width: min(340px, 100%, calc(var(--as-logo-max-h, 64px) * 4.2)) !important;
       width: auto !important;
     }
     .as-sec, .sec {
@@ -1300,11 +1303,11 @@ export function openAsDocWin(
       if (persist) {
         document.body.classList.add('logo-size-custom');
       }
-      document.querySelectorAll('.msw-print-logo, .as-header-logo img, .header .logo-box img').forEach(function(img) {
-        img.style.height = val + 'px';
-        img.style.maxHeight = val + 'px';
-        img.style.maxWidth = Math.min(360, Math.round(val * 4.2)) + 'px';
-        img.style.width = 'auto';
+      document.querySelectorAll('.msw-print-logo, .as-header-logo img, .as-header img, .header .logo-box img, .header img').forEach(function(img) {
+        img.style.setProperty('height', val + 'px', 'important');
+        img.style.setProperty('max-height', val + 'px', 'important');
+        img.style.setProperty('max-width', Math.min(340, Math.round(val * 4.2)) + 'px', 'important');
+        img.style.setProperty('width', 'auto', 'important');
       });
       var rng = document.getElementById('printLogoSizeRange');
       if (rng) rng.value = String(val);

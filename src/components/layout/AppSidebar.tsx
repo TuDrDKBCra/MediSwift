@@ -613,6 +613,10 @@ export function AppSidebar({
       <div
         className={`flex items-center border-b border-[var(--ms-border)] min-h-[72px] shrink-0 py-2.5 ${
           isExpanded ? 'justify-between px-3 gap-2' : 'justify-center px-2'
+        } ${
+          isDark
+            ? 'bg-[radial-gradient(ellipse_at_left_center,rgba(226,232,240,0.16)_0%,rgba(148,163,184,0.06)_54%,transparent_82%)]'
+            : ''
         }`}
       >
         <button

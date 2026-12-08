@@ -14,6 +14,7 @@
   
   :root,
   [data-theme-preset] {
+    color-scheme: light;
     --ms-bottom-chrome: calc(3.75rem + env(safe-area-inset-bottom, 0px));
     --ms-bg-light: #F8FAFC;
     --ms-bg-dark: #090D16;
@@ -126,7 +127,9 @@
     animation-duration: 0.01ms !important;
   }
 
-  [data-theme='dark'] {
+  [data-theme='dark'],
+  html.dark {
+    color-scheme: dark;
     --ms-bg-canvas: var(--ms-bg-dark, #090D16);
     --ms-surface: var(--ms-surface-dark, #111827);
     --ms-surface-alt: #182234;

@@ -32,6 +32,7 @@ import {
 } from '../../constants/icons';
 import { Clipboard, HelpCircle } from 'lucide-react';
 import { cleanImageSource, pasteImageOrUrlFromClipboard } from '../../utils/imageInputHelper';
+import { openAsDocWin } from '../../utils/printOfficialClinical';
 
 interface Props {
   theme: Theme;
@@ -218,48 +219,37 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
       branding: b,
     });
 
-    const html = `<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8" />
-  <title>Hoja de Prueba - ${b.name}</title>
-  <style>
-    @page { size: letter portrait; margin: ${b.isCompact ? '8mm 10mm' : '12mm 14mm'}; }
-    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color: #0f172a; margin: 0; padding: 16px; background: #fff; }
-    .patient-box { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; margin-bottom: 14px; font-size: 8.5pt; }
-    .patient-box span.lbl { display: block; font-size: 7pt; font-weight: 800; text-transform: uppercase; color: #64748b; }
-    .patient-box span.val { font-weight: 700; color: #0f172a; }
-    .sig-area { margin-top: 36px; text-align: center; }
-    .sig-line { width: 240px; margin: 0 auto 4px; border-top: 1.5px solid #0f172a; padding-top: 4px; font-size: 9pt; font-weight: 800; }
-    .sig-sub { font-size: 7.5pt; color: #64748b; }
-  </style>
-</head>
-<body>
-  ${headerHtml}
-  <div class="patient-box">
-    <div><span class="lbl">Paciente</span><span class="val">JUAN PÉREZ HERNÁNDEZ (PRUEBA)</span></div>
-    <div><span class="lbl">Edad / Sexo</span><span class="val">45 Años · Masculino</span></div>
-    <div><span class="lbl">Expediente</span><span class="val">EXP-2026-089</span></div>
-    <div><span class="lbl">Servicio</span><span class="val">Medicina Interna</span></div>
-  </div>
-  <div style="min-height: 220px;">
-    ${currentDoc.body}
-  </div>
-  <div class="sig-area">
-    <div class="sig-line">Nombre del Médico</div>
-    <div class="sig-sub">Céd. Prof. 8493021 · Firma Autógrafa / Electrónica</div>
-  </div>
-  ${footerHtml}
-  <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };</script>
-</body>
-</html>`;
+    const bodyHtml = `
+      ${headerHtml}
+      <div class="test-patient-box">
+        <div><span class="lbl">Paciente</span><span class="val">JUAN PÉREZ HERNÁNDEZ (PRUEBA)</span></div>
+        <div><span class="lbl">Edad / Sexo</span><span class="val">45 Años · Masculino</span></div>
+        <div><span class="lbl">Expediente</span><span class="val">EXP-2026-089</span></div>
+        <div><span class="lbl">Servicio</span><span class="val">Medicina Interna</span></div>
+      </div>
+      <div style="min-height: 220px;">
+        ${currentDoc.body}
+      </div>
+      <div class="test-sig-area">
+        <div class="test-sig-line">Nombre del Médico</div>
+        <div class="test-sig-sub">Céd. Prof. 8493021 · Firma Autógrafa / Electrónica</div>
+      </div>
+      ${footerHtml}
+    `;
 
-    const win = window.open('', '_blank', 'width=900,height=780');
-    if (win) {
-      win.document.open();
-      win.document.write(html);
-      win.document.close();
-    } else {
+    const opened = openAsDocWin(`Hoja de Prueba — ${currentDoc.title}`, bodyHtml, {
+      institutionId: activeTenantId,
+      enableInlineEdit: false,
+      extraCss: `
+        .test-patient-box { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; margin-bottom: 14px; font-size: 8.5pt; }
+        .test-patient-box span.lbl { display: block; font-size: 7pt; font-weight: 800; text-transform: uppercase; color: #64748b; }
+        .test-patient-box span.val { font-weight: 700; color: #0f172a; }
+        .test-sig-area { margin-top: 36px; text-align: center; }
+        .test-sig-line { width: 240px; margin: 0 auto 4px; border-top: 1.5px solid #0f172a; padding-top: 4px; font-size: 9pt; font-weight: 800; }
+        .test-sig-sub { font-size: 7.5pt; color: #64748b; }
+      `,
+    });
+    if (!opened) {
       onNotify?.('Permita las ventanas emergentes para visualizar la hoja de prueba.', 'warning');
     }
   };
