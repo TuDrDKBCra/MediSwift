@@ -20,7 +20,7 @@ import {
   EMPTY_PATIENT_FILTERS,
   type PatientFilterState,
 } from '../utils/patientSearch';
-import { insurerDisplayName, isPlaceholderPatientName } from '../utils/insurerDisplay';
+import { insurerDisplayName, insurerBadgeCssVars, isPlaceholderPatientName } from '../utils/insurerDisplay';
 import { resolveSegurosPatient } from '../utils/segurosPatient';
 import { FOCUS_RING } from './insurance/engine/focus';
 import { FinanzasTab } from './FinanzasTab';
@@ -271,14 +271,11 @@ export function SegurosHub({
                         </span>
                         <span className="truncate" style={{ color: 'var(--ms-text)' }}>{p.nombre}</span>
                         <span
-                          style={{
-                            backgroundColor: 'var(--ms-surface-alt)',
-                            color: 'var(--ms-muted)',
-                            borderColor: 'var(--ms-border)',
-                          }}
-                          className="text-xs px-2 py-0.5 rounded-md border shrink-0"
+                          style={insurerBadgeCssVars(p.aseguradora)}
+                          className="ms-aseg-badge shrink-0"
                         >
-                          {insurerDisplayName(p.aseguradora)}
+                          <span className="ms-aseg-dot" aria-hidden="true" />
+                          <span>{insurerDisplayName(p.aseguradora)}</span>
                         </span>
                       </div>
                       <span className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${snap.pending ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>

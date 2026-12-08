@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { ASEGURADORAS_CON_FORMATOS } from '../constants/aseguradoras';
 
 const ALIASES: Record<string, string> = {
@@ -90,11 +91,16 @@ export function insurerDisplayName(raw?: string | null): string {
             const id = normalizeKey(String(a.id || ''));
             const alias = normalizeKey(String(a.alias || ''));
             const nombre = normalizeKey(String(a.nombre || ''));
+            const prevAliases = Array.isArray(a.previousAliases) ? a.previousAliases : [];
             return (
               String(a.id || '') === v ||
               (id && (id === key || id === stripped)) ||
               (alias && (alias === key || alias === stripped)) ||
-              (nombre && (nombre === key || nombre === stripped))
+              (nombre && (nombre === key || nombre === stripped)) ||
+              prevAliases.some((pa) => {
+                const pNorm = normalizeKey(String(pa || ''));
+                return pNorm && (pNorm === key || pNorm === stripped);
+              })
             );
           });
           if (hit) {
@@ -121,6 +127,125 @@ export function insurerDisplayName(raw?: string | null): string {
   if (/^aseg /.test(stripped)) return titleCase(stripped.replace(/^aseg /, ''));
   if (key === stripped && !/[_-]/.test(v) && /[A-ZÁÉÍÓÚ]/.test(v) && v.length > 3) return v;
   return titleCase(stripped);
+}
+
+function normalizeHexColor(rawHex?: string | null): string {
+  const s = String(rawHex ?? '').trim();
+  const m6 = s.match(/^#([0-9a-f]{6})$/i);
+  if (m6) return `#${m6[1].toLowerCase()}`;
+  const m3 = s.match(/^#([0-9a-f]{3})$/i);
+  if (m3) return `#${m3[1].split('').map((c) => c + c).join('').toLowerCase()}`;
+  return '';
+}
+
+/** Resuelve el color hex asignado en AcheSwift (`hc_aseguradoras_cat` / catálogo). */
+export function insurerColor(raw?: string | null): string {
+  const v = (raw || '').trim();
+  if (!v) return '#64748b';
+  const key = normalizeKey(v);
+  const stripped = stripNumericTail(key);
+
+  if (typeof localStorage !== 'undefined') {
+    try {
+      const acheRaw = localStorage.getItem('hc_aseguradoras_cat');
+      if (acheRaw) {
+        const list = JSON.parse(acheRaw) as Array<Record<string, unknown>>;
+        if (Array.isArray(list)) {
+          const hit = list.find((a) => {
+            if (!a) return false;
+            const id = normalizeKey(String(a.id || ''));
+            const alias = normalizeKey(String(a.alias || ''));
+            const nombre = normalizeKey(String(a.nombre || ''));
+            const prevAliases = Array.isArray(a.previousAliases) ? a.previousAliases : [];
+            return (
+              String(a.id || '') === v ||
+              (id && (id === key || id === stripped)) ||
+              (alias && (alias === key || alias === stripped)) ||
+              (nombre && (nombre === key || nombre === stripped)) ||
+              prevAliases.some((pa) => {
+                const pNorm = normalizeKey(String(pa || ''));
+                return pNorm && (pNorm === key || pNorm === stripped);
+              })
+            );
+          });
+          const liveHex = hit ? normalizeHexColor(String(hit.color || '')) : '';
+          if (liveHex) return liveHex;
+        }
+      }
+    } catch {
+      /* localStorage no disponible o ilegible */
+    }
+  }
+
+  const aliasTarget =
+    ALIASES[key] || ALIASES[stripped] || ALIASES[stripped.replace(/ /g, '_')] || '';
+  const aliasNorm = aliasTarget ? normalizeKey(aliasTarget) : '';
+
+  const catalog = ASEGURADORAS_CON_FORMATOS.find((a) => {
+    const id = normalizeKey(a.id);
+    const nombre = normalizeKey(a.nombre);
+    return (
+      id === key ||
+      id === stripped ||
+      nombre === key ||
+      nombre === stripped ||
+      (aliasNorm && (id === aliasNorm || nombre === aliasNorm))
+    );
+  });
+  const catHex = catalog ? normalizeHexColor(catalog.color) : '';
+  if (catHex) return catHex;
+
+  if (
+    key === 'particular' ||
+    key === 'consulta privada' ||
+    key === 'consultas privadas' ||
+    key === 'sin seguro' ||
+    key === 'privado'
+  ) {
+    return '#64748b';
+  }
+  return '#0284c7';
+}
+
+/** Variables CSS para renderizar etiquetas de aseguradora legibles en modo claro y oscuro. */
+export function insurerBadgeCssVars(raw?: string | null): CSSProperties {
+  const hex = insurerColor(raw);
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  const L = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+  const bgLight = `rgba(${r},${g},${b},${L > 0.72 ? 0.24 : 0.13})`;
+  const bdLight =
+    L > 0.72
+      ? `rgba(${Math.round(r * 0.65)},${Math.round(g * 0.65)},${Math.round(b * 0.65)},0.5)`
+      : `rgba(${r},${g},${b},0.38)`;
+  let fgLight = hex;
+  if (L > 0.62) {
+    fgLight = `rgb(${Math.round(r * 0.48)},${Math.round(g * 0.42)},${Math.round(b * 0.25)})`;
+  } else if (L > 0.45) {
+    fgLight = `rgb(${Math.round(r * 0.72)},${Math.round(g * 0.72)},${Math.round(b * 0.72)})`;
+  }
+
+  const bgDark = `rgba(${r},${g},${b},${L < 0.25 ? 0.34 : 0.22})`;
+  const bdDark =
+    L < 0.25
+      ? `rgba(${Math.round(r + (255 - r) * 0.45)},${Math.round(g + (255 - g) * 0.45)},${Math.round(b + (255 - b) * 0.45)},0.55)`
+      : `rgba(${r},${g},${b},0.48)`;
+  let fgDark = hex;
+  if (L < 0.48) {
+    fgDark = `rgb(${Math.round(r + (255 - r) * 0.62)},${Math.round(g + (255 - g) * 0.62)},${Math.round(b + (255 - b) * 0.62)})`;
+  }
+
+  return {
+    ['--aseg-dot' as string]: hex,
+    ['--aseg-bg' as string]: bgLight,
+    ['--aseg-fg' as string]: fgLight,
+    ['--aseg-bd' as string]: bdLight,
+    ['--aseg-bg-dark' as string]: bgDark,
+    ['--aseg-fg-dark' as string]: fgDark,
+    ['--aseg-bd-dark' as string]: bdDark,
+  };
 }
 
 export function isPlaceholderPatientName(nombre?: string | null): boolean {

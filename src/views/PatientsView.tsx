@@ -18,7 +18,7 @@ import {
   ArrowRight,
   MoreHorizontal,
 } from '../constants/icons';
-import { insurerDisplayName } from '../utils/insurerDisplay';
+import { insurerDisplayName, insurerBadgeCssVars } from '../utils/insurerDisplay';
 import { HospitalBedMap } from '../components/census/HospitalBedMap';
 import { PatientSearchFilters } from '../components/patients/PatientSearchFilters';
 import {
@@ -661,9 +661,13 @@ export function PatientsView({
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[11px] font-medium text-[var(--ms-muted)]">Aseguradora</span>
-                      <span className="font-medium text-[var(--ms-text)] truncate block">
-                        {insurerDisplayName(p.aseguradora)}
+                      <span className="block text-[11px] font-medium text-[var(--ms-muted)] mb-0.5">Aseguradora</span>
+                      <span
+                        className="ms-aseg-badge max-w-full"
+                        style={insurerBadgeCssVars(p.aseguradora)}
+                      >
+                        <span className="ms-aseg-dot" aria-hidden="true" />
+                        <span className="truncate">{insurerDisplayName(p.aseguradora)}</span>
                       </span>
                     </div>
                     <div>
@@ -946,9 +950,12 @@ export function PatientsView({
                       </td>
                       <td
                         onClick={() => openFromList(p.id)}
-                        className="py-1.5 px-2 text-[11px] text-[var(--ms-muted)] cursor-pointer whitespace-nowrap"
+                        className="py-1.5 px-2 text-[11px] cursor-pointer whitespace-nowrap"
                       >
-                        {insurerDisplayName(p.aseguradora)}
+                        <span className="ms-aseg-badge" style={insurerBadgeCssVars(p.aseguradora)}>
+                          <span className="ms-aseg-dot" aria-hidden="true" />
+                          <span>{insurerDisplayName(p.aseguradora)}</span>
+                        </span>
                       </td>
                       <td
                         onClick={() => openFromList(p.id)}
@@ -1082,8 +1089,12 @@ export function PatientsView({
             >
               <div className="px-4 py-3.5 border-b border-[var(--ms-border)] flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-mono font-semibold text-[var(--ms-muted)]">
-                    Folio {displayFolio(quickPeekPatient)} · {insurerDisplayName(quickPeekPatient.aseguradora)}
+                  <div className="text-[11px] font-mono font-semibold text-[var(--ms-muted)] flex items-center gap-2 flex-wrap">
+                    <span>Folio {displayFolio(quickPeekPatient)}</span>
+                    <span className="ms-aseg-badge" style={insurerBadgeCssVars(quickPeekPatient.aseguradora)}>
+                      <span className="ms-aseg-dot" aria-hidden="true" />
+                      <span>{insurerDisplayName(quickPeekPatient.aseguradora)}</span>
+                    </span>
                   </div>
                   <h3 className="text-base font-bold text-[var(--ms-text)] truncate mt-0.5">
                     {quickPeekPatient.nombre}

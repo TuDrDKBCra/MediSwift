@@ -2041,3 +2041,33 @@ html.dark .ms-chrome-panel,
 .ms-validated-input:user-invalid + .ms-field-error {
   display: block;
 }
+
+/* Etiquetas de aseguradora sincronizadas con el color asignado en AcheSwift */
+.ms-aseg-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 1.3;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--aseg-bg, var(--ms-surface-alt));
+  color: var(--aseg-fg, var(--ms-text));
+  border: 1px solid var(--aseg-bd, var(--ms-border));
+  white-space: nowrap;
+}
+.dark .ms-aseg-badge,
+[data-theme='dark'] .ms-aseg-badge {
+  background: var(--aseg-bg-dark, var(--aseg-bg, var(--ms-surface-alt)));
+  color: var(--aseg-fg-dark, var(--aseg-fg, var(--ms-text)));
+  border-color: var(--aseg-bd-dark, var(--aseg-bd, var(--ms-border)));
+}
+.ms-aseg-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--aseg-dot, #64748b);
+  flex-shrink: 0;
+  display: inline-block;
+}
