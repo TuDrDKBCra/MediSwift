@@ -200,11 +200,29 @@ export function usePatients(user: User | null) {
       (snapshot) => {
         if (cancelled) return;
         const isFromCache = Boolean(snapshot.metadata?.fromCache);
-        const tombstones = getPatientTombstones(currentTenantId);
-        const serverIds = new Set<string>();
+        const changes = snapshot.docChanges();
+        if (changes.length === 0 && patientMapRef.current.size > 0) {
+          setSyncError(null);
+          setLoading(false);
+          return;
+        }
 
-        snapshot.forEach((d) => {
-          serverIds.add(d.id);
+        const tombstones = getPatientTombstones(currentTenantId);
+
+        changes.forEach((ch) => {
+          const d = ch.doc;
+          if (ch.type === 'removed') {
+            if (!isFromCache) {
+              recordPatientTombstone(
+                d.id,
+                { rev: Date.now(), purgado: true, purgedAt: new Date().toISOString(), pendingSync: false },
+                currentTenantId,
+              );
+              patientMapRef.current.delete(d.id);
+            }
+            return;
+          }
+
           const nextP = normalizeIncomingDoc(d.id, d.data() as Record<string, unknown>);
           const nextRev = getPatientEffectiveRev(nextP);
           const tomb = tombstones[d.id];
@@ -255,25 +273,6 @@ export function usePatients(user: User | null) {
           }
           patientMapRef.current.set(d.id, nextP);
         });
-
-        // Podar docs removidos definitivamente del servidor cuando el snapshot es autoritativo
-        if (!isFromCache) {
-          snapshot.docChanges().forEach((ch) => {
-            if (ch.type === 'removed' && !serverIds.has(ch.doc.id)) {
-              recordPatientTombstone(
-                ch.doc.id,
-                { rev: Date.now(), purgado: true, purgedAt: new Date().toISOString(), pendingSync: false },
-                currentTenantId,
-              );
-              patientMapRef.current.delete(ch.doc.id);
-            }
-          });
-          for (const existingId of Array.from(patientMapRef.current.keys())) {
-            if (!serverIds.has(existingId)) {
-              patientMapRef.current.delete(existingId);
-            }
-          }
-        }
 
         const currentItems = Array.from(patientMapRef.current.values()).filter((p) => !p.purgado);
         storage.setJSON('patients_cache', currentItems);
