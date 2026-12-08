@@ -129,12 +129,9 @@ export function BrandLogo({
           src={resolvedCustomLogo}
           alt={logoAlt}
           loading="eager"
+          decoding="sync"
           fetchPriority="high"
-          className={`h-full w-auto max-h-full max-w-full object-contain bg-transparent select-none ${
-            isEffectiveDark
-              ? 'brightness-110 contrast-110 drop-shadow-[0_0_1px_rgba(255,255,255,0.85)] drop-shadow-[0_0_10px_rgba(226,232,240,0.42)]'
-              : ''
-          }`}
+          className="h-full w-auto max-h-full max-w-full object-contain bg-transparent select-none"
         />
       </div>
     );

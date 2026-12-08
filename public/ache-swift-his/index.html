@@ -3289,7 +3289,7 @@
   }
   body.app-view-documento .readonly-banner {
     max-width: none;
-    margin: 0;
+    margin: 0 0 0 var(--patient-w);
     border-radius: 0;
     border-left: none;
     border-right: none;
@@ -5285,10 +5285,23 @@
   }
   html[data-theme="dark"]:not(.embed-hc) .doc-sidebar #buscar_paciente_results,
   html[data-theme="dark"]:not(.embed-hc) .doc-sidebar .sb-confirm-recuadro,
-  html[data-theme="dark"]:not(.embed-hc) .doc-sidebar .notes-list li {
+  html[data-theme="dark"]:not(.embed-hc) .doc-sidebar .notes-list li,
+  html[data-theme="dark"]:not(.embed-hc) .doc-sidebar #paciente_activo_meta > div {
     background: var(--surface) !important;
     border-color: var(--ms-border) !important;
     color: var(--text) !important;
+  }
+  html[data-theme="dark"]:not(.embed-hc) .doc-sidebar #paciente_activo_meta > div > div:nth-child(1) {
+    color: #f8fafc !important;
+  }
+  html[data-theme="dark"]:not(.embed-hc) .doc-sidebar #paciente_activo_meta > div > div:nth-child(2) {
+    color: #5eead4 !important;
+  }
+  html[data-theme="dark"]:not(.embed-hc) .doc-sidebar #paciente_activo_meta > div > div:nth-child(3) {
+    color: #cbd5e1 !important;
+  }
+  html[data-theme="dark"]:not(.embed-hc) .doc-sidebar #paciente_activo_meta > div > div:nth-child(4) {
+    color: #93c5fd !important;
   }
   html[data-theme="dark"]:not(.embed-hc) .doc-context-bar,
   html[data-theme="dark"]:not(.embed-hc) .as-clinical-quick-nav,
