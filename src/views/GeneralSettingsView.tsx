@@ -422,7 +422,15 @@ export function GeneralSettingsView({
   useEffect(() => {
     if (currentTab === 'apariencia') {
       applyAppConfigToDom(local);
-      return () => applyAppConfigToDom(globalConfig);
+      window.dispatchEvent(
+        new CustomEvent('mediswift_sidebar_preview', {
+          detail: { widthPx: local.sidebarWidthPx, logoHeightPx: local.sidebarLogoHeightPx },
+        }),
+      );
+      return () => {
+        applyAppConfigToDom(globalConfig);
+        window.dispatchEvent(new CustomEvent('mediswift_sidebar_preview', { detail: null }));
+      };
     }
   }, [local, globalConfig, currentTab]);
 
@@ -2908,7 +2916,7 @@ export function GeneralSettingsView({
               <div>
                 <div className="flex justify-between items-center mb-1.5">
                   <span className={`font-semibold text-xs ${theme.text}`}>Escala de la interfaz (Zoom de pantalla)</span>
-                  <span className="text-xs font-bold text-mdc-blue">{Math.round(local.uiScale * 100)}%</span>
+                  <span className="text-xs font-bold text-[var(--ms-primary-ink)]">{Math.round(local.uiScale * 100)}%</span>
                 </div>
                 <input
                   type="range"
@@ -2917,17 +2925,61 @@ export function GeneralSettingsView({
                   step={0.05}
                   value={local.uiScale}
                   onChange={(e) => patch({ uiScale: parseFloat(e.target.value) })}
-                  className="w-full accent-[var(--mdc-blue)]"
+                  className="w-full accent-[var(--ms-primary-ink)]"
                 />
                 <p className={`text-[11px] mt-1 ${theme.muted}`}>
                   Ideal para pantallas táctiles de pasillo o monitores médicos de alta resolución.
                 </p>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <div>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <span className={`font-semibold text-xs ${theme.text}`}>Ancho de barra lateral izquierda</span>
+                    <span className="text-xs font-bold text-[var(--ms-primary-ink)]">{local.sidebarWidthPx} px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={220}
+                    max={380}
+                    step={4}
+                    value={local.sidebarWidthPx}
+                    onChange={(e) => patch({ sidebarWidthPx: parseInt(e.target.value, 10) })}
+                    className="w-full accent-[var(--ms-primary-ink)]"
+                  />
+                  <div className={`flex justify-between text-[10px] mt-0.5 ${theme.muted}`}>
+                    <span>220 px</span>
+                    <span>268 px (Recomendado)</span>
+                    <span>380 px</span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <span className={`font-semibold text-xs ${theme.text}`}>Tamaño del logo institucional en barra</span>
+                    <span className="text-xs font-bold text-[var(--ms-primary-ink)]">{local.sidebarLogoHeightPx} px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={32}
+                    max={96}
+                    step={2}
+                    value={local.sidebarLogoHeightPx}
+                    onChange={(e) => patch({ sidebarLogoHeightPx: parseInt(e.target.value, 10) })}
+                    className="w-full accent-[var(--ms-primary-ink)]"
+                  />
+                  <div className={`flex justify-between text-[10px] mt-0.5 ${theme.muted}`}>
+                    <span>32 px</span>
+                    <span>52 px (Recomendado)</span>
+                    <span>96 px</span>
+                  </div>
+                </div>
+              </div>
+
               <label className="flex items-start gap-3 cursor-pointer pt-2">
                 <input
                   type="checkbox"
-                  className="mt-0.5 accent-[var(--mdc-teal)]"
+                  className="mt-0.5 accent-[var(--ms-accent-ink)]"
                   checked={local.animationsEnabled}
                   onChange={(e) => patch({ animationsEnabled: e.target.checked })}
                 />
@@ -2942,16 +2994,16 @@ export function GeneralSettingsView({
           </section>
 
           {/* Vista Previa en Vivo */}
-          <section className={`rounded-xl border border-dashed border-mdc-blue p-4 ${theme.panelAlt}`}>
-            <h4 className="text-xs font-bold uppercase tracking-wide text-mdc-blue mb-2.5">Vista previa de controles</h4>
+          <section className={`rounded-xl border border-dashed border-[var(--ms-primary-ink)] p-4 ${theme.panelAlt}`}>
+            <h4 className="text-xs font-bold uppercase tracking-wide text-[var(--ms-primary-ink)] mb-2.5">Vista previa de controles</h4>
             <div className="flex flex-wrap gap-2.5 items-center">
               <button type="button" className="his-btn-primary text-xs px-3 py-1.5">
                 Elemento Primario
               </button>
               <button
                 type="button"
-                className="text-xs font-bold px-3 py-1.5 rounded-lg text-white shadow-xs transition"
-                style={{ backgroundColor: 'var(--mdc-teal)' }}
+                className="text-xs font-bold px-3 py-1.5 rounded-lg shadow-xs transition"
+                style={{ backgroundColor: 'var(--mdc-teal)', color: 'var(--mdc-accent-fg, #ffffff)' }}
               >
                 Elemento Secundario / Acento
               </button>

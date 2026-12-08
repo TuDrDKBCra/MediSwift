@@ -12,14 +12,14 @@ export function AnnouncementBanner({ announcement }: Props) {
 
   return (
     <div
-      className="relative px-4 py-2.5 bg-mdc-gold text-mdc-navy border-b border-amber-500 flex items-start gap-3 shadow-sm"
+      className="relative px-4 py-2.5 bg-mdc-gold text-slate-950 border-b border-amber-500 flex items-start gap-3 shadow-sm"
       role="alert"
     >
       <Megaphone className="w-5 h-5 shrink-0 mt-0.5" strokeWidth={1.75} />
       <div className="flex-1 min-w-0 pr-8">
         <p className="font-bold text-sm">{announcement.title}</p>
         <p className="text-xs mt-0.5 whitespace-pre-wrap">{announcement.body}</p>
-        <p className="text-[10px] mt-1 opacity-70">
+        <p className="text-[10px] mt-1 opacity-85">
           {announcement.fromName} · {new Date(announcement.createdAt).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' })}
         </p>
       </div>

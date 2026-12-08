@@ -130,7 +130,7 @@ export function BrandLogo({
           alt={logoAlt}
           loading="eager"
           fetchPriority="high"
-          className={`h-full w-auto max-h-full object-contain bg-transparent select-none ${
+          className={`h-full w-auto max-h-full max-w-full object-contain bg-transparent select-none ${
             isEffectiveDark ? 'drop-shadow-[0_2px_8px_rgba(255,255,255,0.12)]' : ''
           }`}
         />
@@ -206,7 +206,7 @@ export function BrandLogo({
         <img
           src={iconSrc}
           alt={alt || 'MediSwift'}
-          className="h-full w-auto max-h-full object-contain bg-transparent select-none"
+          className="h-full w-auto max-h-full max-w-full object-contain bg-transparent select-none"
         />
       </div>
     );
@@ -225,7 +225,7 @@ export function BrandLogo({
       <img
         src={officialLogoSrc}
         alt={alt || 'MediSwift Clinical Platform'}
-        className="h-full w-auto max-h-full object-contain bg-transparent select-none"
+        className="h-full w-auto max-h-full max-w-full object-contain bg-transparent select-none"
       />
     </div>
   );

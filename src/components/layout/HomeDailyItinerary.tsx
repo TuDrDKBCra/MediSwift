@@ -82,15 +82,15 @@ const DATE_PRESETS: { id: DatePreset; label: string }[] = [
 function activePillStyle(isDark: boolean): CSSProperties {
   if (isDark) {
     return {
-      backgroundColor: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 18%, transparent)',
-      color: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 42%, #F8FAFC)',
-      borderColor: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 40%, transparent)',
+      backgroundColor: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 22%, transparent)',
+      color: 'var(--ms-primary-ink, #E0F2FE)',
+      borderColor: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 45%, transparent)',
     };
   }
   return {
     backgroundColor: 'var(--ms-brand-soft)',
-    color: 'var(--ms-primary)',
-    borderColor: 'color-mix(in srgb, var(--ms-primary) 35%, transparent)',
+    color: 'var(--ms-primary-ink, var(--ms-primary))',
+    borderColor: 'color-mix(in srgb, var(--ms-primary-ink, var(--ms-primary)) 35%, transparent)',
   };
 }
 

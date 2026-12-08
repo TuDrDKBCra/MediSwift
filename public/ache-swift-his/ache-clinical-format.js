@@ -653,8 +653,8 @@
       DEFAULT_ACCENT
     ) || DEFAULT_ACCENT;
     var fontCss = resolveFontCss(opts.fontFamily || opts.sheetFontFamily);
-    var rawLogoH = Number(opts.logoHeightPx || opts.logoHeight || 52);
-    var logoMaxH = isFinite(rawLogoH) && rawLogoH > 0 ? Math.min(Math.max(rawLogoH, 38), 68) : 52;
+    var rawLogoH = Number(opts.logoHeightPx || opts.logoHeight || 64);
+    var logoMaxH = isFinite(rawLogoH) && rawLogoH > 0 ? Math.min(Math.max(rawLogoH, 28), 160) : 64;
     var isCompactPage = opts.paperMargin === 'compact' || opts.isCompact;
     var pageMargin = isCompactPage ? '7mm 9mm 9mm 9mm' : '10mm 12mm 12mm 12mm';
     return [
@@ -684,7 +684,7 @@
       '.as-header.as-header-centered .as-header-spacer, .as-header.as-header-centered .header-spacer { display: none; }',
       '.as-header.as-header-classic { border-bottom: 3px double var(--as-accent); }',
       '.as-header-logo, .header .logo-box { display: flex; align-items: center; justify-content: flex-start; min-height: 44px; }',
-      '.as-header-logo img, .header .logo-box img { max-height: var(--as-logo-max-h, 52px); height: auto; max-width: 185px; width: auto; object-fit: contain; background: transparent; display: block; margin: 0; }',
+      '.as-header-logo img, .header .logo-box img { height: var(--as-logo-max-h, 64px); max-height: var(--as-logo-max-h, 64px); max-width: min(360px, calc(var(--as-logo-max-h, 64px) * 4.2)); width: auto; object-fit: contain; background: transparent; display: block; margin: 0; }',
       '.as-header-center, .header .header-center { text-align: center; }',
       '.as-header-center h2, .header h2, .ne-title { margin: 0; color: var(--as-accent); font-size: 17px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; line-height: 1.15; text-align: center; }',
       '.as-header-center p, .header p, .header-sub { margin: 3px 0 0; color: #475569; font-size: 10.5px; font-weight: 500; font-style: normal; line-height: 1.3; text-align: center; }',
@@ -737,7 +737,7 @@
       '  .as-doc-shell, .doc-container, .as-doc, .hc-sheet, #print-area, .wrap { max-width: 100% !important; width: 100% !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border-radius: 0 !important; border: none !important; background: #ffffff !important; }',
       '  .as-header, .header { border-bottom-color: var(--as-accent) !important; }',
       '  .as-header-center h2, .header h2, .ne-title { color: var(--as-accent) !important; }',
-      '  .as-header-logo img, .header .logo-box img { max-height: var(--as-logo-max-h, 52px) !important; }',
+      '  .as-header-logo img, .header .logo-box img { height: var(--as-logo-max-h, 64px) !important; max-height: var(--as-logo-max-h, 64px) !important; max-width: min(360px, calc(var(--as-logo-max-h, 64px) * 4.2)) !important; width: auto !important; }',
       '  .as-sec, .sec { background: var(--as-accent) !important; color: #ffffff !important; break-after: avoid !important; page-break-after: avoid !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }',
       '  .as-sub, .sub, .as-block-label, .ne-block-label { background: var(--as-sub-bg) !important; color: #ffffff !important; break-after: avoid !important; page-break-after: avoid !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }',
       '  .as-field label, .field label, .row-sys .lab, .as-table th { background: var(--as-accent-soft) !important; color: var(--as-accent-ink) !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }',
@@ -746,7 +746,7 @@
       '}',
       '/* Modo Compacto (1 Página opcional, preservando cajas y color del hospital) */',
       'body.tpl-compacto .as-header, .tpl-compacto .as-header, body.tpl-compacto .header { padding-bottom: 4px !important; margin-bottom: 5px !important; }',
-      'body.tpl-compacto .as-header img, .tpl-compacto .as-header img, body.tpl-compacto .header .logo-box img { max-height: 36px !important; }',
+      'body.tpl-compacto:not(.logo-size-custom) .as-header img, .tpl-compacto:not(.logo-size-custom) .as-header img, body.tpl-compacto:not(.logo-size-custom) .header .logo-box img { height: calc(var(--as-logo-max-h, 64px) * 0.72) !important; max-height: calc(var(--as-logo-max-h, 64px) * 0.72) !important; }',
       'body.tpl-compacto .as-header h2, .tpl-compacto .as-header h2, body.tpl-compacto .header h2 { font-size: 13px !important; }',
       'body.tpl-compacto .as-sec, .tpl-compacto .as-sec, body.tpl-compacto .sec { font-size: 8pt !important; padding: 2px 5px !important; margin-top: 4px !important; }',
       'body.tpl-compacto .as-field label, .tpl-compacto .as-field label, body.tpl-compacto .field label { font-size: 6.5pt !important; padding: 1.5px 4px !important; }',

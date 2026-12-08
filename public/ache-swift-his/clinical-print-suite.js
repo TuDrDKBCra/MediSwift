@@ -38,6 +38,23 @@
     return !clean || clean === 'mediswift-general' || clean === 'mediswift-flagship' || clean === 'mediswift';
   }
 
+  function resolvePrintLogoHeightPx(clinicId, activeFmt, inst) {
+    try {
+      var cid = String(clinicId || (inst && inst.id) || '').trim();
+      if (!cid && typeof global.getAcheClinicContext === 'function') {
+        var ctx = global.getAcheClinicContext();
+        cid = (ctx && (ctx.institutionId || ctx.clinicId)) || '';
+      }
+      if (cid === 'mediswift-general') cid = 'mediswift-flagship';
+      if (cid) {
+        var stored = Number(localStorage.getItem('ms:v2:' + cid + ':print_logo_height'));
+        if (isFinite(stored) && stored >= 28 && stored <= 160) return Math.round(stored);
+      }
+    } catch (e) {}
+    var raw = Number((activeFmt && activeFmt.logoHeight) || (inst && (inst.logoHeight || inst.logoHeightPx)) || 64);
+    return isFinite(raw) && raw > 0 ? Math.min(Math.max(Math.round(raw), 28), 160) : 64;
+  }
+
   function getHospitalConfig() {
     var flagship = isFlagshipClinicActive();
     var activeFmt = null;
@@ -73,7 +90,7 @@
             accentColor: inst.accentColor || '#1F4E79',
             headerLayout: inst.headerLayout || 'modern',
             fontFamily: (activeFmt && activeFmt.fontFamily) || inst.fontFamily || '',
-            logoHeightPx: Number((activeFmt && activeFmt.logoHeight) || inst.logoHeight || inst.logoHeightPx || 52) || 52,
+            logoHeightPx: resolvePrintLogoHeightPx(inst.id, activeFmt, inst),
             showLogo: inst.showLogo !== false,
             isPreprinted: inst.paperMargin === 'preprinted',
             showWatermark: Boolean(inst.showWatermark),
@@ -112,7 +129,7 @@
             accentColor: bootB.accentColor || '#1F4E79',
             headerLayout: 'modern',
             fontFamily: (activeFmt && activeFmt.fontFamily) || '',
-            logoHeightPx: Number((activeFmt && activeFmt.logoHeight) || 52) || 52,
+            logoHeightPx: resolvePrintLogoHeightPx('', activeFmt, null),
             showLogo: true,
             isPreprinted: false,
             showWatermark: false,
@@ -167,7 +184,7 @@
       accentColor: cfg.accentColor || '#1F4E79',
       headerLayout: cfg.headerLayout || 'modern',
       fontFamily: cfg.fontFamily || '',
-      logoHeightPx: cfg.logoHeightPx || 52,
+      logoHeightPx: cfg.logoHeightPx || 64,
       showLogo: cfg.showLogo !== false,
       isPreprinted: Boolean(cfg.isPreprinted),
       paperMargin: cfg.paperMargin || 'normal',
@@ -218,6 +235,10 @@
     }
     if (!resolvedClinicId) resolvedClinicId = 'mediswift-flagship';
     var clinicIdEsc = esc(resolvedClinicId);
+    var initialLogoH = resolvePrintLogoHeightPx(resolvedClinicId, null, null);
+    if (options.logoHeightPx != null && isFinite(Number(options.logoHeightPx))) {
+      initialLogoH = Math.min(Math.max(Math.round(Number(options.logoHeightPx)), 28), 160);
+    }
     var rawCreated = options.createdAt;
     var createdAtMs = Date.now();
     var hasExplicitTimestamp = false;
@@ -489,6 +510,13 @@
             <option value="narrow">Estrecho (5 mm)</option>
           </select>
         </div>
+        <div class="subbar-group">
+          <label for="printLogoSizeRange" style="color:#94a3b8;font-weight:600;">Logo:</label>
+          <button type="button" class="subbar-btn" onclick="stepPrintLogoSize(-6)" title="Reducir tamaño del logo institucional" aria-label="Reducir tamaño del logo institucional" style="padding:2px 7px;">-</button>
+          <input id="printLogoSizeRange" type="range" min="28" max="160" step="2" value="${initialLogoH}" oninput="applyPrintLogoSize(this.value, false)" onchange="applyPrintLogoSize(this.value, true)" aria-label="Tamaño del logo institucional al imprimir" style="width:92px;accent-color:#38bdf8;cursor:pointer;" />
+          <button type="button" class="subbar-btn" onclick="stepPrintLogoSize(6)" title="Aumentar tamaño del logo institucional" aria-label="Aumentar tamaño del logo institucional" style="padding:2px 7px;">+</button>
+          <span id="printLogoSizeValue" style="color:#38bdf8;font-weight:700;font-family:monospace;min-width:36px;">${initialLogoH}px</span>
+        </div>
       </div>
     </div>
 
@@ -607,6 +635,73 @@
         styleEl.textContent = '@media print { @page { size: letter portrait; margin: ' + marginCss + ' !important; } }';
       }
 
+      function applyPrintLogoSize(rawPx, persist) {
+        var val = Math.round(Number(rawPx) || ${initialLogoH});
+        if (!isFinite(val)) val = 64;
+        val = Math.min(Math.max(val, 28), 160);
+        document.documentElement.style.setProperty('--as-logo-max-h', val + 'px');
+        if (persist) {
+          document.body.classList.add('logo-size-custom');
+        }
+        document.querySelectorAll('.msw-print-logo, .as-header-logo img, .header .logo-box img').forEach(function(img) {
+          img.style.height = val + 'px';
+          img.style.maxHeight = val + 'px';
+          img.style.maxWidth = Math.min(360, Math.round(val * 4.2)) + 'px';
+          img.style.width = 'auto';
+        });
+        var rng = document.getElementById('printLogoSizeRange');
+        if (rng) rng.value = String(val);
+        var lbl = document.getElementById('printLogoSizeValue');
+        if (lbl) lbl.textContent = val + 'px';
+        if (persist) {
+          try {
+            localStorage.setItem('ms:v2:' + clinicId + ':print_logo_height', String(val));
+            var printCfgKey = 'mediswift_print_config_' + clinicId;
+            var rawPrintCfg = localStorage.getItem(printCfgKey);
+            if (rawPrintCfg) {
+              var parsedPrintCfg = JSON.parse(rawPrintCfg);
+              if (parsedPrintCfg && typeof parsedPrintCfg === 'object') {
+                parsedPrintCfg.logoHeightPx = val;
+                localStorage.setItem(printCfgKey, JSON.stringify(parsedPrintCfg));
+              }
+            }
+            var fmtKey = 'ms:v2:' + clinicId + ':format_settings';
+            var rawFmt = localStorage.getItem(fmtKey);
+            if (rawFmt) {
+              var parsedFmt = JSON.parse(rawFmt);
+              if (parsedFmt && typeof parsedFmt === 'object') {
+                parsedFmt.logoHeight = val;
+                localStorage.setItem(fmtKey, JSON.stringify(parsedFmt));
+              }
+            }
+            var legacyFmtKey = 'ache_swift_format_settings:' + clinicId;
+            var rawLegacyFmt = localStorage.getItem(legacyFmtKey);
+            if (rawLegacyFmt) {
+              var parsedLegacyFmt = JSON.parse(rawLegacyFmt);
+              if (parsedLegacyFmt && typeof parsedLegacyFmt === 'object') {
+                parsedLegacyFmt.logoHeight = val;
+                localStorage.setItem(legacyFmtKey, JSON.stringify(parsedLegacyFmt));
+              }
+            }
+          } catch (e) {}
+          try {
+            if (window.opener && !window.opener.closed) {
+              window.opener.postMessage({
+                type: 'MEDISWIFT_PRINT_LOGO_SIZE_UPDATED',
+                clinicId: clinicId,
+                logoHeightPx: val
+              }, window.location.origin);
+            }
+          } catch (eOpener) {}
+        }
+      }
+
+      function stepPrintLogoSize(delta) {
+        var rng = document.getElementById('printLogoSizeRange');
+        var cur = rng ? Number(rng.value) : ${initialLogoH};
+        applyPrintLogoSize(cur + delta, true);
+      }
+
       function initPrintSuite() {
         var preferredTemplate = 'oficial';
         try {
@@ -617,6 +712,17 @@
         var tplSelect = document.getElementById('templatePresetSelect');
         if (tplSelect) tplSelect.value = preferredTemplate;
         applyMarginPreset('normal');
+        try {
+          var savedLogoH = Number(localStorage.getItem('ms:v2:' + clinicId + ':print_logo_height'));
+          if (isFinite(savedLogoH) && savedLogoH >= 28 && savedLogoH <= 160) {
+            document.body.classList.add('logo-size-custom');
+            applyPrintLogoSize(savedLogoH, false);
+          } else {
+            applyPrintLogoSize(${initialLogoH}, false);
+          }
+        } catch (eLogo) {
+          applyPrintLogoSize(${initialLogoH}, false);
+        }
       }
       setTimeout(initPrintSuite, 20);
 
@@ -1720,7 +1826,8 @@
     var cfg = getHospitalConfig();
     var fmt = getFmtHelper();
     var brand = buildBrandForFormat(cfg);
-    var toolbar = buildPrintToolbarHtml(title, options);
+    var toolbarOptions = Object.assign({}, options, { logoHeightPx: cfg.logoHeightPx });
+    var toolbar = buildPrintToolbarHtml(title, toolbarOptions);
     var docTitle = title || 'Documento Clínico Oficial';
 
     var exportDocName = (options && (options.exportFileName || options.pageTitle)) || '';

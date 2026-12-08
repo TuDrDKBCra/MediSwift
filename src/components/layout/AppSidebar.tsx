@@ -28,16 +28,19 @@ import {
   Check,
   ChevronsUpDown,
   X,
+  SlidersHorizontal,
+  RotateCcw,
 } from 'lucide-react';
 import type { ClinicalTabId } from '../../types/auth';
 import type { AttentionPriority } from '../../constants/attention';
 import { ATTENTION_DOT_CLASS } from '../../constants/attention';
 import { MODULOS_SEGUROS, type SegurosSubTab } from '../../constants/catalogs';
 import { BRAND_NAME, BRAND_SHORT } from '../../constants/brandMeta';
-import { useAppConfig } from '../../hooks/useAppConfig';
+import { useAppConfig, saveAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
 import { isOriginLockedToSingleTenant } from '../../utils/bootBrandingSync';
 import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
+import { resolveActivePrintBranding, saveHospitalPrintConfig } from '../../types/printConfig';
 import { BrandLogo } from '../BrandLogo';
 import { OverlayPortal } from '../ui/OverlayPortal';
 import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
@@ -65,6 +68,20 @@ interface Props {
 }
 
 const PIN_STORAGE_KEY = 'mediswift_app_sidebar_pinned_v2';
+const SIDEBAR_WIDTH_MIN = 220;
+const SIDEBAR_WIDTH_MAX = 380;
+const SIDEBAR_WIDTH_DEFAULT = 268;
+const SIDEBAR_LOGO_MIN = 32;
+const SIDEBAR_LOGO_MAX = 96;
+const SIDEBAR_LOGO_DEFAULT = 52;
+const PRINT_LOGO_MIN = 28;
+const PRINT_LOGO_MAX = 160;
+const PRINT_LOGO_DEFAULT = 64;
+
+function clampInt(val: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(val)) return fallback;
+  return Math.min(Math.max(Math.round(val), min), max);
+}
 
 const FOCUS_RING =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-blue-700 dark:focus-visible:outline-sky-300';
@@ -110,15 +127,108 @@ export function AppSidebar({
     return window.matchMedia('(min-width: 1024px)').matches;
   });
 
-  // Expandida (224px) por defecto en desktop >= 1024px; auto-colapsada (68px) en tablet 768-1023px
+  // Expandida (268px por defecto, modificable 220-380px) en desktop >= 1024px; auto-colapsada (78px) en tablet 768-1023px
   const [isPinned, setIsPinned] = useState<boolean>(readInitialPinned);
   const [tabletExpanded, setTabletExpanded] = useState<boolean>(false);
   const [gestionOpen, setGestionOpen] = useState<boolean>(true);
   const [tenantMenuOpen, setTenantMenuOpen] = useState<boolean>(false);
   const [tenantAnchor, setTenantAnchor] = useState<{ left: number; bottom: number }>({
-    left: 232,
+    left: 276,
     bottom: 16,
   });
+
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() =>
+    clampInt(appConfig.sidebarWidthPx, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX, SIDEBAR_WIDTH_DEFAULT),
+  );
+  const [sidebarLogoHeight, setSidebarLogoHeight] = useState<number>(() =>
+    clampInt(appConfig.sidebarLogoHeightPx, SIDEBAR_LOGO_MIN, SIDEBAR_LOGO_MAX, SIDEBAR_LOGO_DEFAULT),
+  );
+  const [printLogoHeight, setPrintLogoHeight] = useState<number>(() =>
+    clampInt(
+      resolveActivePrintBranding(activeTenant.id).logoHeightPx,
+      PRINT_LOGO_MIN,
+      PRINT_LOGO_MAX,
+      PRINT_LOGO_DEFAULT,
+    ),
+  );
+  const [isDraggingWidth, setIsDraggingWidth] = useState<boolean>(false);
+  const [sizeMenuOpen, setSizeMenuOpen] = useState<boolean>(false);
+  const [sizeAnchor, setSizeAnchor] = useState<{ top: number; left: number }>({
+    top: 64,
+    left: 276,
+  });
+
+  const latestWidthRef = useRef<number>(sidebarWidth);
+  latestWidthRef.current = sidebarWidth;
+  const persistSidebarTimerRef = useRef<number | null>(null);
+  const persistPrintTimerRef = useRef<number | null>(null);
+  const sizePanelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isDraggingWidth) {
+      setSidebarWidth(
+        clampInt(appConfig.sidebarWidthPx, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX, SIDEBAR_WIDTH_DEFAULT),
+      );
+    }
+  }, [appConfig.sidebarWidthPx, isDraggingWidth]);
+
+  useEffect(() => {
+    setSidebarLogoHeight(
+      clampInt(appConfig.sidebarLogoHeightPx, SIDEBAR_LOGO_MIN, SIDEBAR_LOGO_MAX, SIDEBAR_LOGO_DEFAULT),
+    );
+  }, [appConfig.sidebarLogoHeightPx]);
+
+  useEffect(() => {
+    const syncPrintLogo = () => {
+      setPrintLogoHeight(
+        clampInt(
+          resolveActivePrintBranding(activeTenant.id).logoHeightPx,
+          PRINT_LOGO_MIN,
+          PRINT_LOGO_MAX,
+          PRINT_LOGO_DEFAULT,
+        ),
+      );
+    };
+    syncPrintLogo();
+    window.addEventListener('mediswift_print_config_changed', syncPrintLogo);
+    window.addEventListener('mediswift_tenant_changed', syncPrintLogo);
+    return () => {
+      window.removeEventListener('mediswift_print_config_changed', syncPrintLogo);
+      window.removeEventListener('mediswift_tenant_changed', syncPrintLogo);
+    };
+  }, [activeTenant.id]);
+
+  useEffect(() => {
+    const onPreview = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ widthPx?: number; logoHeightPx?: number } | null>).detail;
+      if (!detail) {
+        setSidebarWidth(
+          clampInt(appConfig.sidebarWidthPx, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX, SIDEBAR_WIDTH_DEFAULT),
+        );
+        setSidebarLogoHeight(
+          clampInt(appConfig.sidebarLogoHeightPx, SIDEBAR_LOGO_MIN, SIDEBAR_LOGO_MAX, SIDEBAR_LOGO_DEFAULT),
+        );
+        return;
+      }
+      if (typeof detail.widthPx === 'number') {
+        setSidebarWidth(clampInt(detail.widthPx, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX, SIDEBAR_WIDTH_DEFAULT));
+      }
+      if (typeof detail.logoHeightPx === 'number') {
+        setSidebarLogoHeight(
+          clampInt(detail.logoHeightPx, SIDEBAR_LOGO_MIN, SIDEBAR_LOGO_MAX, SIDEBAR_LOGO_DEFAULT),
+        );
+      }
+    };
+    window.addEventListener('mediswift_sidebar_preview', onPreview);
+    return () => window.removeEventListener('mediswift_sidebar_preview', onPreview);
+  }, [appConfig.sidebarWidthPx, appConfig.sidebarLogoHeightPx]);
+
+  useEffect(() => {
+    return () => {
+      if (persistSidebarTimerRef.current) window.clearTimeout(persistSidebarTimerRef.current);
+      if (persistPrintTimerRef.current) window.clearTimeout(persistPrintTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -163,6 +273,136 @@ export function AppSidebar({
   const tenantPanelRef = useRef<HTMLDivElement>(null);
   useExclusiveOverlay('sidebar-tenant-menu', tenantMenuOpen, closeTenantMenu);
   useFocusTrap(tenantMenuOpen, tenantPanelRef, { onEscape: closeTenantMenu });
+
+  const closeSizeMenu = useCallback(() => setSizeMenuOpen(false), []);
+  useExclusiveOverlay('sidebar-size-menu', sizeMenuOpen, closeSizeMenu);
+  useFocusTrap(sizeMenuOpen, sizePanelRef, { onEscape: closeSizeMenu });
+
+  const schedulePersistSidebarConfig = useCallback(
+    (partial: { sidebarWidthPx?: number; sidebarLogoHeightPx?: number }) => {
+      if (persistSidebarTimerRef.current) window.clearTimeout(persistSidebarTimerRef.current);
+      persistSidebarTimerRef.current = window.setTimeout(() => {
+        void saveAppConfig(partial, activeTenant.id);
+      }, 220);
+    },
+    [activeTenant.id],
+  );
+
+  const schedulePersistPrintLogo = useCallback(
+    (logoHeightPx: number) => {
+      if (persistPrintTimerRef.current) window.clearTimeout(persistPrintTimerRef.current);
+      persistPrintTimerRef.current = window.setTimeout(() => {
+        saveHospitalPrintConfig(activeTenant.id, { logoHeightPx });
+        clinicalInstitutionService.saveFormatSettings({ logoHeight: logoHeightPx }, activeTenant.id);
+      }, 220);
+    },
+    [activeTenant.id],
+  );
+
+  const handleSidebarWidthChange = useCallback(
+    (nextPx: number) => {
+      const clamped = clampInt(nextPx, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX, SIDEBAR_WIDTH_DEFAULT);
+      setSidebarWidth(clamped);
+      document.documentElement.style.setProperty('--ms-sidebar-width', `${clamped}px`);
+      schedulePersistSidebarConfig({ sidebarWidthPx: clamped });
+    },
+    [schedulePersistSidebarConfig],
+  );
+
+  const handleSidebarLogoHeightChange = useCallback(
+    (nextPx: number) => {
+      const clamped = clampInt(nextPx, SIDEBAR_LOGO_MIN, SIDEBAR_LOGO_MAX, SIDEBAR_LOGO_DEFAULT);
+      setSidebarLogoHeight(clamped);
+      document.documentElement.style.setProperty('--ms-sidebar-logo-h', `${clamped}px`);
+      schedulePersistSidebarConfig({ sidebarLogoHeightPx: clamped });
+    },
+    [schedulePersistSidebarConfig],
+  );
+
+  const handlePrintLogoHeightChange = useCallback(
+    (nextPx: number) => {
+      const clamped = clampInt(nextPx, PRINT_LOGO_MIN, PRINT_LOGO_MAX, PRINT_LOGO_DEFAULT);
+      setPrintLogoHeight(clamped);
+      schedulePersistPrintLogo(clamped);
+    },
+    [schedulePersistPrintLogo],
+  );
+
+  const handleResetSizes = useCallback(() => {
+    setSidebarWidth(SIDEBAR_WIDTH_DEFAULT);
+    setSidebarLogoHeight(SIDEBAR_LOGO_DEFAULT);
+    setPrintLogoHeight(PRINT_LOGO_DEFAULT);
+    document.documentElement.style.setProperty('--ms-sidebar-width', `${SIDEBAR_WIDTH_DEFAULT}px`);
+    document.documentElement.style.setProperty('--ms-sidebar-logo-h', `${SIDEBAR_LOGO_DEFAULT}px`);
+    void saveAppConfig(
+      { sidebarWidthPx: SIDEBAR_WIDTH_DEFAULT, sidebarLogoHeightPx: SIDEBAR_LOGO_DEFAULT },
+      activeTenant.id,
+    );
+    saveHospitalPrintConfig(activeTenant.id, { logoHeightPx: PRINT_LOGO_DEFAULT });
+    clinicalInstitutionService.saveFormatSettings({ logoHeight: PRINT_LOGO_DEFAULT }, activeTenant.id);
+  }, [activeTenant.id]);
+
+  const openSizePopoverFrom = useCallback((el: HTMLElement | null) => {
+    if (el) {
+      const r = el.getBoundingClientRect();
+      const panelW = 304;
+      const left = Math.min(Math.max(12, r.right + 10), Math.max(12, window.innerWidth - panelW - 12));
+      const top = Math.min(Math.max(12, r.top), Math.max(12, window.innerHeight - 360));
+      setSizeAnchor({ top, left });
+    }
+    setSizeMenuOpen((v) => !v);
+  }, []);
+
+  const handleResizePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const startX = e.clientX;
+      const startWidth = latestWidthRef.current;
+      setIsDraggingWidth(true);
+
+      const onMove = (ev: PointerEvent) => {
+        const next = clampInt(
+          startWidth + (ev.clientX - startX),
+          SIDEBAR_WIDTH_MIN,
+          SIDEBAR_WIDTH_MAX,
+          SIDEBAR_WIDTH_DEFAULT,
+        );
+        setSidebarWidth(next);
+        latestWidthRef.current = next;
+        document.documentElement.style.setProperty('--ms-sidebar-width', `${next}px`);
+      };
+
+      const onEnd = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onEnd);
+        window.removeEventListener('pointercancel', onEnd);
+        setIsDraggingWidth(false);
+        void saveAppConfig({ sidebarWidthPx: latestWidthRef.current }, activeTenant.id);
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onEnd);
+      window.addEventListener('pointercancel', onEnd);
+    },
+    [activeTenant.id],
+  );
+
+  const handleResizeKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleSidebarWidthChange(sidebarWidth - 8);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleSidebarWidthChange(sidebarWidth + 8);
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        handleSidebarWidthChange(SIDEBAR_WIDTH_DEFAULT);
+      }
+    },
+    [handleSidebarWidthChange, sidebarWidth],
+  );
 
   const institutionName =
     (activeTenant.isNeutral
@@ -251,13 +491,13 @@ export function AppSidebar({
     if (!isActive) return undefined;
     if (isDark) {
       return {
-        backgroundColor: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 18%, transparent)',
-        color: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 42%, #F8FAFC)',
+        backgroundColor: 'color-mix(in srgb, var(--ms-primary-dark, #38BDF8) 22%, transparent)',
+        color: 'var(--ms-primary-ink, #E0F2FE)',
       };
     }
     return {
       backgroundColor: 'var(--ms-brand-soft)',
-      color: 'var(--ms-primary)',
+      color: 'var(--ms-primary-ink, var(--ms-primary))',
     };
   };
 
@@ -273,8 +513,8 @@ export function AppSidebar({
           type="button"
           onClick={() => navigateAndClose(item.id, isMobileMode)}
           style={getActiveItemStyle(isActive)}
-          className={`relative w-full flex items-center rounded-xl text-xs min-h-[44px] transition cursor-pointer ${FOCUS_RING} ${
-            isExpanded ? 'px-3 py-2 gap-2.5 justify-start' : 'px-2 py-2 justify-center'
+          className={`relative w-full flex items-center rounded-xl text-[14px] min-h-[46px] transition cursor-pointer ${FOCUS_RING} ${
+            isExpanded ? 'px-3.5 py-2.5 gap-3 justify-start' : 'px-2 py-2.5 justify-center'
           } ${
             isActive
               ? 'font-semibold'
@@ -285,8 +525,8 @@ export function AppSidebar({
           aria-label={item.label}
         >
           <Icon
-            className="w-4 h-4 shrink-0"
-            strokeWidth={isActive ? 2.1 : 1.75}
+            className="w-5 h-5 shrink-0"
+            strokeWidth={isActive ? 2.15 : 1.8}
             aria-hidden="true"
           />
 
@@ -298,7 +538,7 @@ export function AppSidebar({
                 !isExpanded
                   ? 'absolute top-1.5 right-1.5 min-w-[16px] h-[16px] text-[9px]'
                   : 'min-w-[20px] h-[20px] text-[11px]'
-              } rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold tabular-nums flex items-center justify-center px-1.5`}
+              } rounded-full bg-amber-500/15 text-amber-900 dark:bg-amber-400/20 dark:text-amber-200 font-semibold tabular-nums flex items-center justify-center px-1.5`}
               aria-label={`${badge} pendientes`}
             >
               {badge > 99 ? '99+' : badge}
@@ -336,13 +576,13 @@ export function AppSidebar({
                     if (isMobileMode) closeMobileDrawer();
                   }}
                   aria-current={subActive ? 'page' : undefined}
-                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs min-h-[44px] lg:min-h-[38px] transition cursor-pointer ${FOCUS_RING} ${
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] min-h-[44px] lg:min-h-[40px] transition cursor-pointer ${FOCUS_RING} ${
                     subActive
                       ? 'font-semibold text-[var(--ms-text)] bg-[var(--ms-surface-alt)]'
                       : 'font-normal text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
                   }`}
                 >
-                  <SubIcon className="w-3.5 h-3.5 shrink-0 opacity-85" strokeWidth={1.75} aria-hidden="true" />
+                  <SubIcon className="w-4 h-4 shrink-0 opacity-85" strokeWidth={1.75} aria-hidden="true" />
                   <span className="truncate text-left">{st.label}</span>
                 </button>
               );
@@ -353,20 +593,25 @@ export function AppSidebar({
     );
   };
 
+  const collapsedIconSize = Math.min(Math.max(Math.round(sidebarLogoHeight * 0.8), 38), 52);
+
   const renderSidebarBody = (isExpanded: boolean, isMobileMode: boolean) => (
     <div
-      className={`h-full flex flex-col select-none bg-[var(--ms-surface)] text-[var(--ms-text)] border-r border-[var(--ms-border)] min-h-0 overflow-hidden transition-[width] duration-200 ease-out ${
+      style={isExpanded && !isMobileMode ? { width: `${sidebarWidth}px` } : undefined}
+      className={`h-full flex flex-col select-none bg-[var(--ms-surface)] text-[var(--ms-text)] border-r border-[var(--ms-border)] min-h-0 overflow-hidden ${
+        isDraggingWidth ? 'transition-none' : 'transition-[width] duration-200 ease-out'
+      } ${
         isMobileMode
-          ? 'w-[260px] max-w-[85vw] shadow-2xl'
+          ? 'w-[288px] max-w-[88vw] shadow-2xl'
           : isExpanded
-            ? 'w-[224px]'
-            : 'w-[68px]'
+            ? ''
+            : 'w-[78px]'
       }`}
       aria-label="Navegación principal de módulos"
     >
-      {/* Cabecera: BrandLogo Zero-Box */}
+      {/* Cabecera: BrandLogo Zero-Box (tamaño modificable por el usuario) */}
       <div
-        className={`flex items-center border-b border-[var(--ms-border)] h-14 min-h-[56px] shrink-0 ${
+        className={`flex items-center border-b border-[var(--ms-border)] min-h-[72px] shrink-0 py-2.5 ${
           isExpanded ? 'justify-between px-3 gap-2' : 'justify-center px-2'
         }`}
       >
@@ -379,7 +624,7 @@ export function AppSidebar({
               goHomeOrFirst(isMobileMode);
             }
           }}
-          className={`flex items-center gap-2 rounded-xl bg-transparent hover:bg-[var(--ms-surface-alt)] transition min-h-[44px] lg:min-h-[40px] cursor-pointer ${FOCUS_RING} ${
+          className={`flex items-center gap-2 rounded-xl bg-transparent hover:bg-[var(--ms-surface-alt)] transition min-h-[44px] cursor-pointer ${FOCUS_RING} ${
             isExpanded ? 'px-1.5 py-1 min-w-0 flex-1 justify-start' : 'p-1.5 justify-center'
           }`}
           aria-label={
@@ -397,41 +642,70 @@ export function AppSidebar({
             iconOnly={!isExpanded}
             plain
             onDark={isDark}
-            className={isExpanded ? 'h-8 max-w-[144px]' : 'h-8 w-8'}
+            className="max-w-full text-base"
+            style={
+              isExpanded
+                ? { height: `${sidebarLogoHeight}px` }
+                : { height: `${collapsedIconSize}px`, width: `${collapsedIconSize}px` }
+            }
             alt=""
           />
         </button>
 
         {isMobileMode ? (
-          <button
-            type="button"
-            onClick={closeMobileDrawer}
-            className={`p-2 rounded-xl text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer ${FOCUS_RING}`}
-            aria-label="Cerrar menú lateral"
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={(e) => openSizePopoverFrom(e.currentTarget)}
+              className={`p-2 rounded-xl text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer ${FOCUS_RING}`}
+              title="Ajustar tamaño del logo institucional"
+              aria-label="Ajustar tamaño del logo institucional"
+              aria-expanded={sizeMenuOpen}
+            >
+              <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={closeMobileDrawer}
+              className={`p-2 rounded-xl text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer ${FOCUS_RING}`}
+              aria-label="Cerrar menú lateral"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
         ) : isExpanded ? (
-          <button
-            type="button"
-            onClick={toggleDesktopCollapse}
-            className={`p-1.5 rounded-lg text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition min-h-[44px] min-w-[44px] lg:min-h-[38px] lg:min-w-[38px] flex items-center justify-center cursor-pointer shrink-0 ${FOCUS_RING}`}
-            title="Contraer barra lateral (68px)"
-            aria-label="Contraer barra lateral"
-            aria-expanded={true}
-          >
-            <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={(e) => openSizePopoverFrom(e.currentTarget)}
+              className={`p-1.5 rounded-lg text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition min-h-[38px] min-w-[38px] flex items-center justify-center cursor-pointer shrink-0 ${FOCUS_RING}`}
+              title="Ajustar tamaño de barra lateral y logo institucional"
+              aria-label="Ajustar tamaño de barra lateral y logo institucional"
+              aria-expanded={sizeMenuOpen}
+            >
+              <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleDesktopCollapse}
+              className={`p-1.5 rounded-lg text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition min-h-[38px] min-w-[38px] flex items-center justify-center cursor-pointer shrink-0 ${FOCUS_RING}`}
+              title="Contraer barra lateral (78px)"
+              aria-label="Contraer barra lateral"
+              aria-expanded={true}
+            >
+              <PanelLeftClose className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         ) : null}
       </div>
 
       {/* Navegación principal: Operación / Gestión / Cuenta */}
-      <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-3 px-2 space-y-4 no-scrollbar">
+      <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-3 px-2.5 space-y-4 no-scrollbar">
         {/* 1. Operación */}
         {operationItems.length > 0 && (
           <div className="space-y-0.5">
             {isExpanded && (
-              <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)]">
+              <div className="px-3 pb-1 text-[11.5px] font-semibold uppercase tracking-wider text-[var(--ms-muted)]">
                 Operación
               </div>
             )}
@@ -446,14 +720,14 @@ export function AppSidebar({
               <button
                 type="button"
                 onClick={() => setGestionOpen((v) => !v)}
-                className={`w-full flex items-center justify-between px-3 py-1.5 min-h-[44px] lg:min-h-[36px] rounded-lg text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)] hover:text-[var(--ms-text)] transition cursor-pointer ${FOCUS_RING}`}
+                className={`w-full flex items-center justify-between px-3 py-1.5 min-h-[44px] lg:min-h-[38px] rounded-lg text-[11.5px] font-semibold uppercase tracking-wider text-[var(--ms-muted)] hover:text-[var(--ms-text)] transition cursor-pointer ${FOCUS_RING}`}
                 aria-expanded={isGestionExpanded}
               >
                 <span>Gestión</span>
                 {isGestionExpanded ? (
-                  <ChevronDown className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
+                  <ChevronDown className="w-4 h-4 opacity-75" aria-hidden="true" />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5 opacity-75" aria-hidden="true" />
+                  <ChevronRight className="w-4 h-4 opacity-75" aria-hidden="true" />
                 )}
               </button>
             ) : null}
@@ -467,7 +741,7 @@ export function AppSidebar({
         {accountItems.length > 0 && (
           <div className="space-y-0.5 pt-2 border-t border-[var(--ms-border)]">
             {isExpanded && (
-              <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)]">
+              <div className="px-3 pb-1 text-[11.5px] font-semibold uppercase tracking-wider text-[var(--ms-muted)]">
                 Cuenta
               </div>
             )}
@@ -477,17 +751,17 @@ export function AppSidebar({
       </nav>
 
       {/* Pie fijo: ficha de clínica/sede + botón expandir cuando está colapsada */}
-      <div className="p-2 border-t border-[var(--ms-border)] space-y-1.5 shrink-0 bg-[var(--ms-surface)]">
+      <div className="p-2.5 border-t border-[var(--ms-border)] space-y-1.5 shrink-0 bg-[var(--ms-surface)]">
         {!isExpanded && !isMobileMode && (
           <button
             type="button"
             onClick={toggleDesktopCollapse}
             className={`w-full min-h-[44px] min-w-[44px] rounded-xl flex items-center justify-center text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] transition cursor-pointer ${FOCUS_RING}`}
-            title="Expandir barra lateral (224px)"
+            title={`Expandir barra lateral (${sidebarWidth}px)`}
             aria-label="Expandir barra lateral"
             aria-expanded={false}
           >
-            <PanelLeftOpen className="w-4 h-4" aria-hidden="true" />
+            <PanelLeftOpen className="w-5 h-5" aria-hidden="true" />
           </button>
         )}
 
@@ -496,38 +770,38 @@ export function AppSidebar({
             <button
               type="button"
               onClick={(e) => openTenantPopoverFrom(e.currentTarget)}
-              className={`w-full flex items-center gap-2.5 p-2.5 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-left transition cursor-pointer min-h-[44px] ${FOCUS_RING}`}
+              className={`w-full flex items-center gap-2.5 p-2.5 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-left transition cursor-pointer min-h-[46px] ${FOCUS_RING}`}
               aria-expanded={tenantMenuOpen}
               aria-haspopup="dialog"
               title="Cambiar de hospital o sede"
             >
               <span
-                className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15 dark:border-white/20"
+                className="w-3 h-3 rounded-full shrink-0 border border-black/15 dark:border-white/20"
                 style={{ backgroundColor: activeTenant.theme.primary }}
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium text-[var(--ms-text)] truncate">
+                <div className="text-[13px] font-semibold text-[var(--ms-text)] truncate">
                   {institutionShort}
                 </div>
-                <div className="text-[11px] text-[var(--ms-muted)] truncate">
+                <div className="text-xs text-[var(--ms-muted)] truncate">
                   {institutionLocation || 'Sede activa'}
                 </div>
               </div>
-              <ChevronsUpDown className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden="true" />
+              <ChevronsUpDown className="w-4 h-4 text-[var(--ms-muted)] shrink-0" aria-hidden="true" />
             </button>
           ) : (
             <div className="flex items-center gap-2.5 p-2.5 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-left min-w-0">
               <span
-                className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15 dark:border-white/20"
+                className="w-3 h-3 rounded-full shrink-0 border border-black/15 dark:border-white/20"
                 style={{ backgroundColor: activeTenant.theme.primary }}
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium text-[var(--ms-text)] truncate">
+                <div className="text-[13px] font-semibold text-[var(--ms-text)] truncate">
                   {institutionShort}
                 </div>
-                <div className="text-[11px] text-[var(--ms-muted)] truncate">
+                <div className="text-xs text-[var(--ms-muted)] truncate">
                   {institutionLocation || 'Sede activa'}
                 </div>
               </div>
@@ -552,7 +826,7 @@ export function AppSidebar({
             }
             aria-label={canSwitchTenant ? `Cambiar sede (${institutionShort})` : institutionShort}
           >
-            <Building2 className="w-4 h-4 text-[var(--ms-muted)]" aria-hidden="true" />
+            <Building2 className="w-5 h-5 text-[var(--ms-muted)]" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -562,8 +836,32 @@ export function AppSidebar({
   return (
     <>
       {/* Escritorio y Tablet (>= 768px): zona izquierda del shell global */}
-      <aside className="hidden md:flex shrink-0 h-full min-h-0" aria-label="Barra lateral de navegación">
+      <aside className="hidden md:flex shrink-0 h-full min-h-0 relative" aria-label="Barra lateral de navegación">
         {renderSidebarBody(isExpandedDesktop, false)}
+        {isExpandedDesktop && (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Ajustar ancho de la barra lateral"
+            aria-valuemin={SIDEBAR_WIDTH_MIN}
+            aria-valuemax={SIDEBAR_WIDTH_MAX}
+            aria-valuenow={sidebarWidth}
+            tabIndex={0}
+            title="Arrastra para ajustar el ancho de la barra lateral (doble clic para restablecer)"
+            onPointerDown={handleResizePointerDown}
+            onDoubleClick={() => handleSidebarWidthChange(SIDEBAR_WIDTH_DEFAULT)}
+            onKeyDown={handleResizeKeyDown}
+            className={`group absolute top-0 right-0 bottom-0 w-2.5 translate-x-1/2 cursor-col-resize z-20 flex items-center justify-center touch-none ${FOCUS_RING}`}
+          >
+            <span
+              className={`w-[3px] h-14 rounded-full transition-colors ${
+                isDraggingWidth
+                  ? 'bg-[var(--ms-primary-ink)] opacity-100'
+                  : 'bg-[var(--ms-border-strong)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
+              }`}
+            />
+          </div>
+        )}
       </aside>
 
       {/* Móvil (< 768px): Drawer deslizable */}
@@ -586,6 +884,116 @@ export function AppSidebar({
             className="relative z-10 h-full max-h-[100dvh] flex animate-in slide-in-from-left duration-200"
           >
             {renderSidebarBody(true, true)}
+          </div>
+        </div>
+      </OverlayPortal>
+
+      {/* Popover de tamaño de barra lateral y logo institucional */}
+      <OverlayPortal open={sizeMenuOpen}>
+        <button
+          type="button"
+          className="fixed inset-0 z-[130] bg-transparent"
+          aria-label="Cerrar ajustes de tamaño"
+          onClick={closeSizeMenu}
+        />
+        <div
+          ref={sizePanelRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ajustar tamaño de barra lateral y logo institucional"
+          style={{ left: sizeAnchor.left, top: sizeAnchor.top }}
+          className="fixed z-[135] w-80 max-w-[calc(100vw-1rem)] rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] shadow-2xl p-4 space-y-4"
+        >
+          <div className="flex items-center justify-between pb-2 border-b border-[var(--ms-border)]">
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--ms-text)] flex items-center gap-1.5">
+              <SlidersHorizontal className="w-4 h-4 text-[var(--ms-primary-ink)]" aria-hidden="true" />
+              Tamaño de barra y logo
+            </span>
+            <button
+              type="button"
+              onClick={closeSizeMenu}
+              className={`p-1 rounded-lg text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] cursor-pointer ${FOCUS_RING}`}
+              aria-label="Cerrar ajustes de tamaño"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="space-y-3.5 text-xs">
+            <div className="hidden md:block space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="sidebar-width-range" className="font-semibold text-[var(--ms-text)]">
+                  Ancho de barra lateral
+                </label>
+                <span className="font-mono font-bold text-[var(--ms-primary-ink)]">
+                  {sidebarWidth} px
+                </span>
+              </div>
+              <input
+                id="sidebar-width-range"
+                type="range"
+                min={SIDEBAR_WIDTH_MIN}
+                max={SIDEBAR_WIDTH_MAX}
+                step={4}
+                value={sidebarWidth}
+                onChange={(e) => handleSidebarWidthChange(Number(e.target.value))}
+                className="w-full accent-[var(--ms-primary-ink)] cursor-pointer"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="sidebar-logo-range" className="font-semibold text-[var(--ms-text)]">
+                  Logo institucional en barra
+                </label>
+                <span className="font-mono font-bold text-[var(--ms-primary-ink)]">
+                  {sidebarLogoHeight} px
+                </span>
+              </div>
+              <input
+                id="sidebar-logo-range"
+                type="range"
+                min={SIDEBAR_LOGO_MIN}
+                max={SIDEBAR_LOGO_MAX}
+                step={2}
+                value={sidebarLogoHeight}
+                onChange={(e) => handleSidebarLogoHeightChange(Number(e.target.value))}
+                className="w-full accent-[var(--ms-primary-ink)] cursor-pointer"
+              />
+            </div>
+
+            <div className="space-y-1.5 pt-2 border-t border-[var(--ms-border)]">
+              <div className="flex items-center justify-between">
+                <label htmlFor="sidebar-print-logo-range" className="font-semibold text-[var(--ms-text)]">
+                  Logo institucional al imprimir
+                </label>
+                <span className="font-mono font-bold text-[var(--ms-primary-ink)]">
+                  {printLogoHeight} px
+                </span>
+              </div>
+              <input
+                id="sidebar-print-logo-range"
+                type="range"
+                min={PRINT_LOGO_MIN}
+                max={PRINT_LOGO_MAX}
+                step={2}
+                value={printLogoHeight}
+                onChange={(e) => handlePrintLogoHeightChange(Number(e.target.value))}
+                className="w-full accent-[var(--ms-primary-ink)] cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-[var(--ms-border)] flex justify-end">
+            <button
+              type="button"
+              onClick={handleResetSizes}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] cursor-pointer min-h-[36px] ${FOCUS_RING}`}
+            >
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Restablecer tamaños</span>
+            </button>
           </div>
         </div>
       </OverlayPortal>

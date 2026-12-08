@@ -61,6 +61,8 @@ export interface HospitalPrintConfig {
   showLogo: boolean;
   /** Logotipo institucional en Base64 o URL (Zero-Box compliant) */
   logoUrl?: string;
+  /** Altura del logotipo institucional en documentos impresos (px, 28 - 160) */
+  logoHeightPx?: number;
   /** Leyenda legal al pie de página (NOM-004 / NOM-024) */
   footerLegalText: string;
   /** Mostrar sello digital o firma electrónica al calce */
@@ -133,6 +135,7 @@ export function getDefaultPrintConfigForTenant(tenantId?: string): HospitalPrint
     sanitaryRegistry: tenant.oid || '',
     showLogo: isFlagship || Boolean(logo),
     logoUrl: logo,
+    logoHeightPx: 64,
     footerLegalText:
       (isFlagship ? HOSPITAL_LEGAL_NOTE : '') ||
       (name ? `${name} · Documento Oficial de Consulta y Expediente Clínico` : 'Documento Oficial de Consulta y Expediente Clínico'),
@@ -188,7 +191,14 @@ export function saveHospitalPrintConfig(tenantId: string, config: Partial<Hospit
       updatedAt: new Date().toISOString(),
     });
     localStorage.setItem(key, JSON.stringify(payload));
+    if (typeof payload.logoHeightPx === 'number' && Number.isFinite(payload.logoHeightPx)) {
+      const clampedH = Math.min(Math.max(Math.round(payload.logoHeightPx), 28), 160);
+      localStorage.setItem(`ms:v2:${targetId}:print_logo_height`, String(clampedH));
+    }
     void idbSetSetting(key, payload);
+    try {
+      window.dispatchEvent(new CustomEvent('mediswift_print_config_changed', { detail: payload }));
+    } catch {}
     void persistMultiLayerSetting({
       localKey: key,
       firestoreDocId: `print_config_${targetId}`,
@@ -278,8 +288,16 @@ export function resolveActivePrintBranding(tenantId?: string): ResolvedPrintBran
   const accentColor = (cfg.accentColor || defaults.accentColor || '#0B2F64').trim();
   const fmtSettings = clinicalInstitutionService.getFormatSettings();
   const fontFamily = String(fmtSettings?.fontFamily || '').trim();
-  const rawLogoH = Number(fmtSettings?.logoHeight || 52);
-  const logoHeightPx = Number.isFinite(rawLogoH) && rawLogoH > 0 ? Math.min(Math.max(rawLogoH, 38), 68) : 52;
+  let storedLogoH = NaN;
+  try {
+    const rawStored = localStorage.getItem(`ms:v2:${resolvedTid}:print_logo_height`);
+    if (rawStored) storedLogoH = Number(rawStored);
+  } catch {}
+  const rawLogoH =
+    Number.isFinite(storedLogoH) && storedLogoH >= 28
+      ? storedLogoH
+      : Number(cfg.logoHeightPx || fmtSettings?.logoHeight || 64);
+  const logoHeightPx = Number.isFinite(rawLogoH) && rawLogoH > 0 ? Math.min(Math.max(Math.round(rawLogoH), 28), 160) : 64;
 
   return {
     cfg,
@@ -362,7 +380,7 @@ export function buildConfigurableHeaderHtml(options: {
 
   const logoHtml =
     b.showLogo && b.logoUrl
-      ? `<img src="${escHtml(b.logoUrl)}" alt="Logo" style="max-height:52px;max-width:145px;object-fit:contain;background:transparent;" onerror="this.style.display='none'" />`
+      ? `<img class="msw-print-logo" src="${escHtml(b.logoUrl)}" alt="Logo" style="height:var(--as-logo-max-h, ${b.logoHeightPx}px);max-height:var(--as-logo-max-h, ${b.logoHeightPx}px);max-width:min(360px, calc(var(--as-logo-max-h, ${b.logoHeightPx}px) * 4.2));width:auto;object-fit:contain;background:transparent;" onerror="this.style.display='none'" />`
       : '';
 
   const contactLine = [b.address, b.phone, b.clues ? `CLUES: ${b.clues}` : ''].filter(Boolean).join(' · ');
@@ -442,4 +460,20 @@ export function buildConfigurableFooterHtml(options?: {
       ${contact ? `<div class="as-footer-contact">${escHtml(contact)}</div>` : ''}
     </div>
   `;
+}
+
+if (typeof window !== 'undefined' && !(window as unknown as Record<string, unknown>).__mswPrintLogoMsgListener) {
+  (window as unknown as Record<string, unknown>).__mswPrintLogoMsgListener = true;
+  window.addEventListener('message', (ev: MessageEvent) => {
+    try {
+      if (!ev || ev.origin !== window.location.origin) return;
+      const d = ev.data as { type?: string; clinicId?: string; logoHeightPx?: number } | null;
+      if (!d || d.type !== 'MEDISWIFT_PRINT_LOGO_SIZE_UPDATED') return;
+      const px = Math.round(Number(d.logoHeightPx));
+      if (!Number.isFinite(px) || px < 28 || px > 160) return;
+      const targetTid = String(d.clinicId || tenantService.getActiveTenant().id || 'mediswift-flagship').trim();
+      saveHospitalPrintConfig(targetTid, { logoHeightPx: px });
+      clinicalInstitutionService.saveFormatSettings({ logoHeight: px }, targetTid);
+    } catch {}
+  });
 }

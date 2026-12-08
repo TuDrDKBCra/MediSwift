@@ -265,7 +265,7 @@ export function formatPrintVital(rawVal: unknown, unit = ''): string {
 export function buildAsPrintCss(branding?: ResolvedPrintBranding, extraCss?: string): string {
   const acc = String(branding?.accentColor || '#1F4E79').replace(/[^#a-zA-Z0-9(),.\s%-]/g, '') || '#1F4E79';
   const fontCss = resolveFontStackCss(branding?.fontFamily);
-  const logoH = branding?.logoHeightPx ? Math.min(Math.max(branding.logoHeightPx, 38), 68) : 52;
+  const logoH = branding?.logoHeightPx ? Math.min(Math.max(Math.round(branding.logoHeightPx), 28), 160) : 64;
   const pageMargin = branding?.isCompact ? '7mm 9mm 9mm 9mm' : '10mm 12mm 12mm 12mm';
 
   return `
@@ -345,10 +345,10 @@ export function buildAsPrintCss(branding?: ResolvedPrintBranding, extraCss?: str
     justify-content: flex-start;
     min-height: 44px;
   }
-  .as-header-logo img, .as-header img, .header .logo-box img {
-    max-height: var(--as-logo-max-h, 52px);
-    height: auto;
-    max-width: 185px;
+  .as-header-logo img, .as-header img, .header .logo-box img, .msw-print-logo {
+    height: var(--as-logo-max-h, 64px);
+    max-height: var(--as-logo-max-h, 64px);
+    max-width: min(360px, calc(var(--as-logo-max-h, 64px) * 4.2));
     width: auto;
     object-fit: contain;
     background: transparent;
@@ -670,8 +670,11 @@ export function buildAsPrintCss(branding?: ResolvedPrintBranding, extraCss?: str
     .as-header-center h2, .as-header h2, .header h2, .ne-title {
       color: var(--as-accent) !important;
     }
-    .as-header-logo img, .as-header img, .header .logo-box img {
-      max-height: var(--as-logo-max-h, 52px) !important;
+    .as-header-logo img, .as-header img, .header .logo-box img, .msw-print-logo {
+      height: var(--as-logo-max-h, 64px) !important;
+      max-height: var(--as-logo-max-h, 64px) !important;
+      max-width: min(360px, calc(var(--as-logo-max-h, 64px) * 4.2)) !important;
+      width: auto !important;
     }
     .as-sec, .sec {
       background: var(--as-accent) !important;
@@ -710,7 +713,7 @@ export function buildAsPrintCss(branding?: ResolvedPrintBranding, extraCss?: str
   }
   /* Modo Compacto (1 Página opcional, preservando cajas y color del hospital) */
   body.tpl-compacto .as-header, .tpl-compacto .as-header, body.tpl-compacto .header { padding-bottom: 4px !important; margin-bottom: 5px !important; }
-  body.tpl-compacto .as-header img, .tpl-compacto .as-header img, body.tpl-compacto .header .logo-box img { max-height: 36px !important; }
+  body.tpl-compacto:not(.logo-size-custom) .as-header img, .tpl-compacto:not(.logo-size-custom) .as-header img, body.tpl-compacto:not(.logo-size-custom) .header .logo-box img, body.tpl-compacto:not(.logo-size-custom) .msw-print-logo { height: calc(var(--as-logo-max-h, 64px) * 0.72) !important; max-height: calc(var(--as-logo-max-h, 64px) * 0.72) !important; }
   body.tpl-compacto .as-header h2, .tpl-compacto .as-header h2, body.tpl-compacto .header h2 { font-size: 13px !important; }
   body.tpl-compacto .as-sec, .tpl-compacto .as-sec, body.tpl-compacto .sec { font-size: 8pt !important; padding: 2px 5px !important; margin-top: 4px !important; }
   body.tpl-compacto .as-field label, .tpl-compacto .as-field label, body.tpl-compacto .field label { font-size: 6.5pt !important; padding: 1.5px 4px !important; }
@@ -1217,6 +1220,13 @@ export function openAsDocWin(
           <option value="narrow">Estrecho (5 mm)</option>
         </select>
       </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <label for="printLogoSizeRange" style="color:#94a3b8;font-weight:600;">Logo:</label>
+        <button type="button" onclick="stepPrintLogoSize(-6)" title="Reducir tamaño del logo institucional" aria-label="Reducir tamaño del logo institucional" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:2px 7px;font-size:11px;cursor:pointer;font-weight:700;">-</button>
+        <input id="printLogoSizeRange" type="range" min="28" max="160" step="2" value="${b.logoHeightPx}" oninput="applyPrintLogoSize(this.value, false)" onchange="applyPrintLogoSize(this.value, true)" aria-label="Tamaño del logo institucional al imprimir" style="width:92px;accent-color:#38bdf8;cursor:pointer;" />
+        <button type="button" onclick="stepPrintLogoSize(6)" title="Aumentar tamaño del logo institucional" aria-label="Aumentar tamaño del logo institucional" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:2px 7px;font-size:11px;cursor:pointer;font-weight:700;">+</button>
+        <span id="printLogoSizeValue" style="color:#38bdf8;font-weight:700;font-family:monospace;min-width:36px;">${b.logoHeightPx}px</span>
+      </div>
     </div>
   </div>
 
@@ -1282,6 +1292,64 @@ export function openAsDocWin(
       } catch(e) {}
     }
 
+    function applyPrintLogoSize(rawPx, persist) {
+      var val = Math.round(Number(rawPx) || ${b.logoHeightPx});
+      if (!isFinite(val)) val = 64;
+      val = Math.min(Math.max(val, 28), 160);
+      document.documentElement.style.setProperty('--as-logo-max-h', val + 'px');
+      if (persist) {
+        document.body.classList.add('logo-size-custom');
+      }
+      document.querySelectorAll('.msw-print-logo, .as-header-logo img, .header .logo-box img').forEach(function(img) {
+        img.style.height = val + 'px';
+        img.style.maxHeight = val + 'px';
+        img.style.maxWidth = Math.min(360, Math.round(val * 4.2)) + 'px';
+        img.style.width = 'auto';
+      });
+      var rng = document.getElementById('printLogoSizeRange');
+      if (rng) rng.value = String(val);
+      var lbl = document.getElementById('printLogoSizeValue');
+      if (lbl) lbl.textContent = val + 'px';
+      if (persist) {
+        try {
+          localStorage.setItem('ms:v2:' + instId + ':print_logo_height', String(val));
+          var printCfgKey = 'mediswift_print_config_' + instId;
+          var rawPrintCfg = localStorage.getItem(printCfgKey);
+          if (rawPrintCfg) {
+            var parsedPrintCfg = JSON.parse(rawPrintCfg);
+            if (parsedPrintCfg && typeof parsedPrintCfg === 'object') {
+              parsedPrintCfg.logoHeightPx = val;
+              localStorage.setItem(printCfgKey, JSON.stringify(parsedPrintCfg));
+            }
+          }
+          var fmtKey = 'ms:v2:' + instId + ':format_settings';
+          var rawFmt = localStorage.getItem(fmtKey);
+          if (rawFmt) {
+            var parsedFmt = JSON.parse(rawFmt);
+            if (parsedFmt && typeof parsedFmt === 'object') {
+              parsedFmt.logoHeight = val;
+              localStorage.setItem(fmtKey, JSON.stringify(parsedFmt));
+            }
+          }
+        } catch (e) {}
+        try {
+          if (window.opener && !window.opener.closed) {
+            window.opener.postMessage({
+              type: 'MEDISWIFT_PRINT_LOGO_SIZE_UPDATED',
+              clinicId: instId,
+              logoHeightPx: val
+            }, window.location.origin);
+          }
+        } catch (eOpener) {}
+      }
+    }
+
+    function stepPrintLogoSize(delta) {
+      var rng = document.getElementById('printLogoSizeRange');
+      var cur = rng ? Number(rng.value) : ${b.logoHeightPx};
+      applyPrintLogoSize(cur + delta, true);
+    }
+
     function initPrintSuite() {
       var preferredTemplate = 'oficial';
       try {
@@ -1292,6 +1360,17 @@ export function openAsDocWin(
       var tplSelect = document.getElementById('templatePresetSelect');
       if (tplSelect) tplSelect.value = preferredTemplate;
       applyMarginPreset('${b.isCompact ? 'compact' : 'normal'}');
+      try {
+        var savedLogoH = Number(localStorage.getItem('ms:v2:' + instId + ':print_logo_height'));
+        if (isFinite(savedLogoH) && savedLogoH >= 28 && savedLogoH <= 160) {
+          document.body.classList.add('logo-size-custom');
+          applyPrintLogoSize(savedLogoH, false);
+        } else {
+          applyPrintLogoSize(${b.logoHeightPx}, false);
+        }
+      } catch (eLogo) {
+        applyPrintLogoSize(${b.logoHeightPx}, false);
+      }
     }
     setTimeout(initPrintSuite, 20);
 

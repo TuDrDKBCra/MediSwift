@@ -8,7 +8,9 @@ import { createTenantStorage, normalizeInstitutionId } from '../services/tenantS
 import {
   getContrastTextColor,
   getNightShiftTint,
+  resolveAccessibleInkColor,
   resolveDarkAccessiblePrimary,
+  resolveLightAccessiblePrimary,
 } from '../utils/contrast';
 import { persistBootBrandingSnapshot, resolveShellSurfaces } from '../utils/bootBrandingSync';
 import { syncDocumentIconsAndPwaManifest } from '../services/institutionIconsService';
@@ -54,11 +56,33 @@ export function injectDesignTokensToDOM(
   const surfaceDark = surfaces.surfaceDark;
   const fontFamily = design.fontFamily || 'plus-jakarta';
   const darkAccessiblePrimary = resolveDarkAccessiblePrimary(primary, accent, surfaceDark);
+  const lightAccessiblePrimary = resolveLightAccessiblePrimary(primary, accent, surfaceLight);
+  const darkAccessibleAccent = resolveDarkAccessiblePrimary(accent, primary, surfaceDark);
+  const lightAccessibleAccent = resolveLightAccessiblePrimary(accent, primary, surfaceLight);
+  const primaryInkLight = resolveAccessibleInkColor(primary, surfaceLight, 4.5);
+  const primaryInkDark = resolveAccessibleInkColor(darkAccessiblePrimary.background, surfaceDark, 4.8);
+  const accentInkLight = resolveAccessibleInkColor(accent, surfaceLight, 4.5);
+  const accentInkDark = resolveAccessibleInkColor(darkAccessibleAccent.background, surfaceDark, 4.8);
 
   const root = document.documentElement;
   const isDarkMode =
     root.getAttribute('data-theme') === 'dark' || root.classList.contains('dark');
   const activeThemeColor = isDarkMode ? bgDark : bgLight;
+
+  const activePrimaryInk = isDarkMode ? primaryInkDark : primaryInkLight;
+  const activeAccentInk = isDarkMode ? accentInkDark : accentInkLight;
+  const activeInteractiveBg = isDarkMode
+    ? darkAccessiblePrimary.background
+    : lightAccessiblePrimary.background;
+  const activeInteractiveFg = isDarkMode
+    ? darkAccessiblePrimary.foreground
+    : lightAccessiblePrimary.foreground;
+  const activeAccentBg = isDarkMode
+    ? darkAccessibleAccent.background
+    : lightAccessibleAccent.background;
+  const activeAccentFg = isDarkMode
+    ? darkAccessibleAccent.foreground
+    : lightAccessibleAccent.foreground;
 
   // Tokens de la hoja clínica blanca AcheSwift
   const sheetFontFamily = design.sheetFontFamily || "'Inter', system-ui, -apple-system, sans-serif";
@@ -70,7 +94,7 @@ export function injectDesignTokensToDOM(
   const boxPaddingX = design.sheetBoxDensity === 'compact' ? 4 : design.sheetBoxDensity === 'spacious' ? 8 : 6;
   const boxMinHeight = design.sheetBoxDensity === 'compact' ? 24 : design.sheetBoxDensity === 'spacious' ? 34 : 28;
 
-  const currentHash = `${institutionId}:${isDarkMode ? 'dark' : 'light'}:${primary}:${asBlue}:${accent}:${navy}:${bgLight}:${bgDark}:${surfaceLight}:${surfaceDark}:${surfaces.useCustomShellSurfaces}:${darkAccessiblePrimary.background}:${darkAccessiblePrimary.hoverBackground}:${darkAccessiblePrimary.foreground}:${fontFamily}:${secTitleSize}:${lblSize}:${valSize}:${logoHeight}:${boxPaddingY}:${boxPaddingX}:${design.displayName || ''}:${design.logoUrl || ''}:${design.faviconUrl || ''}:${design.appIconUrl || ''}:${design.appIcon192Url || ''}:${design.appIcon512Url || ''}:${design.appleTouchIconUrl || ''}`;
+  const currentHash = `${institutionId}:${isDarkMode ? 'dark' : 'light'}:${primary}:${asBlue}:${accent}:${navy}:${bgLight}:${bgDark}:${surfaceLight}:${surfaceDark}:${surfaces.useCustomShellSurfaces}:${darkAccessiblePrimary.background}:${darkAccessiblePrimary.hoverBackground}:${darkAccessiblePrimary.foreground}:${lightAccessiblePrimary.background}:${darkAccessibleAccent.background}:${primaryInkLight}:${primaryInkDark}:${accentInkLight}:${accentInkDark}:${fontFamily}:${secTitleSize}:${lblSize}:${valSize}:${logoHeight}:${boxPaddingY}:${boxPaddingX}:${design.displayName || ''}:${design.logoUrl || ''}:${design.faviconUrl || ''}:${design.appIconUrl || ''}:${design.appIcon192Url || ''}:${design.appIcon512Url || ''}:${design.appleTouchIconUrl || ''}`;
 
   if (currentHash === lastAppliedHash) {
     return;
@@ -79,11 +103,17 @@ export function injectDesignTokensToDOM(
 
   // 1. Tokens Canónicos de la Aplicación MediSwift (--ms-*)
   root.style.setProperty('--ms-primary', primary);
+  root.style.setProperty('--ms-primary-light', lightAccessiblePrimary.background);
+  root.style.setProperty('--ms-primary-light-hover', lightAccessiblePrimary.hoverBackground);
   root.style.setProperty('--ms-primary-dark', darkAccessiblePrimary.background);
   root.style.setProperty('--ms-primary-dark-hover', darkAccessiblePrimary.hoverBackground);
+  root.style.setProperty('--ms-primary-ink', activePrimaryInk);
+  root.style.setProperty('--ms-accent-ink', activeAccentInk);
+  root.style.setProperty('--ms-brand-soft', isDarkMode ? `color-mix(in srgb, ${darkAccessiblePrimary.background} 22%, transparent)` : `color-mix(in srgb, ${primaryInkLight} 11%, transparent)`);
   root.style.setProperty('--ms-accent', accent);
   root.style.setProperty('--ms-navy', navy);
   root.style.setProperty('--ms-on-primary', onPrimary);
+  root.style.setProperty('--ms-on-primary-light', lightAccessiblePrimary.foreground);
   root.style.setProperty('--ms-on-primary-dark', darkAccessiblePrimary.foreground);
   root.style.setProperty('--ms-on-accent', onAccent);
   root.style.setProperty('--ms-night-surface', nightSurface);
@@ -100,13 +130,13 @@ export function injectDesignTokensToDOM(
   root.style.setProperty('--swift-on-primary', onPrimary);
   root.style.setProperty('--swift-on-accent', onAccent);
   root.style.setProperty('--swift-night-surface', nightSurface);
-  root.style.setProperty('--mdc-blue', primary);
+  root.style.setProperty('--mdc-blue', activeInteractiveBg);
   root.style.setProperty('--mdc-navy', navy);
-  root.style.setProperty('--mdc-teal', accent);
-  root.style.setProperty('--mdc-primary-fg', onPrimary);
-  root.style.setProperty('--mdc-accent-fg', onAccent);
-  root.style.setProperty('--md-sys-color-primary', primary);
-  root.style.setProperty('--md-sys-color-on-primary-container', primary);
+  root.style.setProperty('--mdc-teal', activeAccentBg);
+  root.style.setProperty('--mdc-primary-fg', activeInteractiveFg);
+  root.style.setProperty('--mdc-accent-fg', activeAccentFg);
+  root.style.setProperty('--md-sys-color-primary', activeInteractiveBg);
+  root.style.setProperty('--md-sys-color-on-primary-container', activePrimaryInk);
   root.style.setProperty('--app-bg-light', bgLight);
   root.style.setProperty('--app-bg-dark', bgDark);
   root.style.setProperty('--app-surface-light', surfaceLight);

@@ -111,7 +111,7 @@ export function NotificationHistoryModal({
                 type="button"
                 onClick={() => setFilter('all')}
                 className={`px-2.5 py-1 rounded-lg font-medium transition ${
-                  filter === 'all' ? 'bg-mdc-navy text-white shadow-xs font-bold' : 'text-slate-400 hover:text-slate-200'
+                  filter === 'all' ? 'bg-sky-600 text-white shadow-xs font-bold' : 'text-slate-300 hover:text-white'
                 }`}
               >
                 Todos ({history.length})

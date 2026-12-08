@@ -115,15 +115,15 @@ export function MobileBottomNav({
     if (isDark) {
       const darkTint = 'var(--ms-primary-dark, var(--ms-accent, #38BDF8))';
       return {
-        backgroundColor: `color-mix(in srgb, ${darkTint} 16%, transparent)`,
-        color: `color-mix(in srgb, ${darkTint} 42%, #F8FAFC)`,
-        ...(withTopRule ? { borderTopColor: darkTint } : { borderColor: `color-mix(in srgb, ${darkTint} 35%, transparent)` }),
+        backgroundColor: `color-mix(in srgb, ${darkTint} 22%, transparent)`,
+        color: 'var(--ms-primary-ink, #E0F2FE)',
+        ...(withTopRule ? { borderTopColor: 'var(--ms-primary-ink, #38BDF8)' } : { borderColor: `color-mix(in srgb, ${darkTint} 40%, transparent)` }),
       };
     }
     return {
       backgroundColor: 'var(--ms-brand-soft)',
-      color: 'var(--ms-primary)',
-      ...(withTopRule ? { borderTopColor: 'var(--ms-primary)' } : { borderColor: 'color-mix(in srgb, var(--ms-primary) 28%, transparent)' }),
+      color: 'var(--ms-primary-ink, var(--ms-primary))',
+      ...(withTopRule ? { borderTopColor: 'var(--ms-primary-ink, var(--ms-primary))' } : { borderColor: 'color-mix(in srgb, var(--ms-primary-ink, var(--ms-primary)) 32%, transparent)' }),
     };
   };
 

@@ -17,7 +17,7 @@ export function InstallAppBanner() {
 
   return (
     <div
-      className="px-3 py-2 bg-mdc-teal text-mdc-navy text-sm font-semibold flex items-center gap-2 justify-between"
+      className="px-3 py-2 bg-[var(--ms-primary-light,var(--ms-primary))] text-[var(--ms-on-primary-light,var(--ms-on-primary))] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] text-sm font-semibold flex items-center gap-2 justify-between"
       role="status"
     >
       <p className="flex items-center gap-2 min-w-0">
@@ -37,7 +37,7 @@ export function InstallAppBanner() {
           <button
             type="button"
             onClick={() => void install()}
-            className="px-3 py-1.5 rounded-lg bg-mdc-navy text-white text-xs font-bold min-h-[36px] cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-white text-slate-950 hover:bg-slate-100 text-xs font-bold min-h-[36px] cursor-pointer shadow-xs"
           >
             Descargar Web App
           </button>

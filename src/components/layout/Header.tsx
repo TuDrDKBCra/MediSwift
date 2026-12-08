@@ -234,7 +234,7 @@ export function Header({
           aria-label={`${institutionName}: ir a Inicio`}
           title={`${institutionName} · Ir a Inicio`}
         >
-          <BrandLogo className="h-7 max-w-[96px] sm:max-w-[112px] shrink-0 object-contain" alt="" onDark={isDark} plain />
+          <BrandLogo className="h-9 max-w-[150px] sm:max-w-[180px] shrink-0 object-contain" alt="" onDark={isDark} plain />
         </button>
 
         {/* Flechas de navegación Atrás / Adelante */}
@@ -316,7 +316,7 @@ export function Header({
               ref={identityBtnRef}
               type="button"
               onClick={() => setIdentityMenuOpen((v) => !v)}
-              className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition min-h-[44px] min-w-[44px] lg:min-h-[38px] lg:min-w-0 cursor-pointer bg-emerald-500/15 border-emerald-600/35 text-emerald-800 hover:bg-emerald-500/20 dark:bg-emerald-500/15 dark:border-emerald-400/40 dark:text-emerald-200 ${FOCUS_RING}`}
+              className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition min-h-[44px] min-w-[44px] lg:min-h-[38px] lg:min-w-0 cursor-pointer bg-emerald-500/15 border-emerald-600/35 text-emerald-900 hover:bg-emerald-500/20 dark:bg-emerald-500/20 dark:border-emerald-400/45 dark:text-emerald-200 ${FOCUS_RING}`}
               aria-expanded={identityMenuOpen}
               aria-haspopup="menu"
               aria-label={`Turno activo: ${identity.staffNombre}`}
@@ -402,7 +402,7 @@ export function Header({
           aria-label={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro Obsidian'}
         >
           {isDark ? (
-            <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
+            <Sun className="w-4 h-4 text-amber-300" aria-hidden="true" />
           ) : (
             <Moon className="w-4 h-4 text-[var(--ms-muted)]" aria-hidden="true" />
           )}

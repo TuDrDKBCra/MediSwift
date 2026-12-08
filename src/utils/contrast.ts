@@ -205,3 +205,91 @@ export function resolveDarkAccessiblePrimary(
   return { background, hoverBackground, foreground };
 }
 
+/**
+ * Ajusta un color de marca para que tenga al menos `minRatio` (por defecto 4.5:1)
+ * como color de texto o icono sobre una superficie clara u oscura.
+ */
+export function resolveAccessibleInkColor(
+  colorHex: string,
+  surfaceHex: string,
+  minRatio = 4.5,
+): string {
+  const base = parseHexRgb(colorHex) ? colorHex : '#0B1F3A';
+  const surface = parseHexRgb(surfaceHex) ? surfaceHex : '#FFFFFF';
+
+  if (getContrastRatio(base, surface) >= minRatio) {
+    return base;
+  }
+
+  const darkSurface = isDarkBackground(surface);
+  const targets = darkSurface
+    ? ['#ffffff', '#7dd3fc', '#f8fafc']
+    : ['#0f172a', '#020617'];
+
+  for (const target of targets) {
+    for (let step = 1; step <= 40; step++) {
+      const candidate = mixHexColors(base, target, step / 40);
+      if (getContrastRatio(candidate, surface) >= minRatio) {
+        return candidate;
+      }
+    }
+  }
+
+  return darkSurface ? '#f8fafc' : '#0f172a';
+}
+
+/**
+ * Resuelve un relleno y color de texto con contraste AA garantizado sobre superficies claras,
+ * evitando botones primarios ilegibles cuando el color de marca es demasiado claro o apagado.
+ */
+export function resolveLightAccessiblePrimary(
+  primaryHex: string,
+  accentHex: string,
+  surfaceLightHex = '#FFFFFF',
+): DarkAccessibleButtonTokens {
+  const base = parseHexRgb(primaryHex) ? primaryHex : '#0B1F3A';
+  const accent = parseHexRgb(accentHex) ? accentHex : '#0284c7';
+  const surface = parseHexRgb(surfaceLightHex) ? surfaceLightHex : '#FFFFFF';
+
+  const meetsLightAa = (candidate: string) => {
+    const fg = pickBestForeground(candidate);
+    return (
+      getContrastRatio(candidate, surface) >= 3.3 &&
+      getContrastRatio(fg, candidate) >= 4.5
+    );
+  };
+
+  let background = base;
+  if (!meetsLightAa(background)) {
+    const darkenedPrimary = mixHexColors(base, '#0f172a', 0.65);
+    const targets = [accent, darkenedPrimary, '#0B1F3A', '#0f172a'];
+    let resolved = false;
+    for (const target of targets) {
+      for (let step = 1; step <= 40; step++) {
+        const candidate = mixHexColors(base, target, step / 40);
+        if (meetsLightAa(candidate)) {
+          background = candidate;
+          resolved = true;
+          break;
+        }
+      }
+      if (resolved) break;
+    }
+    if (!resolved) {
+      background = '#0B1F3A';
+    }
+  }
+
+  const foreground = pickBestForeground(background);
+  const hoverTarget = foreground === '#ffffff' ? '#0f172a' : '#ffffff';
+  const hoverCandidate = mixHexColors(background, hoverTarget, 0.08);
+  const hoverBackground =
+    getContrastRatio(foreground, hoverCandidate) >= 4.5 &&
+    getContrastRatio(hoverCandidate, surface) >= 3.3
+      ? hoverCandidate
+      : background;
+
+  return { background, hoverBackground, foreground };
+}
+
+

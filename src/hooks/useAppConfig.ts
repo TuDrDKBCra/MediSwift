@@ -52,6 +52,10 @@ export interface AppConfig {
   iconStyle: IconStyle;
   animationsEnabled: boolean;
   uiScale: number;
+  /** Ancho de la barra lateral izquierda en escritorio (px, 220 - 380) */
+  sidebarWidthPx: number;
+  /** Altura del logotipo institucional en la barra lateral izquierda (px, 32 - 96) */
+  sidebarLogoHeightPx: number;
   /** Configuración general de la app e identidad institucional */
   hospitalDisplayName: string;
   hospitalTagline: string;
@@ -225,6 +229,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   iconStyle: 'outline',
   animationsEnabled: true,
   uiScale: 1.0,
+  sidebarWidthPx: 268,
+  sidebarLogoHeightPx: 52,
   hospitalDisplayName: '',
   hospitalTagline: '',
   hospitalAddress: '',
@@ -427,6 +433,14 @@ export function normalizeAppConfig(
     typeof raw?.uiScale === 'number' && raw.uiScale >= 0.8 && raw.uiScale <= 1.5
       ? raw.uiScale
       : baseDefaults.uiScale;
+  const sidebarWidthPx =
+    typeof raw?.sidebarWidthPx === 'number' && Number.isFinite(raw.sidebarWidthPx)
+      ? Math.min(Math.max(Math.round(raw.sidebarWidthPx), 220), 380)
+      : baseDefaults.sidebarWidthPx;
+  const sidebarLogoHeightPx =
+    typeof raw?.sidebarLogoHeightPx === 'number' && Number.isFinite(raw.sidebarLogoHeightPx)
+      ? Math.min(Math.max(Math.round(raw.sidebarLogoHeightPx), 32), 96)
+      : baseDefaults.sidebarLogoHeightPx;
   const defaultLanding = LANDINGS.includes(raw?.defaultLanding as DefaultLanding)
     ? (raw!.defaultLanding as DefaultLanding)
     : baseDefaults.defaultLanding;
@@ -528,6 +542,8 @@ export function normalizeAppConfig(
     iconStyle,
     animationsEnabled: raw?.animationsEnabled !== false,
     uiScale,
+    sidebarWidthPx,
+    sidebarLogoHeightPx,
     hospitalDisplayName,
     hospitalTagline,
     hospitalAddress,
@@ -632,8 +648,11 @@ export function applyAppConfigToDom(config: AppConfig): void {
 
   if (!config.animationsEnabled) root.classList.add('reduce-motion');
   else root.classList.remove('reduce-motion');
-  if (config.compactHeader) root.classList.add('compact-header');
-  else root.classList.remove('compact-header');
+  if (!config.compactHeader) root.classList.remove('compact-header');
+  else root.classList.add('compact-header');
+
+  root.style.setProperty('--ms-sidebar-width', `${config.sidebarWidthPx}px`);
+  root.style.setProperty('--ms-sidebar-logo-h', `${config.sidebarLogoHeightPx}px`);
 
   const activeTenant = tenantService.getActiveTenant();
   const presetPalette = THEME_PRESET_PALETTES[config.themePreset] || THEME_PRESET_PALETTES.clinical;
@@ -768,6 +787,8 @@ export async function saveAppConfig(
   }
   if (partialConfig.hospitalContrast !== undefined) designPatch.contrast = partialConfig.hospitalContrast;
   if (partialConfig.fontFamily !== undefined) designPatch.fontFamily = partialConfig.fontFamily;
+  if (partialConfig.sidebarWidthPx !== undefined) designPatch.sidebarWidthPx = partialConfig.sidebarWidthPx;
+  if (partialConfig.sidebarLogoHeightPx !== undefined) designPatch.sidebarLogoHeightPx = partialConfig.sidebarLogoHeightPx;
 
   const opsPatch: Record<string, unknown> = {
     institutionId: tenantId,
@@ -936,6 +957,8 @@ export function useAppConfig() {
                     : base.useCustomShellSurfaces,
                 hospitalContrast: (designData.contrast as AppConfig['hospitalContrast']) ?? base.hospitalContrast,
                 fontFamily: (designData.fontFamily as FontFamily) ?? base.fontFamily,
+                ...(typeof designData.sidebarWidthPx === 'number' ? { sidebarWidthPx: designData.sidebarWidthPx } : {}),
+                ...(typeof designData.sidebarLogoHeightPx === 'number' ? { sidebarLogoHeightPx: designData.sidebarLogoHeightPx } : {}),
               }
             : {}),
           ...(opsData
@@ -1051,6 +1074,8 @@ export function useAppConfig() {
               detail.useCustomShellSurfaces ??
               prev.useCustomShellSurfaces,
             hospitalContrast: detail.theme?.contrast ?? detail.hospitalContrast ?? prev.hospitalContrast,
+            sidebarWidthPx: detail.sidebarWidthPx ?? prev.sidebarWidthPx,
+            sidebarLogoHeightPx: detail.sidebarLogoHeightPx ?? prev.sidebarLogoHeightPx,
           },
           currentActiveId,
         );

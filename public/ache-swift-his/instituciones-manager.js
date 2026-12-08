@@ -62,7 +62,7 @@
   } catch (eSt) {}
 
   var DEFAULT_FORMAT = {
-    logoHeight: 52, // px (36 - 84, estándar oficial ~50-52px)
+    logoHeight: 64, // px (28 - 160)
     fontFamily: 'Inter', // 'Inter' | 'Outfit' | 'Segoe UI' | 'Arial' | 'Times New Roman'
     secTitleSize: 12, // px (10 - 16)
     lblSize: 9, // px (8 - 13)
@@ -877,6 +877,11 @@
     var merged = Object.assign({}, DEFAULT_FORMAT, settings, { updatedAt: new Date().toISOString() });
     var storage = getTenantStorage(activeCid);
     storage.setJSON('format_settings', merged);
+    try {
+      if (merged.logoHeight) {
+        localStorage.setItem('ms:v2:' + activeCid + ':print_logo_height', String(merged.logoHeight));
+      }
+    } catch (eLogoSync) {}
     idbSet('ms:v2:' + activeCid + ':format_settings', merged);
     _formatCacheByCid[activeCid] = merged;
     _lastAppliedFormatSig = '';
@@ -1753,17 +1758,18 @@
         '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
         '<label for="ache_hub_logo_slider" style="font-size:12px;font-weight:700;color:#0f172a;">Altura del Logotipo en Hoja Clínica</label>' +
-        '<span id="ache_hub_logo_size_badge" style="font-size:11.5px;font-weight:800;color:#0284c7;background:#e0f2fe;padding:2px 9px;border-radius:6px;font-family:monospace;">52 px</span>' +
+        '<span id="ache_hub_logo_size_badge" style="font-size:11.5px;font-weight:800;color:#0284c7;background:#e0f2fe;padding:2px 9px;border-radius:6px;font-family:monospace;">64 px</span>' +
         '</div>' +
-        '<input type="range" id="ache_hub_logo_slider" min="36" max="84" step="2" value="52" style="width:100%;cursor:pointer;accent-color:#0284c7;">' +
+        '<input type="range" id="ache_hub_logo_slider" min="28" max="160" step="2" value="64" style="width:100%;cursor:pointer;accent-color:#0284c7;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">' +
-        '<span style="font-size:10px;color:#64748b;">36 px</span>' +
+        '<span style="font-size:10px;color:#64748b;">28 px</span>' +
         '<div style="display:flex;gap:6px;">' +
-        '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(44)" style="font-size:10.5px;padding:2px 8px;">44 px</button>' +
-        '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(52)" style="font-size:10.5px;padding:2px 8px;font-weight:800;color:#0284c7;">52 px (Oficial)</button>' +
-        '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(64)" style="font-size:10.5px;padding:2px 8px;">64 px</button>' +
+        '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(48)" style="font-size:10.5px;padding:2px 8px;">48 px</button>' +
+        '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(64)" style="font-size:10.5px;padding:2px 8px;font-weight:800;color:#0284c7;">64 px (Estándar)</button>' +
+        '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(96)" style="font-size:10.5px;padding:2px 8px;">96 px</button>' +
+        '<button type="button" class="btn-ui muted" onclick="window.AcheFormatManager.setLogoSizePreset(128)" style="font-size:10.5px;padding:2px 8px;">128 px</button>' +
         '</div>' +
-        '<span style="font-size:10px;color:#64748b;">84 px</span>' +
+        '<span style="font-size:10px;color:#64748b;">160 px</span>' +
         '</div>' +
         '</div>' +
 
@@ -2350,6 +2356,10 @@
           boxMinHeight: newMinH,
           updatedAt: updatedInst.updatedAt,
         };
+
+        try {
+          localStorage.setItem('ms:v2:' + targetCid + ':print_logo_height', String(newLogoH));
+        } catch (eLogoKey) {}
 
         await idbSet('institutions', list);
         await idbSet('ms:v2:' + targetCid + ':active_institution_id', targetCid);
@@ -3564,6 +3574,27 @@
       applyCloudInstitutionConfig(cid, designData, opsData, true, rootData);
     },
   };
+
+  if (typeof window !== 'undefined' && !window.__achePrintLogoMsgListener) {
+    window.__achePrintLogoMsgListener = true;
+    window.addEventListener('message', function (ev) {
+      try {
+        if (!ev || ev.origin !== window.location.origin) return;
+        var d = ev.data;
+        if (!d || d.type !== 'MEDISWIFT_PRINT_LOGO_SIZE_UPDATED') return;
+        var px = Math.round(Number(d.logoHeightPx));
+        if (!isFinite(px) || px < 28 || px > 160) return;
+        var targetCid = normalizeInstitutionId(d.clinicId || getActiveClinicCid());
+        try {
+          localStorage.setItem('ms:v2:' + targetCid + ':print_logo_height', String(px));
+        } catch (e) {}
+        var currentFmt = getFormatSettings(targetCid);
+        if (currentFmt.logoHeight !== px) {
+          saveFormatSettings(Object.assign({}, currentFmt, { logoHeight: px }), true);
+        }
+      } catch (eMsg) {}
+    });
+  }
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {

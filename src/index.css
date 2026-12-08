@@ -25,10 +25,12 @@
     --ms-border: #E2E8F0;
     --ms-border-strong: #CBD5E1;
     --ms-text: #0F172A;
-    --ms-muted: #64748B;
+    --ms-muted: #475569;
     --ms-primary: #0B1F3A;
+    --ms-primary-ink: #0B1F3A;
     --ms-accent: #0284c7;
-    --ms-brand-soft: color-mix(in srgb, var(--ms-primary, #0B1F3A) 10%, transparent);
+    --ms-accent-ink: #0369a1;
+    --ms-brand-soft: color-mix(in srgb, var(--ms-primary, #0B1F3A) 11%, transparent);
     --as-blue: var(--ms-primary, #1F4E79);
     --mdc-navy: #0B1F3A;
     --mdc-teal: #0284c7;
@@ -128,11 +130,13 @@
     --ms-bg-canvas: var(--ms-bg-dark, #090D16);
     --ms-surface: var(--ms-surface-dark, #111827);
     --ms-surface-alt: #182234;
-    --ms-border: rgba(255, 255, 255, 0.09);
-    --ms-border-strong: rgba(255, 255, 255, 0.16);
+    --ms-border: rgba(255, 255, 255, 0.14);
+    --ms-border-strong: rgba(255, 255, 255, 0.24);
     --ms-text: #F8FAFC;
-    --ms-muted: #94A3B8;
-    --ms-brand-soft: color-mix(in srgb, var(--ms-primary, #3B82F6) 16%, transparent);
+    --ms-muted: #A5B4C6;
+    --ms-primary-ink: #7dd3fc;
+    --ms-accent-ink: #38bdf8;
+    --ms-brand-soft: color-mix(in srgb, var(--ms-primary-dark, #38BDF8) 22%, transparent);
     --his-content: var(--ms-bg-canvas);
     --his-surface: var(--ms-surface);
     --his-panel-header: var(--ms-surface-alt);
@@ -154,8 +158,8 @@
   }
 
   html[data-theme='light'] ::placeholder {
-    color: var(--ms-muted, #64748B);
-    opacity: 0.85;
+    color: #64748B;
+    opacity: 1;
     font-weight: 400;
   }
   html[data-theme='light'] .agenda-calendar .fc {
@@ -337,8 +341,11 @@
   }
 
   *:focus-visible {
-    outline: 3px solid var(--mdc-blue, #1F4E79);
+    outline: 3px solid var(--ms-primary-ink, #1F4E79);
     outline-offset: 2px;
+  }
+  [data-theme='dark'] *:focus-visible {
+    outline-color: var(--ms-primary-ink, #7dd3fc);
   }
 
   /* Contraste legible en labels secundarios */
@@ -403,17 +410,29 @@
     -webkit-overflow-scrolling: touch;
   }
 
+  /* Adaptación automática de utilidades heredadas a contraste WCAG AA en modo claro y oscuro */
+  [data-theme='light'] .text-mdc-blue { color: var(--ms-primary-ink, #0B1F3A); }
+  [data-theme='light'] .text-mdc-teal { color: var(--ms-accent-ink, #0369a1); }
+  [data-theme='dark'] .text-mdc-blue,
+  .dark .text-mdc-blue { color: var(--ms-primary-ink, #7dd3fc); }
+  [data-theme='dark'] .text-mdc-teal,
+  .dark .text-mdc-teal { color: var(--ms-accent-ink, #38bdf8); }
+  [data-theme='dark'] .text-mdc-navy,
+  .dark .text-mdc-navy { color: var(--ms-primary-ink, #e2e8f0); }
+  [data-theme='dark'] .bg-mdc-blue,
+  .dark .bg-mdc-blue { color: var(--ms-on-primary-dark, #ffffff); }
+
   .his-btn-primary {
     @apply his-btn font-semibold;
-    background: var(--ms-primary, var(--mdc-blue, #0B2F64));
-    border-color: var(--ms-primary, var(--mdc-blue, #0B2F64));
-    color: var(--ms-on-primary, var(--mdc-primary-fg, #ffffff));
+    background: var(--ms-primary-light, var(--ms-primary, var(--mdc-blue, #0B2F64)));
+    border-color: var(--ms-primary-light, var(--ms-primary, var(--mdc-blue, #0B2F64)));
+    color: var(--ms-on-primary-light, var(--ms-on-primary, var(--mdc-primary-fg, #ffffff)));
     border-radius: 0.625rem;
   }
   .his-btn-primary:hover {
-    background: var(--mdc-teal, #1F4E79);
-    border-color: var(--mdc-teal, #1F4E79);
-    color: var(--mdc-accent-fg, #ffffff);
+    background: var(--ms-primary-light-hover, var(--mdc-teal, #1F4E79));
+    border-color: var(--ms-primary-light-hover, var(--mdc-teal, #1F4E79));
+    color: var(--ms-on-primary-light, var(--mdc-accent-fg, #ffffff));
   }
 
   .dark .his-btn-primary,
@@ -745,7 +764,7 @@
   .agenda-calendar-dark .fc {
     --fc-page-bg-color: transparent;
     --fc-neutral-bg-color: var(--ms-surface-alt, #182234);
-    --fc-border-color: var(--ms-border, rgba(255, 255, 255, 0.09));
+    --fc-border-color: var(--ms-border, rgba(255, 255, 255, 0.14));
     --fc-button-bg-color: var(--ms-primary-dark, color-mix(in srgb, var(--ms-primary, #1F4E79) 42%, var(--ms-accent, #0284c7)));
     --fc-button-border-color: rgba(255, 255, 255, 0.22);
     --fc-button-hover-bg-color: var(--ms-primary-dark-hover, color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #0284c7)) 90%, #ffffff));
@@ -753,7 +772,7 @@
     --fc-button-active-bg-color: var(--ms-primary-dark-hover, color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #0284c7)) 86%, #ffffff));
     --fc-button-active-border-color: rgba(255, 255, 255, 0.36);
     --fc-button-text-color: var(--ms-on-primary-dark, #ffffff);
-    --fc-today-bg-color: color-mix(in srgb, var(--ms-primary, #3B82F6) 14%, transparent);
+    --fc-today-bg-color: color-mix(in srgb, var(--ms-primary-dark, #38BDF8) 18%, transparent);
   }
   .agenda-calendar-dark .fc .fc-daygrid-day.fc-day-selected,
   .agenda-calendar-dark .fc .fc-timegrid-col.fc-day-selected {
@@ -787,7 +806,7 @@
 
   .m3-btn-filled {
     background-color: var(--mdc-blue, #1F4E79);
-    color: #ffffff;
+    color: var(--mdc-primary-fg, #ffffff);
     font-weight: 700;
     border-radius: 9999px;
     padding: 0.5rem 1.25rem;
@@ -805,8 +824,8 @@
   }
 
   .m3-btn-tonal {
-    background-color: rgba(31, 78, 121, 0.15);
-    color: var(--mdc-blue, #1F4E79);
+    background-color: var(--ms-brand-soft, rgba(31, 78, 121, 0.15));
+    color: var(--ms-primary-ink, #1F4E79);
     font-weight: 700;
     border-radius: 9999px;
     padding: 0.5rem 1rem;
@@ -817,7 +836,7 @@
     transition: all 0.2s ease;
   }
   .m3-btn-tonal:hover {
-    background-color: rgba(31, 78, 121, 0.25);
+    filter: brightness(0.95);
   }
 
   .m3-btn-outlined {
@@ -834,12 +853,12 @@
     transition: all 0.2s ease;
   }
   .m3-btn-outlined:hover {
-    background-color: rgba(0, 0, 0, 0.04);
+    background-color: var(--ms-surface-alt);
   }
 
   .m3-fab {
     background-color: var(--mdc-blue, #1F4E79);
-    color: #ffffff;
+    color: var(--mdc-primary-fg, #ffffff);
     border-radius: 1.25rem;
     padding: 0.875rem;
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2);
@@ -2017,7 +2036,7 @@ html.dark .ms-chrome-panel,
 .ms-field-hint {
   display: block;
   font-size: 11px;
-  color: #64748b;
+  color: #475569;
   margin-bottom: 4px;
 }
 
@@ -2034,12 +2053,28 @@ html.dark .ms-chrome-panel,
   display: none;
   font-size: 11px;
   font-weight: 600;
-  color: #dc2626;
+  color: #b91c1c;
   margin-top: 4px;
 }
 
 .ms-validated-input:user-invalid + .ms-field-error {
   display: block;
+}
+
+[data-theme='dark'] .ms-field-hint,
+.dark .ms-field-hint {
+  color: #cbd5e1;
+}
+
+[data-theme='dark'] .ms-validated-input:user-invalid,
+.dark .ms-validated-input:user-invalid {
+  border-color: #f87171 !important;
+  background-color: rgba(127, 29, 29, 0.32) !important;
+}
+
+[data-theme='dark'] .ms-field-error,
+.dark .ms-field-error {
+  color: #fca5a5;
 }
 
 /* Etiquetas de aseguradora sincronizadas con el color asignado en AcheSwift */

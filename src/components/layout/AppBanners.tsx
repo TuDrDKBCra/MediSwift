@@ -103,7 +103,7 @@ export function AppBanners({
 
       {rolePreview && isAdminAccount && (
         <div
-          className="px-4 py-1.5 bg-amber-500 text-mdc-navy text-xs font-semibold flex items-center justify-between gap-2"
+          className="px-4 py-1.5 bg-amber-500 text-slate-950 text-xs font-semibold flex items-center justify-between gap-2"
           role="status"
         >
           <span>

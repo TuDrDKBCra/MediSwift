@@ -25,12 +25,12 @@ export function ThemeToggle({ mode, onChange, compact = false, className = '' }:
       <button
         type="button"
         onClick={() => onChange(next)}
-        className={`p-2 rounded-xl hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-cyan-300/60 min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-200 hover:text-white border border-white/10 transition-all duration-150 ${className}`}
+        className={`p-2 rounded-xl hover:bg-[var(--ms-surface-alt)] focus-visible:ring-2 focus-visible:ring-[var(--ms-primary-ink)] min-h-[44px] min-w-[44px] flex items-center justify-center text-[var(--ms-text)] border border-[var(--ms-border)] transition-all duration-150 ${className}`}
         title={`Tema: ${current.label}. Clic para ${nextLabel}.`}
         aria-label={`Tema actual: ${current.label}. Cambiar a ${nextLabel}.`}
       >
         <Icon
-          className={`w-4 h-4 ${mode === 'light' ? 'text-amber-300' : mode === 'dark' ? 'text-sky-300' : 'text-slate-200'}`}
+          className={`w-4 h-4 ${mode === 'light' ? 'text-amber-600 dark:text-amber-300' : mode === 'dark' ? 'text-sky-700 dark:text-sky-300' : 'text-[var(--ms-text)]'}`}
           strokeWidth={1.9}
           aria-hidden
         />
@@ -55,17 +55,13 @@ export function ThemeToggle({ mode, onChange, compact = false, className = '' }:
             onClick={() => onChange(id)}
             className={`flex items-center justify-center gap-2 p-3 rounded-xl border-2 font-bold text-sm transition-all duration-150 min-h-[48px] ${
               active
-                ? id === 'dark'
-                  ? 'border-sky-400 bg-slate-800 text-white shadow-sm ring-2 ring-sky-400/20'
-                  : id === 'system'
-                    ? 'border-mdc-blue bg-slate-100 dark:bg-slate-800 text-mdc-navy dark:text-sky-200 shadow-sm ring-2 ring-mdc-blue/20'
-                    : 'border-mdc-blue bg-blue-50/80 text-mdc-navy shadow-sm ring-2 ring-mdc-blue/20'
-                : 'border-slate-300 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-slate-400'
+                ? 'border-[var(--ms-primary-ink)] bg-[var(--ms-brand-soft)] text-[var(--ms-primary-ink)] shadow-sm ring-2 ring-[var(--ms-primary-ink)]/20'
+                : 'border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] hover:border-[var(--ms-border-strong)]'
             }`}
           >
             <Icon
               className={`w-4 h-4 ${
-                id === 'light' ? 'text-amber-500' : id === 'dark' ? 'text-sky-400' : 'text-slate-500 dark:text-slate-300'
+                id === 'light' ? 'text-amber-600 dark:text-amber-300' : id === 'dark' ? 'text-sky-700 dark:text-sky-300' : 'text-[var(--ms-muted)]'
               }`}
               strokeWidth={2}
               aria-hidden
