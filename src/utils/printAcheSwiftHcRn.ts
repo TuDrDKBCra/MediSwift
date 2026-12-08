@@ -5,6 +5,7 @@ import { parseNotaFromPatient } from '../types/nom004';
 import { clinicalNameParts } from './pdfFormHelpers';
 import { ageLabel } from './patientAge';
 import { resolveClinicalDoctor } from './resolveClinicalDoctor';
+import { resolvePatientInsurerForFileName } from './clinicalFileName';
 import {
   asBlock,
   asEntitySignatureBox,
@@ -203,7 +204,7 @@ export function printAcheSwiftHcRn(
     patientId: patient.id,
     patientNombre: patient.nombre,
     patient,
-    aseguradora: patient.aseguradora || patient.expediente,
+    aseguradora: resolvePatientInsurerForFileName(patient, nota),
     fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
     docType: 'nota_hc_rn',
     width: 940,

@@ -8,6 +8,8 @@
  * Mantiene paridad 1:1 absoluta con AcheClinicalFormat en Ache-Swift.
  */
 
+import { isParticularInsurerRaw, resolveInsurerDisplayName } from '../constants/catalogs';
+
 export interface ClinicalFileNameOptions {
   docType?: string | null;
   subType?: string | null;
@@ -16,6 +18,7 @@ export interface ClinicalFileNameOptions {
   aseguradora?: any;
   expediente?: any;
   insurer?: any;
+  data?: any;
   patientName?: any;
   patientNombre?: any;
   nombre?: any;
@@ -160,6 +163,57 @@ export function resolveDocTypePrefix(docType?: string | null, subType?: string |
   return cleanFallback || 'Doc';
 }
 
+export function isParticularInsurerValue(raw?: unknown): boolean {
+  if (raw == null) return true;
+  return isParticularInsurerRaw(String(raw));
+}
+
+export function resolvePatientInsurerForFileName(
+  patient?: any,
+  notaOrData?: any,
+  explicitOverride?: unknown,
+): string {
+  const n = notaOrData && typeof notaOrData === 'object' ? notaOrData : null;
+  const p = patient && typeof patient === 'object' ? patient : null;
+
+  const liveField = String(n?.acheSwiftData?.expediente ?? n?.expediente ?? '').trim();
+  if (liveField && !isParticularInsurerValue(liveField)) {
+    return resolveInsurerDisplayName(liveField) || liveField;
+  }
+
+  const candidates = [
+    explicitOverride,
+    n?.acheSwiftData?.expediente,
+    n?.expediente,
+    n?.aseguradora,
+    p?.historiaClinicaNom004?.acheSwiftData?.expediente,
+    p?.acheSwift?.data?.expediente,
+    p?.aseguradora,
+    p?.expediente,
+  ]
+    .map((v) => String(v ?? '').trim())
+    .filter((v) => v && !/^[-—]+$/.test(v));
+
+  if (candidates.length === 0) {
+    return resolveInsurerDisplayName('particular') || 'Particular';
+  }
+
+  const nonParticular = candidates.find((c) => !isParticularInsurerValue(c));
+  // Si el usuario eligió explícitamente 'particular' en el formulario vivo (liveField)
+  // y además explicitOverride coincide (o no viene un seguro distinto explícito), respetar particular.
+  if (liveField && isParticularInsurerValue(liveField)) {
+    const expStr = String(explicitOverride ?? '').trim();
+    if (!expStr || isParticularInsurerValue(expStr)) {
+      return resolveInsurerDisplayName('particular') || 'Particular';
+    }
+  }
+
+  if (nonParticular) {
+    return resolveInsurerDisplayName(nonParticular) || nonParticular;
+  }
+  return resolveInsurerDisplayName('particular') || 'Particular';
+}
+
 /**
  * Construye el nombre estandarizado para guardado y exportación de archivos:
  * [tipo]_[aseguradora]_[nombre_completo]_[fecha_atencion].[extension]
@@ -168,11 +222,12 @@ export function resolveDocTypePrefix(docType?: string | null, subType?: string |
 export function buildClinicalFileName(opts: ClinicalFileNameOptions = {}): string {
   const prefix = resolveDocTypePrefix(opts.docType, opts.subType || opts.service || opts.servicio);
 
-  let rawAseg = opts.aseguradora || opts.expediente || opts.insurer || (opts.patient && (opts.patient.aseguradora || opts.patient.expediente)) || '';
-  if (!rawAseg || /^(consulta[_\s-]*(privada|externa)|particular|privad[ao]|sin[_\s-]*aseguradora|ningun[ao]?|n\/?a|[-—]+)$/i.test(rawAseg)) {
-    rawAseg = 'Particular';
-  }
-  const cleanAseg = sanitizeFileNamePart(rawAseg, 'Particular');
+  const resolvedAseg = resolvePatientInsurerForFileName(
+    opts.patient,
+    opts.data,
+    opts.aseguradora || opts.expediente || opts.insurer,
+  );
+  const cleanAseg = sanitizeFileNamePart(resolvedAseg, 'Particular');
 
   const p = opts.patient || {};
   const rawNom = opts.patientNombre || opts.patientName || opts.nombre || opts.paciente || p.nombre || [p.apellido_paterno || p.apellidoPaterno, p.apellido_materno || p.apellidoMaterno, p.nombres || p.nombre].filter(Boolean).join(' ') || 'Paciente';

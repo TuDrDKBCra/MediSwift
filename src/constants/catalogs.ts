@@ -164,6 +164,7 @@ export interface CanonicalInsurerEntry {
   id: string;
   nombre: string;
   alias?: string;
+  previousAliases?: string[];
   color?: string;
   isDefault?: boolean;
   tenantId?: string | null;
@@ -369,10 +370,15 @@ export function mergeCanonicalInsurerEntries(
           ? (meta.formatos as FormatTemplate[])
           : undefined;
 
+    const previousAliases = Array.isArray(r.previousAliases)
+      ? Array.from(new Set(r.previousAliases.map((p) => String(p || '').trim()).filter(Boolean)))
+      : undefined;
+
     const entry: CanonicalInsurerEntry = {
       id,
       nombre,
       alias,
+      ...(previousAliases && previousAliases.length > 0 ? { previousAliases } : {}),
       color: typeof r.color === 'string' ? r.color : '#0284c7',
       isDefault: typeof r.isDefault === 'boolean' ? r.isDefault : false,
       tenantId: sanitizeTenantScope(r),
@@ -426,6 +432,12 @@ export function findCanonicalInsurerEntry(
       normalizeInsurerLookup(e.nombre) === norm,
   );
   if (byExactNorm) return byExactNorm;
+
+  // 2b. Alias anteriores conservados al renombrar aseguradoras
+  const byPrevAlias = list.find(
+    (e) => Array.isArray(e.previousAliases) && e.previousAliases.some((pa) => normalizeInsurerLookup(pa) === norm),
+  );
+  if (byPrevAlias) return byPrevAlias;
 
   // 3. Coincidencia por equivalentes conocidos (sin mezclar CHUBB vs CHUBB_SIAM)
   for (const [canonId, keys] of Object.entries(LEGACY_INSURER_ALIASES)) {
@@ -500,6 +512,28 @@ export function resolveSelectInsurerOptions(
   return { value: raw, options };
 }
 
+export function isParticularInsurerRaw(raw?: string | null): boolean {
+  const s = String(raw ?? '').trim();
+  if (!s || /^[-—]+$/.test(s)) return true;
+  return /^(consulta[_\s-]*(privada|externa)|particular|privad[ao]|sin[_\s-]*aseguradora|ningun[ao]?|n\/?a)$/i.test(s);
+}
+
+export function resolveInsurerDisplayName(
+  rawOrId?: string | null,
+  catalog?: readonly CanonicalInsurerEntry[],
+): string {
+  const raw = String(rawOrId ?? '').trim();
+  if (!raw) return '';
+  const list = catalog ?? getAcheSwiftInsurerCatalog();
+  const matched = findCanonicalInsurerEntry(raw, list);
+  if (matched) return getInsurerDisplayLabel(matched);
+  if (isParticularInsurerRaw(raw)) {
+    const partEntry = findCanonicalInsurerEntry('particular', list);
+    return partEntry ? getInsurerDisplayLabel(partEntry) : 'Particular';
+  }
+  return raw;
+}
+
 export function getActiveAseguradoras(tenantId?: string): string[] {
   return getAcheSwiftInsurerCatalog(tenantId).map((entry) => getInsurerDisplayLabel(entry));
 }
@@ -525,6 +559,7 @@ function mapEntriesToCloudPayload(entries: CanonicalInsurerEntry[], deletedIds: 
     id: e.id,
     nombre: e.nombre || getInsurerDisplayLabel(e),
     alias: getInsurerDisplayLabel(e),
+    ...(Array.isArray(e.previousAliases) && e.previousAliases.length > 0 ? { previousAliases: e.previousAliases } : {}),
     color: e.color || '#0284c7',
     isDefault: Boolean(e.isDefault),
     tenantId: e.clinicPrivate && e.tenantId ? e.tenantId : null,
@@ -558,6 +593,7 @@ function cacheInsurerCatalogLocally(
         id: e.id,
         nombre: e.nombre || getInsurerDisplayLabel(e),
         alias: getInsurerDisplayLabel(e),
+        ...(Array.isArray(e.previousAliases) && e.previousAliases.length > 0 ? { previousAliases: e.previousAliases } : {}),
         color: e.color || '#0284c7',
         isDefault: Boolean(e.isDefault),
         tenantId: e.clinicPrivate && e.tenantId ? e.tenantId : null,
@@ -758,6 +794,53 @@ export function removeActiveAseguradora(nombreOrId: string, tenantId?: string): 
 
   void saveInsurerCatalogToBothClouds(filtered, Array.from(delSet), { tenantId: targetId });
   return filtered.map((e) => getInsurerDisplayLabel(e));
+}
+
+export async function updateInsurerDisplayName(
+  insurerIdOrName: string,
+  newDisplayName: string,
+  newOfficialName?: string,
+  tenantId?: string,
+): Promise<CanonicalInsurerEntry[]> {
+  const cleanAlias = newDisplayName.trim();
+  if (!cleanAlias) {
+    throw new Error('Escriba el nombre con el que aparecerá la aseguradora en la Historia Clínica.');
+  }
+  const targetId = tenantId || tenantService.getActiveTenant().id;
+  const currentCatalog = getAcheSwiftInsurerCatalog(targetId);
+  const target = findCanonicalInsurerEntry(insurerIdOrName, currentCatalog);
+  if (!target) {
+    throw new Error('No se encontró la aseguradora a renombrar.');
+  }
+  const targetNorm = normalizeInsurerLookup(cleanAlias);
+  const duplicate = currentCatalog.find(
+    (e) => e.id !== target.id && normalizeInsurerLookup(getInsurerDisplayLabel(e)) === targetNorm,
+  );
+  if (duplicate) {
+    throw new Error(`Ya existe otra aseguradora llamada "${cleanAlias}".`);
+  }
+
+  const prevAlias = getInsurerDisplayLabel(target);
+  const prevAliases = Array.isArray(target.previousAliases) ? [...target.previousAliases] : [];
+  if (
+    prevAlias &&
+    normalizeInsurerLookup(prevAlias) !== targetNorm &&
+    !prevAliases.some((pa) => normalizeInsurerLookup(pa) === normalizeInsurerLookup(prevAlias))
+  ) {
+    prevAliases.push(prevAlias);
+  }
+  const cleanNombre = newOfficialName?.trim();
+  const nextCatalog = currentCatalog.map((e) =>
+    e.id !== target.id
+      ? e
+      : {
+          ...e,
+          alias: cleanAlias,
+          nombre: cleanNombre || e.nombre || cleanAlias,
+          ...(prevAliases.length > 0 ? { previousAliases: prevAliases } : {}),
+        },
+  );
+  return saveInsurerCatalogToBothClouds(nextCatalog, undefined, { tenantId: targetId });
 }
 
 type InsurerCatalogSubscriber = (entries: CanonicalInsurerEntry[]) => void;

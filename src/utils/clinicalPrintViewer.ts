@@ -1,5 +1,6 @@
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
+import { resolvePatientInsurerForFileName } from './clinicalFileName';
 import {
   escapeHtml,
   asHeader,
@@ -175,6 +176,10 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
 
   return openAsDocWin(documentTitle, body, {
     patientId: patient.id,
+    patientNombre: patient.nombre,
+    patient,
+    aseguradora: resolvePatientInsurerForFileName(patient),
+    fecha: timestamp || patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
     docType: opts.badge || (isConsent ? 'consentimiento' : 'general'),
     createdAt: createdMs && !Number.isNaN(createdMs) ? createdMs : undefined,
     width: 880,

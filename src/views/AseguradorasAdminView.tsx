@@ -24,6 +24,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
     loading,
     addInsurer,
     removeInsurer,
+    renameInsurer,
     updateFormatName,
     addFormat,
     removeFormat,
@@ -35,6 +36,8 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
   const [newFormatName, setNewFormatName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  const [editingInsurerId, setEditingInsurerId] = useState<string | null>(null);
+  const [editingInsurerName, setEditingInsurerName] = useState('');
   const [uploading, setUploading] = useState<string | null>(null);
   const [isAddingInsurer, setIsAddingInsurer] = useState(false);
   const [newInsurerName, setNewInsurerName] = useState('');
@@ -283,7 +286,54 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
             {selected && (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <h3 className={`font-bold ${theme.text}`}>Formatos — {selected.nombre}</h3>
+                  {editingInsurerId === selected.id ? (
+                    <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+                      <input
+                        value={editingInsurerName}
+                        onChange={(e) => setEditingInsurerName(e.target.value)}
+                        className={`flex-1 min-w-[180px] px-2.5 py-1.5 border rounded-lg text-sm font-semibold ${theme.input}`}
+                        aria-label="Nombre de la aseguradora en Historia Clínica"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await renameInsurer(selected.id, editingInsurerName);
+                            setEditingInsurerId(null);
+                            onNotify('Nombre en Historia Clínica actualizado');
+                          } catch (err: unknown) {
+                            onNotify(err instanceof Error ? err.message : 'Error al renombrar', 'error');
+                          }
+                        }}
+                        className="his-btn-primary text-xs"
+                      >
+                        Guardar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingInsurerId(null)}
+                        className="his-btn-secondary text-xs"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <h3 className={`font-bold ${theme.text}`}>Formatos — {selected.nombre}</h3>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingInsurerId(selected.id);
+                          setEditingInsurerName(selected.nombre);
+                        }}
+                        className="text-xs font-semibold text-sky-700 hover:text-sky-900 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-sky-950/40 px-2 py-1 rounded border border-sky-200 dark:border-sky-800 inline-flex items-center gap-1 transition"
+                        title="Modificar cómo aparece el nombre de esta aseguradora dentro de las Historias Clínicas"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        <span>Editar nombre en HC</span>
+                      </button>
+                    </div>
+                  )}
                   {selected && (
                     <div className="flex items-center gap-2">
                       {('qualitas' === selected.id.toLowerCase() || 'chubb' === selected.id.toLowerCase()) && (

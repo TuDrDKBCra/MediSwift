@@ -4,6 +4,7 @@ import {
   buildConfigurableWatermarkHtml,
   buildConfigurableTopMarginHtml,
 } from '../types/printConfig';
+import { resolvePatientInsurerForFileName } from './clinicalFileName';
 import {
   asFooter,
   asHeader,
@@ -576,7 +577,17 @@ export function printAccountStatement(
   void openAsDocWin(
     title,
     `${asHeader('ESTADO DE CUENTA HOSPITALARIO')}${asPatientId(patient)}${body}${asFooter()}`,
-    { patientId: patient.id, docType: 'estado_cuenta', enableInlineEdit: false, width: 880, height: 1100 },
+    {
+      patientId: patient.id,
+      patientNombre: patient.nombre,
+      patient,
+      aseguradora: resolvePatientInsurerForFileName(patient),
+      fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
+      docType: 'estado_cuenta',
+      enableInlineEdit: false,
+      width: 880,
+      height: 1100,
+    },
   );
 }
 
@@ -613,6 +624,16 @@ export function printHospitalReceipt(
   void openAsDocWin(
     title,
     `${asHeader('RECIBO OFICIAL DE COBRO')}${asPatientId(patient)}${body}${asFooter()}`,
-    { patientId: patient.id, docType: 'recibo_cobro', enableInlineEdit: false, width: 880, height: 1100 },
+    {
+      patientId: patient.id,
+      patientNombre: patient.nombre,
+      patient,
+      aseguradora: resolvePatientInsurerForFileName(patient),
+      fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
+      docType: 'recibo_cobro',
+      enableInlineEdit: false,
+      width: 880,
+      height: 1100,
+    },
   );
 }

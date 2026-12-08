@@ -285,6 +285,141 @@
     return cleanFallback || 'Doc';
   }
 
+  function isParticularInsurerValue(raw) {
+    var s = trimOrEmpty(raw);
+    if (!s) return true;
+    return /^(consulta[_\s-]*(privada|externa)|particular|privad[ao]|sin[_\s-]*aseguradora|ningun[ao]?|n\/?a|[-—]+)$/i.test(s);
+  }
+
+  function normalizeInsurerLookup(raw) {
+    return String(raw == null ? '' : raw)
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[_/-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function readInsurerCatalogSafe() {
+    try {
+      if (typeof global.getAseguradorasList === 'function') {
+        var fromFn = global.getAseguradorasList();
+        if (Array.isArray(fromFn) && fromFn.length) return fromFn;
+      }
+    } catch (e) {}
+    try {
+      if (typeof localStorage !== 'undefined') {
+        var rawCat = localStorage.getItem('hc_aseguradoras_cat');
+        if (rawCat) {
+          var parsed = JSON.parse(rawCat);
+          if (Array.isArray(parsed) && parsed.length) return parsed;
+        }
+      }
+    } catch (e2) {}
+    return [];
+  }
+
+  function resolveInsurerDisplayName(rawVal) {
+    var raw = trimOrEmpty(rawVal);
+    if (!raw) return '';
+    var list = readInsurerCatalogSafe();
+    if (list.length) {
+      var low = raw.toLowerCase();
+      var byId = list.find(function (a) {
+        return a && a.id && String(a.id).toLowerCase() === low;
+      });
+      if (byId) return trimOrEmpty(byId.alias || byId.nombre || byId.id) || raw;
+
+      var norm = normalizeInsurerLookup(raw);
+      if (norm) {
+        var byNorm = list.find(function (a) {
+          if (!a) return false;
+          if (normalizeInsurerLookup(a.id) === norm) return true;
+          if (normalizeInsurerLookup(a.alias) === norm) return true;
+          if (normalizeInsurerLookup(a.nombre) === norm) return true;
+          if (Array.isArray(a.previousAliases)) {
+            return a.previousAliases.some(function (pa) {
+              return normalizeInsurerLookup(pa) === norm;
+            });
+          }
+          return false;
+        });
+        if (byNorm) return trimOrEmpty(byNorm.alias || byNorm.nombre || byNorm.id) || raw;
+
+        if (norm === 'qu litas' || norm === 'qualitas seguros' || norm === 'qualitas salud' || norm === 'aseg qualitas salud') {
+          var q = list.find(function (a) { return a && a.id === 'qualitas'; });
+          if (q) return trimOrEmpty(q.alias || q.nombre || q.id);
+        }
+        if (norm === 'pemex' || norm === 'pemex amhi' || norm === 'aseg pemex 8076' || norm === 'aseg pemex 6063') {
+          var pm = list.find(function (a) {
+            return a && (a.id === 'aseg_pemex_6063' || normalizeInsurerLookup(a.alias || a.nombre).indexOf('pemex') !== -1);
+          });
+          if (pm) return trimOrEmpty(pm.alias || pm.nombre || pm.id);
+        }
+        if (norm === 'chubb siam' || norm === 'aseg chubb siam 3975') {
+          var cs = list.find(function (a) {
+            return a && (a.id === 'aseg_chubb_siam_3975' || normalizeInsurerLookup(a.alias || a.nombre).indexOf('siam') !== -1);
+          });
+          if (cs) return trimOrEmpty(cs.alias || cs.nombre || cs.id);
+        }
+      }
+    }
+    if (isParticularInsurerValue(raw)) return 'Particular';
+    return raw;
+  }
+
+  function resolveInsurerForFileName(opts) {
+    opts = opts || {};
+    var d = opts.data && typeof opts.data === 'object' ? opts.data : null;
+    var p = opts.patient && typeof opts.patient === 'object' ? opts.patient : null;
+
+    var candidates = [
+      opts.aseguradora,
+      opts.expediente,
+      opts.insurer,
+      d && d.expediente,
+      d && d.aseguradora,
+      d && d.seguro,
+      p && p.historiaClinicaNom004 && p.historiaClinicaNom004.acheSwiftData && p.historiaClinicaNom004.acheSwiftData.expediente,
+      p && p.acheSwift && p.acheSwift.data && p.acheSwift.data.expediente,
+      p && p.aseguradora,
+      p && p.expediente
+    ];
+
+    if (typeof global.resolveActiveInsurerValue === 'function') {
+      try {
+        var ctxVal = global.resolveActiveInsurerValue({ data: d, patient: p });
+        if (ctxVal) candidates.push(ctxVal);
+      } catch (eCtx) {}
+    }
+
+    var nonEmpty = [];
+    for (var i = 0; i < candidates.length; i++) {
+      var s = trimOrEmpty(candidates[i]);
+      if (s && !/^[-—]+$/.test(s)) nonEmpty.push(s);
+    }
+
+    if (!nonEmpty.length) {
+      return resolveInsurerDisplayName('particular') || 'Particular';
+    }
+
+    var first = nonEmpty[0];
+    if (!isParticularInsurerValue(first)) {
+      return resolveInsurerDisplayName(first);
+    }
+
+    if (opts.explicitParticular !== true) {
+      for (var j = 1; j < nonEmpty.length; j++) {
+        if (!isParticularInsurerValue(nonEmpty[j])) {
+          return resolveInsurerDisplayName(nonEmpty[j]);
+        }
+      }
+    }
+
+    return resolveInsurerDisplayName('particular') || 'Particular';
+  }
+
   /**
    * Construye el nombre estandarizado para guardado y exportación de documentos:
    * [tipo]_[aseguradora]_[nombre_completo]_[fecha_atencion]
@@ -294,10 +429,7 @@
     opts = opts || {};
     var prefix = resolveDocTypePrefix(opts.docType, opts.subType || opts.service || opts.servicio);
 
-    var rawAseg = opts.aseguradora || opts.expediente || opts.insurer || (opts.patient && (opts.patient.aseguradora || opts.patient.expediente)) || '';
-    if (!rawAseg || /^(consulta[_\s-]*(privada|externa)|particular|privad[ao]|sin[_\s-]*aseguradora|ningun[ao]?|n\/?a|[-—]+)$/i.test(rawAseg)) {
-      rawAseg = 'Particular';
-    }
+    var rawAseg = resolveInsurerForFileName(opts);
     var cleanAseg = sanitizeFileNamePart(rawAseg, 'Particular');
 
     var p = opts.patient || {};
@@ -886,6 +1018,9 @@
     formatDateYYYYMMDD: formatDateYYYYMMDD,
     formatDDMMAAAA: formatDDMMAAAA,
     sanitizeFileNamePart: sanitizeFileNamePart,
+    isParticularInsurerValue: isParticularInsurerValue,
+    resolveInsurerDisplayName: resolveInsurerDisplayName,
+    resolveInsurerForFileName: resolveInsurerForFileName,
     resolveDocTypePrefix: resolveDocTypePrefix,
     buildClinicalFileName: buildClinicalFileName,
     buildClinicalDocTitle: buildClinicalDocTitle,

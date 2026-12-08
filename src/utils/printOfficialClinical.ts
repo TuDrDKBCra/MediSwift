@@ -34,6 +34,7 @@ import {
   formatDDMMAAAA,
   sanitizeFileNamePart,
   resolveDocTypePrefix,
+  resolvePatientInsurerForFileName,
   type ClinicalFileNameOptions,
 } from './clinicalFileName';
 
@@ -1038,7 +1039,7 @@ export function openAsDocWin(
   const resolvedExportName = options?.exportDocName || buildClinicalDocTitle({
     docType: dt,
     subType: options?.subType,
-    aseguradora: options?.aseguradora || (options?.patient as any)?.aseguradora || (options?.patient as any)?.expediente,
+    aseguradora: resolvePatientInsurerForFileName(options?.patient, undefined, options?.aseguradora),
     patientNombre: options?.patientNombre || (options?.patient as any)?.nombre || fallbackPatientName,
     patient: options?.patient as any,
     fecha: options?.fecha || createdAtMs,
@@ -1531,7 +1532,7 @@ export function printAcheMirror(
     patientId: patient.id,
     patientNombre: patient.nombre,
     patient: patient,
-    aseguradora: patient.aseguradora || patient.expediente,
+    aseguradora: resolvePatientInsurerForFileName(patient, nota),
     fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
     subType: vals.servicio || vals.especialidad || vals.servicioSolicitado,
     docType: templateId,

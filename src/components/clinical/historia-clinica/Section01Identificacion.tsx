@@ -4,7 +4,9 @@ import { AcheField } from './AcheField';
 import {
   findCanonicalInsurerEntry,
   getAcheSwiftInsurerCatalog,
+  getInsurerDisplayLabel,
   resolveSelectInsurerOptions,
+  updateInsurerDisplayName,
   type CanonicalInsurerEntry,
 } from '../../../constants/catalogs';
 import { registerNewInsurerInDatabase } from '../../../utils/insurerFormatOps';
@@ -13,7 +15,7 @@ import {
   resolveInsurerExtraFieldsSync,
   type InsurerExtraFieldDef,
 } from '../../../utils/insurerExtraFields';
-import { Settings, X, ArrowRight } from 'lucide-react';
+import { Pencil, Settings, X, ArrowRight } from 'lucide-react';
 
 export const Section01Identificacion: React.FC<BaseSectionProps> = ({
   data,
@@ -26,6 +28,10 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
   const [newInsurerName, setNewInsurerName] = useState('');
   const [isSavingInsurer, setIsSavingInsurer] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
+  const [renameDrafts, setRenameDrafts] = useState<Record<string, string>>({});
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameError, setRenameError] = useState<string | null>(null);
 
   useEffect(() => {
     const handler = () => {
@@ -71,11 +77,40 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
 
   const handleNavigateToSettings = () => {
     setIsAddModalOpen(false);
+    setIsRenameModalOpen(false);
     window.dispatchEvent(
       new CustomEvent('mediswift:navigate', {
         detail: { section: 'aseguradoras', segurosTab: 'plantillas' },
       })
     );
+  };
+
+  const handleOpenRenameModal = () => {
+    const drafts: Record<string, string> = {};
+    insurerCatalog.forEach((entry) => {
+      drafts[entry.id] = getInsurerDisplayLabel(entry);
+    });
+    setRenameDrafts(drafts);
+    setRenameError(null);
+    setIsRenameModalOpen(true);
+  };
+
+  const handleSaveRenameRow = async (entryId: string) => {
+    const nextLabel = (renameDrafts[entryId] || '').trim();
+    if (!nextLabel) {
+      setRenameError('El nombre de la aseguradora no puede estar vacío.');
+      return;
+    }
+    setRenamingId(entryId);
+    setRenameError(null);
+    try {
+      const updated = await updateInsurerDisplayName(entryId, nextLabel);
+      setInsurerCatalog(updated);
+    } catch (err) {
+      setRenameError(err instanceof Error ? err.message : 'Error al actualizar el nombre');
+    } finally {
+      setRenamingId(null);
+    }
   };
 
   const selectedInsurerId = resolvedInsurerSelect.value || data.expediente || '';
@@ -185,6 +220,18 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
                       <Settings className="w-2.5 h-2.5 text-slate-600" />
                       <span>Gestionar</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenRenameModal();
+                      }}
+                      className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] transition-colors cursor-pointer border border-slate-300 inline-flex items-center gap-1"
+                      title="Modificar cómo aparecen los nombres de las aseguradoras dentro de las Historias Clínicas"
+                    >
+                      <Pencil className="w-2.5 h-2.5 text-slate-600" />
+                      <span>Nombres</span>
+                    </button>
                   </div>
                 )}
               </div>
@@ -271,6 +318,77 @@ export const Section01Identificacion: React.FC<BaseSectionProps> = ({
                   </div>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal de Edición de Nombres de Aseguradoras en HC */}
+        {isRenameModalOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            onClick={() => setIsRenameModalOpen(false)}
+          >
+            <div
+              className="bg-white rounded-lg shadow-xl max-w-lg w-full p-5 border border-slate-200 text-left font-sans max-h-[85vh] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+                <h3 className="text-base font-bold text-slate-900">
+                  Nombres de Aseguradoras en Historia Clínica
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsRenameModalOpen(false)}
+                  className="text-slate-400 hover:text-slate-600 p-1 rounded-md"
+                  title="Cerrar"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="mt-2 text-xs text-slate-600">
+                Edite cómo aparecerá cada aseguradora o convenio dentro de la Historia Clínica y en el formato de guardado.
+              </p>
+              {renameError && (
+                <p className="mt-2 text-xs text-red-600 font-semibold">{renameError}</p>
+              )}
+              <div className="mt-3 space-y-2 overflow-y-auto pr-1 flex-1">
+                {insurerCatalog.map((entry) => {
+                  const currentLabel = getInsurerDisplayLabel(entry);
+                  const draftVal = renameDrafts[entry.id] ?? currentLabel;
+                  const changed = draftVal.trim() !== currentLabel;
+                  return (
+                    <div key={entry.id} className="flex items-center gap-2 p-2 rounded-md border border-slate-200 bg-slate-50">
+                      <div className="flex-1 min-w-0">
+                        <div className="text-[10px] text-slate-500 truncate">{entry.nombre || entry.id}</div>
+                        <input
+                          type="text"
+                          value={draftVal}
+                          onChange={(e) => setRenameDrafts((prev) => ({ ...prev, [entry.id]: e.target.value }))}
+                          className="mt-0.5 w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                          aria-label={`Nombre en HC para ${currentLabel}`}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!changed || !draftVal.trim() || renamingId === entry.id}
+                        onClick={() => void handleSaveRenameRow(entry.id)}
+                        className="px-3 py-1.5 text-xs font-semibold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-40 rounded-md shrink-0"
+                      >
+                        {renamingId === entry.id ? 'Guardando...' : 'Guardar'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex justify-end pt-3 mt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsRenameModalOpen(false)}
+                  className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md"
+                >
+                  Cerrar
+                </button>
+              </div>
             </div>
           </div>
         )}

@@ -1,6 +1,7 @@
 import type { Patient } from '../types';
 import type { LabResultItem, AuxiliaryRequest } from '../types/auxiliary';
 import { resolveActivePrintBranding, buildConfigurableFooterHtml } from '../types/printConfig';
+import { resolvePatientInsurerForFileName } from './clinicalFileName';
 import {
   asBlock,
   asField,
@@ -172,7 +173,7 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
       patientId: patient.id,
       patientNombre: patient.nombre,
       patient,
-      aseguradora: patient.aseguradora || patient.expediente,
+      aseguradora: resolvePatientInsurerForFileName(patient),
       fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
       docType: 'resultado_laboratorio',
     },

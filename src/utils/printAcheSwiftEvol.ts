@@ -3,6 +3,7 @@ import type { UserProfile } from '../types/auth';
 import type { NotaMedicaNom004 } from '../types/nom004';
 import { parseNotaFromPatient } from '../types/nom004';
 import { resolveClinicalDoctor } from './resolveClinicalDoctor';
+import { resolvePatientInsurerForFileName } from './clinicalFileName';
 import {
   asBlock,
   asEntitySignatureBox,
@@ -61,7 +62,7 @@ export function printAcheSwiftNotaEvolucion(
     patientId: patient.id,
     patientNombre: patient.nombre,
     patient,
-    aseguradora: patient.aseguradora || patient.expediente,
+    aseguradora: resolvePatientInsurerForFileName(patient, nota),
     fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
     docType: 'nota_evolucion',
     width: 940,

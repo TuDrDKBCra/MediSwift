@@ -8,6 +8,7 @@ import { hasFinanzasData } from '../utils/sectionData';
 import { HisPanel } from './ui/HisPanel';
 import { printAccountStatement, printHospitalReceipt, escapeHtml } from '../utils/clinicalPrint';
 import { asFooter, asHeader, asPatientId, openAsDocWin } from '../utils/printOfficialClinical';
+import { resolvePatientInsurerForFileName } from '../utils/clinicalFileName';
 import { resolveActivePrintBranding } from '../types/printConfig';
 import { logoUrl } from '../assets/brand';
 import { useAppConfig } from '../hooks/useAppConfig';
@@ -527,7 +528,17 @@ export const FinanzasTab = ({
     openAsDocWin(
       `Corte de Caja y Arqueo de Turno — ${patient.nombre}`,
       `${asHeader('CORTE DE CAJA Y ARQUEO DE TURNO')}${asPatientId(patient)}${body}${asFooter()}`,
-      { patientId: patient.id, docType: 'corte_caja', enableInlineEdit: false, width: 880, height: 1100 },
+      {
+        patientId: patient.id,
+        patientNombre: patient.nombre,
+        patient,
+        aseguradora: resolvePatientInsurerForFileName(patient),
+        fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
+        docType: 'corte_caja',
+        enableInlineEdit: false,
+        width: 880,
+        height: 1100,
+      },
     );
   };
 

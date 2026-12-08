@@ -7337,7 +7337,7 @@
     <div class="field">
       <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
         <span>Expediente / Aseguradora</span>
-        <button type="button" onclick="abrirGestorAseguradoras()" style="font-size:9.5px;padding:1px 6px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;border-radius:4px;cursor:pointer;font-weight:700;">Gestionar Plantillas</button>
+        <button type="button" onclick="abrirGestorAseguradoras()" title="Editar cómo aparecen los nombres de las aseguradoras en la Historia Clínica y gestionar plantillas" style="font-size:9.5px;padding:1px 6px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;border-radius:4px;cursor:pointer;font-weight:700;">Gestionar / Nombres</button>
       </label>
       <select name="expediente" id="sel_aseg" onchange="toggleAsegFields()">
         <option value="">— Seleccione tipo de atención —</option>
@@ -10527,6 +10527,10 @@ function getFormData() {
       writeEl(activeEls[i], false);
     }
   }
+  if (!String(data.expediente || '').trim() && typeof window.resolveActiveInsurerValue === 'function') {
+    const fallbackAseg = window.resolveActiveInsurerValue({ data });
+    if (fallbackAseg) data.expediente = fallbackAseg;
+  }
   if (docMode === 'consent' || (active && active.id === 'doc_consent')) {
     data._doc_tipo = 'consentimiento_informado';
     data._consent_kind = data.ci_tipo || data._consent_kind || 'consent_proc';
@@ -13454,10 +13458,71 @@ function rellenarVacios(silent) {
 }
 
 /* ===== Export Clone Host & Prefill Isolation ===== */
+function isParticularAsegVal(v) {
+  const s = String(v || '').trim();
+  if (!s || /^[-—]+$/.test(s)) return true;
+  return /^(consulta[_\s-]*(privada|externa)|particular|privad[ao]|sin[_\s-]*aseguradora|ningun[ao]?|n\/?a)$/i.test(s);
+}
+
+function resolveActiveInsurerValue(opts) {
+  opts = (opts && typeof opts === 'object') ? opts : {};
+  const d = (opts.data && typeof opts.data === 'object') ? opts.data : {};
+  const p = (opts.patient && typeof opts.patient === 'object') ? opts.patient : {};
+  const prev = (opts.prev && typeof opts.prev === 'object') ? opts.prev : {};
+
+  const activePanel = typeof getActiveDocPanel === 'function' ? getActiveDocPanel() : null;
+  const activeSelVal = String((activePanel && activePanel.querySelector('[name="expediente"]')?.value) || '').trim();
+  const hcSelVal = String(document.getElementById('sel_aseg')?.value || document.querySelector('#doc_hc [name="expediente"]')?.value || '').trim();
+  const pedSelVal = String(document.querySelector('#doc_hc_ped [name="expediente"]')?.value || '').trim();
+  const rnSelVal = String(document.querySelector('#doc_hc_rn [name="expediente"]')?.value || '').trim();
+
+  let histMatch = null;
+  try {
+    if (typeof getHistorial === 'function') {
+      const hist = getHistorial() || [];
+      if (typeof currentDocHistorialId !== 'undefined' && currentDocHistorialId != null) {
+        histMatch = hist.find(h => h && String(h.id) === String(currentDocHistorialId)) || null;
+      }
+      if (!histMatch && typeof selectedPatientKey === 'string' && selectedPatientKey) {
+        const samePac = hist.filter(h => h && !h.papelera && (h.patientKey === selectedPatientKey || (typeof patientKeyFromNombre === 'function' && patientKeyFromNombre(h.nombre) === selectedPatientKey)));
+        histMatch = samePac.find(h => !isParticularAsegVal(h.aseguradora || h.data?.expediente)) || samePac[0] || null;
+      }
+    }
+  } catch (eHist) {}
+
+  // Si el panel activo tiene selector de aseguradora con elección explícita, respetarla primero
+  if (activeSelVal) {
+    return typeof resolveAsegOptionValue === 'function' ? (resolveAsegOptionValue(activeSelVal) || activeSelVal) : activeSelVal;
+  }
+
+  const candidates = [
+    d.expediente,
+    d.aseguradora,
+    d.seguro,
+    hcSelVal,
+    pedSelVal,
+    rnSelVal,
+    p.aseguradora,
+    p.expediente,
+    prev.aseguradora,
+    prev.data && prev.data.expediente,
+    histMatch && (histMatch.data?.expediente || histMatch.aseguradora)
+  ].map(v => String(v || '').trim()).filter(v => v && !/^[-—]+$/.test(v));
+
+  const realInsurer = candidates.find(v => !isParticularAsegVal(v));
+  if (realInsurer) {
+    return typeof resolveAsegOptionValue === 'function' ? (resolveAsegOptionValue(realInsurer) || realInsurer) : realInsurer;
+  }
+  const fallback = candidates[0] || '';
+  if (!fallback) return '';
+  return typeof resolveAsegOptionValue === 'function' ? (resolveAsegOptionValue(fallback) || fallback) : fallback;
+}
+window.resolveActiveInsurerValue = resolveActiveInsurerValue;
+
 function obtenerNombreArchivoFormato(opts = {}) {
   const data = typeof getFormData === 'function' ? getFormData() : {};
   let rawNom = (syncNombreCompleto() || nombreCompletoDesdeForm() || data.nombre || 'Paciente');
-  let rawAseg = (data.expediente || document.getElementById('sel_aseg')?.value || 'Particular');
+  let rawAseg = resolveActiveInsurerValue({ data }) || 'Particular';
   let rawFecha = (docMode === 'evol'
     ? (document.querySelector('[name="ne_fecha"]')?.value || '')
     : (docMode === 'interconsulta'
@@ -13475,6 +13540,7 @@ function obtenerNombreArchivoFormato(opts = {}) {
       docType: docMode || 'hc',
       subType: serv,
       aseguradora: rawAseg,
+      data: data,
       patientName: rawNom,
       fecha: rawFecha,
       extension: opts.withExtension === false ? '' : 'pdf'
@@ -13729,7 +13795,15 @@ async function generarPDF() {
     }
     if (typeof openAsDocWin === 'function') {
       const content = (getActiveDocPanel() || document.getElementById('print-area'))?.innerHTML || '';
-      openAsDocWin(obtenerNombreArchivoFormato() || 'Historia Clínica', content, { soloLectura: true, autoPrint: true, isPdfAction: true });
+      const activeAsegPdf = typeof resolveActiveInsurerValue === 'function' ? resolveActiveInsurerValue() : '';
+      openAsDocWin(obtenerNombreArchivoFormato() || 'Historia Clínica', content, {
+        soloLectura: true,
+        autoPrint: true,
+        isPdfAction: true,
+        docType: docMode || 'hc',
+        aseguradora: activeAsegPdf,
+        exportFileName: obtenerNombreArchivoFormato({ withExtension: false })
+      });
       if (typeof saveToHistorial === 'function') saveToHistorial();
       return;
     }
@@ -13768,7 +13842,10 @@ async function buildCaratulaPdfBytes(meta = {}) {
 
   const nombre = meta.nombre || nombreCompletoDesdeForm() || 'Paciente';
   const fecha = meta.fecha || new Date().toLocaleDateString('es-MX');
-  const aseg = meta.aseguradora || document.getElementById('sel_aseg')?.value || 'Particular';
+  const asegRaw = meta.aseguradora || (typeof resolveActiveInsurerValue === 'function' ? resolveActiveInsurerValue() : (document.getElementById('sel_aseg')?.value || '')) || 'Particular';
+  const aseg = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.resolveInsurerDisplayName === 'function')
+    ? (window.AcheClinicalFormat.resolveInsurerDisplayName(asegRaw) || 'Particular')
+    : asegRaw;
   const med = meta.medico || (document.querySelector('[name="med_nombre"]')?.value || '').trim();
 
   page.drawText('DATOS DEL PACIENTE', { x: 50, y: 598, size: 11, font: fontBold, color: primaryColor });
@@ -13866,13 +13943,14 @@ async function generarPaqueteEntrega() {
 
     const mergedBytes = await mergePdfBytes(parts);
     const formCurData = typeof getFormData === 'function' ? getFormData() : {};
-    const pkgAseg = document.getElementById('sel_aseg')?.value || formCurData.aseguradora || '';
+    const pkgAseg = (typeof resolveActiveInsurerValue === 'function' ? resolveActiveInsurerValue({ data: formCurData }) : '') || document.getElementById('sel_aseg')?.value || formCurData.aseguradora || '';
     const pkgNomPac = typeof nombreCompletoDesdeForm === 'function' ? nombreCompletoDesdeForm() : (formCurData.nombre || 'Paciente');
     const pkgFecha = formCurData.fecha_hc || formCurData.ne_fecha || localISODate();
     const filename = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.buildClinicalFileName === 'function')
       ? window.AcheClinicalFormat.buildClinicalFileName({
           docType: 'paquete',
           aseguradora: pkgAseg,
+          data: formCurData,
           patientNombre: pkgNomPac,
           fecha: pkgFecha,
           extension: 'pdf'
@@ -16572,7 +16650,8 @@ function resolveAsegOptionValue(rawVal) {
     a && (
       normAsegLookup(a.id) === norm ||
       normAsegLookup(a.alias) === norm ||
-      normAsegLookup(a.nombre) === norm
+      normAsegLookup(a.nombre) === norm ||
+      (Array.isArray(a.previousAliases) && a.previousAliases.some(pa => normAsegLookup(pa) === norm))
     )
   );
   if (byNorm) return byNorm.id;
@@ -16900,6 +16979,8 @@ async function renderGestorAseguradoras() {
     const hasTemplate = await hasTpl(a.id);
     const meta = a.tplMeta || {};
     const safeId = String(a.id).replace(/'/g, "\\'");
+    const safeDomId = String(a.id).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const displayLabel = a.alias || a.nombre || a.id;
 
     html += `
       <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 2px 6px rgba(0,0,0,0.04);position:relative;">
@@ -16908,7 +16989,7 @@ async function renderGestorAseguradoras() {
             <input type="checkbox" class="chk-aseg-row" value="${escapeHtml(a.id)}" onchange="updateEliminarAsegButtonState()" style="margin-top:3px;">
             <input type="color" value="${a.color || '#1e3a8a'}" title="Cambiar color" style="width:18px;height:18px;padding:0;border:none;border-radius:4px;cursor:pointer;flex-shrink:0;background:none;" onchange="cambiarColorAseguradora('${safeId}', this.value)">
             <span style="font-weight:800;font-size:13px;color:${a.color || '#1e3a8a'};line-height:1.3;">
-              ${escapeHtml(a.alias || a.nombre)}
+              ${escapeHtml(displayLabel)}
               ${a.isDefault ? '<span style="font-size:9px;font-weight:700;color:#64748b;margin-left:4px;">(catálogo)</span>' : ''}
             </span>
           </label>
@@ -16916,8 +16997,23 @@ async function renderGestorAseguradoras() {
             ${hasTemplate ? 'Con plantilla' : 'Sin plantilla'}
           </span>
         </div>
-        <div style="font-size:11px;color:#475569;">
-          ${escapeHtml(a.nombre)}
+        <div style="font-size:11px;color:#475569;display:flex;flex-direction:column;gap:2px;">
+          <div>Nombre en Historia Clínica y archivo: <b style="color:#0f172a;">${escapeHtml(displayLabel)}</b></div>
+          <div style="font-size:10px;color:#64748b;">Razón social / oficial: ${escapeHtml(a.nombre || displayLabel)}</div>
+        </div>
+        <div id="edit_aseg_box_${safeDomId}" style="display:none;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px;flex-direction:column;gap:6px;">
+          <label style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;font-weight:700;color:#334155;">
+            <span>Nombre en Historia Clínica y guardado</span>
+            <input type="text" id="edit_aseg_alias_${safeDomId}" value="${escapeHtml(displayLabel)}" style="width:100%;padding:5px 7px;border:1px solid #94a3b8;border-radius:6px;font-size:12px;">
+          </label>
+          <label style="display:flex;flex-direction:column;gap:3px;font-size:10.5px;font-weight:700;color:#334155;">
+            <span>Nombre oficial / razón social</span>
+            <input type="text" id="edit_aseg_nombre_${safeDomId}" value="${escapeHtml(a.nombre || displayLabel)}" style="width:100%;padding:5px 7px;border:1px solid #94a3b8;border-radius:6px;font-size:12px;">
+          </label>
+          <div style="display:flex;gap:6px;justify-content:flex-end;">
+            <button type="button" class="btn-ui muted" onclick="cancelarEdicionNombreAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;">Cancelar</button>
+            <button type="button" class="btn-ui primary" onclick="guardarEdicionNombreAseguradora('${safeId}')" style="font-size:11px;padding:4px 10px;">Guardar</button>
+          </div>
         </div>
         ${hasTemplate ? `
           <div style="font-size:10.5px;background:#f8fafc;padding:6px 8px;border-radius:6px;border:1px solid #e2e8f0;color:#334155;">
@@ -16929,6 +17025,9 @@ async function renderGestorAseguradoras() {
           </div>
         `}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px;border-top:1px solid #f1f5f9;">
+          <button type="button" class="btn-ui soft-blue" onclick="abrirEdicionNombreAseguradora('${safeId}')" style="font-size:11px;padding:4px 8px;font-weight:700;" title="Modificar cómo aparece el nombre de esta aseguradora en la Historia Clínica">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg>Editar nombre
+          </button>
           <button type="button" class="btn-ui soft-blue" onclick="adjuntarPlantillaAseguradoraDirecta('${safeId}')" style="font-size:11px;padding:4px 8px;font-weight:700;">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;margin-right:4px;"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>Adjuntar
           </button>
@@ -17130,6 +17229,73 @@ async function cambiarColorAseguradora(id, color) {
   saveAseguradorasList(list);
   await renderGestorAseguradoras();
 }
+
+function abrirEdicionNombreAseguradora(id) {
+  const safeDomId = String(id).replace(/[^a-zA-Z0-9_-]/g, '_');
+  const box = document.getElementById('edit_aseg_box_' + safeDomId);
+  if (!box) return;
+  box.style.display = 'flex';
+  const input = document.getElementById('edit_aseg_alias_' + safeDomId);
+  if (input) {
+    input.focus();
+    try { input.select(); } catch (e) {}
+  }
+}
+
+function cancelarEdicionNombreAseguradora(id) {
+  const safeDomId = String(id).replace(/[^a-zA-Z0-9_-]/g, '_');
+  const box = document.getElementById('edit_aseg_box_' + safeDomId);
+  if (box) box.style.display = 'none';
+}
+
+async function renombrarAseguradora(id, nuevoAlias, nuevoNombre) {
+  const cleanAlias = String(nuevoAlias || '').trim();
+  if (!cleanAlias) {
+    toast('Escriba el nombre con el que aparecerá la aseguradora en la Historia Clínica');
+    return false;
+  }
+  const list = getAseguradorasList();
+  const idx = list.findIndex(a => a.id === id);
+  if (idx < 0) {
+    toast('Aseguradora no encontrada');
+    return false;
+  }
+  const targetNorm = normAsegLookup(cleanAlias);
+  const dup = list.find((a, i) => i !== idx && normAsegLookup(a.alias || a.nombre || a.id) === targetNorm);
+  if (dup) {
+    toast('Ya existe otra aseguradora con ese nombre');
+    return false;
+  }
+  const prevAlias = String(list[idx].alias || list[idx].nombre || '').trim();
+  const prevList = Array.isArray(list[idx].previousAliases) ? list[idx].previousAliases.slice() : [];
+  if (prevAlias && normAsegLookup(prevAlias) !== targetNorm && !prevList.some(p => normAsegLookup(p) === normAsegLookup(prevAlias))) {
+    prevList.push(prevAlias);
+  }
+  const cleanNombre = String(nuevoNombre || '').trim();
+  list[idx] = Object.assign({}, list[idx], {
+    alias: cleanAlias,
+    nombre: cleanNombre || list[idx].nombre || cleanAlias,
+    previousAliases: prevList
+  });
+  saveAseguradorasList(list);
+  await renderGestorAseguradoras();
+  toast('Nombre en Historia Clínica actualizado: ' + cleanAlias);
+  return true;
+}
+
+async function guardarEdicionNombreAseguradora(id) {
+  const safeDomId = String(id).replace(/[^a-zA-Z0-9_-]/g, '_');
+  const aliasEl = document.getElementById('edit_aseg_alias_' + safeDomId);
+  const nombreEl = document.getElementById('edit_aseg_nombre_' + safeDomId);
+  if (!aliasEl) return;
+  const ok = await renombrarAseguradora(id, aliasEl.value, nombreEl ? nombreEl.value : '');
+  if (ok) cancelarEdicionNombreAseguradora(id);
+}
+
+window.abrirEdicionNombreAseguradora = abrirEdicionNombreAseguradora;
+window.cancelarEdicionNombreAseguradora = cancelarEdicionNombreAseguradora;
+window.renombrarAseguradora = renombrarAseguradora;
+window.guardarEdicionNombreAseguradora = guardarEdicionNombreAseguradora;
 
 /** Elimina una aseguradora del catálogo y su plantilla asociada */
 async function eliminarAseguradora(id) {
@@ -18786,6 +18952,8 @@ function saveToHistorial(opts) {
     const rev = Date.now();
     const confirmNowIso = new Date().toISOString();
     const medicoConfirm = (typeof getMedicoSesion === 'function' ? (getMedicoSesion().med_nombre || '') : '') || data.med_nombre || 'Médico';
+    const resolvedAsegSave = (typeof resolveActiveInsurerValue === 'function' ? resolveActiveInsurerValue({ data, prev }) : '') || data.expediente || data.aseguradora || (prev && prev.aseguradora) || '';
+    if (resolvedAsegSave) data.expediente = resolvedAsegSave;
     data.creacionConfirmada = true;
     const entry = {
       id: id,
@@ -18793,7 +18961,7 @@ function saveToHistorial(opts) {
       nombre: nombre,
       edad: data.edad || '',
       genero: data.genero || '',
-      aseguradora: data.expediente || data.aseguradora || 'Particular',
+      aseguradora: resolvedAsegSave || 'Particular',
       dx: ((data._doc_tipo === 'nota_evolucion' ? data.ne_dx : data.dx) || data.rm_dx || data.ic_diagnostico || data.ci_procedimiento || '').slice(0, 120),
       tipo: tipoDoc,
       patientKey: newKey,
@@ -19294,7 +19462,7 @@ function refreshPatientPanel() {
         Última atención: ${escapeHtml(dateFormatted)}
       </div>
       <div style="font-size:11px;color:#475569;margin-bottom:3px;">
-        ${escapeHtml([p.edad, p.genero, p.aseguradora].filter(Boolean).join(' · ') || 'Particular')}
+        ${escapeHtml([p.edad, p.genero, (p.aseguradora && window.AcheClinicalFormat && typeof window.AcheClinicalFormat.resolveInsurerDisplayName === 'function') ? window.AcheClinicalFormat.resolveInsurerDisplayName(p.aseguradora) : p.aseguradora].filter(Boolean).join(' · ') || 'Particular')}
       </div>
       <div style="font-size:11px;font-weight:600;color:#2563eb;">
         ${p.docs.length} documento(s) expedido(s)
@@ -19887,8 +20055,20 @@ function generarResumenMedico(mode) {
   const medCed = g('med_cedula') || '';
   const medEsp = g('med_caracter') || '';
   const fecha = localISODate();
-  const rawAseg = (g('expediente') || document.getElementById('sel_aseg')?.value || 'Particular').replace(/\s+/g, '_').slice(0, 20);
-  const filename = 'ResumenMedico_' + nombre.replace(/\s+/g, '_').slice(0, 40) + '_' + rawAseg + '_' + fecha + '.pdf';
+  const rmRawAseg = (typeof resolveActiveInsurerValue === 'function' ? resolveActiveInsurerValue() : (g('expediente') || document.getElementById('sel_aseg')?.value || '')) || 'Particular';
+  const rmResolvedDisplayAseg = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.resolveInsurerDisplayName === 'function')
+    ? window.AcheClinicalFormat.resolveInsurerDisplayName(rmRawAseg)
+    : rmRawAseg;
+  const rawAseg = (rmResolvedDisplayAseg || 'Particular').replace(/\s+/g, '_').slice(0, 25);
+  const filename = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.buildClinicalFileName === 'function')
+    ? window.AcheClinicalFormat.buildClinicalFileName({
+        docType: 'nota_resumen',
+        aseguradora: rmRawAseg,
+        patientNombre: nombre,
+        fecha: g('fecha_hc') || g('ne_fecha') || fecha,
+        extension: 'pdf'
+      })
+    : ('ResumenMedico_' + nombre.replace(/\s+/g, '_').slice(0, 40) + '_' + rawAseg + '_' + fecha + '.pdf');
 
   if (mode === 'download') {
     toast('Generando resumen…');
@@ -19991,10 +20171,14 @@ function generarResumenMedico(mode) {
       : (window.open('', '_blank', 'popup=yes,width=940,height=1000,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes') || window.open('', '_blank'));
     if (!w) { toast('Permite ventanas emergentes'); return; }
     const fmt = window.AcheClinicalFormat;
+    const rmAsegVal = typeof resolveActiveInsurerValue === 'function'
+      ? resolveActiveInsurerValue({ data: typeof getFormData === 'function' ? getFormData() : {} })
+      : (g('expediente') || g('aseguradora') || g('seguro') || '');
     const toolbarHtml = (typeof window.buildPrintToolbarHtml === 'function')
       ? window.buildPrintToolbarHtml('Resumen Médico', {
         patientId: typeof selectedPatientKey !== 'undefined' ? selectedPatientKey : '',
         patientNombre: nombre,
+        aseguradora: rmAsegVal,
         docType: 'nota_resumen',
         createdAt: Date.now(),
         enableInlineEdit: true,
@@ -20007,7 +20191,7 @@ function generarResumenMedico(mode) {
     const rmDocTitle = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.buildClinicalDocTitle === 'function')
       ? window.AcheClinicalFormat.buildClinicalDocTitle({
           docType: 'nota_resumen',
-          aseguradora: g('aseguradora') || g('seguro') || '',
+          aseguradora: rmAsegVal,
           patientNombre: nombre,
           fecha: g('fecha_hc') || g('ne_fecha') || ''
         })
@@ -20061,10 +20245,13 @@ function generarResumenMedico(mode) {
   }
 
   if (typeof window.openAsDocWin === 'function') {
+    const rmAsegWin = typeof resolveActiveInsurerValue === 'function'
+      ? resolveActiveInsurerValue({ data: typeof getFormData === 'function' ? getFormData() : {} })
+      : (g('expediente') || g('aseguradora') || g('seguro') || '');
     const rmDocTitle = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.buildClinicalDocTitle === 'function')
       ? window.AcheClinicalFormat.buildClinicalDocTitle({
           docType: 'nota_resumen',
-          aseguradora: g('aseguradora') || g('seguro') || '',
+          aseguradora: rmAsegWin,
           patientNombre: nombre,
           fecha: g('fecha_hc') || g('ne_fecha') || ''
         })
@@ -20073,7 +20260,7 @@ function generarResumenMedico(mode) {
       rmDocTitle,
       '<div class="as-sec">RESUMEN DEL CUADRO CLÍNICO Y EVOLUCIÓN</div><div class="as-block-body prose-justify">' + bodyHtml + '</div>' +
       '<div class="as-sec">DIAGNÓSTICO(S) CLÍNICO(S)</div><div class="as-block-body">' + escapeHtml(dxStr) + '</div>',
-      { docType: 'nota_resumen', patientNombre: nombre, aseguradora: g('aseguradora') || g('seguro') || '', fecha: g('fecha_hc') || g('ne_fecha') || '' }
+      { docType: 'nota_resumen', patientNombre: nombre, aseguradora: rmAsegWin, fecha: g('fecha_hc') || g('ne_fecha') || '' }
     );
     toast('Resumen listo');
   }
@@ -23501,7 +23688,14 @@ async function syncPatientToCloud(entry, opts) {
         estado: d.estado || 'En consulta',
         area: d.area || 'Urgencias',
         cama: d.cama || d.ne_cama || '',
-        aseguradora: entry.aseguradora || d.expediente || d.aseguradora || 'Particular',
+        aseguradora: (function () {
+          const cand = [d.expediente, entry.aseguradora, d.aseguradora].map(v => String(v || '').trim()).filter(Boolean);
+          const real = cand.find(v => !(typeof isParticularAsegVal === 'function' && isParticularAsegVal(v)));
+          const chosen = real || cand[0] || 'Particular';
+          return (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.resolveInsurerDisplayName === 'function')
+            ? (window.AcheClinicalFormat.resolveInsurerDisplayName(chosen) || 'Particular')
+            : chosen;
+        })(),
         poliza: d.n_poliza || '',
         siniestro: d.n_siniestro || '',
         ocupacion: d.ocupacion || '',
@@ -23893,12 +24087,17 @@ function vistaPreviaHC(opts) {
   // Unificación estricta: si el documento activo tiene motor oficial canónico, usar ese motor único
   try {
     const curData = typeof getFormData === 'function' ? getFormData() : {};
+    const activeAsegRoute = typeof resolveActiveInsurerValue === 'function'
+      ? resolveActiveInsurerValue({ data: curData })
+      : (curData.expediente || curData.aseguradora || curData.seguro || '');
+    if (activeAsegRoute && !curData.expediente) curData.expediente = activeAsegRoute;
     const patientObj = {
       id: (typeof selectedPatientKey === 'string' && selectedPatientKey) || String(curData.folio || currentDocHistorialId || ''),
       nombre: [curData.apellido_paterno, curData.apellido_materno, curData.nombres].filter(Boolean).join(' ') || curData.nombre || 'Paciente',
       edad: curData.edad || '',
       genero: curData.genero || '',
-      expediente: curData.expediente || curData.aseguradora || ''
+      expediente: activeAsegRoute,
+      aseguradora: activeAsegRoute
     };
     if (docMode === 'lab' && typeof window.AchePrintSolicitudLab === 'function') {
       window.AchePrintSolicitudLab({ patient: patientObj, data: curData });
@@ -24089,12 +24288,13 @@ function vistaPreviaHC(opts) {
   const bgBar = soloLectura ? '#1a4570' : '#1F4E79';
   const curFormData = typeof getFormData === 'function' ? getFormData() : {};
   const formPacNom = (typeof nombreCompletoDesdeForm === 'function' ? nombreCompletoDesdeForm() : '') || curFormData.nombre || 'Paciente';
-  const formAseg = curFormData.aseguradora || curFormData.seguro || '';
+  const formAseg = (typeof resolveActiveInsurerValue === 'function' ? resolveActiveInsurerValue({ data: curFormData }) : '') || curFormData.expediente || curFormData.aseguradora || curFormData.seguro || '';
   const formFecha = curFormData.fecha_hc || curFormData.ne_fecha || curFormData.fecha || '';
   const standardDocTitle = (window.AcheClinicalFormat && typeof window.AcheClinicalFormat.buildClinicalDocTitle === 'function')
     ? window.AcheClinicalFormat.buildClinicalDocTitle({
         docType: docMode || 'historia_clinica',
         aseguradora: formAseg,
+        data: curFormData,
         patientNombre: formPacNom,
         fecha: formFecha
       })

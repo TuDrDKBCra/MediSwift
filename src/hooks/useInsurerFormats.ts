@@ -8,6 +8,7 @@ import {
   normalizeInsurerLookup,
   saveInsurerCatalogToBothClouds,
   subscribeAcheSwiftInsurerCatalog,
+  updateInsurerDisplayName,
   type CanonicalInsurerEntry,
 } from '../constants/catalogs';
 import type { InsurerConfig } from '../types/settings';
@@ -72,6 +73,9 @@ export function useInsurerFormats(enabled: boolean) {
         id: item.id,
         nombre: prev?.nombre && prev.nombre !== prev.alias ? prev.nombre : display,
         alias: display,
+        ...(Array.isArray(prev?.previousAliases) && prev.previousAliases.length > 0
+          ? { previousAliases: prev.previousAliases }
+          : {}),
         color: prev?.color || '#0284c7',
         isDefault: prev?.isDefault ?? false,
         tenantId: prev?.clinicPrivate && prev.tenantId ? prev.tenantId : null,
@@ -319,12 +323,24 @@ export function useInsurerFormats(enabled: boolean) {
     await saveInsurers(merged, []);
   }, [insurers, saveInsurers]);
 
+  const renameInsurer = useCallback(
+    async (insurerId: string, newDisplayName: string, newOfficialName?: string) => {
+      const saved = await updateInsurerDisplayName(insurerId, newDisplayName, newOfficialName);
+      const nextMeta = new Map<string, CanonicalInsurerEntry>();
+      saved.forEach((e) => nextMeta.set(e.id, e));
+      catalogMetaRef.current = nextMeta;
+      setInsurers(saved.map(toInsurerConfig));
+    },
+    [],
+  );
+
   return {
     insurers: enabled ? insurers : [],
     loading: enabled ? loading : false,
     saveInsurers,
     addInsurer,
     removeInsurer,
+    renameInsurer,
     restoreDefaultInsurers,
     updateFormatName,
     addFormat,

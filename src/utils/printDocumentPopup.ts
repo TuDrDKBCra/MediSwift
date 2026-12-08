@@ -1,5 +1,5 @@
 import type { Patient } from '../types';
-import { displayFolio } from './patientFolio';
+import { resolvePatientInsurerForFileName } from './clinicalFileName';
 import {
   openAsDocWin,
   escapeHtml,
@@ -95,6 +95,10 @@ export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClini
   const createdMs = doc.createdAt ? new Date(doc.createdAt).getTime() : undefined;
   return openAsDocWin(title, bodyHtml, {
     patientId: patient.id,
+    patientNombre: patient.nombre,
+    patient,
+    aseguradora: resolvePatientInsurerForFileName(patient),
+    fecha: doc.createdAt || patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
     docType: doc.kindLabel,
     createdAt: !isNaN(createdMs as number) ? createdMs : undefined,
   });

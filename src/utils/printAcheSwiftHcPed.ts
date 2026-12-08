@@ -5,6 +5,7 @@ import { parseNotaFromPatient } from '../types/nom004';
 import { clinicalNameParts } from './pdfFormHelpers';
 import { ageLabel } from './patientAge';
 import { resolveClinicalDoctor } from './resolveClinicalDoctor';
+import { resolvePatientInsurerForFileName } from './clinicalFileName';
 import {
   asBlock,
   asEntitySignatureBox,
@@ -238,7 +239,7 @@ export function printAcheSwiftHcPed(
     patientId: patient.id,
     patientNombre: patient.nombre,
     patient,
-    aseguradora: patient.aseguradora || patient.expediente,
+    aseguradora: resolvePatientInsurerForFileName(patient, nota),
     fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
     docType: 'nota_hc_ped',
     width: 940,

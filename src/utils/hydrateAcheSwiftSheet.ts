@@ -2,6 +2,7 @@ import type { Patient, SignosVitales } from '../types';
 import type { NotaMedicaNom004 } from '../types/nom004';
 import { parseNotaFromPatient } from '../types/nom004';
 import { clinicalNameParts } from './pdfFormHelpers';
+import { findCanonicalInsurerEntry } from '../constants/catalogs';
 
 /**
  * Copia claves con valor útil. Cadenas vacías no pisan el destino.
@@ -296,6 +297,13 @@ export function mergeAcheSwiftForSave(
   if (notaAs.apellido_materno === '') merged.apellido_materno = '';
   if (notaAs.med_dom === '') merged.med_dom = '';
   if (notaAs.med_estab !== undefined) merged.med_estab = notaAs.med_estab;
+  if (!String(merged.expediente || '').trim()) {
+    const rawPtAseg = String(patient.aseguradora || patient.expediente || '').trim();
+    if (rawPtAseg) {
+      const matched = findCanonicalInsurerEntry(rawPtAseg);
+      merged.expediente = matched ? matched.id : rawPtAseg;
+    }
+  }
   return applyAcheSwiftIdentityGuards(
     applyVitalsToAcheSwiftData(merged, patient, nota),
     patient,
@@ -311,8 +319,16 @@ export function hydrateNotaFromAcheSwift(
   nota: NotaMedicaNom004,
   patient: Patient,
 ): NotaMedicaNom004 {
+  const rawAs = overlayNonEmpty(asRecord(nota.acheSwiftData), asRecord(patient.acheSwift?.data));
+  if (!String(rawAs.expediente || '').trim()) {
+    const rawPtAseg = String(patient.aseguradora || patient.expediente || '').trim();
+    if (rawPtAseg) {
+      const matched = findCanonicalInsurerEntry(rawPtAseg);
+      rawAs.expediente = matched ? matched.id : rawPtAseg;
+    }
+  }
   const as = applyAcheSwiftIdentityGuards(
-    overlayNonEmpty(asRecord(nota.acheSwiftData), asRecord(patient.acheSwift?.data)),
+    rawAs,
     patient,
     [nota.motivoConsulta, patient.mecanismo],
   );

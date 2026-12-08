@@ -101,6 +101,8 @@ import {
   printNativeAcheSwiftSheet,
 } from '../../utils/clinicalPrint';
 import { sanitizePrintFolio } from '../../utils/printOfficialClinical';
+import { resolvePatientInsurerForFileName } from '../../utils/clinicalFileName';
+import { resolveInsurerDisplayName } from '../../constants/catalogs';
 import {
   makeClinicalEvent,
   appendClinicalEvent,
@@ -1693,8 +1695,14 @@ export function HistoriaClinicaSuite(props: Props) {
         detalle: 'Guardó Historia Clínica Oficial',
       });
 
+      const rawExpVal = String(asData.expediente ?? '').trim();
+      const syncedInsurerName = rawExpVal
+        ? resolveInsurerDisplayName(rawExpVal) || rawExpVal
+        : resolvePatientInsurerForFileName(patient, payload);
+
       const updatedPatient: Partial<Patient> & { id: string } = {
         id: patient.id,
+        aseguradora: syncedInsurerName,
         historiaClinicaNom004: payload,
         notaMedica: compiled,
         notaMedicaUpdatedAt: new Date(savedAt).toISOString(),
@@ -1836,27 +1844,67 @@ export function HistoriaClinicaSuite(props: Props) {
     if (!overrideNota && faltaNotaClinica()) return;
     const targetPatient = overridePatient || patient;
     const targetNota = overrideNota || nota;
+    const targetAseg = resolvePatientInsurerForFileName(targetPatient, targetNota);
+    const enrichedPatient: Patient = {
+      ...targetPatient,
+      aseguradora: targetAseg,
+    };
+    const hcFecha = String(
+      targetNota.acheSwiftData?.fecha_hc ||
+        targetPatient.fechaAtencion ||
+        targetPatient.fechaIngreso ||
+        targetPatient.fecha ||
+        '',
+    );
+    const hcDocType =
+      modalidad === 'pediatrico'
+        ? 'nota_hc_ped'
+        : modalidad === 'rn'
+          ? 'nota_hc_rn'
+          : 'historia_clinica';
+
     const printFallbackByModalidad = () => {
       if (modalidad === 'pediatrico') {
-        printAcheSwiftHcPed(targetPatient, targetNota, profile);
+        printAcheSwiftHcPed(enrichedPatient, targetNota, profile);
       } else if (modalidad === 'rn') {
-        printAcheSwiftHcRn(targetPatient, targetNota, profile);
+        printAcheSwiftHcRn(enrichedPatient, targetNota, profile);
       } else {
-        printAcheSwiftHistoriaClinica(targetPatient, targetNota, profile);
+        printAcheSwiftHistoriaClinica(enrichedPatient, targetNota, profile);
       }
     };
 
     if (activeDocumentId && activeDocumentId !== 'hc') {
       const currentVals = customFormatValues[activeDocumentId] || {};
-      const success = printOfficialByTemplateId(targetPatient, activeDocumentId, currentVals, {
+      const success = printOfficialByTemplateId(enrichedPatient, activeDocumentId, currentVals, {
         profile,
         nota: targetNota,
       });
-      const folioClinico = sanitizePrintFolio(targetPatient);
-      if (!success && !printNativeAcheSwiftSheet({ title: `Historia Clínica — ${targetPatient.nombre || 'Paciente'}`, folio: folioClinico })) {
+      const folioClinico = sanitizePrintFolio(enrichedPatient);
+      if (
+        !success &&
+        !printNativeAcheSwiftSheet({
+          title: `Historia Clínica — ${enrichedPatient.nombre || 'Paciente'}`,
+          folio: folioClinico,
+          patient: enrichedPatient,
+          aseguradora: targetAseg,
+          patientNombre: enrichedPatient.nombre,
+          fecha: hcFecha,
+          docType: hcDocType,
+        })
+      ) {
         printFallbackByModalidad();
       }
-    } else if (!printNativeAcheSwiftSheet({ title: `Historia Clínica — ${targetPatient.nombre || 'Paciente'}`, folio: sanitizePrintFolio(targetPatient) })) {
+    } else if (
+      !printNativeAcheSwiftSheet({
+        title: `Historia Clínica — ${enrichedPatient.nombre || 'Paciente'}`,
+        folio: sanitizePrintFolio(enrichedPatient),
+        patient: enrichedPatient,
+        aseguradora: targetAseg,
+        patientNombre: enrichedPatient.nombre,
+        fecha: hcFecha,
+        docType: hcDocType,
+      })
+    ) {
       printFallbackByModalidad();
     }
   };
@@ -1995,9 +2043,14 @@ export function HistoriaClinicaSuite(props: Props) {
       setLastSavedAt(new Date());
 
       // Desplegar automáticamente la vista en un popup con botón de imprimir y reglas oficiales
+      const currentAseg = resolvePatientInsurerForFileName(patient, nota);
+      const patientForFormatPrint: Patient = {
+        ...patient,
+        aseguradora: currentAseg,
+      };
       setTimeout(() => {
         try {
-          printOfficialByTemplateId(patient, activeDocumentId, currentVals, {
+          printOfficialByTemplateId(patientForFormatPrint, activeDocumentId, currentVals, {
             profile,
             nota,
           });

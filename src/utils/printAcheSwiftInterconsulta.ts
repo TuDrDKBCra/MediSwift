@@ -1,6 +1,7 @@
 import type { Patient } from '../types';
 import type { UserProfile } from '../types/auth';
 import { resolveClinicalDoctor } from './resolveClinicalDoctor';
+import { resolvePatientInsurerForFileName } from './clinicalFileName';
 import {
   asBlock,
   asField,
@@ -74,7 +75,7 @@ export function printAcheSwiftNotaInterconsulta(
     patientId: patient.id,
     patientNombre: patient.nombre,
     patient,
-    aseguradora: patient.aseguradora || patient.expediente,
+    aseguradora: resolvePatientInsurerForFileName(patient, { acheSwiftData: acheData }),
     fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
     subType: (acheData.servicio_solicitado || acheData.especialidad) as string,
     docType: 'sol_interconsulta',

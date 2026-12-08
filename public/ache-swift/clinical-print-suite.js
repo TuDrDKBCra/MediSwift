@@ -182,6 +182,24 @@
     return global.AcheClinicalFormat || null;
   }
 
+  function resolveSuiteInsurer(data, patient, options) {
+    var fmt = getFmtHelper();
+    var explicit = (options && (options.aseguradora || options.expediente)) || '';
+    if (fmt && typeof fmt.resolveInsurerForFileName === 'function') {
+      return fmt.resolveInsurerForFileName({
+        aseguradora: explicit,
+        data: data,
+        patient: patient
+      });
+    }
+    var pAseg = patient && (patient.expediente || patient.aseguradora);
+    var dAseg = data && (data.expediente || data.aseguradora || data.seguro);
+    var ctxAseg = typeof global.resolveActiveInsurerValue === 'function'
+      ? global.resolveActiveInsurerValue({ data: data, patient: patient })
+      : '';
+    return explicit || dAseg || pAseg || ctxAseg || 'Particular';
+  }
+
   /**
    * Genera el Toolbar superior de impresión con temporizador NOM-004 (30 min) y suite de edición de overlay
    */
@@ -1021,11 +1039,12 @@
     var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
       ? fmt.buildClinicalDocTitle({
         docType: 'lab',
-        aseguradora: patient.expediente || patient.aseguradora,
+        aseguradora: resolveSuiteInsurer(null, patient, opts),
+        patient: patient,
         patientName: patient.nombre,
         fecha: refTimestamp || patient.fecha
       })
-      : ('Lab_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+      : ('Lab_' + resolveSuiteInsurer(null, patient, opts) + '_' + (patient.nombre || 'Paciente'));
 
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
@@ -1101,11 +1120,12 @@
     var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
       ? fmt.buildClinicalDocTitle({
         docType: 'imagen',
-        aseguradora: patient.expediente || patient.aseguradora,
+        aseguradora: resolveSuiteInsurer(null, patient, opts),
+        patient: patient,
         patientName: patient.nombre,
         fecha: refTimestamp || patient.fecha
       })
-      : ('Img_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+      : ('Img_' + resolveSuiteInsurer(null, patient, opts) + '_' + (patient.nombre || 'Paciente'));
 
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
@@ -1174,11 +1194,13 @@
     var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
       ? fmt.buildClinicalDocTitle({
         docType: 'sol_lab',
-        aseguradora: data.expediente || patient.expediente || patient.aseguradora,
+        aseguradora: resolveSuiteInsurer(data, patient, opts),
+        data: data,
+        patient: patient,
         patientName: patient.nombre,
         fecha: data.fecha || data.lab_fecha || patient.fecha
       })
-      : ('Sol-Lab_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+      : ('Sol-Lab_' + resolveSuiteInsurer(data, patient, opts) + '_' + (patient.nombre || 'Paciente'));
 
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
@@ -1252,11 +1274,13 @@
     var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
       ? fmt.buildClinicalDocTitle({
         docType: 'sol_imagen',
-        aseguradora: data.expediente || patient.expediente || patient.aseguradora,
+        aseguradora: resolveSuiteInsurer(data, patient, opts),
+        data: data,
+        patient: patient,
         patientName: patient.nombre,
         fecha: data.fecha || data.img_fecha || patient.fecha
       })
-      : ('Sol-Img_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+      : ('Sol-Img_' + resolveSuiteInsurer(data, patient, opts) + '_' + (patient.nombre || 'Paciente'));
 
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
@@ -1325,11 +1349,13 @@
     var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
       ? fmt.buildClinicalDocTitle({
         docType: 'receta',
-        aseguradora: data.expediente || patient.expediente || patient.aseguradora,
+        aseguradora: resolveSuiteInsurer(data, patient, opts),
+        data: data,
+        patient: patient,
         patientName: patient.nombre,
         fecha: data.fecha || data.rx_fecha || patient.fecha
       })
-      : ('Rx_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+      : ('Rx_' + resolveSuiteInsurer(data, patient, opts) + '_' + (patient.nombre || 'Paciente'));
 
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
@@ -1425,11 +1451,13 @@
     var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
       ? fmt.buildClinicalDocTitle({
         docType: 'consent',
-        aseguradora: data.expediente || patient.expediente || patient.aseguradora,
+        aseguradora: resolveSuiteInsurer(data, patient, opts),
+        data: data,
+        patient: patient,
         patientName: respNombre || patient.nombre,
         fecha: data.ci_fecha || data.fecha || patient.fecha
       })
-      : ('CI_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+      : ('CI_' + resolveSuiteInsurer(data, patient, opts) + '_' + (patient.nombre || 'Paciente'));
 
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
@@ -1499,11 +1527,13 @@
       ? fmt.buildClinicalDocTitle({
         docType: 'interconsulta',
         subType: servicio,
-        aseguradora: data.expediente || patient.expediente || patient.aseguradora,
+        aseguradora: resolveSuiteInsurer(data, patient, opts),
+        data: data,
+        patient: patient,
         patientName: patient.nombre,
         fecha: data.ic_fecha_hora || data.fecha || patient.fecha
       })
-      : ('IC_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+      : ('IC_' + resolveSuiteInsurer(data, patient, opts) + '_' + (patient.nombre || 'Paciente'));
 
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
@@ -1654,11 +1684,13 @@
     var exportDocName = (fmt && typeof fmt.buildClinicalDocTitle === 'function')
       ? fmt.buildClinicalDocTitle({
         docType: formatId,
-        aseguradora: data.expediente || patient.expediente || patient.aseguradora,
+        aseguradora: resolveSuiteInsurer(data, patient, opts),
+        data: data,
+        patient: patient,
         patientName: patient.nombre,
         fecha: data.fecha || patient.fecha
       })
-      : (formatId + '_' + (patient.expediente || 'Particular') + '_' + (patient.nombre || 'Paciente'));
+      : (formatId + '_' + resolveSuiteInsurer(data, patient, opts) + '_' + (patient.nombre || 'Paciente'));
 
     var fullHtml = fmt
       ? fmt.renderOfficialDocumentHtml({
@@ -1696,7 +1728,9 @@
       exportDocName = fmt.buildClinicalDocTitle({
         docType: options && options.docType,
         subType: options && (options.subType || options.servicio),
-        aseguradora: options && (options.aseguradora || options.expediente || (options.patient && (options.patient.aseguradora || options.patient.expediente))),
+        aseguradora: resolveSuiteInsurer(options && options.data, options && options.patient, options),
+        data: options && options.data,
+        patient: options && options.patient,
         patientName: options && (options.patientNombre || (options.patient && options.patient.nombre)),
         fecha: options && (options.fecha || options.createdAt || (options.patient && options.patient.fecha)),
         fallbackTitle: docTitle

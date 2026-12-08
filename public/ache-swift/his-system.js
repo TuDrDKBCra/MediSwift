@@ -1272,7 +1272,10 @@
     const estado = entry ? ((entry.estado && HIS.ESTADOS.includes(entry.estado)) ? entry.estado : (entry.creacionConfirmada === true ? 'confirmado' : 'borrador')) : '';
     const edadRaw = String(data.edad || '').trim();
     const edad = edadRaw ? (/^\d+$/.test(edadRaw) ? (edadRaw + ' años') : edadRaw) : '';
-    const exp = data.expediente || data.aseguradora || '';
+    const expRaw = data.expediente || data.aseguradora || '';
+    const exp = (expRaw && global.AcheClinicalFormat && typeof global.AcheClinicalFormat.resolveInsurerDisplayName === 'function')
+      ? (global.AcheClinicalFormat.resolveInsurerDisplayName(expRaw) || expRaw)
+      : expRaw;
     const st = entry ? (HIS.ESTADOS_LABEL[estado] || estado) : 'Sin guardar';
     const stClass = entry ? (estado || 'borrador') : 'none';
     const al = key ? getPatientBag(HIS.KEYS.alergias, key) : [];

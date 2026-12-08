@@ -21,6 +21,7 @@ import {
 } from './printOfficialClinical';
 import { clinicalInstitutionService } from '../services/clinicalInstitutionService';
 import { resolveClinicalDoctor } from './resolveClinicalDoctor';
+import { resolvePatientInsurerForFileName } from './clinicalFileName';
 import {
   resolveActivePrintBranding,
   buildConfigurableWatermarkHtml,
@@ -60,12 +61,29 @@ const HC_NOM004_INSURER_EXTRA_NAMES = [
  * clona el documento en pantalla con sus estilos dentro del motor único openAsDocWin.
  * Omite cualquier campo exclusivo de aseguradora para cumplir estrictamente NOM-004-SSA3-2012.
  */
-export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: string; folio?: string }): boolean {
+export function printNativeAcheSwiftSheet(opts?: {
+  rootId?: string;
+  title?: string;
+  folio?: string;
+  patient?: Patient | null;
+  aseguradora?: string;
+  patientNombre?: string;
+  fecha?: string | number | Date;
+  docType?: string;
+}): boolean {
   if (typeof document === 'undefined') return false;
   const rootId = opts?.rootId || 'print-area';
   const root = document.getElementById(rootId);
   const src = (root?.querySelector('.as-doc') as HTMLElement | null) || root;
   if (!src) return false;
+
+  const liveExpSel = src.querySelector('select[name="expediente"]') as HTMLSelectElement | null;
+  const liveSelectVal = liveExpSel ? String(liveExpSel.value || '').trim() : '';
+  const resolvedAseg = resolvePatientInsurerForFileName(
+    opts?.patient,
+    liveSelectVal ? { expediente: liveSelectVal } : undefined,
+    opts?.aseguradora,
+  );
 
   const clone = src.cloneNode(true) as HTMLElement;
   clone.removeAttribute('hidden');
@@ -234,7 +252,12 @@ export function printNativeAcheSwiftSheet(opts?: { rootId?: string; title?: stri
       : '';
 
   const opened = openAsDocWin(title, `${watermark}${topSpacer}${clone.outerHTML}`, {
-    docType: 'historia_clinica',
+    patientId: opts?.patient?.id,
+    patientNombre: opts?.patientNombre || opts?.patient?.nombre,
+    patient: opts?.patient,
+    aseguradora: resolvedAseg,
+    fecha: opts?.fecha,
+    docType: opts?.docType || 'historia_clinica',
     enableInlineEdit: false,
     rehydrateFormControls: true,
     extraCss: `${ACHE_NATIVE_SHEET_EXTRA_CSS}${logoHideRule}`,
@@ -602,7 +625,7 @@ export function printAcheSwiftHistoriaClinica(
     patientId: patient.id,
     patientNombre: patient.nombre,
     patient,
-    aseguradora: patient.aseguradora || patient.expediente,
+    aseguradora: resolvePatientInsurerForFileName(patient, nota),
     fecha: patient.fechaAtencion || patient.fechaIngreso || patient.fecha,
     docType: 'historia_clinica',
     width: 940,
