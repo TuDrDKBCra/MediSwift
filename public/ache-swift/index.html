@@ -4581,6 +4581,210 @@
   html[data-theme="dark"]:not(.embed-hc) .hist-pac-badge {
     color: #6ee7b7;
   }
+  .hist-allergy-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-weight: 700;
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 9999px;
+    background: rgba(220, 38, 38, 0.12);
+    color: #b91c1c;
+    border: 1px solid rgba(220, 38, 38, 0.3);
+    white-space: nowrap;
+  }
+  html[data-theme="dark"]:not(.embed-hc) .hist-allergy-badge {
+    background: rgba(248, 113, 113, 0.18);
+    color: #fca5a5;
+    border-color: rgba(248, 113, 113, 0.4);
+  }
+  .hist-status-badge {
+    display: inline-block;
+    font-weight: 600;
+    font-size: 9.5px;
+    padding: 1px 5px;
+    border-radius: 9999px;
+    border: 1px solid var(--ms-border);
+    background: var(--ms-surface-alt);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .hist-status-badge.st-hosp { background: rgba(217, 119, 6, 0.14); color: #b45309; border-color: rgba(217, 119, 6, 0.35); }
+  .hist-status-badge.st-urg { background: rgba(220, 38, 38, 0.12); color: #b91c1c; border-color: rgba(220, 38, 38, 0.3); }
+  .hist-status-badge.st-alta { background: rgba(16, 185, 129, 0.12); color: #047857; border-color: rgba(16, 185, 129, 0.3); }
+  .hist-status-badge.st-amb { background: rgba(2, 132, 199, 0.12); color: #0369a1; border-color: rgba(2, 132, 199, 0.3); }
+  html[data-theme="dark"]:not(.embed-hc) .hist-status-badge.st-hosp { color: #fcd34d; }
+  html[data-theme="dark"]:not(.embed-hc) .hist-status-badge.st-urg { color: #fca5a5; }
+  html[data-theme="dark"]:not(.embed-hc) .hist-status-badge.st-alta { color: #6ee7b7; }
+  html[data-theme="dark"]:not(.embed-hc) .hist-status-badge.st-amb { color: #7dd3fc; }
+  mark.hist-hl {
+    background: #fef08a;
+    color: inherit;
+    padding: 0 1px;
+    border-radius: 2px;
+  }
+  html[data-theme="dark"]:not(.embed-hc) mark.hist-hl {
+    background: rgba(250, 204, 21, 0.28);
+  }
+  .hist-quick-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 0 0 6px;
+  }
+  .hist-quick-chips {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .hist-quick-chip {
+    border: 1px solid var(--ms-border);
+    background: var(--surface);
+    color: var(--muted);
+    border-radius: 9999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .hist-quick-chip:hover { border-color: var(--blue); color: var(--text); }
+  .hist-quick-chip.is-active {
+    background: #1e3a8a;
+    border-color: #1e3a8a;
+    color: #ffffff;
+  }
+  html[data-theme="dark"]:not(.embed-hc) .hist-quick-chip.is-active {
+    background: #2563eb;
+    border-color: #2563eb;
+  }
+  .hist-view-toggle {
+    display: inline-flex;
+    align-items: center;
+    background: var(--ms-surface-alt);
+    border: 1px solid var(--ms-border);
+    border-radius: 9999px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .hist-view-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: 9999px;
+    cursor: pointer;
+  }
+  .hist-view-btn.is-active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+  .hist-th-sortable {
+    cursor: pointer;
+    user-select: none;
+  }
+  .hist-th-sortable:hover {
+    color: var(--text);
+    text-decoration: underline;
+  }
+  .hist-sort-ind {
+    display: inline-block;
+    margin-left: 3px;
+    font-size: 10px;
+    opacity: 0.8;
+  }
+  .historial-panel tr.hist-row-clickable.is-last-opened td {
+    background: rgba(14, 165, 233, 0.08) !important;
+  }
+  .historial-panel tr.hist-row-clickable.is-last-opened td:first-child {
+    box-shadow: inset 3px 0 0 #0284c7;
+  }
+  .hist-doc-kind-pill {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #bae6fd;
+    white-space: nowrap;
+  }
+  html[data-theme="dark"]:not(.embed-hc) .hist-doc-kind-pill {
+    background: rgba(14, 165, 233, 0.16);
+    color: #7dd3fc;
+    border-color: rgba(14, 165, 233, 0.35);
+  }
+  #hist_quick_peek_backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.35);
+    z-index: 940;
+  }
+  #hist_quick_peek_backdrop.show { display: block; }
+  #hist_quick_peek {
+    display: none;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(92vw, 390px);
+    background: var(--surface, #ffffff);
+    color: var(--text, #0f172a);
+    border-left: 1px solid var(--ms-border, #cbd5e1);
+    box-shadow: -8px 0 28px rgba(15, 23, 42, 0.18);
+    z-index: 950;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  #hist_quick_peek.show { display: flex; }
+  .hist-qp-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--ms-border, #cbd5e1);
+    background: var(--ms-surface-alt, #f8fafc);
+  }
+  .hist-qp-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .hist-qp-card {
+    border: 1px solid var(--ms-border, #e2e8f0);
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: var(--ms-surface-alt, #f8fafc);
+  }
+  .hist-qp-card-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted, #64748b);
+    margin-bottom: 3px;
+  }
+  .hist-qp-footer {
+    display: flex;
+    gap: 8px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--ms-border, #cbd5e1);
+    background: var(--ms-surface-alt, #f8fafc);
+  }
   .hist-empty-box,
   .hist-load-more-wrap {
     text-align: center;
@@ -7130,6 +7334,9 @@
       <span class="menu-section-badge" id="menu_pac_badge">—</span>
     </button>
     <div class="menu-section-actions-open" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <button type="button" id="btn_combinar_seleccionados" class="btn-ui soft-blue" onclick="combinarPacientesSeleccionadosHistorial()" disabled style="font-weight:700;padding:6px 12px;opacity:0.55;cursor:not-allowed;" title="Seleccione 2 o más renglones del mismo paciente para combinarlos en un solo expediente">
+        Combinar (0)
+      </button>
       <button type="button" id="btn_eliminar_seleccionados" class="btn-ui muted" onclick="eliminarSeleccionadosHistorial()" disabled style="font-weight:700;padding:6px 14px;background:#fef2f2;color:#991b1b;border:1px solid #fca5a5;opacity:0.6;cursor:not-allowed;">
         A papelera (0)
       </button>
@@ -7147,22 +7354,20 @@
 
   <div class="menu-section-body" id="menu_sec_pacientes_body">
   <!-- Pacientes recientes -->
-  <div class="recent-patients no-print" id="recent_patients" aria-label="Pacientes recientes">
+  <div class="recent-patients is-empty no-print" id="recent_patients" aria-label="Pacientes recientes">
     <div class="recent-patients-inner">
       <h3>Acceso rápido · recientes</h3>
-      <div class="recent-chips" id="recent_patients_chips">
-        <span style="font-size:12px;color:#94a3b8;">Sin recientes aún</span>
-      </div>
+      <div class="recent-chips" id="recent_patients_chips"></div>
     </div>
   </div>
 
   <!-- Barra de Filtros Avanzados -->
   <div class="filter-bar" role="search" aria-label="Filtros del registro">
-    <div style="flex:1.4;min-width:190px;">
-      <label for="q_filter_hist" class="hist-filter-field-lbl">Buscar folio, paciente o Dx / CIE-10</label>
-      <input type="search" id="q_filter_hist" placeholder="" oninput="onHistorialFilterChange()" onkeydown="if(event.key==='Enter'){event.preventDefault();onHistorialFilterChange(true);}" style="width:100%;box-sizing:border-box;">
+    <div style="flex:1.5;min-width:200px;">
+      <label for="q_filter_hist" class="hist-filter-field-lbl">Buscar folio, paciente, CURP, póliza, Dx / CIE-10</label>
+      <input type="search" id="q_filter_hist" placeholder="" title="Soporta varias palabras (ej. gomez chubb) · Atajo: tecla /" oninput="onHistorialFilterChange()" onkeydown="if(event.key==='Enter'){event.preventDefault();onHistorialFilterChange(true);}" style="width:100%;box-sizing:border-box;">
     </div>
-    <div style="flex:1;min-width:170px;">
+    <div style="flex:1;min-width:155px;">
       <label for="aseg_filter_hist" class="hist-filter-field-lbl">Aseguradora</label>
       <select id="aseg_filter_hist" onchange="onHistorialFilterChange(true)" style="width:100%;box-sizing:border-box;white-space:nowrap;text-overflow:ellipsis;">
         <option value="">Todas las aseguradoras</option>
@@ -7172,31 +7377,51 @@
         <option value="chubb">CHUBB</option>
       </select>
     </div>
-    <div style="flex:1;min-width:155px;">
+    <div style="flex:1;min-width:150px;">
       <label for="tipo_filter_hist" class="hist-filter-field-lbl">Tipo de Documento</label>
       <select id="tipo_filter_hist" onchange="onHistorialFilterChange(true)" style="width:100%;box-sizing:border-box;white-space:nowrap;text-overflow:ellipsis;">
         <option value="">Todos los tipos</option>
         <option value="hc">Historia Clínica</option>
         <option value="evol">Nota de Evolución</option>
+        <option value="receta">Receta Médica</option>
+        <option value="lab">Laboratorio</option>
+        <option value="imagen">Imagenología</option>
         <option value="interconsulta">Interconsulta Médica</option>
         <option value="resumen">Resumen Médico</option>
+        <option value="egreso">Nota de Egreso / Alta</option>
+        <option value="quirurgica">Nota Quirúrgica</option>
+        <option value="consent">Consentimiento Informado</option>
+        <option value="indicaciones">Indicaciones Médicas</option>
+        <option value="enfermeria">Hoja de Enfermería</option>
+        <option value="triage">Triage</option>
       </select>
     </div>
-    <div style="flex:0.8;min-width:120px;">
+    <div style="flex:0.8;min-width:115px;">
       <label for="desde_filter_hist" class="hist-filter-field-lbl">Desde</label>
       <input type="date" id="desde_filter_hist" aria-label="Fecha desde" onchange="onHistorialFilterChange(true)" style="width:100%;box-sizing:border-box;">
     </div>
-    <div style="flex:0.8;min-width:120px;">
+    <div style="flex:0.8;min-width:115px;">
       <label for="hasta_filter_hist" class="hist-filter-field-lbl">Hasta</label>
       <input type="date" id="hasta_filter_hist" aria-label="Fecha hasta" onchange="onHistorialFilterChange(true)" style="width:100%;box-sizing:border-box;">
     </div>
-    <div style="display:flex;align-items:flex-end;gap:6px;height:100%;margin-top:16px;flex-wrap:wrap;">
-      <button type="button" class="btn-ui muted" onclick="filtrarHoyHistorial()" style="padding:6px 12px;font-size:11px;font-weight:600;" title="Filtrar solo atenciones de hoy">
-        Hoy
+    <div style="display:flex;align-items:flex-end;gap:6px;height:100%;margin-top:14px;flex-wrap:wrap;">
+      <button type="button" class="btn-ui soft-blue" id="btn_limpiar_filtros_hist" onclick="limpiarFiltrosHistorial()" style="padding:5px 10px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:4px;" title="Quitar todos los filtros y mostrar el listado completo en orden cronológico">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Quitar filtros
       </button>
-      <button type="button" class="btn-ui soft-blue" id="btn_limpiar_filtros_hist" onclick="limpiarFiltrosHistorial()" style="padding:6px 12px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:5px;" title="Quitar todos los filtros y mostrar el listado completo en orden cronológico">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>Quitar filtros
-      </button>
+    </div>
+  </div>
+  <div id="hist_quick_bar" class="hist-quick-bar" aria-label="Filtros rápidos de guardia">
+    <div class="hist-quick-chips">
+      <button type="button" class="hist-quick-chip is-active" data-quick-scope="all" onclick="setHistorialQuickScope('all')">Todos</button>
+      <button type="button" class="hist-quick-chip" data-quick-scope="hoy" onclick="setHistorialQuickScope('hoy')">Hoy</button>
+      <button type="button" class="hist-quick-chip" data-quick-scope="mis_pacientes" onclick="setHistorialQuickScope('mis_pacientes')">Mis pacientes</button>
+      <button type="button" class="hist-quick-chip" data-quick-scope="con_seguro" onclick="setHistorialQuickScope('con_seguro')">Con seguro</button>
+      <button type="button" class="hist-quick-chip" data-quick-scope="hospitalizados" onclick="setHistorialQuickScope('hospitalizados')">Hospitalizados</button>
+      <button type="button" class="hist-quick-chip" data-quick-scope="con_alergias" onclick="setHistorialQuickScope('con_alergias')">Con alergias</button>
+    </div>
+    <div class="hist-view-toggle" role="group" aria-label="Modo de agrupación del listado">
+      <button type="button" class="hist-view-btn is-active" data-hist-view="patients" onclick="setHistorialViewMode('patients')">Por paciente</button>
+      <button type="button" class="hist-view-btn" data-hist-view="docs" onclick="setHistorialViewMode('docs')">Por documento</button>
     </div>
   </div>
   <div id="hist_filtros_hint" class="hist-filtros-hint">
@@ -7220,6 +7445,20 @@
     </details>
   </div>
   </div><!-- /menu_sec_pacientes_body -->
+  <div id="hist_quick_peek_backdrop" onclick="cerrarQuickPeekPaciente()"></div>
+  <aside id="hist_quick_peek" aria-label="Vista rápida del paciente">
+    <div class="hist-qp-header">
+      <div style="min-width:0;">
+        <div id="hist_qp_folio" style="font-size:10.5px;font-weight:700;color:var(--muted);"></div>
+        <div id="hist_qp_name" style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Vista rápida</div>
+      </div>
+      <button type="button" class="btn-ui muted" onclick="cerrarQuickPeekPaciente()" aria-label="Cerrar vista rápida" style="padding:4px 7px;min-height:28px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+      </button>
+    </div>
+    <div id="hist_quick_peek_body" class="hist-qp-body"></div>
+    <div id="hist_quick_peek_footer" class="hist-qp-footer"></div>
+  </aside>
 </div>
 
 <!-- HIS: pendientes de firma (debajo de pacientes, colapsado por defecto) -->
@@ -8724,7 +8963,7 @@ const UI_PREFS_DEFAULTS = {
   exportSoloVisibles: false,
   sonidoCola: true,
   colaFilters: { estado: 'all', hoy: false, aseguradora: '', q: '' },
-  historialFilters: { aseg: '', docTipo: '', desde: '', hasta: '', q: '' },
+  historialFilters: { aseg: '', docTipo: '', desde: '', hasta: '', q: '', quickScope: 'all', viewMode: 'patients', sortKey: 'fecha', sortDir: 'desc' },
   flags: {
     modoRapido: true,
     historialFiltros: true,
@@ -9114,7 +9353,24 @@ document.addEventListener('DOMContentLoaded', () => {
     setDesktopToolsDrawerOpen(false);
   });
   document.addEventListener('keydown', (ev) => {
+    if (ev.key === '/' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && document.body.classList.contains('app-view-menu')) {
+      const ae = document.activeElement;
+      const isEditing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable);
+      if (!isEditing) {
+        const qInput = document.getElementById('q_filter_hist');
+        if (qInput) {
+          ev.preventDefault();
+          qInput.focus();
+          try { qInput.select(); } catch (e) {}
+          return;
+        }
+      }
+    }
     if (ev.key !== 'Escape') return;
+    if (document.getElementById('hist_quick_peek')?.classList.contains('show') && typeof cerrarQuickPeekPaciente === 'function') {
+      cerrarQuickPeekPaciente();
+      return;
+    }
     if (document.body.classList.contains('ache-zen-mode')) toggleZenMode(false);
     else if (document.body.classList.contains('tools-hover-open')) setDesktopToolsDrawerOpen(false);
     if (document.body.classList.contains('tools-drawer-open')) toggleMobileToolsDrawer(false);
@@ -9176,7 +9432,9 @@ function setAppView(view, opts) {
     window._lastNonFarmaciaView = currentAppView;
   }
   if (currentAppView === 'menu' && next !== 'menu') {
-    const baseLim = typeof HIST_PAGE_SIZE === 'number' ? HIST_PAGE_SIZE : 35;
+    window._lastHistScrollY = window.scrollY || 0;
+    try { if (typeof cerrarQuickPeekPaciente === 'function') cerrarQuickPeekPaciente(); } catch (e) {}
+    const baseLim = typeof HIST_PAGE_SIZE === 'number' ? HIST_PAGE_SIZE : 50;
     if ((window._historialRenderLimit || baseLim) > baseLim * 2) {
       window._historialRenderLimit = baseLim;
     }
@@ -9232,7 +9490,14 @@ function setAppView(view, opts) {
     try {
       if (window.AcheHIS && typeof AcheHIS.refresh === 'function') AcheHIS.refresh();
     } catch (e) {}
-    try { window.scrollTo(0, 0); } catch (e) {}
+    try {
+      if (window._lastHistScrollY > 0) {
+        const yRestore = window._lastHistScrollY;
+        requestAnimationFrame(() => { try { window.scrollTo(0, yRestore); } catch (e) {} });
+      } else {
+        window.scrollTo(0, 0);
+      }
+    } catch (e) {}
   } else if (next === 'recepcion') {
     if (shell) shell.style.display = 'none';
     if (wrap) wrap.style.display = 'none';
@@ -17843,28 +18108,100 @@ function defineNonEnum(obj, key, val) {
   }
 }
 
+function normalizeCurpKey(raw) {
+  const s = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return s.length >= 10 ? s : '';
+}
+
+function extractCleanClinicalFolioFromItem(item) {
+  if (!item) return '';
+  const d = (item.data && typeof item.data === 'object') ? item.data : {};
+  const pref = String(item.folioPrefijo || d.folioPrefijo || '').trim().toUpperCase().replace(/\s+/g, '');
+  const numRaw = String(item.folioNumero || d.folioNumero || '').trim();
+  const numPad = /^\d+$/.test(numRaw) ? numRaw.padStart(4, '0') : numRaw.toUpperCase();
+  if (pref && numPad) return pref + numPad;
+  const cand = [item.folio, d.folio, d.ne_folio, item.folioClinico, d.folioClinico, item.id];
+  const fmt = typeof window !== 'undefined' ? window.AcheClinicalFormat : null;
+  if (fmt && typeof fmt.resolveCleanFolio === 'function') {
+    const clean = fmt.resolveCleanFolio({ folio: cand[0], folioNumero: item.folioNumero || d.folioNumero, aseguradora: item.aseguradora || d.expediente }, cand);
+    if (clean && clean !== '—') return clean.toUpperCase();
+  }
+  return '';
+}
+
+function computeCanonicalPatientGroupKey(item) {
+  if (!item) return '';
+  const d = (item.data && typeof item.data === 'object') ? item.data : {};
+  if (item.mergedPatientUid) return 'UID:' + String(item.mergedPatientUid).trim();
+  const curp = normalizeCurpKey(item.curp || d.curp);
+  if (curp) return 'CURP:' + curp;
+  const fol = extractCleanClinicalFolioFromItem(item);
+  if (fol) return 'FOL:' + fol;
+  const pk = String(item.patientKey || item.nombre || 'PACIENTE SIN NOMBRE').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  return 'NOM:' + pk;
+}
+window.computeCanonicalPatientGroupKey = computeCanonicalPatientGroupKey;
+
+function extractPositiveAllergies(items) {
+  const arr = Array.isArray(items) ? items : [items];
+  const NEG_RE = /^(ningun[ao]?|negad[ao]s?|neg\.?|no(\s+refiere)?|sin\s+alergias?|sin\s+antecedentes?|n\/?a|nkda|ninguna\s+conocida|[-—.]+)$/i;
+  for (let i = 0; i < arr.length; i++) {
+    const it = arr[i];
+    if (!it) continue;
+    const d = (it.data && typeof it.data === 'object') ? it.data : {};
+    const raw = String(d.alergias_lista || d.alergias || it.alergias || '').trim();
+    if (!raw || NEG_RE.test(raw)) continue;
+    return raw;
+  }
+  return '';
+}
+
+function extractCompactPatientStatus(items) {
+  const arr = Array.isArray(items) ? items : [items];
+  for (let i = 0; i < arr.length; i++) {
+    const it = arr[i];
+    if (!it) continue;
+    const d = (it.data && typeof it.data === 'object') ? it.data : {};
+    const rawEstado = String(it.estado || d.estado || '').trim();
+    const isHosp = d.hospitalizado === true || /hospitaliz/i.test(rawEstado);
+    if (isHosp) return { label: 'Hosp.', full: 'Hospitalizado', cls: 'st-hosp' };
+    if (/alta/i.test(rawEstado)) return { label: 'Alta', full: 'Alta', cls: 'st-alta' };
+    if (/urgenc|triage/i.test(rawEstado) || /urgenc/i.test(String(d.area || ''))) return { label: 'Urg.', full: rawEstado || 'Urgencias', cls: 'st-urg' };
+    if (/ambulatori/i.test(rawEstado) || d.esAmbulatorio === true) return { label: 'Amb.', full: 'Ambulatorio', cls: 'st-amb' };
+  }
+  return null;
+}
+
 function indexHistorialItem(item) {
   if (!item) return item;
   if (!item._sortKey) {
     defineNonEnum(item, '_sortKey', historialFechaSortKey(item));
   }
   if (!item._normKey) {
+    const d = (item.data && typeof item.data === 'object') ? item.data : {};
     const nom = item.nombre || '';
-    const dx = item.dx || (item.data && (item.data.dx || item.data.ne_dx || item.data.ic_diagnostico || item.data.rm_dx)) || '';
+    const dx = item.dx || d.dx || d.ne_dx || d.ic_diagnostico || d.rm_dx || '';
+    const cie10 = d.cie10 || '';
+    const curp = item.curp || d.curp || '';
+    const tel = item.tel || item.telefono || d.tel || '';
+    const pol = item.poliza || d.n_poliza || '';
+    const sin = item.siniestro || d.n_siniestro || '';
+    const med = d.med_nombre || item.confirmadoPor || '';
+    const alerg = extractPositiveAllergies(item);
+    const est = (extractCompactPatientStatus(item)?.full || item.estado || d.estado || '');
     const pk = item.patientKey || '';
-    const aseg = item.aseguradora || (item.data && (item.data.expediente || item.data.aseguradora)) || '';
+    const aseg = item.aseguradora || d.expediente || d.aseguradora || '';
     const asegDisplay = (typeof formatAseguradoraLabel === 'function' ? formatAseguradoraLabel(aseg) : '') || '';
-    const fPref = String(item.folioPrefijo || (item.data && item.data.folioPrefijo) || '').trim().toUpperCase().replace(/\s+/g, '');
-    const fNumRaw = String(item.folioNumero || (item.data && item.data.folioNumero) || '').trim();
-    const fNumPad = /^\d+$/.test(fNumRaw) ? fNumRaw.padStart(4, '0') : fNumRaw.toUpperCase();
-    const fComp = (fPref && fNumPad) ? (fPref + fNumPad) : '';
-    const fText = [fComp, item.folio, item.data && item.data.folio, item.data && item.data.ne_folio, item.id].filter(Boolean).join(' ');
-    defineNonEnum(item, '_normKey', normBusqueda(fText + ' ' + nom + ' ' + dx + ' ' + pk + ' ' + aseg + ' ' + asegDisplay));
-    defineNonEnum(item, '_normAseg', normBusqueda(aseg));
-    defineNonEnum(item, '_normDocTipo', (item.tipo || (item.data && item.data._doc_tipo) || '').toLowerCase());
-    defineNonEnum(item, '_fechaSlice', String(item.fecha || (item.data ? (item.data.fecha_hc || item.data.ne_fecha || item.data.ic_fecha_hora) : '') || '').slice(0, 10));
-    const rawNom = (nom || 'PACIENTE SIN NOMBRE').trim();
-    defineNonEnum(item, '_groupKey', (pk || rawNom).toString().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+    const asegCanonId = (typeof resolveAsegOptionValue === 'function' ? resolveAsegOptionValue(aseg || 'particular') : '') || aseg;
+    const fComp = extractCleanClinicalFolioFromItem(item);
+    const fText = [fComp, item.folio, d.folio, d.ne_folio, item.id].filter(Boolean).join(' ');
+    const fullHaystack = [fText, nom, dx, cie10, curp, tel, pol, sin, med, pk, aseg, asegDisplay, alerg, est].filter(Boolean).join(' ');
+    defineNonEnum(item, '_normKey', normBusqueda(fullHaystack));
+    defineNonEnum(item, '_normAseg', normBusqueda(asegDisplay || aseg));
+    defineNonEnum(item, '_canonAsegId', normBusqueda(asegCanonId));
+    defineNonEnum(item, '_normDocTipo', ((item.tipo || '') + ' ' + (d._doc_tipo || '')).toLowerCase());
+    defineNonEnum(item, '_fechaSlice', String(item.fecha || d.fecha_hc || d.ne_fecha || d.ic_fecha_hora || '').slice(0, 10));
+    defineNonEnum(item, '_groupKey', computeCanonicalPatientGroupKey(item));
   }
   return item;
 }
@@ -18925,6 +19262,60 @@ function hasMinimumIdentityForCloudSave(data, existingDocId) {
 }
 window.hasMinimumIdentityForCloudSave = hasMinimumIdentityForCloudSave;
 
+function computeNextConsecutiveFolioAche(aseguradora, existingHist) {
+  const pref = (typeof isParticularAsegVal === 'function' && isParticularAsegVal(aseguradora)) ? 'MDCXLA' : 'MDCXLS';
+  const hist = Array.isArray(existingHist) ? existingHist : (typeof getHistorial === 'function' ? getHistorial() : []);
+  const taken = new Set();
+  let maxSerial = 0;
+  for (let i = 0; i < hist.length; i++) {
+    const h = hist[i];
+    if (!h || h.papelera || h.anulado || h.deleted || h.purgado) continue;
+    const d = (h.data && typeof h.data === 'object') ? h.data : {};
+    const hPref = String(h.folioPrefijo || d.folioPrefijo || '').trim().toUpperCase();
+    const hNum = String(h.folioNumero || d.folioNumero || '').trim();
+    const fullFolio = String(h.folio || d.folio || '').trim().toUpperCase();
+    let serialNum = 0;
+    if (hPref === pref && /^\d+$/.test(hNum)) {
+      serialNum = parseInt(hNum, 10);
+    } else if (fullFolio) {
+      const m = fullFolio.match(new RegExp('^' + pref + '(\\d+)$', 'i'));
+      if (m) serialNum = parseInt(m[1], 10);
+    }
+    if (Number.isFinite(serialNum) && serialNum > 0) {
+      taken.add(serialNum);
+      if (serialNum > maxSerial) maxSerial = serialNum;
+    }
+  }
+  const nextNum = maxSerial + 1;
+  const padded = String(nextNum).padStart(4, '0');
+  return { folioPrefijo: pref, folioNumero: padded, folio: pref + padded };
+}
+window.computeNextConsecutiveFolioAche = computeNextConsecutiveFolioAche;
+
+function findSamePatientAnchorAche(data, existingHist, newKey, currentPrev) {
+  if (currentPrev) return currentPrev;
+  const hist = Array.isArray(existingHist) ? existingHist : [];
+  const dCurp = normalizeCurpKey(data && data.curp);
+  const dFol = extractCleanClinicalFolioFromItem({ folio: data && data.folio, folioPrefijo: data && data.folioPrefijo, folioNumero: data && data.folioNumero, data: data || {} });
+  if (dCurp) {
+    const hitCurp = hist.find(h => h && !h.papelera && normalizeCurpKey(h.curp || (h.data && h.data.curp)) === dCurp);
+    if (hitCurp) return hitCurp;
+  }
+  if (dFol) {
+    const hitFol = hist.find(h => h && !h.papelera && extractCleanClinicalFolioFromItem(h) === dFol);
+    if (hitFol) return hitFol;
+  }
+  const selKey = typeof selectedPatientKey === 'string' ? selectedPatientKey : '';
+  if (selKey) {
+    const hitSel = hist.find(h => h && !h.papelera && (computeCanonicalPatientGroupKey(h) === selKey || h.patientKey === selKey));
+    if (hitSel) {
+      const hCurp = normalizeCurpKey(hitSel.curp || (hitSel.data && hitSel.data.curp));
+      if (!dCurp || !hCurp || dCurp === hCurp) return hitSel;
+    }
+  }
+  return null;
+}
+
 function saveToHistorial(opts) {
   opts = (opts && typeof opts === 'object') ? opts : {};
   try {
@@ -18959,11 +19350,13 @@ function saveToHistorial(opts) {
     
     let isNew = id == null;
     let prev = null;
+    let prevSamePatient = null;
 
     if (!isNew) {
       prev = getHistorial().find(h => String(h.id) === String(id));
+      prevSamePatient = prev || null;
       if (prev && prev.tipo !== tipoDoc) {
-        // Evitar sobrescribir un documento de un tipo diferente (ej. HC -> Nota de Evolución / Receta)
+        // Evitar sobrescribir un documento de un tipo diferente (ej. HC -> Nota de Evolución / Receta), pero heredar ficha/folio/UID del paciente
         id = null;
         isNew = true;
         prev = null;
@@ -18995,19 +19388,45 @@ function saveToHistorial(opts) {
 
     const prevKey = prev ? (prev.patientKey || patientKeyFromNombre(prev.nombre)) : '';
     const newKey = patientKeyFromNombre(nombre);
-    const patientUid = (prev && prev.patientUid) ? prev.patientUid : ('pat_' + String(id));
+    const allHistBeforeSave = getHistorial();
+    if (!prevSamePatient) {
+      prevSamePatient = findSamePatientAnchorAche(data, allHistBeforeSave, newKey, prev);
+    }
+    const anchor = prev || prevSamePatient;
+    const patientUid = (anchor && anchor.patientUid) ? anchor.patientUid : ('pat_' + String(id));
+    const mergedPatientUid = (anchor && anchor.mergedPatientUid) ? anchor.mergedPatientUid : (data.mergedPatientUid || '');
 
     const rev = Date.now();
     const confirmNowIso = new Date().toISOString();
     const medicoConfirm = (typeof getMedicoSesion === 'function' ? (getMedicoSesion().med_nombre || '') : '') || data.med_nombre || 'Médico';
-    const resolvedAsegSave = (typeof resolveActiveInsurerValue === 'function' ? resolveActiveInsurerValue({ data, prev }) : '') || data.expediente || data.aseguradora || (prev && prev.aseguradora) || '';
+    const resolvedAsegSave = (typeof resolveActiveInsurerValue === 'function' ? resolveActiveInsurerValue({ data, prev: anchor }) : '') || data.expediente || data.aseguradora || (anchor && anchor.aseguradora) || '';
     if (resolvedAsegSave) data.expediente = resolvedAsegSave;
-    const resolvedFolio = String(data.folio || (prev && prev.folio) || '').trim();
-    const resolvedFolioPref = String(data.folioPrefijo || (prev && prev.folioPrefijo) || '').trim();
-    const resolvedFolioNum = String(data.folioNumero || (prev && prev.folioNumero) || '').trim();
-    if (resolvedFolio && !data.folio) data.folio = resolvedFolio;
-    if (resolvedFolioPref && !data.folioPrefijo) data.folioPrefijo = resolvedFolioPref;
-    if (resolvedFolioNum && !data.folioNumero) data.folioNumero = resolvedFolioNum;
+
+    let resolvedFolio = extractCleanClinicalFolioFromItem({
+      folio: data.folio || (anchor && anchor.folio),
+      folioPrefijo: data.folioPrefijo || (anchor && anchor.folioPrefijo),
+      folioNumero: data.folioNumero || (anchor && anchor.folioNumero),
+      aseguradora: resolvedAsegSave,
+      data: data
+    });
+    let resolvedFolioPref = String(data.folioPrefijo || (anchor && anchor.folioPrefijo) || '').trim().toUpperCase();
+    let resolvedFolioNum = String(data.folioNumero || (anchor && anchor.folioNumero) || '').trim();
+    if (!resolvedFolio && explicitConfirm) {
+      const nextF = computeNextConsecutiveFolioAche(resolvedAsegSave, allHistBeforeSave);
+      resolvedFolio = nextF.folio;
+      resolvedFolioPref = nextF.folioPrefijo;
+      resolvedFolioNum = nextF.folioNumero;
+    } else if (resolvedFolio && (!resolvedFolioPref || !resolvedFolioNum)) {
+      const mFol = resolvedFolio.match(/^([A-Z]+)(\d+)$/);
+      if (mFol) {
+        resolvedFolioPref = mFol[1];
+        resolvedFolioNum = mFol[2];
+      }
+    }
+    if (resolvedFolio) data.folio = resolvedFolio;
+    if (resolvedFolioPref) data.folioPrefijo = resolvedFolioPref;
+    if (resolvedFolioNum) data.folioNumero = resolvedFolioNum;
+    if (mergedPatientUid) data.mergedPatientUid = mergedPatientUid;
     data.creacionConfirmada = true;
     const entry = {
       id: id,
@@ -19018,11 +19437,13 @@ function saveToHistorial(opts) {
       nombre: nombre,
       edad: data.edad || '',
       genero: data.genero || '',
+      curp: data.curp || (anchor && anchor.curp) || '',
       aseguradora: resolvedAsegSave || 'Particular',
       dx: ((data._doc_tipo === 'nota_evolucion' ? data.ne_dx : data.dx) || data.rm_dx || data.ic_diagnostico || data.ci_procedimiento || '').slice(0, 120),
       tipo: tipoDoc,
       patientKey: newKey,
       patientUid: patientUid,
+      ...(mergedPatientUid ? { mergedPatientUid: mergedPatientUid } : {}),
       data: data,
       estado: (prev && !isNew && prev.estado) ? prev.estado : 'confirmado',
       creacionConfirmada: true,
@@ -19036,18 +19457,33 @@ function saveToHistorial(opts) {
     };
     try { _lastAppliedRemoteRev[String(id)] = rev; } catch (e) {}
     let hist = getHistorial();
-    if (!isNew && prevKey && newKey && prevKey !== newKey) {
+    const targetCanonicalKey = computeCanonicalPatientGroupKey(entry);
+    if (prevKey || newKey || resolvedFolio || mergedPatientUid) {
       hist = hist.map(h => {
-        if (h && h.patientUid && h.patientUid === patientUid && String(h.id) !== String(entry.id)) {
-          return Object.assign({}, h, { patientKey: newKey });
+        if (!h || String(h.id) === String(entry.id)) return h;
+        const sameUid = h.patientUid && h.patientUid === patientUid;
+        const sameMerge = mergedPatientUid && h.mergedPatientUid === mergedPatientUid;
+        const sameCanon = targetCanonicalKey && computeCanonicalPatientGroupKey(h) === targetCanonicalKey;
+        if (!sameUid && !sameMerge && !sameCanon) return h;
+        const patch = {};
+        let changed = false;
+        if (newKey && h.patientKey !== newKey) { patch.patientKey = newKey; changed = true; }
+        if (resolvedFolio && !h.folio) {
+          patch.folio = resolvedFolio;
+          if (resolvedFolioPref) patch.folioPrefijo = resolvedFolioPref;
+          if (resolvedFolioNum) patch.folioNumero = resolvedFolioNum;
+          changed = true;
         }
-        return h;
+        if (mergedPatientUid && !h.mergedPatientUid) { patch.mergedPatientUid = mergedPatientUid; changed = true; }
+        return changed ? Object.assign({}, h, patch) : h;
       });
+    }
+    if (!isNew && prevKey && newKey && prevKey !== newKey) {
       if (typeof selectedPatientKey !== 'undefined' && (selectedPatientKey === prevKey || !selectedPatientKey)) {
-        selectedPatientKey = newKey;
+        selectedPatientKey = targetCanonicalKey || newKey;
       }
     } else if (isNew && typeof selectedPatientKey !== 'undefined' && !selectedPatientKey) {
-      selectedPatientKey = newKey;
+      selectedPatientKey = targetCanonicalKey || newKey;
     }
     hist = hist.filter(h => String(h.id) !== String(entry.id));
     hist.unshift(entry);
@@ -19186,7 +19622,7 @@ function getPacientesAgrupados() {
   }
   const map = new Map();
   hist.forEach(h => {
-    const key = h.patientKey || (h._groupKey ? h._groupKey : patientKeyFromNombre(h.nombre));
+    const key = computeCanonicalPatientGroupKey(h);
     if (!key) return;
     if (!map.has(key)) {
       map.set(key, {
@@ -19454,8 +19890,9 @@ function seleccionarPacienteDesdeBusqueda(key) {
   const input = document.getElementById('buscar_paciente');
   if (input) input.value = '';
 
-  const p = getPacientesAgrupados().find(x => x.key === key);
+  const p = getPacientesAgrupados().find(x => x.key === key || (Array.isArray(x.docs) && x.docs.some(d => d.patientKey === key)));
   if (p && p.docs.length > 0) {
+    selectedPatientKey = p.key;
     // Abrir en edición para continuar la consulta
     abrirDocumentoPaciente(p.docs[0].id, false);
   } else {
@@ -19498,7 +19935,7 @@ function refreshPatientPanel() {
     return;
   }
 
-  const p = getPacientesAgrupados().find(x => x.key === selectedPatientKey);
+  const p = getPacientesAgrupados().find(x => x.key === selectedPatientKey || (Array.isArray(x.docs) && x.docs.some(d => d.patientKey === selectedPatientKey || String(d.id) === String(selectedNoteId))));
   if (!p) {
     meta.className = 'notes-empty';
     meta.textContent = syncNombreCompleto() || 'Paciente en edición';
@@ -19536,7 +19973,7 @@ function renderNotasPaciente() {
     if (empty) { empty.style.display = 'block'; empty.textContent = 'Seleccione un paciente para ver HC y notas.'; }
     return;
   }
-  const p = getPacientesAgrupados().find(x => x.key === selectedPatientKey);
+  const p = getPacientesAgrupados().find(x => x.key === selectedPatientKey || (Array.isArray(x.docs) && x.docs.some(d => d.patientKey === selectedPatientKey || String(d.id) === String(selectedNoteId))));
   const docs = (p && (p.docs || p.items)) || [];
   if (!p || !docs.length) {
     if (empty) { empty.style.display = 'block'; empty.textContent = 'Sin documentos guardados para este paciente.'; }
@@ -20435,16 +20872,65 @@ function onHistorialFilterChange(immediate) {
   }, 180);
 }
 
+function _syncHistorialQuickBarUi(f) {
+  const scope = (f && f.quickScope) || 'all';
+  const viewMode = (f && f.viewMode) || 'patients';
+  document.querySelectorAll('#hist_quick_bar [data-quick-scope]').forEach(btn => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-quick-scope') === scope);
+  });
+  document.querySelectorAll('#hist_quick_bar [data-hist-view]').forEach(btn => {
+    btn.classList.toggle('is-active', btn.getAttribute('data-hist-view') === viewMode);
+  });
+}
+
+function setHistorialQuickScope(scope) {
+  const cur = (typeof getUiPrefs === 'function' ? getUiPrefs().historialFilters : null) || {};
+  const nextScope = (cur.quickScope === scope && scope !== 'all') ? 'all' : (scope || 'all');
+  const nextF = Object.assign({}, cur, { quickScope: nextScope });
+  setUiPrefs({ historialFilters: nextF });
+  _syncHistorialQuickBarUi(nextF);
+  actualizarHintFiltrosHistorial();
+  window._historialRenderLimit = typeof HIST_PAGE_SIZE !== 'undefined' ? HIST_PAGE_SIZE : 50;
+  renderHistorial();
+}
+window.setHistorialQuickScope = setHistorialQuickScope;
+
+function setHistorialViewMode(mode) {
+  const cur = (typeof getUiPrefs === 'function' ? getUiPrefs().historialFilters : null) || {};
+  const nextMode = mode === 'docs' ? 'docs' : 'patients';
+  const nextF = Object.assign({}, cur, { viewMode: nextMode });
+  setUiPrefs({ historialFilters: nextF });
+  _syncHistorialQuickBarUi(nextF);
+  actualizarHintFiltrosHistorial();
+  window._historialRenderLimit = typeof HIST_PAGE_SIZE !== 'undefined' ? HIST_PAGE_SIZE : 50;
+  renderHistorial();
+}
+window.setHistorialViewMode = setHistorialViewMode;
+
+function toggleHistorialSort(key) {
+  const valid = { fecha: 1, folio: 1, nombre: 1, aseguradora: 1 };
+  if (!valid[key]) return;
+  const cur = (typeof getUiPrefs === 'function' ? getUiPrefs().historialFilters : null) || {};
+  const curKey = cur.sortKey || 'fecha';
+  const curDir = cur.sortDir || 'desc';
+  const nextDir = (curKey === key) ? (curDir === 'asc' ? 'desc' : 'asc') : (key === 'fecha' ? 'desc' : 'asc');
+  const nextF = Object.assign({}, cur, { sortKey: key, sortDir: nextDir });
+  setUiPrefs({ historialFilters: nextF });
+  renderHistorial();
+}
+window.toggleHistorialSort = toggleHistorialSort;
+
 function _runHistorialFilterChange() {
+  const cur = (typeof getUiPrefs === 'function' ? getUiPrefs().historialFilters : null) || {};
   const q = document.getElementById('q_filter_hist')?.value || '';
   const aseg = document.getElementById('aseg_filter_hist')?.value || '';
   const docTipo = document.getElementById('tipo_filter_hist')?.value || '';
   const desde = document.getElementById('desde_filter_hist')?.value || '';
   const hasta = document.getElementById('hasta_filter_hist')?.value || '';
 
-  setUiPrefs({
-    historialFilters: { q, aseg, docTipo, desde, hasta }
-  });
+  const nextF = Object.assign({}, cur, { q, aseg, docTipo, desde, hasta });
+  setUiPrefs({ historialFilters: nextF });
+  _syncHistorialQuickBarUi(nextF);
   actualizarHintFiltrosHistorial();
   window._historialRenderLimit = typeof HIST_PAGE_SIZE !== 'undefined' ? HIST_PAGE_SIZE : 50;
   renderHistorial();
@@ -20459,9 +20945,9 @@ function limpiarFiltrosHistorial() {
     if (el.tagName === 'SELECT') el.selectedIndex = 0;
     else el.value = '';
   });
-  setUiPrefs({
-    historialFilters: { q: '', aseg: '', docTipo: '', desde: '', hasta: '' }
-  });
+  const nextF = { q: '', aseg: '', docTipo: '', desde: '', hasta: '', quickScope: 'all', viewMode: 'patients', sortKey: 'fecha', sortDir: 'desc' };
+  setUiPrefs({ historialFilters: nextF });
+  _syncHistorialQuickBarUi(nextF);
   actualizarHintFiltrosHistorial();
   window._historialRenderLimit = typeof HIST_PAGE_SIZE !== 'undefined' ? HIST_PAGE_SIZE : 50;
   renderHistorial();
@@ -20473,12 +20959,15 @@ function actualizarHintFiltrosHistorial() {
   const hint = document.getElementById('hist_filtros_hint');
   if (!hint) return;
   const f = (typeof getUiPrefs === 'function' ? getUiPrefs().historialFilters : null) || {};
-  const activos = [f.q, f.aseg, f.docTipo, f.desde, f.hasta].filter(v => v && String(v).trim()).length;
-  if (!activos) {
+  const scopeActive = (f.quickScope && f.quickScope !== 'all') ? f.quickScope : '';
+  const viewDocs = f.viewMode === 'docs' ? 'docs' : '';
+  const activos = [f.q, f.aseg, f.docTipo, f.desde, f.hasta, scopeActive].filter(v => v && String(v).trim()).length;
+  if (!activos && !viewDocs) {
     hint.textContent = 'Sin filtros · orden cronológico (más reciente primero)';
     hint.style.color = '#64748b';
   } else {
-    hint.textContent = activos + ' filtro(s) activo(s) · pulse «Quitar filtros» para ver todos · orden cronológico';
+    const modeNote = viewDocs ? ' · vista por documento' : '';
+    hint.textContent = (activos ? (activos + ' filtro(s) activo(s)') : 'Todos los registros') + modeNote + ' · pulse «Quitar filtros» para restablecer';
     hint.style.color = '#0369a1';
   }
 }
@@ -20492,36 +20981,86 @@ function filtrarHoyHistorial() {
   onHistorialFilterChange(true);
 }
 
+function _matchDocTipoFiltro(item, fDocTipo) {
+  if (!fDocTipo) return true;
+  const t = item._normDocTipo !== undefined ? item._normDocTipo : ((item.tipo || '') + ' ' + ((item.data && item.data._doc_tipo) || '')).toLowerCase();
+  switch (fDocTipo) {
+    case 'hc': return t.includes('hc') || t.includes('historia');
+    case 'evol': return t.includes('evol') || t.includes('nota de evol');
+    case 'receta': return t.includes('receta');
+    case 'lab': return t.includes('lab');
+    case 'imagen': return t.includes('imagen') || t.includes('gabinete') || t.includes('rayos');
+    case 'interconsulta': return t.includes('interconsulta');
+    case 'resumen': return t.includes('resumen');
+    case 'egreso': return t.includes('egreso') || t.includes('alta');
+    case 'quirurgica': return t.includes('quir') || t.includes('qx');
+    case 'consent': return t.includes('consent');
+    case 'indicaciones': return t.includes('indicac');
+    case 'enfermeria': return t.includes('enferm');
+    case 'triage': return t.includes('triage');
+    default: return t.includes(fDocTipo);
+  }
+}
+
 function getHistorialFiltrado() {
   const hist = getHistorial();
   const f = (typeof getUiPrefs === 'function' ? getUiPrefs().historialFilters : null) || {};
   const qNorm = normBusqueda(f.q || '');
+  const qTokens = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
   const hasAseg = Boolean(f.aseg && String(f.aseg).trim());
   const fAsegNorm = hasAseg ? normBusqueda(f.aseg) : '';
+  const fAsegCanon = hasAseg ? normBusqueda((typeof resolveAsegOptionValue === 'function' ? resolveAsegOptionValue(f.aseg) : '') || f.aseg) : '';
+  const fAsegDisplay = hasAseg ? normBusqueda((typeof formatAseguradoraLabel === 'function' ? formatAseguradoraLabel(f.aseg) : '') || f.aseg) : '';
   const fDocTipo = (f.docTipo || '').toLowerCase();
   const fDesde = f.desde || '';
   const fHasta = f.hasta || '';
+  const quickScope = f.quickScope || 'all';
+  const hoyIso = quickScope === 'hoy' ? localISODate() : '';
+  const activeMedNorm = quickScope === 'mis_pacientes'
+    ? normBusqueda((typeof getMedicoSesion === 'function' ? (getMedicoSesion().med_nombre || '') : '') || '')
+    : '';
 
   return hist.filter(item => {
     if (!item) return false;
+    const d = (item.data && typeof item.data === 'object') ? item.data : {};
+    const asegCanon = item._canonAsegId !== undefined
+      ? item._canonAsegId
+      : normBusqueda((typeof resolveAsegOptionValue === 'function' ? resolveAsegOptionValue(item.aseguradora || d.expediente || d.aseguradora || 'particular') : '') || item.aseguradora || '');
+
     if (hasAseg) {
-      const asegItem = item._normAseg !== undefined ? item._normAseg : normBusqueda(item.aseguradora || (item.data && item.data.expediente) || '');
-      if (asegItem !== fAsegNorm) return false;
+      const asegItem = item._normAseg !== undefined ? item._normAseg : normBusqueda(item.aseguradora || d.expediente || '');
+      const asegRaw = normBusqueda(item.aseguradora || d.expediente || d.aseguradora || '');
+      const asegMatch = (asegCanon && asegCanon === fAsegCanon) || asegItem === fAsegDisplay || asegItem === fAsegNorm || asegRaw === fAsegNorm;
+      if (!asegMatch) return false;
     }
-    if (fDocTipo) {
-      const t = item._normDocTipo !== undefined ? item._normDocTipo : (item.tipo || (item.data && item.data._doc_tipo) || '').toLowerCase();
-      if (fDocTipo === 'hc' && !t.includes('hc') && !t.includes('historia')) return false;
-      if (fDocTipo === 'evol' && !t.includes('evol')) return false;
-      if (fDocTipo === 'interconsulta' && !t.includes('interconsulta')) return false;
-      if (fDocTipo === 'resumen' && !t.includes('resumen')) return false;
-    }
+    if (!_matchDocTipoFiltro(item, fDocTipo)) return false;
+
     const itemFecha = item._fechaSlice !== undefined ? item._fechaSlice : String(item.fecha || (item.data ? (item.data.fecha_hc || item.data.ne_fecha) : '') || '').slice(0, 10);
     if (fDesde && itemFecha && itemFecha < fDesde) return false;
     if (fHasta && itemFecha && itemFecha > fHasta) return false;
-    if (qNorm) {
-      const fFallback = [item.folioPrefijo && item.folioNumero ? (String(item.folioPrefijo) + String(item.folioNumero).padStart(4, '0')) : '', item.folio, item.data && item.data.folio, item.id].filter(Boolean).join(' ');
+
+    if (quickScope === 'hoy') {
+      if (itemFecha !== hoyIso) return false;
+    } else if (quickScope === 'mis_pacientes') {
+      if (activeMedNorm) {
+        const medItem = normBusqueda(d.med_nombre || item.confirmadoPor || '');
+        if (!medItem || !medItem.includes(activeMedNorm)) return false;
+      }
+    } else if (quickScope === 'con_seguro') {
+      if (!asegCanon || asegCanon === 'particular' || asegCanon === 'consulta_privada') return false;
+    } else if (quickScope === 'hospitalizados') {
+      const st = extractCompactPatientStatus(item);
+      if (!st || st.cls !== 'st-hosp') return false;
+    } else if (quickScope === 'con_alergias') {
+      if (!extractPositiveAllergies(item)) return false;
+    }
+
+    if (qTokens.length) {
+      const fFallback = [item.folioPrefijo && item.folioNumero ? (String(item.folioPrefijo) + String(item.folioNumero).padStart(4, '0')) : '', item.folio, d.folio, item.id].filter(Boolean).join(' ');
       const normKey = item._normKey !== undefined ? item._normKey : normBusqueda(fFallback + ' ' + (item.nombre || '') + ' ' + (item.dx || '') + ' ' + (item.patientKey || '') + ' ' + (item.aseguradora || ''));
-      if (!normKey.includes(qNorm)) return false;
+      for (let t = 0; t < qTokens.length; t++) {
+        if (!normKey.includes(qTokens[t])) return false;
+      }
     }
     return true;
   });
@@ -20529,19 +21068,27 @@ function getHistorialFiltrado() {
 
 function getPacientesAgrupadosFiltrados() {
   const list = getHistorialFiltrado();
+  const f = (typeof getUiPrefs === 'function' ? getUiPrefs().historialFilters : null) || {};
+  const isDocsView = f.viewMode === 'docs';
   const groups = {};
   for (let i = 0; i < list.length; i++) {
     const item = list[i];
-    const key = item._groupKey || (item.patientKey || (item.nombre || 'PACIENTE SIN NOMBRE').trim()).toString().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const baseKey = item._groupKey || computeCanonicalPatientGroupKey(item);
+    const key = isDocsView ? ('DOC:' + String(item.id) + '|' + baseKey) : baseKey;
     let g = groups[key];
     if (!g) {
       g = groups[key] = {
-        key: key,
+        key: baseKey,
+        rowKey: key,
+        isSingleDocRow: isDocsView,
         nombre: (item.nombre || 'PACIENTE SIN NOMBRE').trim(),
         items: []
       };
     }
     g.items.push(item);
+    if ((item.nombre || '').trim().length > (g.nombre || '').length) {
+      g.nombre = item.nombre.trim();
+    }
   }
 
   const result = Object.values(groups);
@@ -20552,11 +21099,30 @@ function getPacientesAgrupadosFiltrados() {
     }
   }
 
-  // Pacientes por última atención (cronológico)
+  const sortKey = f.sortKey || 'fecha';
+  const sortDir = f.sortDir === 'asc' ? 1 : -1;
   result.sort((a, b) => {
+    if (sortKey === 'nombre') {
+      const cmp = String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es', { sensitivity: 'base' });
+      if (cmp !== 0) return cmp * sortDir;
+    } else if (sortKey === 'folio') {
+      const fA = resolvePatientGroupFolio(a);
+      const fB = resolvePatientGroupFolio(b);
+      if (fA === '—' && fB !== '—') return 1;
+      if (fB === '—' && fA !== '—') return -1;
+      const cmp = String(fA).localeCompare(String(fB), 'es', { numeric: true, sensitivity: 'base' });
+      if (cmp !== 0) return cmp * sortDir;
+    } else if (sortKey === 'aseguradora') {
+      const itA = a.items[0] || {};
+      const itB = b.items[0] || {};
+      const aA = formatAseguradoraLabel(itA.aseguradora || (itA.data && (itA.data.expediente || itA.data.aseguradora)) || '');
+      const aB = formatAseguradoraLabel(itB.aseguradora || (itB.data && (itB.data.expediente || itB.data.aseguradora)) || '');
+      const cmp = String(aA).localeCompare(String(aB), 'es', { sensitivity: 'base' });
+      if (cmp !== 0) return cmp * sortDir;
+    }
     const keyB = b.items[0]._sortKey || historialFechaSortKey(b.items[0]);
     const keyA = a.items[0]._sortKey || historialFechaSortKey(a.items[0]);
-    return keyB.localeCompare(keyA);
+    return keyA.localeCompare(keyB) * sortDir;
   });
   return result;
 }
@@ -20572,25 +21138,108 @@ function toggleSeleccionarTodosHistorial(masterChk) {
 function updateMultiDeleteButtonState() {
   const checked = document.querySelectorAll('.chk-hist-row:checked');
   const btn = document.getElementById('btn_eliminar_seleccionados');
-  if (!btn) return;
+  const btnMerge = document.getElementById('btn_combinar_seleccionados');
 
   let totalIdsCount = 0;
+  const selectedKeys = new Set();
   checked.forEach(chk => {
     const ids = (chk.value || '').split(',').filter(Boolean);
     totalIdsCount += ids.length;
+    const pk = chk.getAttribute('data-patient-key') || '';
+    if (pk) selectedKeys.add(pk);
   });
 
-  btn.textContent = totalIdsCount > 0 ? ('A papelera (' + totalIdsCount + ')') : 'A papelera (0)';
-  if (totalIdsCount > 0) {
-    btn.disabled = false;
-    btn.style.opacity = '1';
-    btn.style.cursor = 'pointer';
-  } else {
-    btn.disabled = true;
-    btn.style.opacity = '0.6';
-    btn.style.cursor = 'not-allowed';
+  if (btn) {
+    btn.textContent = totalIdsCount > 0 ? ('A papelera (' + totalIdsCount + ')') : 'A papelera (0)';
+    btn.disabled = totalIdsCount === 0;
+    btn.style.opacity = totalIdsCount > 0 ? '1' : '0.6';
+    btn.style.cursor = totalIdsCount > 0 ? 'pointer' : 'not-allowed';
+  }
+  if (btnMerge) {
+    const canMerge = selectedKeys.size >= 2;
+    btnMerge.disabled = !canMerge;
+    btnMerge.style.opacity = canMerge ? '1' : '0.55';
+    btnMerge.style.cursor = canMerge ? 'pointer' : 'not-allowed';
+    btnMerge.textContent = canMerge ? ('Combinar (' + selectedKeys.size + ')') : 'Combinar';
   }
 }
+
+async function combinarPacientesSeleccionadosHistorial() {
+  const checked = Array.from(document.querySelectorAll('.chk-hist-row:checked'));
+  if (checked.length < 2) {
+    toast('Seleccione al menos 2 pacientes en el listado para combinarlos');
+    return;
+  }
+  const selectedKeys = new Set();
+  const selectedIds = new Set();
+  checked.forEach(chk => {
+    const pk = chk.getAttribute('data-patient-key') || '';
+    if (pk) selectedKeys.add(pk);
+    (chk.value || '').split(',').filter(Boolean).forEach(id => selectedIds.add(String(id)));
+  });
+  if (selectedKeys.size < 2) {
+    toast('Los documentos seleccionados ya pertenecen al mismo paciente');
+    return;
+  }
+
+  let hist = getHistorial();
+  const affected = hist.filter(h => h && (selectedIds.has(String(h.id)) || selectedKeys.has(computeCanonicalPatientGroupKey(h))));
+  if (affected.length < 2) return;
+
+  affected.sort((a, b) => (b._sortKey || historialFechaSortKey(b)).localeCompare(a._sortKey || historialFechaSortKey(a)));
+  const withFolio = affected.find(h => Boolean(extractCleanClinicalFolioFromItem(h)));
+  const master = withFolio || affected[0];
+  const mergedUid = master.mergedPatientUid || master.patientUid || ('merge_' + Date.now());
+  const masterFolio = extractCleanClinicalFolioFromItem(master);
+  const masterPref = master.folioPrefijo || (master.data && master.data.folioPrefijo) || (masterFolio.match(/^([A-Z]+)(\d+)$/) ? masterFolio.match(/^([A-Z]+)(\d+)$/)[1] : '');
+  const masterNum = master.folioNumero || (master.data && master.data.folioNumero) || (masterFolio.match(/^([A-Z]+)(\d+)$/) ? masterFolio.match(/^([A-Z]+)(\d+)$/)[2] : '');
+  const masterNombre = affected.reduce((best, it) => ((it.nombre || '').trim().length > best.length ? (it.nombre || '').trim() : best), (master.nombre || '').trim());
+
+  const msg = '¿Combinar ' + selectedKeys.size + ' pacientes (' + affected.length + ' documento(s)) bajo «' + masterNombre + '»' + (masterFolio ? (' · Folio ' + masterFolio) : '') + '?\n\nTodas sus historias clínicas y notas conservarán su contenido individual en un solo expediente.';
+  const okMerge = typeof window.acheConfirm === 'function'
+    ? await window.acheConfirm(msg, { title: 'Combinar expedientes duplicados', confirmText: 'Combinar expedientes', cancelText: 'Cancelar' })
+    : confirm(msg);
+  if (!okMerge) return;
+
+  const affIds = new Set(affected.map(x => String(x.id)));
+  const nowRev = Date.now();
+  const updatedDocs = [];
+  hist = hist.map(h => {
+    if (!h || !affIds.has(String(h.id))) return h;
+    const dNext = Object.assign({}, (h.data && typeof h.data === 'object') ? h.data : {}, {
+      mergedPatientUid: mergedUid,
+      ...(masterFolio ? { folio: masterFolio } : {}),
+      ...(masterPref ? { folioPrefijo: masterPref } : {}),
+      ...(masterNum ? { folioNumero: masterNum } : {})
+    });
+    const nextEntry = Object.assign({}, h, {
+      mergedPatientUid: mergedUid,
+      patientUid: master.patientUid || h.patientUid,
+      ...(masterFolio ? { folio: masterFolio } : {}),
+      ...(masterPref ? { folioPrefijo: masterPref } : {}),
+      ...(masterNum ? { folioNumero: masterNum } : {}),
+      data: dNext,
+      rev: Math.max(nowRev, Number(h.rev || 0) + 1)
+    });
+    updatedDocs.push(nextEntry);
+    return nextEntry;
+  });
+
+  setHistorialActivo(hist);
+  if (typeof selectedPatientKey !== 'undefined' && selectedKeys.has(selectedPatientKey)) {
+    selectedPatientKey = 'UID:' + mergedUid;
+  }
+  renderHistorial();
+  updateMultiDeleteButtonState();
+  try { refreshPatientPanel(); } catch (e) {}
+  updatedDocs.forEach(doc => {
+    if (typeof syncPatientToCloud === 'function') {
+      Promise.resolve(syncPatientToCloud(doc)).catch(() => {});
+    }
+  });
+  toast('Expedientes combinados bajo «' + masterNombre + '»');
+}
+window.combinarPacientesSeleccionadosHistorial = combinarPacientesSeleccionadosHistorial;
 
 function eliminarSeleccionadosHistorial() {
   const checkedEls = Array.from(document.querySelectorAll('.chk-hist-row:checked'));
@@ -20614,19 +21263,20 @@ function eliminarSeleccionadosHistorial() {
 
 async function eliminarPacienteCompletoHistorial(patientKey) {
   const groups = typeof getPacientesAgrupadosFiltrados === 'function' ? getPacientesAgrupadosFiltrados() : [];
-  let group = groups.find(g => g.key === patientKey);
+  let group = groups.find(g => g.key === patientKey || g.items.some(it => it.patientKey === patientKey || computeCanonicalPatientGroupKey(it) === patientKey));
   if (!group && typeof getPacientesAgrupados === 'function') {
-    group = getPacientesAgrupados().find(g => g.key === patientKey);
+    group = getPacientesAgrupados().find(g => g.key === patientKey || (g.docs || []).some(it => it.patientKey === patientKey || computeCanonicalPatientGroupKey(it) === patientKey));
   }
   if (!group) return;
+  const gItems = group.items || group.docs || [];
 
-  const msg = '¿Enviar a la papelera a «' + group.nombre + '» y sus ' + group.items.length + ' expediente(s)?\n\nRestaurable 30 días desde Papelera.';
+  const msg = '¿Enviar a la papelera a «' + group.nombre + '» y sus ' + gItems.length + ' expediente(s)?\n\nRestaurable 30 días desde Papelera.';
   const okDelAll = typeof window.acheConfirm === 'function'
     ? await window.acheConfirm(msg, { title: 'Enviar paciente a papelera', confirmText: 'Enviar a papelera', cancelText: 'Cancelar', danger: true })
     : confirm(msg);
   if (!okDelAll) return;
 
-  const ids = group.items.map(x => String(x.id));
+  const ids = gItems.map(x => String(x.id));
   const n = moverExpedientesAPapelera(ids, 'paciente_completo');
   renderHistorial();
   toast(n + ' expediente(s) de ' + group.nombre + ' enviados a papelera');
@@ -20922,6 +21572,60 @@ function formatDemogCompacto(edad, genero) {
   return [eOut, gOut].filter(Boolean).join(' · ') || '—';
 }
 
+function highlightSearchTokensHtml(rawText, queryStr) {
+  const txt = String(rawText == null ? '' : rawText);
+  const qNorm = normBusqueda(queryStr || '');
+  if (!txt || !qNorm) return escapeHtml(txt);
+  const tokens = Array.from(new Set(qNorm.split(/\s+/).filter(t => t.length >= 2)));
+  if (!tokens.length) return escapeHtml(txt);
+
+  let norm = '';
+  const mapStart = [];
+  const mapEnd = [];
+  let i = 0;
+  while (i < txt.length) {
+    const ch = txt[i];
+    const decomp = ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    for (let k = 0; k < decomp.length; k++) {
+      norm += decomp[k];
+      mapStart.push(i);
+      mapEnd.push(i + 1);
+    }
+    i++;
+  }
+  const ranges = [];
+  tokens.forEach(tok => {
+    let from = 0;
+    while (from < norm.length) {
+      const idx = norm.indexOf(tok, from);
+      if (idx < 0) break;
+      ranges.push([mapStart[idx], mapEnd[idx + tok.length - 1]]);
+      from = idx + tok.length;
+    }
+  });
+  if (!ranges.length) return escapeHtml(txt);
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (let r = 0; r < ranges.length; r++) {
+    const cur = ranges[r];
+    if (!merged.length || cur[0] > merged[merged.length - 1][1]) {
+      merged.push([cur[0], cur[1]]);
+    } else if (cur[1] > merged[merged.length - 1][1]) {
+      merged[merged.length - 1][1] = cur[1];
+    }
+  }
+  let out = '';
+  let pos = 0;
+  for (let m = 0; m < merged.length; m++) {
+    const [s, e] = merged[m];
+    if (s > pos) out += escapeHtml(txt.slice(pos, s));
+    out += '<mark class="hist-hl">' + escapeHtml(txt.slice(s, e)) + '</mark>';
+    pos = e;
+  }
+  if (pos < txt.length) out += escapeHtml(txt.slice(pos));
+  return out;
+}
+
 function renderHistorialRowHtml(g, idx) {
   const latest = g.items[0];
   const rawFecha = latest.fecha || (latest.data ? (latest.data.fecha_hc || latest.data.ne_fecha || latest.data.ic_fecha_hora) : '');
@@ -20936,25 +21640,33 @@ function renderHistorialRowHtml(g, idx) {
   const demogShort = formatDemogCompacto(latest.edad, latest.genero);
   const docCount = g.items.length;
   const allIds = g.items.map(x => x.id).join(',');
+  const f = (typeof getUiPrefs === 'function' ? getUiPrefs().historialFilters : null) || {};
+  const qStr = f.q || '';
+  const isDocsView = Boolean(g.isSingleDocRow);
+  const allergyText = extractPositiveAllergies(g.items);
+  const statusInfo = extractCompactPatientStatus(g.items);
+  const docTipoLabel = isDocsView ? String(latest.tipo || (latest.data && latest.data._doc_tipo) || 'HC').slice(0, 12) : '';
+  const isLastOpened = (window._lastOpenedPatientKey && String(window._lastOpenedPatientKey) === String(g.key || '')) ||
+    (window._lastOpenedDocId && String(window._lastOpenedDocId) === String(latest.id));
 
   return `
-    <tr class="hist-row-clickable"
+    <tr class="hist-row-clickable${isLastOpened ? ' is-last-opened' : ''}"
       data-hist-row="1"
       data-doc-id="${escapeHtml(String(latest.id))}"
       data-patient-key="${escapeHtml(String(g.key || ''))}"
       title="Clic para abrir el expediente de ${escapeHtml(g.nombre)}">
       <td class="hist-cell-checkbox hist-no-row-open" style="padding:5px 6px;text-align:center;width:32px;min-width:32px;" onclick="event.stopPropagation()">
-        <input type="checkbox" class="chk-hist-row" value="${allIds}" onchange="updateMultiDeleteButtonState()" aria-label="Seleccionar expediente de ${escapeHtml(g.nombre)}" title="Seleccionar para papelera">
+        <input type="checkbox" class="chk-hist-row" value="${allIds}" data-patient-key="${escapeHtml(String(g.key || ''))}" onchange="updateMultiDeleteButtonState()" aria-label="Seleccionar expediente de ${escapeHtml(g.nombre)}" title="Seleccionar para papelera o combinar">
       </td>
       <td class="hist-cell-folio" style="padding:5px 8px;white-space:nowrap;width:1%;min-width:86px;">
-        <span class="hist-folio-code${folioLabel === '—' ? ' is-empty' : ''}" title="Folio del paciente">${escapeHtml(folioLabel)}</span>
+        <span class="hist-folio-code${folioLabel === '—' ? ' is-empty' : ''}" title="Folio del paciente">${highlightSearchTokensHtml(folioLabel, qStr)}</span>
       </td>
-      <td class="hist-cell-paciente" style="padding:5px 8px;min-width:170px;word-break:normal;overflow-wrap:break-word;">
-        <div class="hist-pac-name-row" style="font-weight:600;font-size:12.5px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-          <span class="hist-pac-name">${escapeHtml(g.nombre)}</span>
-          <span class="hist-pac-badge" title="${docCount} documento(s) registrados en esta unidad">
-            ${docCount} ${docCount === 1 ? 'doc' : 'docs'}
-          </span>
+      <td class="hist-cell-paciente" style="padding:5px 8px;min-width:170px;max-width:290px;">
+        <div class="hist-pac-name-row" style="font-weight:600;font-size:12.5px;display:flex;align-items:center;gap:4px;flex-wrap:nowrap;overflow:hidden;">
+          <span class="hist-pac-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${highlightSearchTokensHtml(g.nombre, qStr)}</span>
+          ${isDocsView && docTipoLabel ? `<span class="hist-doc-kind-pill" title="Tipo de documento">${escapeHtml(docTipoLabel)}</span>` : `<span class="hist-pac-badge" title="${docCount} documento(s) registrados en esta unidad">${docCount} ${docCount === 1 ? 'doc' : 'docs'}</span>`}
+          ${allergyText ? `<span class="hist-allergy-badge" title="Alergia(s): ${escapeHtml(allergyText)}">Alergia</span>` : ''}
+          ${statusInfo ? `<span class="hist-status-badge ${escapeHtml(statusInfo.cls)}" title="Estado clínico: ${escapeHtml(statusInfo.full)}">${escapeHtml(statusInfo.label)}</span>` : ''}
         </div>
       </td>
       <td class="hist-cell-demog" style="padding:5px 8px;white-space:nowrap;min-width:68px;" title="${escapeHtml(demogFull)}">
@@ -20962,17 +21674,20 @@ function renderHistorialRowHtml(g, idx) {
       </td>
       <td class="hist-cell-aseg" style="padding:5px 8px;white-space:nowrap;min-width:90px;">
         <span class="hist-aseg-badge">
-          ${escapeHtml(aseg)}
+          ${highlightSearchTokensHtml(aseg, qStr)}
         </span>
       </td>
       <td class="hist-cell-dx" style="padding:5px 8px;min-width:140px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(dxText)}">
-        ${escapeHtml(dxText)}
+        ${highlightSearchTokensHtml(dxText, qStr)}
       </td>
       <td class="hist-cell-fecha" style="padding:5px 8px;white-space:nowrap;min-width:102px;" title="${escapeHtml(dateDetailed)}">
         ${escapeHtml(dateCompact)}
       </td>
       <td class="hist-cell-actions hist-no-row-open" style="padding:4px 8px;text-align:right;white-space:nowrap;width:1%;">
         <div class="hist-row-actions" style="display:inline-flex;gap:4px;align-items:center;flex-wrap:nowrap;justify-content:flex-end;">
+          <button type="button" class="btn-ui muted" data-hist-act="peek" data-doc-id="${escapeHtml(String(latest.id))}" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:3px 6px;font-size:11px;min-height:24px;display:inline-flex;align-items:center;" aria-label="Vista rápida" title="Vista rápida clínica sin salir de la lista">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+          </button>
           <button type="button" class="btn-ui soft-blue" data-hist-act="open-last" data-doc-id="${escapeHtml(String(latest.id))}" data-patient-key="${escapeHtml(String(g.key || ''))}" style="padding:3px 7px;font-size:11px;font-weight:600;min-height:24px;" title="Consultar última atención">
             Abrir
           </button>
@@ -20997,6 +21712,8 @@ function renderHistorial() {
     // Si no estamos en el menú de pacientes, no gastar CPU renderizando la tabla oculta
     return;
   }
+  const f = (typeof getUiPrefs === 'function' ? getUiPrefs().historialFilters : null) || {};
+  _syncHistorialQuickBarUi(f);
   const groups = getPacientesAgrupadosFiltrados();
   if (!groups.length) {
     const emptyHtml = `
@@ -21013,8 +21730,7 @@ function renderHistorial() {
     return;
   }
 
-  const f = (typeof getUiPrefs === 'function' ? getUiPrefs().historialFilters : null) || {};
-  const hasFilterActive = Boolean(f.q || f.aseg || f.docTipo || f.desde || f.hasta);
+  const hasFilterActive = Boolean(f.q || f.aseg || f.docTipo || f.desde || f.hasta || (f.quickScope && f.quickScope !== 'all') || f.viewMode === 'docs');
   const limit = hasFilterActive ? groups.length : Math.min(groups.length, window._historialRenderLimit || HIST_PAGE_SIZE);
   const visibleGroups = groups.slice(0, limit);
 
@@ -21022,6 +21738,13 @@ function renderHistorial() {
   for (let idx = 0; idx < visibleGroups.length; idx++) {
     rowsHtml += renderHistorialRowHtml(visibleGroups[idx], idx);
   }
+
+  const curSortKey = f.sortKey || 'fecha';
+  const curSortDir = f.sortDir || 'desc';
+  const sortInd = (k) => curSortKey === k
+    ? `<span class="hist-sort-ind">${curSortDir === 'asc' ? '↑' : '↓'}</span>`
+    : `<span class="hist-sort-ind is-idle">↕</span>`;
+  const thCls = (k, base) => `${base} hist-th-sortable${curSortKey === k ? ' is-sorted' : ''}`;
 
   let html = `
     <div class="hist-table-wrap" style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
@@ -21031,12 +21754,12 @@ function renderHistorial() {
             <th class="hist-th-chk" style="padding:6px;text-align:center;width:32px;min-width:32px;">
               <input type="checkbox" id="chk_hist_master" aria-label="Seleccionar todos los pacientes" onclick="toggleSeleccionarTodosHistorial(this)" title="Seleccionar/Deseleccionar todos los pacientes">
             </th>
-            <th class="hist-th-folio" style="padding:6px 8px;font-weight:600;white-space:nowrap;width:1%;min-width:86px;">Folio</th>
-            <th class="hist-th-paciente" style="padding:6px 8px;font-weight:600;min-width:170px;">Paciente</th>
+            <th class="${thCls('folio', 'hist-th-folio')}" role="button" tabindex="0" onclick="toggleHistorialSort('folio')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleHistorialSort('folio');}" style="padding:6px 8px;font-weight:600;white-space:nowrap;width:1%;min-width:86px;" title="Ordenar por folio">Folio ${sortInd('folio')}</th>
+            <th class="${thCls('nombre', 'hist-th-paciente')}" role="button" tabindex="0" onclick="toggleHistorialSort('nombre')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleHistorialSort('nombre');}" style="padding:6px 8px;font-weight:600;min-width:170px;" title="Ordenar por nombre del paciente">Paciente ${sortInd('nombre')}</th>
             <th class="hist-th-demog" style="padding:6px 8px;font-weight:600;white-space:nowrap;min-width:68px;">Edad</th>
-            <th class="hist-th-aseg" style="padding:6px 8px;font-weight:600;white-space:nowrap;min-width:90px;">Aseguradora</th>
+            <th class="${thCls('aseguradora', 'hist-th-aseg')}" role="button" tabindex="0" onclick="toggleHistorialSort('aseguradora')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleHistorialSort('aseguradora');}" style="padding:6px 8px;font-weight:600;white-space:nowrap;min-width:90px;" title="Ordenar por aseguradora">Aseguradora ${sortInd('aseguradora')}</th>
             <th class="hist-th-dx" style="padding:6px 8px;font-weight:600;min-width:140px;">Diagnóstico</th>
-            <th class="hist-th-fecha" style="padding:6px 8px;font-weight:600;white-space:nowrap;min-width:102px;">Últ. Atención</th>
+            <th class="${thCls('fecha', 'hist-th-fecha')}" role="button" tabindex="0" onclick="toggleHistorialSort('fecha')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleHistorialSort('fecha');}" style="padding:6px 8px;font-weight:600;white-space:nowrap;min-width:102px;" title="Ordenar por fecha de atención">Últ. Atención ${sortInd('fecha')}</th>
             <th class="hist-th-actions" style="padding:6px 8px;font-weight:600;text-align:right;white-space:nowrap;">Acciones</th>
           </tr>
         </thead>
@@ -21148,11 +21871,114 @@ function cargarTodosPacientesHistorial() {
   renderHistorial();
 }
 
+function abrirQuickPeekPaciente(patientKey, docId) {
+  const drawer = document.getElementById('hist_quick_peek');
+  const backdrop = document.getElementById('hist_quick_peek_backdrop');
+  const folioEl = document.getElementById('hist_qp_folio');
+  const nameEl = document.getElementById('hist_qp_name');
+  const bodyEl = document.getElementById('hist_quick_peek_body');
+  const footerEl = document.getElementById('hist_quick_peek_footer');
+  if (!drawer || !bodyEl) return;
+
+  const groups = typeof getPacientesAgrupados === 'function' ? getPacientesAgrupados() : [];
+  let g = groups.find(x => x.key === patientKey);
+  if (!g && docId) {
+    g = groups.find(x => (x.docs || []).some(d => String(d.id) === String(docId)));
+  }
+  const items = (g && (g.docs || g.items)) || [];
+  const targetDoc = (docId && items.find(d => String(d.id) === String(docId))) || items[0];
+  if (!targetDoc) {
+    toast('No se encontró información del paciente');
+    return;
+  }
+
+  window._lastOpenedPatientKey = g ? g.key : (patientKey || '');
+  window._lastOpenedDocId = String(targetDoc.id);
+  const d = (targetDoc.data && typeof targetDoc.data === 'object') ? targetDoc.data : {};
+  const folioStr = resolvePatientGroupFolio({ items });
+  const nombreStr = (g && g.nombre) || targetDoc.nombre || 'Paciente';
+  const asegStr = formatAseguradoraLabel(targetDoc.aseguradora || d.expediente || d.aseguradora || '');
+  const demog = [formatEdadAnios(targetDoc.edad || d.edad), targetDoc.genero || d.genero, d.curp ? ('CURP: ' + d.curp) : ''].filter(Boolean).join(' · ') || '—';
+  const allergyText = extractPositiveAllergies(items);
+  const statusInfo = extractCompactPatientStatus(items);
+  const dxStr = targetDoc.dx || d.dx || d.ne_dx || d.ic_diagnostico || d.rm_dx || 'Sin diagnóstico registrado';
+  const planStr = d.plan || d.plan_tratamiento || d.ne_plan || '';
+  const svItems = [
+    ['TA', d.pa || d.sv_ta],
+    ['FC', d.fc || d.sv_fc],
+    ['FR', d.fr || d.sv_fr],
+    ['Temp', d.temp || d.sv_temp],
+    ['SpO2', d.sato2 || d.satO2 || d.sv_spo2 || d.sv_sato2],
+    ['Gluc', d.glucosa || d.sv_glucosa]
+  ].filter(pair => pair[1] !== undefined && pair[1] !== null && String(pair[1]).trim() !== '');
+
+  if (folioEl) folioEl.textContent = (folioStr && folioStr !== '—' ? ('Folio ' + folioStr) : 'Sin folio asignado') + ' · ' + asegStr;
+  if (nameEl) nameEl.textContent = nombreStr;
+
+  const docsHtml = items.slice(0, 6).map(it => {
+    const dt = formatearFechaEmisionDetallada(it.fecha || (it.data && (it.data.fecha_hc || it.data.ne_fecha)), it.id);
+    const kind = it.tipo || (it.data && it.data._doc_tipo) || 'HC';
+    return `<button type="button" onclick="cerrarQuickPeekPaciente();cargarDesdeHistorial('${escapeHtml(String(it.id))}')" style="width:100%;text-align:left;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--bg-soft, #f8fafc);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:var(--text);">
+      <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(String(kind))} · ${escapeHtml(it.dx || 'Ver nota')}</span>
+      <span style="font-size:10.5px;color:var(--muted);flex-shrink:0;">${escapeHtml(dt)}</span>
+    </button>`;
+  }).join('');
+
+  bodyEl.innerHTML = `
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+      <span class="hist-aseg-badge">${escapeHtml(asegStr)}</span>
+      ${statusInfo ? `<span class="hist-status-badge ${escapeHtml(statusInfo.cls)}">${escapeHtml(statusInfo.full)}</span>` : ''}
+      <span style="font-size:11.5px;color:var(--muted);">${escapeHtml(demog)}</span>
+    </div>
+    <div style="padding:8px 10px;border-radius:8px;border:1px solid ${allergyText ? '#fecaca' : 'var(--border)'};background:${allergyText ? '#fef2f2' : 'var(--bg-soft, #f8fafc)'};font-size:12px;">
+      <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:${allergyText ? '#b91c1c' : 'var(--muted)'};margin-bottom:2px;">Alergias</div>
+      <div style="font-weight:600;color:${allergyText ? '#991b1b' : 'var(--text)'};">${escapeHtml(allergyText || 'Negadas / sin registro de alergias positivas')}</div>
+    </div>
+    <div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);font-size:12px;">
+      <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:4px;">Último diagnóstico${d.cie10 ? (' · ' + escapeHtml(d.cie10)) : ''}</div>
+      <div style="font-weight:600;color:var(--text);">${escapeHtml(dxStr)}</div>
+      ${planStr ? `<div style="margin-top:6px;font-size:11.5px;color:var(--muted);line-height:1.4;"><b>Plan:</b> ${escapeHtml(String(planStr).slice(0, 260))}${String(planStr).length > 260 ? '…' : ''}</div>` : ''}
+    </div>
+    ${svItems.length ? `<div style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);"><div style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">Últimos signos vitales</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">${svItems.map(([k, v]) => `<div style="background:var(--bg-soft, #f8fafc);border-radius:6px;padding:5px 7px;"><div style="font-size:10px;color:var(--muted);">${escapeHtml(k)}</div><div style="font-size:12px;font-weight:700;">${escapeHtml(String(v))}</div></div>`).join('')}</div></div>` : ''}
+    <div>
+      <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">Documentos en expediente (${items.length})</div>
+      <div style="display:flex;flex-direction:column;gap:5px;">${docsHtml}</div>
+    </div>`;
+
+  if (footerEl) {
+    const pkSafe = escapeHtml(String((g && g.key) || patientKey || ''));
+    const idSafe = escapeHtml(String(targetDoc.id));
+    footerEl.innerHTML = `
+      <button type="button" class="btn-ui soft-blue" onclick="cerrarQuickPeekPaciente();cargarDesdeHistorial('${idSafe}')" style="font-size:11.5px;font-weight:600;">Abrir última atención</button>
+      <button type="button" class="btn-ui primary" onclick="cerrarQuickPeekPaciente();if(typeof nuevaAtencionMismoPaciente==='function')nuevaAtencionMismoPaciente('${pkSafe}','hc')" style="font-size:11.5px;font-weight:600;">+ Nueva HC</button>
+      <button type="button" class="btn-ui muted" onclick="cerrarQuickPeekPaciente();if(typeof abrirHistorialPacienteModal==='function')abrirHistorialPacienteModal('${pkSafe}')" style="font-size:11.5px;font-weight:600;margin-left:auto;">Expediente completo</button>`;
+  }
+
+  drawer.classList.add('show');
+  if (backdrop) backdrop.classList.add('show');
+  try {
+    document.querySelectorAll('tr[data-hist-row].is-last-opened').forEach(r => r.classList.remove('is-last-opened'));
+    const targetRow = document.querySelector(`tr[data-hist-row][data-patient-key="${CSS.escape(String((g && g.key) || patientKey || ''))}"]`);
+    if (targetRow) targetRow.classList.add('is-last-opened');
+  } catch (eSel) {}
+}
+
+function cerrarQuickPeekPaciente() {
+  const drawer = document.getElementById('hist_quick_peek');
+  const backdrop = document.getElementById('hist_quick_peek_backdrop');
+  if (drawer) drawer.classList.remove('show');
+  if (backdrop) backdrop.classList.remove('show');
+}
+window.abrirQuickPeekPaciente = abrirQuickPeekPaciente;
+window.cerrarQuickPeekPaciente = cerrarQuickPeekPaciente;
+
 /** Abre el hub de expediente del paciente (ficha + lista de notas/solicitudes). */
 function abrirExpedienteDesdeRenglon(tr) {
   if (!tr) return;
   const pkey = tr.getAttribute('data-patient-key') || '';
   const docId = tr.getAttribute('data-doc-id');
+  window._lastOpenedPatientKey = pkey;
+  window._lastOpenedDocId = docId || '';
   try {
     if (pkey && typeof abrirHistorialPacienteModal === 'function') {
       abrirHistorialPacienteModal(pkey);
@@ -21161,7 +21987,7 @@ function abrirExpedienteDesdeRenglon(tr) {
     // Fallback: resolver patientKey desde el historial
     if (docId && typeof getHistorial === 'function') {
       const entry = getHistorial().find(h => String(h.id) === String(docId));
-      const key = entry && (entry.patientKey || (typeof patientKeyFromNombre === 'function' ? patientKeyFromNombre(entry.nombre) : ''));
+      const key = entry && (computeCanonicalPatientGroupKey(entry) || entry.patientKey || (typeof patientKeyFromNombre === 'function' ? patientKeyFromNombre(entry.nombre) : ''));
       if (key && typeof abrirHistorialPacienteModal === 'function') {
         abrirHistorialPacienteModal(key);
         return;
@@ -21191,8 +22017,12 @@ function bindHistorialTablaActions(box) {
       const act = btn.getAttribute('data-hist-act');
       const docId = btn.getAttribute('data-doc-id');
       const pkey = btn.getAttribute('data-patient-key') || '';
+      window._lastOpenedPatientKey = pkey;
+      window._lastOpenedDocId = docId || '';
       try {
-        if (act === 'open-last') {
+        if (act === 'peek') {
+          abrirQuickPeekPaciente(pkey, docId);
+        } else if (act === 'open-last') {
           if (docId && typeof cargarDesdeHistorial === 'function') {
             cargarDesdeHistorial(docId);
           } else if (docId && typeof abrirDocumentoPaciente === 'function') {
@@ -23645,6 +24475,12 @@ async function syncPatientToCloud(entry, opts) {
     const _purgedIso = _isPurged ? (entry.purgedAt || entry.guardado_local || new Date().toISOString()) : null;
     window._swiftsLastSeenRev = window._swiftsLastSeenRev || {};
     window._swiftsLastSeenRev[docId] = Math.max(window._swiftsLastSeenRev[docId] || 0, rev);
+    const _dPayload = entry.data || {};
+    const _folioSync = (typeof extractCleanClinicalFolioFromItem === 'function' ? extractCleanClinicalFolioFromItem(entry) : '') || entry.folio || _dPayload.folio || '';
+    const _folioPrefSync = entry.folioPrefijo || _dPayload.folioPrefijo || '';
+    const _folioNumSync = entry.folioNumero || _dPayload.folioNumero || '';
+    const _curpSync = entry.curp || _dPayload.curp || '';
+    const _mergedUidSync = entry.mergedPatientUid || _dPayload.mergedPatientUid || '';
     const payload = {
       id: docId,
       fecha: entry.fecha || localISODate(),
@@ -23656,6 +24492,11 @@ async function syncPatientToCloud(entry, opts) {
       tipo: entry.tipo || 'HC',
       patientKey: entry.patientKey || patientKeyFromNombre(entry.nombre),
       patientUid: entry.patientUid || ('pat_' + docId),
+      ...(_folioSync ? { folio: _folioSync } : {}),
+      ...(_folioPrefSync ? { folioPrefijo: _folioPrefSync } : {}),
+      ...(_folioNumSync ? { folioNumero: _folioNumSync } : {}),
+      ...(_curpSync ? { curp: _curpSync } : {}),
+      ...(_mergedUidSync ? { mergedPatientUid: _mergedUidSync } : {}),
       data: entry.data || null,
       rev: rev,
       deviceId: entry.deviceId || (typeof getDeviceId === 'function' ? getDeviceId() : ''),
@@ -23810,6 +24651,10 @@ async function syncPatientToCloud(entry, opts) {
       const mediDoc = {
         id: docId,
         patientUid: entry.patientUid || ('pat_' + docId),
+        ...(_folioSync ? { folio: _folioSync } : {}),
+        ...(_folioPrefSync ? { folioPrefijo: _folioPrefSync } : {}),
+        ...(_folioNumSync ? { folioNumero: _folioNumSync } : {}),
+        ...(_mergedUidSync ? { mergedPatientUid: _mergedUidSync } : {}),
         institutionId: instIdSync,
         tenantId: instIdSync,
         nombre: entry.nombre || (d.nombres ? `${d.nombres} ${d.apellido_paterno || ''} ${d.apellido_materno || ''}`.trim() : 'Paciente'),
@@ -26351,7 +27196,9 @@ window.addEventListener('DOMContentLoaded', () => {
           if (el.tagName === 'SELECT') el.selectedIndex = 0;
           else el.value = '';
         });
-        setUiPrefs({ historialFilters: { q: '', aseg: '', docTipo: '', desde: '', hasta: '' } });
+        const initHistF = { q: '', aseg: '', docTipo: '', desde: '', hasta: '', quickScope: 'all', viewMode: 'patients', sortKey: 'fecha', sortDir: 'desc' };
+        setUiPrefs({ historialFilters: initHistF });
+        if (typeof _syncHistorialQuickBarUi === 'function') _syncHistorialQuickBarUi(initHistF);
         if (typeof actualizarHintFiltrosHistorial === 'function') actualizarHintFiltrosHistorial();
       }
     } catch (eFilt) {}

@@ -345,8 +345,9 @@
           const h = hist[i];
           if (!h) continue;
           if (!byDocId && String(h.id) === keyStr) byDocId = h;
+          const canon = typeof global.computeCanonicalPatientGroupKey === 'function' ? global.computeCanonicalPatientGroupKey(h) : '';
           const k = h.patientKey || (typeof global.patientKeyFromNombre === 'function' ? global.patientKeyFromNombre(h.nombre) : '');
-          if (normKey(k) === want || normKey(h.nombre) === want) {
+          if (canon === keyStr || normKey(canon) === want || normKey(k) === want || normKey(h.nombre) === want) {
             directMatches.push(h);
           }
         }
@@ -746,8 +747,9 @@
         if (deleted) {
           const histAfter = typeof global.getHistorial === 'function' ? global.getHistorial() : [];
           const stillHas = histAfter.some(function (h) {
+            const canon = typeof global.computeCanonicalPatientGroupKey === 'function' ? global.computeCanonicalPatientGroupKey(h) : '';
             const k = h.patientKey || (typeof global.patientKeyFromNombre === 'function' ? global.patientKeyFromNombre(h.nombre) : '');
-            return String(k) === String(patientKey || '');
+            return String(canon) === String(patientKey || '') || String(k) === String(patientKey || '');
           });
           if (stillHas) openHub(patientKey, { userInitiated: true });
           else closeHub();

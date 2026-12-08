@@ -1,5 +1,6 @@
 import type { Patient } from '../types';
 import { insurerDisplayName } from './insurerDisplay';
+import { displayFolio } from './patientFolio';
 
 export type CobroFilter =
   | 'all'
@@ -69,33 +70,67 @@ export function uniqueInsurers(patients: Patient[]): string[] {
   return Array.from(canonicalMap.values()).sort((a, b) => a.localeCompare(b, 'es'));
 }
 
+const NEGATIVE_ALLERGY_RE =
+  /^(ningun[ao]?|negad[ao]s?|neg\.?|no(\s+refiere)?|sin\s+alergias?|sin\s+antecedentes?|n\/?a|nkda|ninguna\s+conocida|[-—.]+)$/i;
+
+export function normalizeSearchText(s: string): string {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+export function extractPositivePatientAllergy(p: Patient): string {
+  const acheAlerg = (p.acheSwift?.data as Record<string, unknown> | undefined)?.alergias_lista;
+  const raw = String(p.historiaClinicaNom004?.alergias || acheAlerg || '').trim();
+  if (!raw || NEGATIVE_ALLERGY_RE.test(raw)) return '';
+  return raw;
+}
+
 function haystack(p: Patient): string {
   const f = p.finanzas;
-  return [
-    p.nombre,
-    p.id,
-    p.folioPrefijo,
-    p.folioNumero,
-    `${p.folioPrefijo || ''}${p.folioNumero || ''}`,
-    p.aseguradora,
-    p.poliza,
-    p.siniestro,
-    p.estado,
-    p.diagnostico,
-    p.historiaClinicaNom004?.codigoCie10,
-    p.historiaClinicaNom004?.diagnostico,
-    f?.numeroAutorizacion,
-    f?.estadoTramite,
-    ...(f?.cargos || []).map((c) => c.concepto),
-  ]
-    .map((x) => String(x || '').toLowerCase())
-    .join(' ');
+  const folio = displayFolio(p);
+  const alergia = extractPositivePatientAllergy(p);
+  return normalizeSearchText(
+    [
+      folio === '—' ? '' : folio,
+      p.nombre,
+      p.id,
+      p.folioPrefijo,
+      p.folioNumero,
+      `${p.folioPrefijo || ''}${p.folioNumero || ''}`,
+      p.aseguradora,
+      insurerDisplayName(p.aseguradora || 'Particular'),
+      p.curp,
+      String(p.telefono ?? ''),
+      p.poliza,
+      p.siniestro,
+      p.estado,
+      p.medicoAtencion,
+      String(p.medicoTratante ?? ''),
+      p.camaLabel,
+      p.habitacion,
+      p.diagnostico,
+      p.historiaClinicaNom004?.codigoCie10,
+      p.historiaClinicaNom004?.diagnostico,
+      alergia,
+      f?.numeroAutorizacion,
+      f?.estadoTramite,
+      ...(f?.cargos || []).map((c) => c.concepto),
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
 }
 
 export function matchesPatientQuery(p: Patient, query: string): boolean {
-  const q = query.trim().toLowerCase();
+  const q = normalizeSearchText(query);
   if (!q) return true;
-  return haystack(p).includes(q);
+  const tokens = q.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const hay = haystack(p);
+  return tokens.every((t) => hay.includes(t));
 }
 
 export function matchesCobro(p: Patient, cobro: CobroFilter): boolean {

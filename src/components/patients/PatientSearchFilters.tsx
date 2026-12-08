@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import type { Theme } from '../../types';
 import type { PatientEstado } from '../../types';
 import { ALL_PATIENT_ESTADOS } from '../../constants/patientStatus';
@@ -15,11 +16,12 @@ interface Props {
   insurers: string[];
   onChange: (next: PatientFilterState) => void;
   compact?: boolean;
+  searchInputRef?: RefObject<HTMLInputElement | null>;
 }
 
 const COBRO_OPTS = Object.keys(COBRO_FILTER_LABEL) as CobroFilter[];
 
-export function PatientSearchFilters({ theme, filters, insurers, onChange, compact }: Props) {
+export function PatientSearchFilters({ theme, filters, insurers, onChange, compact, searchInputRef }: Props) {
   const patch = (partial: Partial<PatientFilterState>) => onChange({ ...filters, ...partial });
   const hasExtra =
     filters.estado !== 'all' ||
@@ -32,8 +34,10 @@ export function PatientSearchFilters({ theme, filters, insurers, onChange, compa
       <div className="relative">
         <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <input
+          ref={searchInputRef}
           type="search"
           placeholder=""
+          title="Soporta búsqueda de varias palabras (ej. gomez chubb), folio, CURP, CIE-10 o alergia · Atajo: tecla /"
           value={filters.query}
           onChange={(e) => patch({ query: e.target.value })}
           className={`w-full text-xs rounded-xl pl-9 pr-9 py-2.5 border min-h-[44px] ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
