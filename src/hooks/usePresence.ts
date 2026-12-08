@@ -72,6 +72,7 @@ export function usePresence(
       collection(db, colPath),
       (snap) => {
         if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
+        if (snap.docChanges().length === 0) return;
 
         const list: PresenceRecord[] = [];
         snap.forEach((d) => {

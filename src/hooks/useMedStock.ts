@@ -91,11 +91,25 @@ export function useMedStock(user: User | null) {
     setLoading(true);
     setScopedMeds({ uid: currentUid, tenantId: instId, items: [] });
 
+    const medMap = new Map<string, Med>();
+
     const unsub = onSnapshot(collection(db, medsCol), (snapshot) => {
       if (cancelled) return;
-      const list: Med[] = [];
-      snapshot.forEach((d) => list.push(mapDoc(d.id, d.data() as Record<string, unknown>)));
-      list.sort((a, b) => a.nombre.localeCompare(b.nombre));
+      const changes = snapshot.docChanges();
+      if (changes.length === 0 && medMap.size > 0) {
+        setLoading(false);
+        return;
+      }
+
+      changes.forEach((ch) => {
+        if (ch.type === 'removed') {
+          medMap.delete(ch.doc.id);
+        } else {
+          medMap.set(ch.doc.id, mapDoc(ch.doc.id, ch.doc.data() as Record<string, unknown>));
+        }
+      });
+
+      const list = Array.from(medMap.values()).sort((a, b) => a.nombre.localeCompare(b.nombre));
       setScopedMeds({ uid: currentUid, tenantId: instId, items: list });
       setLoading(false);
 
