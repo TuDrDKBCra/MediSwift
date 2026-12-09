@@ -337,12 +337,13 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
             </div>
           )}
 
-          {/* Marca MediSwift solo en la plataforma matriz (nunca en URLs exclusivas de otros hospitales) */}
-          {(!isOriginLockedToSingleTenant() || activeTenant.isNeutral) && (
-            <div className="pt-3 border-t border-slate-800/80 flex items-center justify-center">
-              <MediSwiftLogo height={26} onDark variant="full" alt="MediSwift Clinical Platform" />
-            </div>
-          )}
+          {/* Sello discreto de plataforma */}
+          <div className="pt-3 border-t border-slate-800/80 flex items-center justify-center gap-2 opacity-70 hover:opacity-100 transition-opacity">
+            <span className="text-[11px] font-medium tracking-wide text-slate-400">
+              Impulsado por
+            </span>
+            <MediSwiftLogo height={18} onDark variant="full" alt="MediSwift" />
+          </div>
         </div>
       </main>
 

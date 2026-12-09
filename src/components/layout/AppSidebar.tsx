@@ -829,6 +829,23 @@ export function AppSidebar({
             <Building2 className="w-5 h-5 text-[var(--ms-muted)]" aria-hidden="true" />
           </button>
         )}
+
+        {/* Sello discreto de plataforma */}
+        {isExpanded ? (
+          <div className="pt-1.5 flex items-center justify-center gap-1.5 opacity-60 hover:opacity-95 transition-opacity select-none">
+            <span className="text-[10px] font-medium tracking-wide text-[var(--ms-muted)]">
+              Impulsado por
+            </span>
+            <BrandLogo forceMediSwift className="h-3.5 w-auto" plain alt="MediSwift" />
+          </div>
+        ) : (
+          <div
+            className="pt-1.5 flex items-center justify-center opacity-55 hover:opacity-95 transition-opacity select-none"
+            title="Impulsado por MediSwift"
+          >
+            <BrandLogo forceMediSwift iconOnly className="h-3.5 w-auto" plain alt="MediSwift" />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1053,12 +1053,18 @@ export function openAsDocWin(
   });
 
   const docWindowTitle = resolvedExportName || title;
+  const winFaviconHref =
+    String((b as { faviconUrl?: string }).faviconUrl || b.logoUrl || '').trim() ||
+    (typeof document !== 'undefined'
+      ? document.querySelector<HTMLLinkElement>('link[rel="icon"]')?.getAttribute('href') || ''
+      : '');
 
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  ${winFaviconHref ? `<link rel="icon" href="${escapeHtml(winFaviconHref)}">` : ''}
   <title>${escapeHtml(docWindowTitle)}</title>
   <style>
     ${buildAsPrintCss(b, options?.extraCss)}
