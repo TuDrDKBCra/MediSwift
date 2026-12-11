@@ -542,37 +542,31 @@ export class AcheSwiftSyncService {
   ): Promise<void> {
     if (!db || !patient?.id) return;
     const ns = getAcheClinicNamespace(rawTenantId);
-    try {
-      const revision = rev ?? Date.now();
-      const isPurged = Boolean(patient.purgado);
-      const isAnulado = isPurged || Boolean(patient.anulado || patient.papelera || patient.deleted);
-      const cloudPayload = this.buildAcheSwiftCloudPayload(patient, ns, revision);
+    const revision = rev ?? Date.now();
+    const isPurged = Boolean(patient.purgado);
+    const isAnulado = isPurged || Boolean(patient.anulado || patient.papelera || patient.deleted);
+    const cloudPayload = this.buildAcheSwiftCloudPayload(patient, ns, revision);
 
-      const isUnified = ns.pacientesGlobalCol === ns.patientsCol;
+    const isUnified = ns.pacientesGlobalCol === ns.patientsCol;
+    if (!isUnified) {
+      await setDoc(doc(db, ns.pacientesGlobalCol, patient.id), cloudPayload, { merge: true });
+    } else if (!opts?.skipPrimaryPatientsWrite) {
+      await setDoc(doc(db, ns.patientsCol, patient.id), cloudPayload, { merge: true });
+    }
+
+    const bridge = await getAcheSwiftBridge();
+    if (bridge?.db && bridge.db !== db) {
+      const bridgeDoc = stripUndefined({
+        ...patient,
+        ...cloudPayload,
+        ...(isAnulado ? {} : { anuladoAt: null, anuladoMotivo: null, deletedAt: null, purgedAt: null }),
+        updatedAt: serverTimestamp(),
+        actualizado_server: serverTimestamp(),
+      });
+      await setDoc(doc(bridge.db, ns.patientsCol, patient.id), bridgeDoc, { merge: true });
       if (!isUnified) {
-        await setDoc(doc(db, ns.pacientesGlobalCol, patient.id), cloudPayload, { merge: true });
-      } else if (!opts?.skipPrimaryPatientsWrite) {
-        await setDoc(doc(db, ns.patientsCol, patient.id), cloudPayload, { merge: true });
+        await setDoc(doc(bridge.db, ns.pacientesGlobalCol, patient.id), cloudPayload, { merge: true });
       }
-
-      const bridge = await getAcheSwiftBridge();
-      if (bridge?.db && bridge.db !== db) {
-        const bridgeDoc = stripUndefined({
-          ...patient,
-          ...cloudPayload,
-          ...(isAnulado ? {} : { anuladoAt: null, anuladoMotivo: null, deletedAt: null, purgedAt: null }),
-          updatedAt: serverTimestamp(),
-          actualizado_server: serverTimestamp(),
-        });
-        await setDoc(doc(bridge.db, ns.patientsCol, patient.id), bridgeDoc, { merge: true }).catch((errB) => {
-          console.warn(`Bridge sync (${ns.patientsCol}):`, errB);
-        });
-        if (!isUnified) {
-          await setDoc(doc(bridge.db, ns.pacientesGlobalCol, patient.id), cloudPayload, { merge: true }).catch(() => {});
-        }
-      }
-    } catch (err) {
-      console.warn(`Error syncing patient to ${ns.patientsCol}:`, err);
     }
   }
 
@@ -687,6 +681,7 @@ export class AcheSwiftSyncService {
       }
     } catch (err) {
       console.warn(`Error syncing patient papelera to ${ns.patientsCol}:`, err);
+      throw err;
     }
 
     if (effectiveDeleted && bothSynced) {
@@ -1210,7 +1205,7 @@ export class AcheSwiftSyncService {
     existingPatients: Patient[] = [],
     rawTenantId?: string,
   ): Promise<{ imported: number; updated: number; skipped: number; total: number }> {
-    if (!db) return { imported: 0, updated: 0, skipped: 0, total: 0 };
+    if (!db) throw new Error('No hay conexión con Firestore para reconciliar AcheSwift.');
     const ns = getAcheClinicNamespace(rawTenantId);
     let imported = 0;
     let updated = 0;
@@ -1254,7 +1249,8 @@ export class AcheSwiftSyncService {
         indexPatient({ id: d.id, ...raw } as Patient);
       });
     } catch (err) {
-      console.warn(`Reconcile: no se pudieron leer /${ns.patientsCol}`, err);
+      console.error(`Reconcile: no se pudieron leer /${ns.patientsCol}`, err);
+      throw err;
     }
     existingPatients.forEach(indexPatient);
 
@@ -1314,8 +1310,9 @@ export class AcheSwiftSyncService {
         indexPatient(merged);
         if (existed) updated += 1;
         else imported += 1;
-      } catch {
-        skipped += 1;
+      } catch (err) {
+        console.error(`No se pudo guardar el expediente ${targetId} durante la reconciliación:`, err);
+        throw err;
       }
     };
 
@@ -1366,7 +1363,7 @@ export class AcheSwiftSyncService {
               rev: delRev || Date.now(),
               updatedAt: serverTimestamp(),
             });
-            await setDoc(doc(db, ns.patientsCol, dId), delPatch, { merge: true }).catch(() => {});
+            await setDoc(doc(db, ns.patientsCol, dId), delPatch, { merge: true });
             patientMap.set(dId, { ...curP, anulado: true, papelera: true, deleted: true, purgado: purged });
           }
           skipped += 1;
@@ -1395,6 +1392,7 @@ export class AcheSwiftSyncService {
         await processRemoteDocs(docsList);
       } catch (err) {
         console.error(`Error during ${ns.pacientesGlobalCol} reconciliation:`, err);
+        throw err;
       }
     };
 
@@ -1422,7 +1420,10 @@ export class AcheSwiftSyncService {
             purgedAt: t.purgedAt || undefined,
             motivo: t.purgado ? 'Purga definitiva sincronizada' : 'Eliminación sincronizada',
           });
-        } catch {}
+        } catch (err) {
+          console.error(`No se pudo sincronizar la baja del expediente ${t.id}:`, err);
+          throw err;
+        }
       }
     }
 
@@ -1463,8 +1464,19 @@ export class AcheSwiftSyncService {
         try {
           const pRev = getPatientEffectiveRev(p) || Date.now();
           await this.syncPatientToAcheSwiftCloud(db, p, pRev, ns.tenantId);
-        } catch {}
+        } catch (err) {
+          console.error(`No se pudo sincronizar el expediente ${p.id}:`, err);
+          throw err;
+        }
       }
+    }
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('mediswift:ache-sync-reconciled', {
+          detail: { tenantId: ns.tenantId },
+        }),
+      );
     }
 
     return { imported, updated, skipped, total: imported + updated };

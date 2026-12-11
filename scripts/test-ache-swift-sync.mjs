@@ -61,6 +61,7 @@ import {
   fillChubbPdf,
 } from '../src/utils/chubbFill.ts';
 import {
+  AcheSwiftSyncService,
   ACHE_SWIFT_CHANNEL_NAME,
 } from '../src/services/acheSwiftSyncService.ts';
 import {
@@ -1175,6 +1176,16 @@ async function runAcheSwiftSyncTestSuite() {
 
     chanA.close();
     chanB.close();
+  });
+
+  await runTest('TC-FS05', 'Reconciliación sin Firestore se reporta como error', async () => {
+    let rejected = false;
+    try {
+      await AcheSwiftSyncService.reconcileAllAcheSwiftPatients(null, [], 'clinica-prueba');
+    } catch (err) {
+      rejected = err instanceof Error && err.message.includes('Firestore');
+    }
+    assert(rejected, 'La reconciliación no debe devolver estadísticas exitosas sin conexión');
   });
 
   // --------------------------------------------------------------------------

@@ -54,7 +54,7 @@ export function useAcheSwiftSync({
 
   // Reconciliación completa de base de datos bajo demanda
   const reconcileDatabase = useCallback(async () => {
-    if (!db) return { imported: 0, updated: 0, total: 0 };
+    if (!db) throw new Error('No hay conexión con Firestore para reconciliar AcheSwift.');
     setIsSyncing(true);
     setSyncStatus('syncing');
     try {
@@ -65,7 +65,7 @@ export function useAcheSwiftSync({
     } catch (err) {
       console.error('Error reconciling databases:', err);
       setSyncStatus('error');
-      return { imported: 0, updated: 0, total: 0 };
+      throw err;
     } finally {
       setIsSyncing(false);
     }

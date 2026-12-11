@@ -108,15 +108,57 @@ export function usePatients(user: User | null) {
   });
   const [loading, setLoading] = useState(true);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [acheSwiftSyncError, setAcheSwiftSyncError] = useState<string | null>(null);
   const [activeTenantId, setActiveTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
   const patientMapRef = useRef<Map<string, Patient>>(new Map());
   const didReconcileRef = useRef<string>('');
+
+  const syncPatientLifecycle = useCallback(
+    async (
+      patientId: string,
+      isPapelera: boolean,
+      tenantId: string,
+      meta?: { actorNombre?: string; motivo?: string; rev?: number; purgado?: boolean; purgedAt?: string },
+    ) => {
+      try {
+        await AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(
+          db,
+          patientId,
+          isPapelera,
+          tenantId,
+          meta,
+        );
+        if (tenantService.getActiveTenant().id === tenantId) setAcheSwiftSyncError(null);
+      } catch (err) {
+        if (tenantService.getActiveTenant().id === tenantId) {
+          setAcheSwiftSyncError(
+            firestoreErrorMessage(
+              err,
+              'El cambio se guardó en MediSwift, pero no se pudo sincronizar con AcheSwift.',
+            ),
+          );
+        }
+        throw err;
+      }
+    },
+    [],
+  );
 
   // Escuchar cambios de hospital/marca seleccionada en el sistema
   useEffect(() => {
     return tenantService.subscribe((t) => {
       setActiveTenantId(t.id);
+      setAcheSwiftSyncError(null);
     });
+  }, []);
+
+  useEffect(() => {
+    const handleAcheSwiftReconciled = (event: Event) => {
+      const { tenantId } = (event as CustomEvent<{ tenantId?: string }>).detail || {};
+      if (tenantId === tenantService.getActiveTenant().id) setAcheSwiftSyncError(null);
+    };
+    window.addEventListener('mediswift:ache-sync-reconciled', handleAcheSwiftReconciled);
+    return () => window.removeEventListener('mediswift:ache-sync-reconciled', handleAcheSwiftReconciled);
   }, []);
 
   useEffect(() => {
@@ -281,9 +323,21 @@ export function usePatients(user: User | null) {
         setLoading(false);
         if (didReconcileRef.current !== currentTenantId) {
           didReconcileRef.current = currentTenantId;
-          AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db, currentItems, currentTenantId).catch((err) => {
-            console.warn('Auto-reconcile AcheSwift:', err);
-          });
+          AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db, currentItems, currentTenantId)
+            .then(() => {
+              if (!cancelled) setAcheSwiftSyncError(null);
+            })
+            .catch((err) => {
+              console.warn('Auto-reconcile AcheSwift:', err);
+              if (cancelled) return;
+              didReconcileRef.current = '';
+              setAcheSwiftSyncError(
+                firestoreErrorMessage(
+                  err,
+                  'No se pudo completar la sincronización con AcheSwift. Reintente desde Configuración.',
+                ),
+              );
+            });
         }
       },
       (err) => {
@@ -439,7 +493,21 @@ export function usePatients(user: User | null) {
           ...(bitacora ? { bitacora } : {}),
           rev,
         } as Patient;
-        void AcheSwiftSyncService.syncPatientToAcheSwiftCloud(db, fullMerged, rev, tenant.id);
+        void AcheSwiftSyncService.syncPatientToAcheSwiftCloud(db, fullMerged, rev, tenant.id)
+          .then(() => {
+            if (tenantService.getActiveTenant().id === tenant.id) setAcheSwiftSyncError(null);
+          })
+          .catch((err) => {
+            console.error('No se pudo sincronizar el expediente con AcheSwift:', err);
+            if (tenantService.getActiveTenant().id === tenant.id) {
+              setAcheSwiftSyncError(
+                firestoreErrorMessage(
+                  err,
+                  'El expediente se guardó en MediSwift, pero no se pudo sincronizar con AcheSwift. Reintente desde Configuración.',
+                ),
+              );
+            }
+          });
         if (!AcheSwiftSyncService.isEmbedPatient(updatedPatient.id)) {
           AcheSwiftSyncService.broadcastPatientToAcheSwift(fullMerged, rev, tenant.id);
         }
@@ -533,7 +601,7 @@ export function usePatients(user: User | null) {
             : prev,
         );
 
-        await AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
+        await syncPatientLifecycle(id, true, tenant.id, {
           actorNombre,
           motivo: meta?.motivo,
           rev,
@@ -555,7 +623,7 @@ export function usePatients(user: User | null) {
         throw new Error(firestoreErrorMessage(err));
       }
     },
-    [user],
+    [syncPatientLifecycle, user],
   );
 
   const restorePatient = useCallback(
@@ -623,7 +691,7 @@ export function usePatients(user: User | null) {
           : prev,
       );
 
-      await AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, false, tenant.id, {
+      await syncPatientLifecycle(id, false, tenant.id, {
         actorNombre,
         rev,
       });
@@ -640,7 +708,7 @@ export function usePatients(user: User | null) {
         undefined,
       );
     },
-    [user],
+    [syncPatientLifecycle, user],
   );
 
   const deletePatientsBulk = useCallback(
@@ -690,7 +758,7 @@ export function usePatients(user: User | null) {
         await batch.commit();
         await Promise.all(
           chunk.map((id) =>
-            AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
+            syncPatientLifecycle(id, true, tenant.id, {
               actorNombre: user.email || 'Personal',
               motivo: 'Anulación masiva',
               rev: revById.get(id),
@@ -727,7 +795,7 @@ export function usePatients(user: User | null) {
         items: nextItems,
       });
     },
-    [user],
+    [syncPatientLifecycle, user],
   );
 
   const purgePatient = useCallback(
@@ -796,7 +864,7 @@ export function usePatients(user: User | null) {
           : prev,
       );
 
-      await AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
+      await syncPatientLifecycle(id, true, tenant.id, {
         actorNombre,
         motivo: meta?.motivo || 'Eliminado definitivamente desde Papelera',
         rev,
@@ -817,7 +885,7 @@ export function usePatients(user: User | null) {
         undefined,
       );
     },
-    [user],
+    [syncPatientLifecycle, user],
   );
 
   // GARANTÍA SÍNCRONA 0.00ms EN TIEMPO DE RENDERIZADO:
@@ -834,7 +902,7 @@ export function usePatients(user: User | null) {
   return {
     patients: isolatedPatients,
     loading: isolatedLoading,
-    syncError,
+    syncError: acheSwiftSyncError ?? syncError,
     savePatient,
     deletePatient,
     deletePatientsBulk,

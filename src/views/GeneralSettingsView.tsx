@@ -975,7 +975,12 @@ export function GeneralSettingsView({
       );
     } catch (err) {
       console.error(err);
-      onNotify('Error al reconciliar expedientes con AcheSwift.', 'error');
+      onNotify(
+        err instanceof Error
+          ? `No se completó la sincronización con AcheSwift: ${err.message}`
+          : 'No se completó la sincronización con AcheSwift.',
+        'error',
+      );
     } finally {
       setIsReconciling(false);
     }
