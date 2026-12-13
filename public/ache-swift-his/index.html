@@ -18401,6 +18401,62 @@ function cleanupLegacyHistorialKeys() {
   } catch (e) {}
 }
 
+function buildCompactHistorialForLocalStorage(arr) {
+  if (!Array.isArray(arr)) return [];
+  const COMPACT_DATA_KEYS = [
+    'expediente', 'aseguradora', 'dx', 'ne_dx', 'ic_diagnostico', 'rm_dx',
+    'cie10', 'alergias_lista', 'alergias', 'estado', 'hospitalizado',
+    'esAmbulatorio', 'med_nombre', 'n_poliza', 'n_siniestro', 'curp', 'tel',
+    'pa', 'fc', 'fr', 'temp', 'sato2', 'glucosa', 'plan', '_doc_tipo',
+    'fecha_hc', 'ne_fecha', 'folio', 'folioPrefijo', 'folioNumero', 'mergedPatientUid'
+  ];
+  const out = [];
+  for (let i = 0; i < arr.length; i++) {
+    const h = arr[i];
+    if (!h || !h.id) continue;
+    const compact = {
+      id: h.id,
+      fecha: h.fecha || '',
+      nombre: h.nombre || '',
+      edad: h.edad || '',
+      genero: h.genero || '',
+      aseguradora: h.aseguradora || '',
+      dx: h.dx || '',
+      tipo: h.tipo || 'HC',
+      patientKey: h.patientKey || '',
+      patientUid: h.patientUid || '',
+      estado: h.estado || '',
+      rev: h.rev || 0,
+      guardado_local: h.guardado_local || '',
+      confirmadoPor: h.confirmadoPor || '',
+      creacionConfirmada: h.creacionConfirmada !== false
+    };
+    if (h.folio) compact.folio = h.folio;
+    if (h.folioPrefijo) compact.folioPrefijo = h.folioPrefijo;
+    if (h.folioNumero) compact.folioNumero = h.folioNumero;
+    if (h.curp) compact.curp = h.curp;
+    if (h.mergedPatientUid) compact.mergedPatientUid = h.mergedPatientUid;
+    if (h.data && typeof h.data === 'object') {
+      const d = {};
+      for (let k = 0; k < COMPACT_DATA_KEYS.length; k++) {
+        const key = COMPACT_DATA_KEYS[k];
+        const val = h.data[key];
+        if (val === undefined || val === null || val === '') continue;
+        if (typeof val === 'string') {
+          if (val.startsWith('data:')) continue;
+          d[key] = val.length > 2000 ? val.slice(0, 2000) : val;
+        } else if (typeof val === 'boolean' || typeof val === 'number') {
+          d[key] = val;
+        }
+      }
+      compact.data = d;
+    }
+    out.push(compact);
+  }
+  return out;
+}
+window.buildCompactHistorialForLocalStorage = buildCompactHistorialForLocalStorage;
+
 function setHistorialActivo(hist) {
   const clinicKey = getHistorialStorageKey();
   const tombstones = typeof getTombstonesMap === 'function' ? getTombstonesMap() : {};
@@ -18427,17 +18483,19 @@ function setHistorialActivo(hist) {
     cleanupLegacyHistorialKeys();
   }
   const payloadStr = JSON.stringify(cleanArr);
+  if (typeof idbPutVal === 'function') {
+    try { idbPutVal(clinicKey, payloadStr); } catch (_) {}
+  }
   try {
     localStorage.setItem(clinicKey, payloadStr);
   } catch (e) {
-    try {
-      const compact = cleanArr.slice(0, 120);
-      localStorage.setItem(clinicKey, JSON.stringify(compact));
-    } catch (e2) {
+    const compactAll = buildCompactHistorialForLocalStorage(cleanArr);
+    const candidates = [compactAll, compactAll.slice(0, 150), compactAll.slice(0, 60), compactAll.slice(0, 25)];
+    for (let c = 0; c < candidates.length; c++) {
       try {
-        const ultraCompact = cleanArr.slice(0, 50);
-        localStorage.setItem(clinicKey, JSON.stringify(ultraCompact));
-      } catch (e3) {}
+        localStorage.setItem(clinicKey, JSON.stringify(candidates[c]));
+        break;
+      } catch (_) {}
     }
   }
 }
@@ -23355,6 +23413,60 @@ function idbPutVal(key, val) {
   });
 }
 
+function idbGetVal(key) {
+  return openAcheIDB().then(function(db) {
+    if (!db) return null;
+    return new Promise(function(resolve) {
+      try {
+        const tx = db.transaction('kv', 'readonly');
+        const st = tx.objectStore('kv');
+        const req = st.get(key);
+        req.onsuccess = function() { resolve(req.result ? req.result.val : null); };
+        req.onerror = function() { resolve(null); };
+      } catch (_) { resolve(null); }
+    });
+  });
+}
+window.idbGetVal = idbGetVal;
+
+async function hydrateHistorialFromIDB() {
+  try {
+    const clinicKey = typeof getHistorialStorageKey === 'function' ? getHistorialStorageKey() : 'hc_historial';
+    const raw = await idbGetVal(clinicKey);
+    if (!raw || typeof raw !== 'string') return 0;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || !parsed.length) return 0;
+    const current = typeof getHistorial === 'function' ? getHistorial() : [];
+    const curMaxRev = current.reduce((m, it) => Math.max(m, Number((it && it.rev) || 0)), 0);
+    const idbMaxRev = parsed.reduce((m, it) => Math.max(m, Number((it && it.rev) || 0)), 0);
+    if (parsed.length <= current.length && idbMaxRev <= curMaxRev) return 0;
+    const tombstones = typeof getTombstonesMap === 'function' ? getTombstonesMap() : {};
+    const arr = [];
+    for (let i = 0; i < parsed.length; i++) {
+      const item = parsed[i];
+      if (!item || !item.id) continue;
+      if (typeof isEntryDeleted === 'function' && isEntryDeleted(item)) continue;
+      const t = tombstones[String(item.id)];
+      if (t && (t.purgado || (typeof getEntryRev === 'function' ? getEntryRev(item) <= Number(t.rev || 0) : true))) {
+        continue;
+      }
+      const cleanItem = (item.acheSwift || item.historiaClinicaNom004) ? stripBloatFieldsForLocalHistorial(item) : item;
+      indexHistorialItem(cleanItem);
+      arr.push(cleanItem);
+    }
+    if (!arr.length) return 0;
+    arr._clinicKey = clinicKey;
+    _cachedHistorial = arr;
+    _cachedPacientesAgrupados = null;
+    _historialCacheVersion++;
+    if (typeof renderHistorialPanel === 'function') renderHistorialPanel();
+    return arr.length;
+  } catch (e) {
+    return 0;
+  }
+}
+window.hydrateHistorialFromIDB = hydrateHistorialFromIDB;
+
 function storageSet(key, val) {
   let ok = false;
   const strVal = String(val == null ? '' : val);
@@ -24564,23 +24676,18 @@ async function bootstrapCloudSync() {
     setCloudStatus(navigator.onLine ? 'conectando' : 'offline');
     if (!navigator.onLine) return;
     await ensureFirebase();
-    try {
-      if (typeof resolveAcheDomainRouteFromCloud === 'function') {
-        await resolveAcheDomainRouteFromCloud().catch(() => {});
-      }
-    } catch (eRoute) {}
-    try { await pullAdminPassHashFromCloud(true); } catch (e) {}
-    try { await pullHospitalPinFromCloud(); } catch (e) {}
     try { startSettingsListenerIfNeeded(); } catch (e) {}
     try { startColaListenerIfNeeded(); } catch (e) {}
-    try {
-      const pulled = await syncCloudHistorial();
-      if (pulled > 0) {
-        try { renderHistorialPanel(); } catch (e) {}
-        try { toast(pulled + ' expediente(s) desde la nube'); } catch (e) {}
-      }
-    } catch (e) {
-      console.warn('bootstrap pull', e);
+    let pulled = 0;
+    await Promise.allSettled([
+      typeof resolveAcheDomainRouteFromCloud === 'function' ? resolveAcheDomainRouteFromCloud() : Promise.resolve(),
+      pullAdminPassHashFromCloud(true),
+      pullHospitalPinFromCloud(),
+      syncCloudHistorial().then(n => { pulled = n || 0; })
+    ]);
+    if (pulled > 0) {
+      try { renderHistorialPanel(); } catch (e) {}
+      try { toast(pulled + ' expediente(s) desde la nube'); } catch (e) {}
     }
     // Reconciliar solo pendientes locales no eliminados (nunca re-sube zombis ni pisa nube más reciente)
     if (typeof isFirestoreConnected === 'function' && isFirestoreConnected()) {
@@ -27405,8 +27512,10 @@ window.addEventListener('DOMContentLoaded', () => {
         try { startColaListenerIfNeeded(); } catch (e) {}
       }
     };
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(startCloud, { timeout: 3500 });
-    else setTimeout(startCloud, 800);
+    if (typeof hydrateHistorialFromIDB === 'function') {
+      hydrateHistorialFromIDB().catch(() => {});
+    }
+    startCloud();
   } else {
     setCloudStatus('sin_config');
   }
