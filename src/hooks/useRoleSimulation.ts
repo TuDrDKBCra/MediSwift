@@ -31,6 +31,7 @@ export function loadStoredRolePreview(): RolePreviewState | null {
 export interface UseRoleSimulationOptions {
   profile: UserProfile | null;
   role: UserRole | null;
+  isSuperAdmin?: boolean;
   sessionIdentity?: SessionIdentity | null;
   activeSection?: AppSection;
   onSectionRedirect?: (section: AppSection) => void;
@@ -54,6 +55,7 @@ export interface RoleSimulationPermissions {
 export function useRoleSimulation({
   profile,
   role,
+  isSuperAdmin,
   sessionIdentity,
   activeSection,
   onSectionRedirect,
@@ -104,9 +106,11 @@ export function useRoleSimulation({
     sessionStorage.removeItem(ROLE_PREVIEW_KEY);
   }, []);
 
+  const effectiveIsSuperAdmin = Boolean(isSuperAdmin ?? profile?.isSuperAdmin) && !rolePreview;
+
   const allowedSections = useMemo(
-    () => (effectiveRole ? getAllowedSections(effectiveRole) : []),
-    [effectiveRole],
+    () => (effectiveRole ? getAllowedSections(effectiveRole, effectiveIsSuperAdmin) : []),
+    [effectiveRole, effectiveIsSuperAdmin],
   );
 
   const allowedTabs = useMemo(

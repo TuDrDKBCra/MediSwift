@@ -40,7 +40,6 @@ import { useAppConfig, saveAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
 import { isOriginLockedToSingleTenant } from '../../utils/bootBrandingSync';
 import { clinicalInstitutionService } from '../../services/clinicalInstitutionService';
-import { resolveActivePrintBranding, saveHospitalPrintConfig } from '../../types/printConfig';
 import { BrandLogo } from '../BrandLogo';
 import { OverlayPortal } from '../ui/OverlayPortal';
 import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
@@ -74,9 +73,6 @@ const SIDEBAR_WIDTH_DEFAULT = 268;
 const SIDEBAR_LOGO_MIN = 32;
 const SIDEBAR_LOGO_MAX = 96;
 const SIDEBAR_LOGO_DEFAULT = 52;
-const PRINT_LOGO_MIN = 28;
-const PRINT_LOGO_MAX = 160;
-const PRINT_LOGO_DEFAULT = 64;
 
 function clampInt(val: number, min: number, max: number, fallback: number): number {
   if (!Number.isFinite(val)) return fallback;
@@ -143,14 +139,6 @@ export function AppSidebar({
   const [sidebarLogoHeight, setSidebarLogoHeight] = useState<number>(() =>
     clampInt(appConfig.sidebarLogoHeightPx, SIDEBAR_LOGO_MIN, SIDEBAR_LOGO_MAX, SIDEBAR_LOGO_DEFAULT),
   );
-  const [printLogoHeight, setPrintLogoHeight] = useState<number>(() =>
-    clampInt(
-      resolveActivePrintBranding(activeTenant.id).logoHeightPx,
-      PRINT_LOGO_MIN,
-      PRINT_LOGO_MAX,
-      PRINT_LOGO_DEFAULT,
-    ),
-  );
   const [isDraggingWidth, setIsDraggingWidth] = useState<boolean>(false);
   const [sizeMenuOpen, setSizeMenuOpen] = useState<boolean>(false);
   const [sizeAnchor, setSizeAnchor] = useState<{ top: number; left: number }>({
@@ -161,7 +149,6 @@ export function AppSidebar({
   const latestWidthRef = useRef<number>(sidebarWidth);
   latestWidthRef.current = sidebarWidth;
   const persistSidebarTimerRef = useRef<number | null>(null);
-  const persistPrintTimerRef = useRef<number | null>(null);
   const sizePanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -177,26 +164,6 @@ export function AppSidebar({
       clampInt(appConfig.sidebarLogoHeightPx, SIDEBAR_LOGO_MIN, SIDEBAR_LOGO_MAX, SIDEBAR_LOGO_DEFAULT),
     );
   }, [appConfig.sidebarLogoHeightPx]);
-
-  useEffect(() => {
-    const syncPrintLogo = () => {
-      setPrintLogoHeight(
-        clampInt(
-          resolveActivePrintBranding(activeTenant.id).logoHeightPx,
-          PRINT_LOGO_MIN,
-          PRINT_LOGO_MAX,
-          PRINT_LOGO_DEFAULT,
-        ),
-      );
-    };
-    syncPrintLogo();
-    window.addEventListener('mediswift_print_config_changed', syncPrintLogo);
-    window.addEventListener('mediswift_tenant_changed', syncPrintLogo);
-    return () => {
-      window.removeEventListener('mediswift_print_config_changed', syncPrintLogo);
-      window.removeEventListener('mediswift_tenant_changed', syncPrintLogo);
-    };
-  }, [activeTenant.id]);
 
   useEffect(() => {
     const onPreview = (ev: Event) => {
@@ -226,7 +193,6 @@ export function AppSidebar({
   useEffect(() => {
     return () => {
       if (persistSidebarTimerRef.current) window.clearTimeout(persistSidebarTimerRef.current);
-      if (persistPrintTimerRef.current) window.clearTimeout(persistPrintTimerRef.current);
     };
   }, []);
 
@@ -288,17 +254,6 @@ export function AppSidebar({
     [activeTenant.id],
   );
 
-  const schedulePersistPrintLogo = useCallback(
-    (logoHeightPx: number) => {
-      if (persistPrintTimerRef.current) window.clearTimeout(persistPrintTimerRef.current);
-      persistPrintTimerRef.current = window.setTimeout(() => {
-        saveHospitalPrintConfig(activeTenant.id, { logoHeightPx });
-        clinicalInstitutionService.saveFormatSettings({ logoHeight: logoHeightPx }, activeTenant.id);
-      }, 220);
-    },
-    [activeTenant.id],
-  );
-
   const handleSidebarWidthChange = useCallback(
     (nextPx: number) => {
       const clamped = clampInt(nextPx, SIDEBAR_WIDTH_MIN, SIDEBAR_WIDTH_MAX, SIDEBAR_WIDTH_DEFAULT);
@@ -319,27 +274,15 @@ export function AppSidebar({
     [schedulePersistSidebarConfig],
   );
 
-  const handlePrintLogoHeightChange = useCallback(
-    (nextPx: number) => {
-      const clamped = clampInt(nextPx, PRINT_LOGO_MIN, PRINT_LOGO_MAX, PRINT_LOGO_DEFAULT);
-      setPrintLogoHeight(clamped);
-      schedulePersistPrintLogo(clamped);
-    },
-    [schedulePersistPrintLogo],
-  );
-
   const handleResetSizes = useCallback(() => {
     setSidebarWidth(SIDEBAR_WIDTH_DEFAULT);
     setSidebarLogoHeight(SIDEBAR_LOGO_DEFAULT);
-    setPrintLogoHeight(PRINT_LOGO_DEFAULT);
     document.documentElement.style.setProperty('--ms-sidebar-width', `${SIDEBAR_WIDTH_DEFAULT}px`);
     document.documentElement.style.setProperty('--ms-sidebar-logo-h', `${SIDEBAR_LOGO_DEFAULT}px`);
     void saveAppConfig(
       { sidebarWidthPx: SIDEBAR_WIDTH_DEFAULT, sidebarLogoHeightPx: SIDEBAR_LOGO_DEFAULT },
       activeTenant.id,
     );
-    saveHospitalPrintConfig(activeTenant.id, { logoHeightPx: PRINT_LOGO_DEFAULT });
-    clinicalInstitutionService.saveFormatSettings({ logoHeight: PRINT_LOGO_DEFAULT }, activeTenant.id);
   }, [activeTenant.id]);
 
   const openSizePopoverFrom = useCallback((el: HTMLElement | null) => {
@@ -832,18 +775,28 @@ export function AppSidebar({
 
         {/* Sello discreto de plataforma */}
         {isExpanded ? (
-          <div className="pt-1.5 flex items-center justify-center gap-1.5 opacity-60 hover:opacity-95 transition-opacity select-none">
-            <span className="text-[10px] font-medium tracking-wide text-[var(--ms-muted)]">
+          <div
+            className={`pt-1.5 flex items-center justify-center gap-1.5 transition-opacity select-none ${
+              isDark ? 'opacity-65 hover:opacity-95' : 'opacity-85 hover:opacity-100'
+            }`}
+          >
+            <span
+              className={`text-[10px] font-medium tracking-wide ${
+                isDark ? 'text-[var(--ms-muted)]' : 'text-slate-600'
+              }`}
+            >
               Impulsado por
             </span>
-            <BrandLogo forceMediSwift className="h-3.5 w-auto" plain alt="MediSwift" />
+            <BrandLogo forceMediSwift onDark={isDark} className="h-3.5 w-auto" plain alt="MediSwift" />
           </div>
         ) : (
           <div
-            className="pt-1.5 flex items-center justify-center opacity-55 hover:opacity-95 transition-opacity select-none"
+            className={`pt-1.5 flex items-center justify-center transition-opacity select-none ${
+              isDark ? 'opacity-65 hover:opacity-95' : 'opacity-85 hover:opacity-100'
+            }`}
             title="Impulsado por MediSwift"
           >
-            <BrandLogo forceMediSwift iconOnly className="h-3.5 w-auto" plain alt="MediSwift" />
+            <BrandLogo forceMediSwift iconOnly onDark={isDark} className="h-3.5 w-auto" plain alt="MediSwift" />
           </div>
         )}
       </div>
@@ -976,27 +929,6 @@ export function AppSidebar({
                 step={2}
                 value={sidebarLogoHeight}
                 onChange={(e) => handleSidebarLogoHeightChange(Number(e.target.value))}
-                className="w-full accent-[var(--ms-primary-ink)] cursor-pointer"
-              />
-            </div>
-
-            <div className="space-y-1.5 pt-2 border-t border-[var(--ms-border)]">
-              <div className="flex items-center justify-between">
-                <label htmlFor="sidebar-print-logo-range" className="font-semibold text-[var(--ms-text)]">
-                  Logo institucional al imprimir
-                </label>
-                <span className="font-mono font-bold text-[var(--ms-primary-ink)]">
-                  {printLogoHeight} px
-                </span>
-              </div>
-              <input
-                id="sidebar-print-logo-range"
-                type="range"
-                min={PRINT_LOGO_MIN}
-                max={PRINT_LOGO_MAX}
-                step={2}
-                value={printLogoHeight}
-                onChange={(e) => handlePrintLogoHeightChange(Number(e.target.value))}
                 className="w-full accent-[var(--ms-primary-ink)] cursor-pointer"
               />
             </div>

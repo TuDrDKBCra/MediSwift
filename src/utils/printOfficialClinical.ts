@@ -1229,13 +1229,6 @@ export function openAsDocWin(
           <option value="narrow">Estrecho (5 mm)</option>
         </select>
       </div>
-      <div style="display:flex;align-items:center;gap:6px;">
-        <label for="printLogoSizeRange" style="color:#94a3b8;font-weight:600;">Logo:</label>
-        <button type="button" onclick="stepPrintLogoSize(-6)" title="Reducir tamaño del logo institucional" aria-label="Reducir tamaño del logo institucional" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:2px 7px;font-size:11px;cursor:pointer;font-weight:700;">-</button>
-        <input id="printLogoSizeRange" type="range" min="28" max="160" step="2" value="${b.logoHeightPx}" oninput="applyPrintLogoSize(this.value, false)" onchange="applyPrintLogoSize(this.value, true)" aria-label="Tamaño del logo institucional al imprimir" style="width:92px;accent-color:#38bdf8;cursor:pointer;" />
-        <button type="button" onclick="stepPrintLogoSize(6)" title="Aumentar tamaño del logo institucional" aria-label="Aumentar tamaño del logo institucional" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:2px 7px;font-size:11px;cursor:pointer;font-weight:700;">+</button>
-        <span id="printLogoSizeValue" style="color:#38bdf8;font-weight:700;font-family:monospace;min-width:36px;">${b.logoHeightPx}px</span>
-      </div>
     </div>
   </div>
 

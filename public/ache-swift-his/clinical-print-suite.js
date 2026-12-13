@@ -510,13 +510,6 @@
             <option value="narrow">Estrecho (5 mm)</option>
           </select>
         </div>
-        <div class="subbar-group">
-          <label for="printLogoSizeRange" style="color:#94a3b8;font-weight:600;">Logo:</label>
-          <button type="button" class="subbar-btn" onclick="stepPrintLogoSize(-6)" title="Reducir tamaño del logo institucional" aria-label="Reducir tamaño del logo institucional" style="padding:2px 7px;">-</button>
-          <input id="printLogoSizeRange" type="range" min="28" max="160" step="2" value="${initialLogoH}" oninput="applyPrintLogoSize(this.value, false)" onchange="applyPrintLogoSize(this.value, true)" aria-label="Tamaño del logo institucional al imprimir" style="width:92px;accent-color:#38bdf8;cursor:pointer;" />
-          <button type="button" class="subbar-btn" onclick="stepPrintLogoSize(6)" title="Aumentar tamaño del logo institucional" aria-label="Aumentar tamaño del logo institucional" style="padding:2px 7px;">+</button>
-          <span id="printLogoSizeValue" style="color:#38bdf8;font-weight:700;font-family:monospace;min-width:36px;">${initialLogoH}px</span>
-        </div>
       </div>
     </div>
 
