@@ -29,6 +29,7 @@ export interface NavigationHistoryEntry {
 
 export interface UseAppNavigationOptions {
   effectiveRole: UserRole | null;
+  isSuperAdmin?: boolean;
   allowedSections: AppSection[];
   allowedTabs: ClinicalTabId[];
   patients: Patient[];
@@ -37,6 +38,7 @@ export interface UseAppNavigationOptions {
 
 export function useAppNavigation({
   effectiveRole,
+  isSuperAdmin = false,
   allowedTabs,
   patients,
   defaultLanding = 'inicio',
@@ -179,10 +181,10 @@ export function useAppNavigation({
   // Section access guard
   useEffect(() => {
     if (!effectiveRole) return;
-    if (!canAccessSection(effectiveRole, activeSection)) {
+    if (!canAccessSection(effectiveRole, activeSection, isSuperAdmin)) {
       setActiveSectionState(getDefaultSection(effectiveRole));
     }
-  }, [effectiveRole, activeSection]);
+  }, [effectiveRole, activeSection, isSuperAdmin]);
 
   // Preferred landing (deep link Android `/?modulo=` tiene prioridad)
   useEffect(() => {
@@ -192,21 +194,21 @@ export function useAppNavigation({
       return;
     }
     const fromUrl = readModuloParam();
-    if (fromUrl && canAccessSection(effectiveRole, fromUrl)) {
+    if (fromUrl && canAccessSection(effectiveRole, fromUrl, isSuperAdmin)) {
       setActiveSectionState(fromUrl);
       setLandingApplied(true);
       return;
     }
-    if (defaultLanding && canAccessSection(effectiveRole, defaultLanding)) {
+    if (defaultLanding && canAccessSection(effectiveRole, defaultLanding, isSuperAdmin)) {
       setActiveSectionState(defaultLanding);
     }
     setLandingApplied(true);
-  }, [effectiveRole, defaultLanding, landingApplied, selectedPatientId]);
+  }, [effectiveRole, isSuperAdmin, defaultLanding, landingApplied, selectedPatientId]);
 
   useEffect(() => {
     const apply = (modulo: string | null) => {
       if (!effectiveRole || !isAppSection(modulo)) return;
-      if (!canAccessSection(effectiveRole, modulo)) return;
+      if (!canAccessSection(effectiveRole, modulo, isSuperAdmin)) return;
       setActiveSectionState(modulo);
     };
     const onPop = () => apply(readModuloParam());
@@ -222,7 +224,7 @@ export function useAppNavigation({
       window.removeEventListener('popstate', onPop);
       window.removeEventListener('mediswift:open-modulo', onCustom as EventListener);
     };
-  }, [effectiveRole]);
+  }, [effectiveRole, isSuperAdmin]);
 
   useEffect(() => {
     if (activeTab === 'nota') setIsSidebarOpen(false);
@@ -257,7 +259,7 @@ export function useAppNavigation({
     (id: string) => {
       setSelectedPatientIdState(id);
       rememberRecentPatient(id);
-      if (effectiveRole && canAccessSection(effectiveRole, 'urgencias')) {
+      if (effectiveRole && canAccessSection(effectiveRole, 'urgencias', isSuperAdmin)) {
         setActiveSectionState('urgencias');
         const tab = getDefaultTab(effectiveRole) || 'hub';
         setActiveTabState(tab);
@@ -266,7 +268,7 @@ export function useAppNavigation({
         pushHistory({ section: activeSection, tab: activeTab, patientId: id });
       }
     },
-    [activeSection, activeTab, effectiveRole, pushHistory],
+    [activeSection, activeTab, effectiveRole, isSuperAdmin, pushHistory],
   );
 
   /**

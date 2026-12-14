@@ -160,6 +160,7 @@ export default function App() {
   // Routing, filtering, search & patient selection
   const nav = useAppNavigation({
     effectiveRole,
+    isSuperAdmin: Boolean(isSuperAdmin && !rolePreview),
     allowedSections,
     allowedTabs: roleSim.allowedTabs,
     patients,

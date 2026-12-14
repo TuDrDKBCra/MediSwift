@@ -144,9 +144,9 @@ export function useRoleSimulation({
   const isRoleRestricted = useCallback(
     (targetSection: AppSection) => {
       if (!effectiveRole) return true;
-      return !canAccessSection(effectiveRole, targetSection);
+      return !canAccessSection(effectiveRole, targetSection, effectiveIsSuperAdmin);
     },
-    [effectiveRole],
+    [effectiveRole, effectiveIsSuperAdmin],
   );
 
   return {
