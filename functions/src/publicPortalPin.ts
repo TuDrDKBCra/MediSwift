@@ -68,6 +68,11 @@ export const verifyPublicPortalPin = onCall(
       if (err instanceof PublicPortalPinError) {
         throw new HttpsError(err.code, err.message);
       }
+      const errInfo =
+        err instanceof Error
+          ? { name: err.name, code: (err as { code?: unknown }).code ?? null, message: err.message }
+          : { message: String(err) };
+      console.error('[verifyPublicPortalPin] unexpected error:', errInfo);
       throw new HttpsError('internal', 'No se pudo verificar el código de acceso.');
     }
   },

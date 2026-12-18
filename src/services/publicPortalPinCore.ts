@@ -77,6 +77,15 @@ export function buildPortalAttemptKey(institutionId: string, patientId: string):
     .slice(0, 40);
 }
 
+export function isSafeFirestoreSegment(value: string, maxLength = 128): boolean {
+  if (!value || value.length > maxLength) return false;
+  if (value === '.' || value === '..') return false;
+  if (value.includes('/') || value.includes('\\')) return false;
+  if (/^__.*__$/.test(value)) return false;
+  if (/[\x00-\x1f\x7f]/.test(value)) return false;
+  return true;
+}
+
 export async function handlePublicPortalPinLookup(
   deps: PublicPortalPinDeps,
   input: { institutionId?: unknown; patientId?: unknown; pin?: unknown },
@@ -86,7 +95,12 @@ export async function handlePublicPortalPinLookup(
   const patientId = String(input.patientId || '').trim();
   const pin = String(input.pin || '').trim();
 
-  if (!institutionId || !patientId || !pin || pin.length > 12 || patientId.length > 128) {
+  if (
+    !isSafeFirestoreSegment(institutionId, 128) ||
+    !isSafeFirestoreSegment(patientId, 128) ||
+    !pin ||
+    pin.length > 12
+  ) {
     throw new PublicPortalPinError(
       'invalid-argument',
       'Datos incompletos para consultar resultados.',

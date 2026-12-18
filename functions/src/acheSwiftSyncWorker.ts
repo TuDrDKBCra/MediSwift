@@ -250,6 +250,15 @@ export const processAcheSwiftSyncRetries = onSchedule(
   },
 );
 
+function isSafeFirestoreSegment(value: string, maxLength = 128): boolean {
+  if (!value || value.length > maxLength) return false;
+  if (value === '.' || value === '..') return false;
+  if (value.includes('/') || value.includes('\\')) return false;
+  if (/^__.*__$/.test(value)) return false;
+  if (/[\x00-\x1f\x7f]/.test(value)) return false;
+  return true;
+}
+
 export const retryAcheSwiftSyncOp = onCall(
   {
     region: REGION,
@@ -259,8 +268,13 @@ export const retryAcheSwiftSyncOp = onCall(
   async (request) => {
     const data = (request.data || {}) as { institutionId?: unknown; opId?: unknown };
     const institutionId = normalizeSyncInstitutionId(data.institutionId);
-    if (!institutionId) {
-      throw new HttpsError('invalid-argument', 'institutionId requerido.');
+    if (!isSafeFirestoreSegment(institutionId, 128)) {
+      throw new HttpsError('invalid-argument', 'institutionId requerido o inválido.');
+    }
+
+    const requestedOpId = typeof data.opId === 'string' ? data.opId.trim() : '';
+    if (requestedOpId && !isSafeFirestoreSegment(requestedOpId, 200)) {
+      throw new HttpsError('invalid-argument', 'opId inválido.');
     }
 
     const sourceDb = getSourceFirestore();
@@ -276,7 +290,6 @@ export const retryAcheSwiftSyncOp = onCall(
     const nowMs = Date.now();
 
     const opsToRetry: SyncOutboxRecord[] = [];
-    const requestedOpId = typeof data.opId === 'string' ? data.opId.trim() : '';
 
     if (requestedOpId) {
       const singleSnap = await sourceDb

@@ -499,6 +499,20 @@ test('8. Portal público vía backend PIN bloquea fuerza bruta y devuelve solo e
   assert.equal('historiaClinicaNom004' in okRes.patient, false);
   assert.equal(okRes.results.length, 1);
   assert.equal(okRes.results[0].id, 'req-done');
+
+  // Seguridad: rechaza path traversal ('/', '..') y doc IDs reservados de Firestore ('__...__') antes de tocar Firestore
+  for (const badInput of [
+    { institutionId: 'clinic-a', patientId: '__reserved_id__', pin: '4829' },
+    { institutionId: 'clinic-a', patientId: 'pac/sub/doc', pin: '4829' },
+    { institutionId: 'clinic-a', patientId: '..', pin: '4829' },
+    { institutionId: 'clinic-a/evil', patientId: 'pac-portal-1', pin: '4829' },
+    { institutionId: '__admin__', patientId: 'pac-portal-1', pin: '4829' },
+  ]) {
+    await assert.rejects(
+      () => handlePublicPortalPinLookup(deps, badInput, 999_999),
+      (err: unknown) => err instanceof PublicPortalPinError && err.code === 'invalid-argument',
+    );
+  }
 });
 
 test('9. Guardrails estáticos de Fase 4 (outbox durable, portal backend y cero emojis en botones)', () => {
