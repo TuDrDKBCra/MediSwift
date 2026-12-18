@@ -500,11 +500,14 @@ test('8. Portal público vía backend PIN bloquea fuerza bruta y devuelve solo e
   assert.equal(okRes.results.length, 1);
   assert.equal(okRes.results[0].id, 'req-done');
 
-  // Seguridad: rechaza path traversal ('/', '..') y doc IDs reservados de Firestore ('__...__') antes de tocar Firestore
+  // Seguridad: rechaza path traversal ('/', '..'), caracteres de control (\x00-\x1f, \x7f) y doc IDs reservados de Firestore ('__...__') antes de tocar Firestore
   for (const badInput of [
     { institutionId: 'clinic-a', patientId: '__reserved_id__', pin: '4829' },
     { institutionId: 'clinic-a', patientId: 'pac/sub/doc', pin: '4829' },
     { institutionId: 'clinic-a', patientId: '..', pin: '4829' },
+    { institutionId: 'clinic-a', patientId: 'pac\u0000null', pin: '4829' },
+    { institutionId: 'clinic-a', patientId: 'pac\u001fctrl', pin: '4829' },
+    { institutionId: 'clinic-a', patientId: 'pac\u007fdel', pin: '4829' },
     { institutionId: 'clinic-a/evil', patientId: 'pac-portal-1', pin: '4829' },
     { institutionId: '__admin__', patientId: 'pac-portal-1', pin: '4829' },
   ]) {

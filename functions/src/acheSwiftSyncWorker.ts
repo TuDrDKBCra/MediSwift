@@ -255,7 +255,10 @@ function isSafeFirestoreSegment(value: string, maxLength = 128): boolean {
   if (value === '.' || value === '..') return false;
   if (value.includes('/') || value.includes('\\')) return false;
   if (/^__.*__$/.test(value)) return false;
-  if (/[\x00-\x1f\x7f]/.test(value)) return false;
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return false;
+  }
   return true;
 }
 
