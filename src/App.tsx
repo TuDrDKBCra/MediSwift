@@ -15,6 +15,7 @@ import { useAnnouncements } from './hooks/useAnnouncements';
 import { useSystemControl } from './hooks/useSystemControl';
 import { useAppConfig } from './hooks/useAppConfig';
 import { useTenant } from './hooks/useTenant';
+import { subscribeHospitalPrintConfig } from './types/printConfig';
 import { useServicePrices } from './hooks/useServicePrices';
 import { useUsers } from './hooks/useUsers';
 import { usePharmacyRequests } from './hooks/usePharmacyRequests';
@@ -131,6 +132,12 @@ export default function App() {
 
   // Role simulation & RBAC access control
   const { activeTenant } = useTenant();
+
+  // Hidratar ajustes de impresión y membrete desde Firestore al iniciar sesión (cero dependencia de localStorage local)
+  useEffect(() => {
+    if (!verifiedUser || !activeTenant.id) return;
+    return subscribeHospitalPrintConfig(activeTenant.id, () => {});
+  }, [verifiedUser, activeTenant.id]);
   const roleSim = useRoleSimulation({ profile, role, isSuperAdmin, sessionIdentity });
   const { rolePreview, isAdminAccount, effectiveRole, uiProfile, senderName, applyRolePreview, allowedSections: rawAllowedSections, permissions } = roleSim;
 

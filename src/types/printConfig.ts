@@ -233,9 +233,23 @@ export function subscribeHospitalPrintConfig(
         ...data,
         tenantId: targetId,
       };
+      try {
+        localStorage.setItem(key, JSON.stringify(merged));
+        if (typeof merged.logoHeightPx === 'number' && Number.isFinite(merged.logoHeightPx)) {
+          const clampedH = Math.min(Math.max(Math.round(merged.logoHeightPx), 28), 160);
+          localStorage.setItem(`ms:v2:${targetId}:print_logo_height`, String(clampedH));
+        }
+        window.dispatchEvent(new CustomEvent('mediswift_print_config_changed', { detail: merged }));
+      } catch {
+        /* localStorage o CustomEvent no disponible */
+      }
       persistBootBrandingSnapshot(targetId, {
         ...(merged.logoUrl ? { logoUrl: merged.logoUrl } : {}),
         ...(merged.institutionName ? { displayName: merged.institutionName } : {}),
+        ...(merged.subtitle ? { tagline: merged.subtitle } : {}),
+        ...(merged.address ? { address: merged.address } : {}),
+        ...(merged.phone ? { phone: merged.phone } : {}),
+        ...(merged.clues ? { clues: merged.clues } : {}),
         hydrated: true,
       });
       onUpdate(merged);

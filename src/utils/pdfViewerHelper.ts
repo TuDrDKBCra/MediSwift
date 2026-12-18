@@ -39,7 +39,13 @@ export async function loadPdfJs(): Promise<any> {
   }
 
   return new Promise((resolve, reject) => {
-    // Polling si el script ya fue agregado a index.html o document
+    const existingScript = document.querySelector('script[src*="pdf.min.js"]');
+    if (!existingScript) {
+      injectScript();
+      return;
+    }
+
+    // Polling breve solo si ya existe un tag <script src*="pdf.min.js"> cargándose
     let attempts = 0;
     const pollTimer = setInterval(() => {
       attempts++;
@@ -52,7 +58,6 @@ export async function loadPdfJs(): Promise<any> {
       }
       if (attempts >= 15) {
         clearInterval(pollTimer);
-        // Si no apareció por polling, inyectar dinámicamente
         injectScript();
       }
     }, 100);

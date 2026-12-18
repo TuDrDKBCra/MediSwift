@@ -166,9 +166,12 @@ export function parseCopiedLabText(text: string): LabResultItem[] {
 export async function extractTextFromPdfFile(file: File): Promise<string> {
   const arrayBuffer = await file.arrayBuffer();
 
-  // 1. Extractor primario: PDF.js (descomprime FlateDecode y respeta texto real)
+  // 1. Extractor primario: PDF.js bajo demanda (descomprime FlateDecode y respeta texto real)
   try {
-    const pdfjsLib = (window as unknown as { pdfjsLib?: any }).pdfjsLib;
+    const { loadPdfJs } = await import('./pdfViewerHelper');
+    const pdfjsLib =
+      (window as unknown as { pdfjsLib?: { getDocument?: (src: { data: Uint8Array }) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<{ getTextContent: () => Promise<{ items?: Array<{ str?: unknown; transform?: unknown }> }> }> }> } } }).pdfjsLib ||
+      (await loadPdfJs().catch(() => null));
     if (pdfjsLib && typeof pdfjsLib.getDocument === 'function') {
       const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer.slice(0)) });
       const pdf = await loadingTask.promise;
