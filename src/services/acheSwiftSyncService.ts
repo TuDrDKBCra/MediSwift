@@ -1,5 +1,5 @@
 import type { Firestore } from 'firebase/firestore';
-import { collection, doc, getDoc, getDocs, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc, serverTimestamp } from 'firebase/firestore';
 import type { Patient } from '../types.ts';
 import {
   type AcheSwiftFormData,
@@ -10,7 +10,8 @@ import {
   resolveImportedPatientId,
 } from '../utils/acheSwiftAdapter.ts';
 import { stripUndefined } from '../utils/firestore.ts';
-import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase.ts';
+import { auth } from '../lib/firebase.ts';
+import { enqueuePatientSyncOp } from './acheSwiftOutboxService.ts';
 import { tenantService } from './tenantService.ts';
 import { normalizeSwiftTenantId } from '../utils/bootBrandingSync.ts';
 import { createTenantStorage, normalizeInstitutionId } from './tenantStorage.ts';
@@ -555,21 +556,15 @@ export class AcheSwiftSyncService {
         await setDoc(doc(db, ns.patientsCol, patient.id), cloudPayload, { merge: true });
       }
 
-      const bridge = await getAcheSwiftBridge();
-      if (bridge?.db && bridge.db !== db) {
-        const bridgeDoc = stripUndefined({
-          ...patient,
-          ...cloudPayload,
-          ...(isAnulado ? {} : { anuladoAt: null, anuladoMotivo: null, deletedAt: null, purgedAt: null }),
-          updatedAt: serverTimestamp(),
-          actualizado_server: serverTimestamp(),
+      const uid = auth?.currentUser?.uid;
+      if (uid) {
+        await enqueuePatientSyncOp({
+          institutionId: ns.tenantId,
+          patientId: patient.id,
+          rev: revision,
+          opType: 'upsert_patient',
+          createdByUid: uid,
         });
-        await setDoc(doc(bridge.db, ns.patientsCol, patient.id), bridgeDoc, { merge: true }).catch((errB) => {
-          console.warn(`Bridge sync (${ns.patientsCol}):`, errB);
-        });
-        if (!isUnified) {
-          await setDoc(doc(bridge.db, ns.pacientesGlobalCol, patient.id), cloudPayload, { merge: true }).catch(() => {});
-        }
       }
     } catch (err) {
       console.warn(`Error syncing patient to ${ns.patientsCol}:`, err);
@@ -677,12 +672,18 @@ export class AcheSwiftSyncService {
       if (ns.pacientesGlobalCol !== ns.patientsCol) {
         await setDoc(doc(db, ns.pacientesGlobalCol, patientId), cloudPayload, { merge: true });
       }
-      const bridge = await getAcheSwiftBridge();
-      if (bridge?.db) {
-        await setDoc(doc(bridge.db, ns.patientsCol, patientId), cloudPayload, { merge: true });
-        if (ns.pacientesGlobalCol !== ns.patientsCol) {
-          await setDoc(doc(bridge.db, ns.pacientesGlobalCol, patientId), cloudPayload, { merge: true });
-        }
+      const uid = auth?.currentUser?.uid;
+      if (uid) {
+        await enqueuePatientSyncOp({
+          institutionId: ns.tenantId,
+          patientId,
+          rev: revision,
+          opType: isPurged ? 'purge_patient' : effectiveDeleted ? 'trash_patient' : 'restore_patient',
+          createdByUid: uid,
+          actorNombre: meta?.actorNombre,
+          motivo: meta?.motivo,
+          purgado: isPurged,
+        });
         bothSynced = true;
       }
     } catch (err) {
@@ -940,153 +941,12 @@ export class AcheSwiftSyncService {
     onPatient: (patient: Patient) => void,
     rawTenantId?: string,
   ): () => void {
-    const ns = getAcheClinicNamespace(rawTenantId);
-    let unsub: (() => void) | null = null;
-    let cancelled = false;
-
-    const BATCH_CONCURRENCY = 4;
-    const pendingById = new Map<string, { id: string; raw: Record<string, unknown>; rev: number }>();
-    const inFlightIds = new Set<string>();
-    let pumping = false;
-    let pumpTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const schedulePump = (delayMs = 0) => {
-      if (cancelled || pumping || pumpTimer !== null) return;
-      pumpTimer = setTimeout(() => {
-        pumpTimer = null;
-        void pumpQueue();
-      }, delayMs);
-    };
-
-    const pumpQueue = async () => {
-      if (cancelled || pumping) return;
-      pumping = true;
-      try {
-        while (!cancelled && pendingById.size > 0) {
-          const batch: Array<{ id: string; raw: Record<string, unknown>; rev: number }> = [];
-          for (const [id, entry] of pendingById) {
-            if (inFlightIds.has(id)) continue;
-            batch.push(entry);
-            pendingById.delete(id);
-            inFlightIds.add(id);
-            if (batch.length >= BATCH_CONCURRENCY) break;
-          }
-          if (batch.length === 0) break;
-
-          await Promise.all(
-            batch.map(async (item) => {
-              try {
-                if (cancelled) return;
-                const patient = await this.ingestAcheSwiftCloudPayload(
-                  msDb,
-                  item.id,
-                  item.raw,
-                  getExisting(item.id) || null,
-                  ns.tenantId,
-                );
-                if (!cancelled && patient) onPatient(patient);
-              } finally {
-                inFlightIds.delete(item.id);
-              }
-            }),
-          );
-
-          // Ceder turno al hilo principal entre lotes para evitar Long Tasks en ráfagas iniciales
-          if (!cancelled && pendingById.size > 0) {
-            await new Promise<void>((resolve) => setTimeout(resolve, 0));
-          }
-        }
-      } finally {
-        pumping = false;
-        if (!cancelled && pendingById.size > 0) {
-          schedulePump(16);
-        }
-      }
-    };
-
-    void getAcheSwiftBridge().then((bridge) => {
-      if (!bridge?.db || cancelled) return;
-      try {
-        unsub = onSnapshot(
-          collection(bridge.db, ns.patientsCol),
-          (snapshot) => {
-            if (cancelled) return;
-            const isFromCache = Boolean(snapshot.metadata?.fromCache);
-            let enqueued = 0;
-
-            snapshot.docChanges().forEach((change) => {
-              const id = change.doc.id;
-              let raw: Record<string, unknown>;
-              if (change.type === 'removed') {
-                if (isFromCache) return;
-                const removedIso = new Date().toISOString();
-                raw = {
-                  id,
-                  anulado: true,
-                  papelera: true,
-                  deleted: true,
-                  purgado: true,
-                  purgedAt: removedIso,
-                  deletedAt: removedIso,
-                  rev: Date.now(),
-                  deletedReason: 'Eliminado definitivamente en servidor',
-                };
-              } else {
-                raw = change.doc.data() as Record<string, unknown>;
-                if (typeof raw.clinicId === 'string' && raw.clinicId.trim()) {
-                  if (normalizeSwiftTenantId(raw.clinicId) !== ns.tenantId) return;
-                }
-              }
-
-              const nestedRev = Number((raw.data as Record<string, unknown> | undefined)?.rev || 0);
-              const incomingRev = Math.max(nestedRev, Number(raw.rev || 0), getPatientEffectiveRev(raw));
-              const isDeleted = raw.purgado === true || isPatientDeletedOrPurged(raw);
-
-              // Pre-filtro rápido por (id, rev) antes de encolar/disparar lecturas Firestore
-              if (!isDeleted) {
-                if (incomingRev > 0 && this.hasSeenPatientRev(id, incomingRev, ns.tenantId)) {
-                  return;
-                }
-                const existing = getExisting(id);
-                if (existing && !existing.anulado && this.incomingRevIsStale(incomingRev, existing)) {
-                  return;
-                }
-              }
-
-              const prevQueued = pendingById.get(id);
-              if (prevQueued && prevQueued.rev > incomingRev && !(isDeleted && !isPatientDeletedOrPurged(prevQueued.raw))) {
-                return;
-              }
-              pendingById.set(id, { id, raw, rev: incomingRev });
-              enqueued += 1;
-            });
-
-            if (enqueued > 0) {
-              schedulePump(0);
-            }
-          },
-          (err) => {
-            console.warn(`Listener AcheSwift ${ns.patientsCol}:`, err);
-          },
-        );
-      } catch (err) {
-        console.warn('No se pudo abrir el listener AcheSwift:', err);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-      pendingById.clear();
-      if (pumpTimer !== null) {
-        clearTimeout(pumpTimer);
-        pumpTimer = null;
-      }
-      try {
-        unsub?.();
-      } catch {
-        /* ignore */
-      }
-    };
+    // La sincronización hacia/desde AcheSwift se canaliza vía outbox durable y Cloud Functions v2.
+    void msDb;
+    void getExisting;
+    void onPatient;
+    void rawTenantId;
+    return () => {};
   }
 
   public static async saveAcheSwiftPayloadDirectly(
@@ -1403,10 +1263,6 @@ export class AcheSwiftSyncService {
       await processRemoteDocs(liveRawDocs);
     } else {
       await pullHcGlobal(db);
-    }
-    const bridge = await getAcheSwiftBridge();
-    if (bridge?.db && bridge.db !== db) {
-      await pullHcGlobal(bridge.db);
     }
 
     // Push pending local tombstones before pushing any active items (anti-zombie guarantee)

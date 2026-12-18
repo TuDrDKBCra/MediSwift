@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { doc, onSnapshot, type Firestore } from 'firebase/firestore';
 import * as E from '../engine/insurance';
 import { subscribeFormats, subscribeInsurers, subscribeVersions, resolveInstitutionId } from '../insurance/insurersRepository';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import type { InsurerConfig } from '../types/settings';
 
 /**
@@ -16,14 +16,24 @@ export function useInsurers(enabled = true, institutionId?: string) {
   const instId = resolveInstitutionId(institutionId);
 
   useEffect(() => {
+    setInsurers([]);
     if (!enabled) return;
+    let tenantDb: Firestore;
+    try {
+      tenantDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error de aislamiento.');
+      setLoading(false);
+      return;
+    }
+    const settingsDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
     const u1 = subscribeInsurers(
       (l) => { setInsurers(l); setError(null); setLoading(false); },
       (e) => { setError(e.message); setLoading(false); },
-      db,
+      tenantDb,
       instId,
     );
-    const u2 = onSnapshot(doc(db, 'settings', 'insurers_migration'), (s) => setStatus((s.exists() ? s.data().status : 'legacy') as E.MigrationStatus), () => undefined);
+    const u2 = onSnapshot(doc(settingsDb, 'settings', 'insurers_migration'), (s) => setStatus((s.exists() ? s.data().status : 'legacy') as E.MigrationStatus), () => undefined);
     return () => { u1(); u2(); };
   }, [enabled, instId]);
 
@@ -46,8 +56,14 @@ export function useInsurerFormatsDocs(insurerId: string | null, institutionId?: 
   const [formats, setFormats] = useState<E.FormatDoc[]>([]);
   const instId = resolveInstitutionId(institutionId);
   useEffect(() => {
+    setFormats([]);
     if (!insurerId) return;
-    return subscribeFormats(insurerId, setFormats, () => setFormats([]), db, instId);
+    try {
+      const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+      return subscribeFormats(insurerId, setFormats, () => setFormats([]), tenantDb, instId);
+    } catch {
+      return undefined;
+    }
   }, [insurerId, instId]);
   return insurerId ? formats : NO_FORMATS;
 }
@@ -56,8 +72,14 @@ export function useFormatVersions(insurerId: string | null, formatId: string | n
   const [versions, setVersions] = useState<E.FormatVersion[]>([]);
   const instId = resolveInstitutionId(institutionId);
   useEffect(() => {
+    setVersions([]);
     if (!insurerId || !formatId) return;
-    return subscribeVersions(insurerId, formatId, setVersions, () => setVersions([]), db, instId);
+    try {
+      const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+      return subscribeVersions(insurerId, formatId, setVersions, () => setVersions([]), tenantDb, instId);
+    } catch {
+      return undefined;
+    }
   }, [insurerId, formatId, instId]);
   return insurerId && formatId ? versions : NO_VERSIONS;
 }

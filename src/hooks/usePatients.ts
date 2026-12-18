@@ -1,7 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { collection, doc, setDoc, onSnapshot, writeBatch, serverTimestamp, deleteField } from 'firebase/firestore';
+import { collection, doc, setDoc, onSnapshot, writeBatch, serverTimestamp, deleteField, type Firestore } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { db } from '../lib/firebase';
 import type { Patient } from '../types';
 import type { SessionIdentity } from '../types/comms';
 import type { UserProfile } from '../types/auth';
@@ -19,6 +18,7 @@ import { mediSwiftToAcheSwiftFormData } from '../utils/acheSwiftAdapter';
 import { appendAudit, actorFromProfile } from '../utils/auditLog';
 import type { AuditAction } from '../types';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { enqueuePatientSyncOp } from '../services/acheSwiftOutboxService';
 import { tenantService } from '../services/tenantService';
 import { releaseBedForDischargedPatient } from '../services/bedService';
 import { logClinicalEvent } from '../services/clinicalAuditService';
@@ -164,6 +164,17 @@ export function usePatients(user: User | null) {
     patientMapRef.current.clear();
     setScopedState({ uid: currentUid, tenantId: currentTenantId, items: [] });
 
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo inicializar la base de datos de la clínica.';
+      console.error(`[usePatients] Error de aislamiento para ${currentTenantId}:`, err);
+      setSyncError(msg);
+      setLoading(false);
+      return;
+    }
+
     // 0. Cargar cache aislado de patients_cache respetando tombstones locales (sin leer historial legado)
     const instId = normalizeInstitutionId(currentTenantId);
     const storage = createTenantStorage(instId);
@@ -196,7 +207,7 @@ export function usePatients(user: User | null) {
 
     // 1. Escuchar la colección correspondiente a la institución activa: /institutions/{institutionId}/patients
     const unsubPatients = onSnapshot(
-      collection(db, targetCollection),
+      collection(targetDb, targetCollection),
       (snapshot) => {
         if (cancelled) return;
         const isFromCache = Boolean(snapshot.metadata?.fromCache);
@@ -281,7 +292,7 @@ export function usePatients(user: User | null) {
         setLoading(false);
         if (didReconcileRef.current !== currentTenantId) {
           didReconcileRef.current = currentTenantId;
-          AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db, currentItems, currentTenantId).catch((err) => {
+          AcheSwiftSyncService.reconcileAllAcheSwiftPatients(targetDb, currentItems, currentTenantId).catch((err) => {
             console.warn('Auto-reconcile AcheSwift:', err);
           });
         }
@@ -314,7 +325,7 @@ export function usePatients(user: User | null) {
     let unsubHcGlobal: (() => void) | null = null;
     if (ns.pacientesGlobalCol !== targetCollection) {
       unsubHcGlobal = onSnapshot(
-        collection(db, ns.pacientesGlobalCol),
+        collection(targetDb, ns.pacientesGlobalCol),
         (snapshot) => {
           if (cancelled) return;
           snapshot.docChanges().forEach((change) => {
@@ -323,7 +334,7 @@ export function usePatients(user: User | null) {
             const raw = change.doc.data() as Record<string, unknown>;
             const existing = patientMapRef.current.get(patientId);
             void AcheSwiftSyncService.ingestAcheSwiftCloudPayload(
-              db,
+              targetDb,
               patientId,
               raw,
               existing || null,
@@ -344,7 +355,7 @@ export function usePatients(user: User | null) {
     }
 
     const unsubAcheCloud = AcheSwiftSyncService.startAcheSwiftCloudListener(
-      db,
+      targetDb,
       (id) => patientMapRef.current.get(id),
       applyCloudPatient,
       currentTenantId,
@@ -352,7 +363,7 @@ export function usePatients(user: User | null) {
 
     // 3. Listener de BroadcastChannel filtrado estrictamente a la institución activa
     const unsubGlobalSync = AcheSwiftSyncService.startGlobalSyncListener(
-      db,
+      targetDb,
       applyCloudPatient,
       currentTenantId,
     );
@@ -415,9 +426,10 @@ export function usePatients(user: User | null) {
 
       const tenant = tenantService.getActiveTenant();
       const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
 
       try {
-        await setDoc(doc(db, targetCollection, updatedPatient.id), payload, { merge: true });
+        await setDoc(doc(targetDb, targetCollection, updatedPatient.id), payload, { merge: true });
         
         // Si el estado es Alta y el paciente tenía cama asignada o estaba hospitalizado, liberar la cama
         if (updatedPatient.estado === 'Alta') {
@@ -439,7 +451,15 @@ export function usePatients(user: User | null) {
           ...(bitacora ? { bitacora } : {}),
           rev,
         } as Patient;
-        void AcheSwiftSyncService.syncPatientToAcheSwiftCloud(db, fullMerged, rev, tenant.id);
+        void enqueuePatientSyncOp({
+          institutionId: tenant.id,
+          patientId: updatedPatient.id,
+          rev,
+          opType: 'upsert_patient',
+          createdByUid: user.uid,
+        }).catch((errSync) => {
+          console.warn('[usePatients] Error encolando sincronización durable:', errSync);
+        });
         if (!AcheSwiftSyncService.isEmbedPatient(updatedPatient.id)) {
           AcheSwiftSyncService.broadcastPatientToAcheSwift(fullMerged, rev, tenant.id);
         }
@@ -515,9 +535,10 @@ export function usePatients(user: User | null) {
       };
       const tenant = tenantService.getActiveTenant();
       const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
 
       try {
-        await setDoc(doc(db, targetCollection, id), stripUndefined({ ...patch, updatedAt: serverTimestamp() }), { merge: true });
+        await setDoc(doc(targetDb, targetCollection, id), stripUndefined({ ...patch, updatedAt: serverTimestamp() }), { merge: true });
         if (existing.camaId || existing.hospitalizado) {
           void releaseBedForDischargedPatient(id, existing.camaId, actorNombre);
         }
@@ -533,10 +554,16 @@ export function usePatients(user: User | null) {
             : prev,
         );
 
-        await AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
+        await enqueuePatientSyncOp({
+          institutionId: tenant.id,
+          patientId: id,
+          rev,
+          opType: 'trash_patient',
+          createdByUid: user.uid,
           actorNombre,
           motivo: meta?.motivo,
-          rev,
+        }).catch((errSync) => {
+          console.warn('[usePatients] Error encolando anulación durable:', errSync);
         });
 
         void logClinicalEvent(
@@ -587,9 +614,10 @@ export function usePatients(user: User | null) {
 
       const tenant = tenantService.getActiveTenant();
       const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
 
       await setDoc(
-        doc(db, targetCollection, id),
+        doc(targetDb, targetCollection, id),
         {
           anulado: false,
           papelera: false,
@@ -623,9 +651,16 @@ export function usePatients(user: User | null) {
           : prev,
       );
 
-      await AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, false, tenant.id, {
-        actorNombre,
+      clearPatientTombstone(id, rev, tenant.id);
+      await enqueuePatientSyncOp({
+        institutionId: tenant.id,
+        patientId: id,
         rev,
+        opType: 'restore_patient',
+        createdByUid: user.uid,
+        actorNombre,
+      }).catch((errSync) => {
+        console.warn('[usePatients] Error encolando restauración durable:', errSync);
       });
 
       void logClinicalEvent(
@@ -650,6 +685,7 @@ export function usePatients(user: User | null) {
 
       const tenant = tenantService.getActiveTenant();
       const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
       const baseRev = Date.now();
       const revById = new Map<string, number>();
 
@@ -657,7 +693,7 @@ export function usePatients(user: User | null) {
       const BATCH_SIZE = 250;
       for (let i = 0; i < ids.length; i += BATCH_SIZE) {
         const chunk = ids.slice(i, i + BATCH_SIZE);
-        const batch = writeBatch(db);
+        const batch = writeBatch(targetDb);
         const at = new Date().toISOString();
         chunk.forEach((id, idx) => {
           const existing = patientMapRef.current.get(id);
@@ -670,7 +706,7 @@ export function usePatients(user: User | null) {
             detalle: 'Anulación masiva (enviado a papelera)',
           });
           batch.set(
-            doc(db, targetCollection, id),
+            doc(targetDb, targetCollection, id),
             stripUndefined({
               anulado: true,
               papelera: true,
@@ -689,13 +725,22 @@ export function usePatients(user: User | null) {
         });
         await batch.commit();
         await Promise.all(
-          chunk.map((id) =>
-            AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
+          chunk.map((id) => {
+            const rev = revById.get(id) || baseRev;
+            AcheSwiftSyncService.markPatientRevSeen(id, rev, tenant.id);
+            recordPatientTombstone(id, { rev, purgado: false, deletedAt: at, pendingSync: false }, tenant.id);
+            return enqueuePatientSyncOp({
+              institutionId: tenant.id,
+              patientId: id,
+              rev,
+              opType: 'trash_patient',
+              createdByUid: user.uid,
               actorNombre: user.email || 'Personal',
               motivo: 'Anulación masiva',
-              rev: revById.get(id),
-            }),
-          ),
+            }).catch((errSync) => {
+              console.warn('[usePatients] Error encolando anulación masiva durable:', errSync);
+            });
+          }),
         );
       }
 
@@ -748,6 +793,7 @@ export function usePatients(user: User | null) {
       });
       const tenant = tenantService.getActiveTenant();
       const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
 
       recordPatientTombstone(
         id,
@@ -760,7 +806,7 @@ export function usePatients(user: User | null) {
       }
 
       await setDoc(
-        doc(db, targetCollection, id),
+        doc(targetDb, targetCollection, id),
         stripUndefined({
           anulado: true,
           papelera: true,
@@ -796,12 +842,17 @@ export function usePatients(user: User | null) {
           : prev,
       );
 
-      await AcheSwiftSyncService.syncPatientPapeleraToAcheSwiftCloud(db, id, true, tenant.id, {
+      await enqueuePatientSyncOp({
+        institutionId: tenant.id,
+        patientId: id,
+        rev,
+        opType: 'purge_patient',
+        createdByUid: user.uid,
         actorNombre,
         motivo: meta?.motivo || 'Eliminado definitivamente desde Papelera',
-        rev,
         purgado: true,
-        purgedAt: at,
+      }).catch((errSync) => {
+        console.warn('[usePatients] Error encolando purga durable:', errSync);
       });
 
       void logClinicalEvent(

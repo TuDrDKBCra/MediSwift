@@ -19,7 +19,6 @@ import {
   X,
 } from 'lucide-react';
 import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
 import { tenantService } from '../../services/tenantService';
 import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 import { normalizeInstitutionId } from '../../services/tenantStorage';
@@ -103,10 +102,12 @@ export function Nom024AuditViewer({ theme, onNotify }: Props) {
 
   const fetchLogs = async () => {
     setLoading(true);
+    setLogs([]);
     try {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colPath = tenantDatabaseBridge.getCollectionNamespace('audit_logs', instId);
-      const q = query(collection(db, colPath), orderBy('clientTimestamp', 'desc'), limit(250));
+      const q = query(collection(targetDb, colPath), orderBy('clientTimestamp', 'desc'), limit(250));
       const snap = await getDocs(q);
       const items: AuditLogEntry[] = [];
       snap.forEach((docSnap) => {

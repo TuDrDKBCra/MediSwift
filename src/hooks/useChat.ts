@@ -8,9 +8,9 @@ import {
   serverTimestamp,
   doc,
   writeBatch,
+  type Firestore,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { db } from '../lib/firebase';
 import type { ChatMessage } from '../types/comms';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
@@ -47,7 +47,16 @@ export function useChat(user: User | null, senderName: string) {
     setScopedMessages({ tenantId: instId, items: [] });
     setLoading(true);
 
-    const q = query(collection(db, colPath), orderBy('createdAt', 'asc'));
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+    } catch (err) {
+      console.error(`[useChat] Error de aislamiento (${instId}):`, err);
+      setLoading(false);
+      return;
+    }
+
+    const q = query(collection(targetDb, colPath), orderBy('createdAt', 'asc'));
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -91,8 +100,9 @@ export function useChat(user: User | null, senderName: string) {
     async (toUid: string, toName: string, text: string, replyToId?: string) => {
       if (!user || !text.trim()) return;
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colPath = tenantDatabaseBridge.getCollectionNamespace('chat_messages', instId);
-      await addDoc(collection(db, colPath), {
+      await addDoc(collection(targetDb, colPath), {
         fromUid: user.uid,
         fromName: senderName,
         toUid,
@@ -117,9 +127,10 @@ export function useChat(user: User | null, senderName: string) {
       const colPath = tenantDatabaseBridge.getCollectionNamespace('chat_messages', instId);
       const unread = messages.filter((m) => m.fromUid === peerUid && m.toUid === user.uid && !m.read);
       if (!unread.length) return;
-      const batch = writeBatch(db);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+      const batch = writeBatch(targetDb);
       unread.forEach((m) => {
-        batch.update(doc(db, colPath, m.id), { read: true, readAt: new Date().toISOString() });
+        batch.update(doc(targetDb, colPath, m.id), { read: true, readAt: new Date().toISOString() });
       });
       await batch.commit();
     },

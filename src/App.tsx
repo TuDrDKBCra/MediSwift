@@ -6,6 +6,7 @@ import { BedProvider } from './contexts/BedContext';
 import { useAuth } from './hooks/useAuth';
 import { useInactivityTimeout } from './hooks/useInactivityTimeout';
 import { usePatients } from './hooks/usePatients';
+import { useAcheSwiftSyncStatus } from './hooks/useAcheSwiftSyncStatus';
 import { useMedStock } from './hooks/useMedStock';
 import { usePresence } from './hooks/usePresence';
 import { useStaffDirectory } from './hooks/useStaffDirectory';
@@ -52,10 +53,9 @@ import { segurosSubTabsForRole } from './engine/insurance/access';
 import type { AttentionItem, AttentionHistoryRecord } from './constants/attention';
 import { getDemoLoginConfig } from './constants/demo';
 import { canAccessSection } from './constants/permissions';
-import { db } from './lib/firebase';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { createTenantStorage, normalizeInstitutionId } from './services/tenantStorage';
-import { tenantDatabaseBridge } from './services/tenantDatabaseBridge';
+import { tenantDatabaseBridge, type DedicatedTenantDatabaseError } from './services/tenantDatabaseBridge';
 import { AcheSwiftSyncService } from './services/acheSwiftSyncService';
 import { useUserAccessibility } from './hooks/useUserAccessibility';
 import { publishAndroidWidgetSnapshot } from './utils/androidWidgetBridge';
@@ -278,7 +278,11 @@ export default function App() {
           inicio: 'inicio',
         };
         const mapped = sectionMap[rawTarget] || (rawTarget as typeof activeSection);
-        setActiveSection(mapped);
+        if (allowedSections.includes(mapped)) {
+          setActiveSection(mapped);
+        } else {
+          setActiveSection(allowedSections[0] || 'inicio');
+        }
       }
       if (ce.detail.segurosTab) {
         const mappedSegurosTab = ce.detail.segurosTab === 'formatos' ? 'plantillas' : ce.detail.segurosTab;
@@ -287,7 +291,7 @@ export default function App() {
     };
     window.addEventListener('mediswift:navigate', handleNavigate);
     return () => window.removeEventListener('mediswift:navigate', handleNavigate);
-  }, [setActiveSection, handleSegurosTabChange]);
+  }, [allowedSections, setActiveSection, handleSegurosTabChange]);
 
   const triggerNotification = useCallback((text: string, type: Notification['type'] = 'success') => {
     setNotification({ text, type });
@@ -371,21 +375,25 @@ export default function App() {
         else triggerNotification('Su rol no tiene permisos para recepción de pacientes', 'warning');
       },
       searchPatients: () => {
-        if (effectiveRole && canAccessSection(effectiveRole, 'urgencias')) {
+        if (effectiveRole && canAccessSection(effectiveRole, 'urgencias') && allowedSections.includes('urgencias')) {
           setActiveSection('urgencias');
           const searchInput = document.querySelector('input[placeholder*="Buscar"]') as HTMLInputElement | null;
           searchInput?.focus();
         }
       },
       goToPharmacy: () => {
-        if (effectiveRole && canAccessSection(effectiveRole, 'farmacia')) setActiveSection('farmacia');
+        if (effectiveRole && canAccessSection(effectiveRole, 'farmacia') && allowedSections.includes('farmacia')) {
+          setActiveSection('farmacia');
+        }
       },
       goToChat: () => {
-        if (effectiveRole && canAccessSection(effectiveRole, 'comunicacion')) setActiveSection('comunicacion');
+        if (effectiveRole && canAccessSection(effectiveRole, 'comunicacion') && allowedSections.includes('comunicacion')) {
+          setActiveSection('comunicacion');
+        }
       },
       toggleTheme,
     }),
-    [permissions.canCreatePatient, modals, effectiveRole, toggleTheme, triggerNotification, setActiveSection],
+    [allowedSections, permissions.canCreatePatient, modals, effectiveRole, toggleTheme, triggerNotification, setActiveSection],
   );
 
   const {
@@ -448,8 +456,9 @@ export default function App() {
         const storage = createTenantStorage(instId);
         storage.setJSON('active_doctor_turn', doctorPayload);
         const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', instId);
+        const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
         void setDoc(
-          doc(db, opsDocPath),
+          doc(tenantDb, opsDocPath),
           {
             activeDoctorTurn: doctorPayload,
             updatedAt: serverTimestamp(),
@@ -480,8 +489,9 @@ export default function App() {
       const storage = createTenantStorage(instId);
       storage.removeItem('active_doctor_turn');
       const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', instId);
+      const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       void setDoc(
-        doc(db, opsDocPath),
+        doc(tenantDb, opsDocPath),
         {
           activeDoctorTurn: null,
           updatedAt: serverTimestamp(),
@@ -533,7 +543,13 @@ export default function App() {
     }
   }, [login]);
 
-  const connectionError = authError ?? syncError ?? profileError;
+  const [dedicatedDbError, setDedicatedDbError] = useState<DedicatedTenantDatabaseError | null>(null);
+  useEffect(() => {
+    return tenantDatabaseBridge.subscribeErrors(setDedicatedDbError);
+  }, []);
+
+  const connectionError = dedicatedDbError?.message ?? authError ?? syncError ?? profileError;
+  const acheSyncStatus = useAcheSwiftSyncStatus(Boolean(verifiedUser), activeTenantId);
 
   const attention = useRoleAttention({
     uid: user?.uid ?? profile?.uid ?? 'anon',
@@ -842,6 +858,7 @@ export default function App() {
               onOpenShortcuts={() => setIsShortcutsConfigOpen(true)}
               onOpenStatus={() => setIsPlatformStatusOpen(true)}
               showPatientCount={appConfig.showPatientCounter}
+              acheSyncStatus={acheSyncStatus}
               attentionItems={attention.visible}
               attentionRecentSeen={attention.recentSeen}
               attentionHistoryCount={attention.history.length}
@@ -895,7 +912,7 @@ export default function App() {
             announcements={announcements}
             onSelectPatientFromReports={(id) => {
               selectPatient(id);
-              if (effectiveRole && canAccessSection(effectiveRole, 'urgencias')) {
+              if (effectiveRole && canAccessSection(effectiveRole, 'urgencias') && allowedSections.includes('urgencias')) {
                 setActiveSection('urgencias');
               }
             }}
@@ -932,7 +949,8 @@ export default function App() {
             onImportAcheSwift={async () => {
               triggerNotification('Importando historias de AcheSwift…', 'warning');
               try {
-                const res = await AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db, patients);
+                const targetDb = tenantDatabaseBridge.getFirestoreForTenant(activeTenantId);
+                const res = await AcheSwiftSyncService.reconcileAllAcheSwiftPatients(targetDb, patients);
                 triggerNotification(
                   `AcheSwift: ${res.imported} nuevos, ${res.updated} actualizados (${res.total} en total).`,
                   'success',

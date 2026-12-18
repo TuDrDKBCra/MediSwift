@@ -6,7 +6,7 @@
  */
 
 import { doc, getDoc, setDoc, deleteDoc, serverTimestamp, type Firestore } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { tenantDatabaseBridge } from './tenantDatabaseBridge';
 import { normalizeInstitutionId, createTenantStorage } from './tenantStorage';
 import { tenantService } from './tenantService';
 
@@ -63,7 +63,7 @@ export async function saveClinicalDraft<T = Record<string, unknown>>(
   },
 ): Promise<void> {
   const instId = normalizeInstitutionId(opts?.institutionId || tenantService.getActiveTenant().id);
-  const firestoreDb = opts?.d || db;
+  const firestoreDb = opts?.d || tenantDatabaseBridge.getFirestoreForTenant(instId);
   const pKey = String(patientKey || '').trim();
   const fType = String(formatType || 'hc').trim();
   if (!pKey) return;
@@ -130,7 +130,7 @@ export async function getClinicalDraft<T = Record<string, unknown>>(
   opts?: { institutionId?: string; d?: Firestore },
 ): Promise<ClinicalDraftEnvelope<T> | null> {
   const instId = normalizeInstitutionId(opts?.institutionId || tenantService.getActiveTenant().id);
-  const firestoreDb = opts?.d || db;
+  const firestoreDb = opts?.d || tenantDatabaseBridge.getFirestoreForTenant(instId);
   const pKey = String(patientKey || '').trim();
   const fType = String(formatType || 'hc').trim();
   if (!pKey) return null;
@@ -183,7 +183,7 @@ export async function expungeClinicalDraft(
   opts?: { institutionId?: string; d?: Firestore },
 ): Promise<void> {
   const instId = normalizeInstitutionId(opts?.institutionId || tenantService.getActiveTenant().id);
-  const firestoreDb = opts?.d || db;
+  const firestoreDb = opts?.d || tenantDatabaseBridge.getFirestoreForTenant(instId);
   const pKey = String(patientKey || '').trim();
   const fType = String(formatType || 'hc').trim();
   if (!pKey) return;

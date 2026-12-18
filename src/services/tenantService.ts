@@ -5,7 +5,6 @@ import type {
   TenantProfile,
 } from '../types/tenant';
 import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import { cleanFirestoreData, idbGetSetting, idbSetSetting } from './persistentSettingsService';
 import { createTenantStorage, normalizeInstitutionId } from './tenantStorage';
 import { tenantDatabaseBridge } from './tenantDatabaseBridge';
@@ -508,7 +507,9 @@ class TenantService {
 
     // 2. Suscripción en tiempo real a `/institutions/{institutionId}` (documento raíz), `config/design` y `operations`
     try {
-      const rootRef = doc(db, 'institutions', id);
+      const globalInstDb = tenantDatabaseBridge.getGlobalPlatformFirestore('institutions');
+      const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(id);
+      const rootRef = doc(globalInstDb, 'institutions', id);
       this.configUnsubRoot = onSnapshot(
         rootRef,
         (snap) => {
@@ -521,7 +522,7 @@ class TenantService {
         },
       );
 
-      const designRef = doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('design', id));
+      const designRef = doc(tenantDb, tenantDatabaseBridge.getInstitutionConfigDocPath('design', id));
       this.configUnsubDesign = onSnapshot(
         designRef,
         (snap) => {
@@ -536,7 +537,7 @@ class TenantService {
         },
       );
 
-      const opsRef = doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('operations', id));
+      const opsRef = doc(tenantDb, tenantDatabaseBridge.getInstitutionConfigDocPath('operations', id));
       this.configUnsubOps = onSnapshot(
         opsRef,
         (snap) => {
@@ -583,7 +584,8 @@ class TenantService {
 
     try {
       const routePath = tenantDatabaseBridge.getDomainRouteDocPath(hostname);
-      const snap = await getDoc(doc(db, routePath));
+      const routeDb = tenantDatabaseBridge.getGlobalPlatformFirestore('domain_routes');
+      const snap = await getDoc(doc(routeDb, routePath));
       if (!snap.exists()) return null;
 
       const route = snap.data() as Partial<DomainRouteRecord>;
@@ -682,7 +684,8 @@ class TenantService {
       return;
     }
     try {
-      const ref = doc(db, 'settings', FIRESTORE_FLEET_DOC_ID);
+      const settingsDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
+      const ref = doc(settingsDb, 'settings', FIRESTORE_FLEET_DOC_ID);
       onSnapshot(
         ref,
         (snap) => {
@@ -823,7 +826,8 @@ class TenantService {
     }
 
     try {
-      const ref = doc(db, 'settings', FIRESTORE_FLEET_DOC_ID);
+      const settingsDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
+      const ref = doc(settingsDb, 'settings', FIRESTORE_FLEET_DOC_ID);
       const payload: Record<string, unknown> = {
         registry: cleanedRegistry,
         updatedAt: new Date().toISOString(),
@@ -1086,9 +1090,11 @@ class TenantService {
     }
 
     try {
+      const globalInstDb = tenantDatabaseBridge.getGlobalPlatformFirestore('institutions');
+      const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(updated);
       await Promise.all([
         setDoc(
-          doc(db, 'institutions', normalizedId),
+          doc(globalInstDb, 'institutions', normalizedId),
           cleanFirestoreData({
             id: normalizedId,
             name: updated.name,
@@ -1106,12 +1112,12 @@ class TenantService {
           { merge: true },
         ),
         setDoc(
-          doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('design', normalizedId)),
+          doc(tenantDb, tenantDatabaseBridge.getInstitutionConfigDocPath('design', normalizedId)),
           designCfg,
           { merge: true },
         ),
         setDoc(
-          doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('operations', normalizedId)),
+          doc(tenantDb, tenantDatabaseBridge.getInstitutionConfigDocPath('operations', normalizedId)),
           opsCfg,
           { merge: true },
         ),
@@ -1152,10 +1158,12 @@ class TenantService {
 
     let remoteDesign: Partial<TenantDesignConfig> = {};
     let remoteOps: Partial<TenantOperationalConfig> = {};
+    const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(cleanId);
+    const globalInstDb = tenantDatabaseBridge.getGlobalPlatformFirestore('institutions');
     try {
       const [dSnap, oSnap] = await Promise.all([
-        getDoc(doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('design', cleanId))),
-        getDoc(doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('operations', cleanId))),
+        getDoc(doc(tenantDb, tenantDatabaseBridge.getInstitutionConfigDocPath('design', cleanId))),
+        getDoc(doc(tenantDb, tenantDatabaseBridge.getInstitutionConfigDocPath('operations', cleanId))),
       ]);
       if (dSnap.exists()) remoteDesign = dSnap.data() as Partial<TenantDesignConfig>;
       if (oSnap.exists()) remoteOps = oSnap.data() as Partial<TenantOperationalConfig>;
@@ -1206,7 +1214,7 @@ class TenantService {
 
     await Promise.all([
       setDoc(
-        doc(db, 'institutions', cleanId),
+        doc(globalInstDb, 'institutions', cleanId),
         cleanFirestoreData({
           id: cleanId,
           name: finalTenant.name,
@@ -1225,12 +1233,12 @@ class TenantService {
         { merge: true },
       ),
       setDoc(
-        doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('design', cleanId)),
+        doc(tenantDb, tenantDatabaseBridge.getInstitutionConfigDocPath('design', cleanId)),
         mergedDesign,
         { merge: true },
       ),
       setDoc(
-        doc(db, tenantDatabaseBridge.getInstitutionConfigDocPath('operations', cleanId)),
+        doc(tenantDb, tenantDatabaseBridge.getInstitutionConfigDocPath('operations', cleanId)),
         mergedOps,
         { merge: true },
       ),

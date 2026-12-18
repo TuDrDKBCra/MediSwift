@@ -7,9 +7,10 @@ import {
   collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, orderBy, query, runTransaction, setDoc, type Firestore,
 } from 'firebase/firestore';
 import { deleteObject, getBytes, ref as storageRef, uploadBytes, type FirebaseStorage } from 'firebase/storage';
-import { db, storage } from '../lib/firebase';
+import { storage } from '../lib/firebase';
 import * as E from '../engine/insurance';
 import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { normalizeInstitutionId } from '../services/tenantStorage';
 
 export interface FormatBundle { format: E.FormatDoc; versions: E.FormatVersion[] }
@@ -36,18 +37,19 @@ export function getVerPath(insurerId: string, formatId: string, v: number, instI
 export function subscribeInsurers(
   cb: (list: E.InsurerDoc[]) => void,
   onError?: (e: Error) => void,
-  d: Firestore = db,
+  d?: Firestore,
   institutionId?: string,
 ) {
   const instId = resolveInstitutionId(institutionId);
+  const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
   const colPath = E.getInstitutionInsurersPath(instId);
   return onSnapshot(
-    query(collection(d, colPath), orderBy('sortOrder')),
+    query(collection(targetDb, colPath), orderBy('sortOrder')),
     async (snap) => {
       const list = snap.docs.map((x) => x.data() as E.InsurerDoc);
       // Migración de rescate transparente: si la colección de la institución está vacía, rescatar de legacy
       if (list.length === 0) {
-        void rescueMigrateLegacyInsurersToInstitution(instId, d);
+        void rescueMigrateLegacyInsurersToInstitution(instId, targetDb);
       }
       cb(list);
     },
@@ -59,12 +61,13 @@ export function subscribeFormats(
   insurerId: string,
   cb: (list: E.FormatDoc[]) => void,
   onError?: (e: Error) => void,
-  d: Firestore = db,
+  d?: Firestore,
   institutionId?: string,
 ) {
   const instId = resolveInstitutionId(institutionId);
+  const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
   return onSnapshot(
-    collection(d, getInsPath(insurerId, instId), 'formats'),
+    collection(targetDb, getInsPath(insurerId, instId), 'formats'),
     (snap) => cb(snap.docs.map((x) => x.data() as E.FormatDoc)),
     onError,
   );
@@ -75,12 +78,13 @@ export function subscribeVersions(
   formatId: string,
   cb: (list: E.FormatVersion[]) => void,
   onError?: (e: Error) => void,
-  d: Firestore = db,
+  d?: Firestore,
   institutionId?: string,
 ) {
   const instId = resolveInstitutionId(institutionId);
+  const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
   return onSnapshot(
-    collection(d, getFmtPath(insurerId, formatId, instId), 'versions'),
+    collection(targetDb, getFmtPath(insurerId, formatId, instId), 'versions'),
     (snap) => cb(snap.docs.map((x) => x.data() as E.FormatVersion).sort((a, b) => a.version - b.version)),
     onError,
   );
@@ -92,16 +96,18 @@ export function subscribeVersions(
  * para copiar los formatos previamente configurados hacia la institución, sin tocar ni borrar la fuente.
  */
 let rescueRunning = false;
-export async function rescueMigrateLegacyInsurersToInstitution(institutionId: string, d: Firestore = db): Promise<void> {
+export async function rescueMigrateLegacyInsurersToInstitution(institutionId: string, d?: Firestore): Promise<void> {
   if (rescueRunning) return;
   rescueRunning = true;
   try {
     const instId = resolveInstitutionId(institutionId);
-    const existingSnap = await getDocs(collection(d, E.getInstitutionInsurersPath(instId)));
+    const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
+    const existingSnap = await getDocs(collection(targetDb, E.getInstitutionInsurersPath(instId)));
     if (!existingSnap.empty) return; // ya poblada
 
     // Leer legado (solo lectura)
-    const legSnap = await getDoc(doc(d, 'settings', 'hc_aseguradoras_cat'));
+    const settingsDb = d ?? tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
+    const legSnap = await getDoc(doc(settingsDb, 'settings', 'hc_aseguradoras_cat'));
     let legacyList: E.LegacyInsurer[] = [];
     if (legSnap.exists()) {
       const data = legSnap.data();
@@ -113,13 +119,13 @@ export async function rescueMigrateLegacyInsurersToInstitution(institutionId: st
     const plan = E.planMigration(legacyList, { now, actor: 'rescue-migration-v1' });
 
     for (const ins of plan.insurers) {
-      await setDoc(doc(d, getInsPath(ins.id, instId)), clean(ins), { merge: true });
+      await setDoc(doc(targetDb, getInsPath(ins.id, instId)), clean(ins), { merge: true });
     }
     for (const fmt of plan.formats) {
-      await setDoc(doc(d, getFmtPath(fmt.insurerId, fmt.id, instId)), clean(fmt), { merge: true });
+      await setDoc(doc(targetDb, getFmtPath(fmt.insurerId, fmt.id, instId)), clean(fmt), { merge: true });
     }
     for (const ver of plan.versions) {
-      await setDoc(doc(d, getVerPath(ver.insurerId, ver.formatId, ver.version.version, instId)), clean(ver.version), { merge: true });
+      await setDoc(doc(targetDb, getVerPath(ver.insurerId, ver.formatId, ver.version.version, instId)), clean(ver.version), { merge: true });
     }
   } catch (err) {
     console.warn('[rescueMigrateLegacyInsurersToInstitution] No se pudo ejecutar rescate:', err);
@@ -129,9 +135,10 @@ export async function rescueMigrateLegacyInsurersToInstitution(institutionId: st
 }
 
 
-export async function getMigrationStatus(d: Firestore = db): Promise<E.MigrationStatus> {
+export async function getMigrationStatus(d?: Firestore): Promise<E.MigrationStatus> {
   try {
-    const s = await getDoc(doc(d, 'settings', 'insurers_migration'));
+    const settingsDb = d ?? tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
+    const s = await getDoc(doc(settingsDb, 'settings', 'insurers_migration'));
     return (s.exists() ? (s.data().status as E.MigrationStatus) : 'legacy') ?? 'legacy';
   } catch {
     return 'legacy';
@@ -146,10 +153,11 @@ async function writeHistory(path: string, entry: E.HistoryEntry, d: Firestore) {
 /** Alta de aseguradora fuera del catálogo base (si es SuperAdmin/coordinadora queda activa). */
 export async function createInsurer(
   args: { id?: string; nombre: string; tipo?: E.InsurerDoc['tipo']; actor: string; role: string; isSuperAdmin?: boolean; institutionId?: string; activa?: boolean },
-  d: Firestore = db,
+  d?: Firestore,
 ) {
   E.assertCan(args.role, 'createInsurer', args.isSuperAdmin);
   const instId = resolveInstitutionId(args.institutionId);
+  const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
   const now = Date.now();
   const cat = E.findCatalogInsurer(args.id || args.nombre) ?? E.findCatalogInsurer(args.nombre);
   const canActivate = E.can(args.role, 'toggleActive', args.isSuperAdmin);
@@ -162,12 +170,12 @@ export async function createInsurer(
         priority: 'normal', sortOrder: 50, integrationStatus: 'por_agregar', products: ['mediswift', 'acheswift'],
         camposExtra: [], rev: 1, createdAt: now, updatedAt: now,
       };
-  const r = doc(d, getInsPath(base.id, instId));
-  await runTransaction(d, async (tx) => {
+  const r = doc(targetDb, getInsPath(base.id, instId));
+  await runTransaction(targetDb, async (tx) => {
     if ((await tx.get(r)).exists()) throw new Error('Esa aseguradora ya existe.');
     tx.set(r, clean(base));
   });
-  await writeHistory(getInsPath(base.id, instId), { action: 'create', by: args.actor, at: now }, d);
+  await writeHistory(getInsPath(base.id, instId), { action: 'create', by: args.actor, at: now }, targetDb);
   return base;
 }
 
@@ -177,34 +185,36 @@ export async function updateInsurer(
   expectedRev: number,
   actor: string,
   role: string,
-  d: Firestore = db,
+  d?: Firestore,
   isSuperAdmin?: boolean,
   institutionId?: string,
 ) {
   const instId = resolveInstitutionId(institutionId);
-  const r = doc(d, getInsPath(insurerId, instId));
+  const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
+  const r = doc(targetDb, getInsPath(insurerId, instId));
   const now = Date.now();
-  const hist = await runTransaction(d, async (tx) => {
+  const hist = await runTransaction(targetDb, async (tx) => {
     const cur = (await tx.get(r)).data() as E.InsurerDoc | undefined;
     if (!cur) throw new Error('La aseguradora no existe.');
     const { doc: next, history } = E.updateInsurerDoc(cur, patch, actor, role, now, expectedRev, isSuperAdmin);
     tx.set(r, clean(next));
     return history;
   });
-  await writeHistory(getInsPath(insurerId, instId), hist, d);
+  await writeHistory(getInsPath(insurerId, instId), hist, targetDb);
 }
 
 /** Elimina un formato (plantilla) y todas sus versiones, historial y PDFs en Storage. */
 export async function deleteFormat(
   args: { insurerId: string; formatId: string; actor: string; role: string; isSuperAdmin?: boolean; institutionId?: string },
-  d: Firestore = db,
+  d?: Firestore,
   st: FirebaseStorage = storage,
 ): Promise<void> {
   E.assertCan(args.role, 'deleteFormat', args.isSuperAdmin);
   const instId = resolveInstitutionId(args.institutionId);
+  const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
   const fmtPath = getFmtPath(args.insurerId, args.formatId, instId);
 
-  const versionsSnap = await getDocs(collection(d, fmtPath, 'versions'));
+  const versionsSnap = await getDocs(collection(targetDb, fmtPath, 'versions'));
   for (const vDoc of versionsSnap.docs) {
     const vData = vDoc.data() as E.FormatVersion;
     if (vData.storagePath) {
@@ -217,7 +227,7 @@ export async function deleteFormat(
     await deleteDoc(vDoc.ref);
   }
 
-  const fmtHistSnap = await getDocs(collection(d, fmtPath, 'history'));
+  const fmtHistSnap = await getDocs(collection(targetDb, fmtPath, 'history'));
   for (const hDoc of fmtHistSnap.docs) {
     await deleteDoc(hDoc.ref);
   }
@@ -229,14 +239,14 @@ export async function deleteFormat(
     /* sin borrador en Storage */
   }
 
-  await deleteDoc(doc(d, fmtPath));
+  await deleteDoc(doc(targetDb, fmtPath));
   try {
     await writeHistory(getInsPath(args.insurerId, instId), {
       action: 'update',
       by: args.actor,
       at: Date.now(),
       note: `Plantilla eliminada: ${args.formatId}`,
-    }, d);
+    }, targetDb);
   } catch {
     /* aseguradora pudo haberse eliminado simultáneamente */
   }
@@ -245,14 +255,15 @@ export async function deleteFormat(
 /** Elimina una aseguradora completa del motor institucional (formatos, versiones, historial y PDFs). */
 export async function deleteInsurer(
   args: { insurerId: string; actor: string; role: string; isSuperAdmin?: boolean; institutionId?: string },
-  d: Firestore = db,
+  d?: Firestore,
   st: FirebaseStorage = storage,
 ): Promise<void> {
   E.assertCan(args.role, 'deleteInsurer', args.isSuperAdmin);
   const instId = resolveInstitutionId(args.institutionId);
+  const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
   const insPath = getInsPath(args.insurerId, instId);
 
-  const fmtsSnap = await getDocs(collection(d, insPath, 'formats'));
+  const fmtsSnap = await getDocs(collection(targetDb, insPath, 'formats'));
   for (const fDoc of fmtsSnap.docs) {
     await deleteFormat({
       insurerId: args.insurerId,
@@ -261,15 +272,15 @@ export async function deleteInsurer(
       role: args.role,
       isSuperAdmin: args.isSuperAdmin,
       institutionId: instId,
-    }, d, st);
+    }, targetDb, st);
   }
 
-  const histSnap = await getDocs(collection(d, insPath, 'history'));
+  const histSnap = await getDocs(collection(targetDb, insPath, 'history'));
   for (const hDoc of histSnap.docs) {
     await deleteDoc(hDoc.ref);
   }
 
-  await deleteDoc(doc(d, insPath));
+  await deleteDoc(doc(targetDb, insPath));
 }
 
 /** Crea el documento del formato y su versión 1 en borrador. */
@@ -287,21 +298,22 @@ export async function createFormat(
     isSuperAdmin?: boolean;
     institutionId?: string;
   },
-  d: Firestore = db,
+  d?: Firestore,
 ) {
   E.assertCan(args.role, 'createFormat', args.isSuperAdmin);
   const instId = resolveInstitutionId(args.institutionId);
+  const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
   const now = Date.now();
   const formatId = args.formatId ?? `${E.slugify(args.nombre)}-${Math.random().toString(36).slice(2, 8)}`;
   const fmt = E.newFormatDoc({ insurerId: args.insurerId, formatId, nombre: args.nombre, now });
   const v1 = E.newDraftVersion({ version: 1, fields: args.fields, by: args.actor, now, storagePath: args.storagePath, sha256: args.sha256, pageCount: args.pageCount, changeNote: 'Versión inicial' });
-  const fr = doc(d, getFmtPath(args.insurerId, formatId, instId));
-  await runTransaction(d, async (tx) => {
+  const fr = doc(targetDb, getFmtPath(args.insurerId, formatId, instId));
+  await runTransaction(targetDb, async (tx) => {
     if ((await tx.get(fr)).exists()) throw new Error('Ese formato ya existe.');
     tx.set(fr, clean(fmt));
-    tx.set(doc(d, getVerPath(args.insurerId, formatId, 1, instId)), clean(v1));
+    tx.set(doc(targetDb, getVerPath(args.insurerId, formatId, 1, instId)), clean(v1));
   });
-  await writeHistory(getFmtPath(args.insurerId, formatId, instId), { action: 'create', by: args.actor, at: now, toVersion: 1 }, d);
+  await writeHistory(getFmtPath(args.insurerId, formatId, instId), { action: 'create', by: args.actor, at: now, toVersion: 1 }, targetDb);
   return { format: fmt, version: v1 };
 }
 
@@ -318,12 +330,13 @@ export async function saveDraftFields(
     isSuperAdmin?: boolean;
     institutionId?: string;
   },
-  d: Firestore = db,
+  d?: Firestore,
 ): Promise<number> {
   const instId = resolveInstitutionId(args.institutionId);
+  const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
   const now = Date.now();
-  const fr = doc(d, getFmtPath(args.insurerId, args.formatId, instId));
-  const vcol = collection(d, getFmtPath(args.insurerId, args.formatId, instId), 'versions');
+  const fr = doc(targetDb, getFmtPath(args.insurerId, args.formatId, instId));
+  const vcol = collection(targetDb, getFmtPath(args.insurerId, args.formatId, instId), 'versions');
   const all = (await getDocs(vcol)).docs.map((x) => x.data() as E.FormatVersion);
   const base = all.find((v) => v.version === args.baseVersion) || all[0];
   let target: E.FormatVersion;
@@ -342,7 +355,7 @@ export async function saveDraftFields(
       changeNote: args.note ?? (base ? `Basada en v${base.version}` : 'Versión inicial'),
     });
   }
-  await runTransaction(d, async (tx) => {
+  await runTransaction(targetDb, async (tx) => {
     const f = await tx.get(fr);
     if (!f.exists()) {
       // Si el formato no existe aún, inicializarlo de inmediato
@@ -351,10 +364,10 @@ export async function saveDraftFields(
     } else {
       tx.set(fr, clean(E.bumpRev(f.data() as E.FormatDoc, now)));
     }
-    const vr = doc(d, getVerPath(args.insurerId, args.formatId, target.version, instId));
+    const vr = doc(targetDb, getVerPath(args.insurerId, args.formatId, target.version, instId));
     tx.set(vr, clean(target));
   });
-  await writeHistory(getFmtPath(args.insurerId, args.formatId, instId), { action: 'draft_save', by: args.actor, at: now, toVersion: target.version, note: args.note }, d);
+  await writeHistory(getFmtPath(args.insurerId, args.formatId, instId), { action: 'draft_save', by: args.actor, at: now, toVersion: target.version, note: args.note }, targetDb);
   return target.version;
 }
 
@@ -368,8 +381,8 @@ export async function resetFactoryBuiltinFormat(args: {
   institutionId?: string;
   d?: Firestore;
 }): Promise<number> {
-  const d = args.d ?? db;
   const instId = resolveInstitutionId(args.institutionId);
+  const d = args.d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
   const fid = args.formatId || 'informe-medico';
   const builtin = E.getBuiltinTemplate(args.insurerId, fid);
   if (!builtin) {
@@ -420,22 +433,23 @@ async function transitionVersion(
   await writeHistory(getFmtPath(args.insurerId, args.formatId, instId), hist, d);
 }
 
-export const proposeFormatVersion = (a: Parameters<typeof transitionVersion>[0], d: Firestore = db) =>
-  transitionVersion(a, (v, _f, now) => E.proposeVersion(v, a.actor, a.role, now, a.note, a.isSuperAdmin), d);
-export const rejectFormatVersion = (a: Parameters<typeof transitionVersion>[0] & { comment: string }, d: Firestore = db) =>
-  transitionVersion(a, (v, _f, now) => E.rejectVersion(v, a.actor, a.role, now, a.comment, a.isSuperAdmin), d);
-export const archiveFormatVersion = (a: Parameters<typeof transitionVersion>[0], d: Firestore = db) =>
-  transitionVersion(a, (v, f, now) => E.archiveVersion(v, f, a.actor, a.role, now, a.note, a.isSuperAdmin), d);
+export const proposeFormatVersion = (a: Parameters<typeof transitionVersion>[0], d?: Firestore) =>
+  transitionVersion(a, (v, _f, now) => E.proposeVersion(v, a.actor, a.role, now, a.note, a.isSuperAdmin), d ?? tenantDatabaseBridge.getFirestoreForTenant(resolveInstitutionId(a.institutionId)));
+export const rejectFormatVersion = (a: Parameters<typeof transitionVersion>[0] & { comment: string }, d?: Firestore) =>
+  transitionVersion(a, (v, _f, now) => E.rejectVersion(v, a.actor, a.role, now, a.comment, a.isSuperAdmin), d ?? tenantDatabaseBridge.getFirestoreForTenant(resolveInstitutionId(a.institutionId)));
+export const archiveFormatVersion = (a: Parameters<typeof transitionVersion>[0], d?: Firestore) =>
+  transitionVersion(a, (v, f, now) => E.archiveVersion(v, f, a.actor, a.role, now, a.note, a.isSuperAdmin), d ?? tenantDatabaseBridge.getFirestoreForTenant(resolveInstitutionId(a.institutionId)));
 
 /**
  * Publicar: solo coordinadora o SuperAdmin (§5.2). Copia el PDF de borradores a versión pública.
  */
 export async function publishFormatVersion(
-  a: Parameters<typeof transitionVersion>[0], d: Firestore = db, st: FirebaseStorage = storage,
+  a: Parameters<typeof transitionVersion>[0], d?: Firestore, st: FirebaseStorage = storage,
 ) {
   E.assertCan(a.role, 'publish', a.isSuperAdmin);
   const instId = resolveInstitutionId(a.institutionId);
-  const vs = await getDoc(doc(d, getVerPath(a.insurerId, a.formatId, a.version, instId)));
+  const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
+  const vs = await getDoc(doc(targetDb, getVerPath(a.insurerId, a.formatId, a.version, instId)));
   const v = vs.data() as E.FormatVersion | undefined;
   let storagePath = v?.storagePath;
   if (v?.storagePath && v.storagePath.includes('/draft/')) {
@@ -446,7 +460,7 @@ export async function publishFormatVersion(
   await transitionVersion(a, (ver, f, now) => {
     const res = E.publishVersion({ ...ver, storagePath }, f, a.actor, a.role, now, a.note, a.isSuperAdmin);
     return res;
-  }, d);
+  }, targetDb);
 }
 
 export async function rollbackFormatVersion(
@@ -462,22 +476,23 @@ export async function rollbackFormatVersion(
     isSuperAdmin?: boolean;
     institutionId?: string;
   },
-  d: Firestore = db,
+  d?: Firestore,
 ) {
   const instId = resolveInstitutionId(a.institutionId);
+  const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
   const now = Date.now();
-  const fr = doc(d, getFmtPath(a.insurerId, a.formatId, instId));
-  const versions = (await getDocs(collection(d, getFmtPath(a.insurerId, a.formatId, instId), 'versions'))).docs.map((x) => x.data() as E.FormatVersion);
-  const hist = await runTransaction(d, async (tx) => {
+  const fr = doc(targetDb, getFmtPath(a.insurerId, a.formatId, instId));
+  const versions = (await getDocs(collection(targetDb, getFmtPath(a.insurerId, a.formatId, instId), 'versions'))).docs.map((x) => x.data() as E.FormatVersion);
+  const hist = await runTransaction(targetDb, async (tx) => {
     const fs = await tx.get(fr);
     const f = fs.data() as E.FormatDoc;
     E.assertRev(a.expectedFormatRev, f.rev);
     const res = E.rollbackFormat({ format: f, versions, toVersion: a.toVersion, mode: a.mode, actor: a.actor, role: a.role, now, note: a.note, isSuperAdmin: a.isSuperAdmin });
     tx.set(fr, clean(res.format));
-    if (res.newVersion) tx.set(doc(d, getVerPath(a.insurerId, a.formatId, res.newVersion.version, instId)), clean(res.newVersion));
+    if (res.newVersion) tx.set(doc(targetDb, getVerPath(a.insurerId, a.formatId, res.newVersion.version, instId)), clean(res.newVersion));
     return res.history;
   });
-  await writeHistory(getFmtPath(a.insurerId, a.formatId, instId), hist, d);
+  await writeHistory(getFmtPath(a.insurerId, a.formatId, instId), hist, targetDb);
 }
 
 /** Sube la plantilla base al área de BORRADORES aislada por institución (§5.1). */
@@ -509,27 +524,28 @@ export async function importPackageAsProposed(
     isSuperAdmin?: boolean;
     institutionId?: string;
   },
-  d: Firestore = db,
+  d?: Firestore,
 ) {
   E.assertCan(args.role, 'importPackage', args.isSuperAdmin);
   const instId = resolveInstitutionId(args.institutionId);
+  const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
   if (!args.importResult.ok || !args.importResult.version || !args.importResult.manifest) throw new Error('Paquete inválido.');
   const m = args.importResult.manifest;
   const formatId = args.formatId ?? m.formatId;
-  const fr = doc(d, getFmtPath(args.insurerId, formatId, instId));
+  const fr = doc(targetDb, getFmtPath(args.insurerId, formatId, instId));
   const now = Date.now();
   let storagePath: string | undefined;
   if (args.importResult.pdfBytes) storagePath = await uploadDraftPdf(args.insurerId, formatId, args.importResult.pdfBytes, storage, instId);
   const exists = (await getDoc(fr)).exists();
-  const versions = exists ? (await getDocs(collection(d, getFmtPath(args.insurerId, formatId, instId), 'versions'))).docs.map((x) => x.data() as E.FormatVersion) : [];
+  const versions = exists ? (await getDocs(collection(targetDb, getFmtPath(args.insurerId, formatId, instId), 'versions'))).docs.map((x) => x.data() as E.FormatVersion) : [];
   const n = E.nextVersionNumber(versions);
   const ver: E.FormatVersion = { ...args.importResult.version, version: n, createdBy: args.actor, createdAt: now, storagePath } as E.FormatVersion;
-  await runTransaction(d, async (tx) => {
+  await runTransaction(targetDb, async (tx) => {
     if (!exists) tx.set(fr, clean(E.newFormatDoc({ insurerId: args.insurerId, formatId, nombre: m.formatName, now })));
     else tx.set(fr, clean(E.bumpRev((await tx.get(fr)).data() as E.FormatDoc, now)));
-    tx.set(doc(d, getVerPath(args.insurerId, formatId, n, instId)), clean(ver));
+    tx.set(doc(targetDb, getVerPath(args.insurerId, formatId, n, instId)), clean(ver));
   });
-  await writeHistory(getFmtPath(args.insurerId, formatId, instId), { action: 'import', by: args.actor, at: now, toVersion: n, note: `desde ${m.exportedFrom}` }, d);
+  await writeHistory(getFmtPath(args.insurerId, formatId, instId), { action: 'import', by: args.actor, at: now, toVersion: n, note: `desde ${m.exportedFrom}` }, targetDb);
   return { formatId, version: n };
 }
 
@@ -537,17 +553,18 @@ export async function importPackageAsProposed(
  * Formato de INFORME publicado y activo de una aseguradora (versión vigente), o null.
  */
 export async function loadPublishedInformeFormat(
-  insurerId: string, d: Firestore = db, institutionId?: string,
+  insurerId: string, d?: Firestore, institutionId?: string,
 ): Promise<{ formatId: string; version: number; fields: E.FormatField[]; storagePath?: string } | null> {
   try {
     const instId = resolveInstitutionId(institutionId);
-    const fs = await getDocs(collection(d, `${getInsPath(insurerId, instId)}/formats`));
+    const targetDb = d ?? tenantDatabaseBridge.getFirestoreForTenant(instId);
+    const fs = await getDocs(collection(targetDb, `${getInsPath(insurerId, instId)}/formats`));
     const docs = fs.docs.map((x) => x.data() as E.FormatDoc);
     const f =
       docs.find((x) => x.kind === 'informe' && x.active && !x.archived && x.currentVersion != null) ??
       docs.find((x) => x.active && !x.archived && x.currentVersion != null);
     if (!f || f.currentVersion == null) return null;
-    const v = await getDoc(doc(d, getVerPath(insurerId, f.id, f.currentVersion, instId)));
+    const v = await getDoc(doc(targetDb, getVerPath(insurerId, f.id, f.currentVersion, instId)));
     if (!v.exists()) return null;
     const ver = v.data() as E.FormatVersion;
     if (ver.status !== 'published' || !ver.fields?.length) return null;

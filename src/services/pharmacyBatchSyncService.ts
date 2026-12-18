@@ -8,9 +8,9 @@
  */
 
 import { collection, doc, writeBatch, type Firestore } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import type { Med } from '../types';
 import { normalizeInstitutionId } from './tenantStorage';
+import { tenantDatabaseBridge } from './tenantDatabaseBridge';
 import { medDocId, slugify } from '../utils/pharmacyId';
 
 export interface ParsedBatchMed extends Omit<Med, 'id'> {
@@ -176,10 +176,11 @@ export async function syncPharmacyBatchToFirestore(
   institutionId: string,
   meds: ParsedBatchMed[],
   onProgress?: (synced: number, total: number) => void,
-  d: Firestore = db,
+  d?: Firestore,
 ): Promise<PharmacyBatchSyncReport> {
   const start = Date.now();
   const instId = normalizeInstitutionId(institutionId);
+  const targetDb = d || tenantDatabaseBridge.getFirestoreForTenant(instId);
   const total = meds.length;
   let synced = 0;
   const warnings: string[] = [];
@@ -187,11 +188,11 @@ export async function syncPharmacyBatchToFirestore(
   const BATCH_SIZE = 400; // Por debajo del límite de 500 ops por writeBatch
   for (let i = 0; i < total; i += BATCH_SIZE) {
     const chunk = meds.slice(i, i + BATCH_SIZE);
-    const batch = writeBatch(d);
+    const batch = writeBatch(targetDb);
 
     for (const m of chunk) {
       const docId = medDocId({ codigo: String(m.codigo || ''), nombre: String(m.nombre || '') });
-      const ref = doc(d, 'institutions', instId, 'meds', docId);
+      const ref = doc(targetDb, 'institutions', instId, 'meds', docId);
       batch.set(ref, { ...m, id: docId, institutionId: instId }, { merge: true });
     }
 

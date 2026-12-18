@@ -1,7 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { collection, doc, onSnapshot, setDoc, writeBatch, updateDoc, increment, addDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc, writeBatch, updateDoc, increment, addDoc, type Firestore } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { db } from '../lib/firebase';
 import type { Med } from '../types';
 import { medDocId } from '../utils/pharmacyId';
 import { stripUndefined } from '../utils/firestore';
@@ -91,9 +90,18 @@ export function useMedStock(user: User | null) {
     setLoading(true);
     setScopedMeds({ uid: currentUid, tenantId: instId, items: [] });
 
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+    } catch (err) {
+      console.error(`[useMedStock] Error de aislamiento para ${instId}:`, err);
+      setLoading(false);
+      return;
+    }
+
     const medMap = new Map<string, Med>();
 
-    const unsub = onSnapshot(collection(db, medsCol), (snapshot) => {
+    const unsub = onSnapshot(collection(targetDb, medsCol), (snapshot) => {
       if (cancelled) return;
       const changes = snapshot.docChanges();
       if (changes.length === 0 && medMap.size > 0) {
@@ -128,9 +136,10 @@ export function useMedStock(user: User | null) {
 
   const updateMed = useCallback(async (med: Med) => {
     const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
     const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', instId);
     const payload = stripUndefined({ ...med, updatedAt: new Date().toISOString() } as Record<string, unknown>);
-    await setDoc(doc(db, medsCol, med.id), payload, { merge: true });
+    await setDoc(doc(targetDb, medsCol, med.id), payload, { merge: true });
   }, []);
 
   const decrementMedStock = useCallback(
@@ -141,10 +150,11 @@ export function useMedStock(user: User | null) {
     ) => {
       if (cantidad <= 0) return;
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', instId);
       const movCol = tenantDatabaseBridge.getCollectionNamespace('med_stock_movements', instId);
       try {
-        const medRef = doc(db, medsCol, medId);
+        const medRef = doc(targetDb, medsCol, medId);
         await updateDoc(medRef, {
           stock: increment(-cantidad),
           updatedAt: new Date().toISOString(),
@@ -154,7 +164,7 @@ export function useMedStock(user: User | null) {
       }
 
       try {
-        await addDoc(collection(db, movCol), {
+        await addDoc(collection(targetDb, movCol), {
           medId,
           clinicId: instId,
           institutionId: instId,
@@ -175,12 +185,13 @@ export function useMedStock(user: User | null) {
 
   const importMeds = useCallback(async (meds: Omit<Med, 'id'>[]) => {
     const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
     const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds', instId);
-    const batch = writeBatch(db);
+    const batch = writeBatch(targetDb);
     for (const m of meds) {
       const id = medDocId(m);
       batch.set(
-        doc(db, medsCol, id),
+        doc(targetDb, medsCol, id),
         stripUndefined({ ...m, id, updatedAt: new Date().toISOString() } as Record<string, unknown>),
         { merge: true },
       );

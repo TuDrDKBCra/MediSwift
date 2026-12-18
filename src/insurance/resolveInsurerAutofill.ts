@@ -4,8 +4,8 @@
  * PDF AcroForm con mapeo automático/sugerido, plantilla dinámica (PDF o hoja) y plantillas oficiales
  * integradas (Quálitas, CHUBB, PEMEX/AMHI), sin restringir el llenado a dos compañías.
  */
-import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { collection, doc, getDoc, getDocs, type Firestore } from 'firebase/firestore';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import {
   getAcheSwiftInsurerCatalog,
@@ -510,7 +510,7 @@ export async function generateOrOpenUniversalInsurerReport(
   let templates: InsuranceTemplate[] = [];
 
   try {
-    const readCatFromDb = async (targetDb: typeof db) => {
+    const readCatFromDb = async (targetDb: Firestore) => {
       const snap = await getDoc(doc(targetDb, 'settings', 'hc_aseguradoras_cat'));
       if (!snap.exists()) return [];
       const data = snap.data() as Record<string, unknown>;
@@ -531,7 +531,7 @@ export async function generateOrOpenUniversalInsurerReport(
       insurers = await readCatFromDb(bridge.db);
     }
     if (insurers.length === 0) {
-      insurers = await readCatFromDb(db);
+      insurers = await readCatFromDb(tenantDatabaseBridge.getGlobalPlatformFirestore('settings'));
     }
     if (insurers.length === 0) {
       insurers = getAcheSwiftInsurerCatalog().map((entry) => ({
@@ -548,7 +548,8 @@ export async function generateOrOpenUniversalInsurerReport(
   }
 
   try {
-    const tplSnap = await getDocs(collection(db, INSURANCE_TEMPLATES_COLLECTION));
+    const tplDb = tenantDatabaseBridge.getGlobalPlatformFirestore('insurance_templates');
+    const tplSnap = await getDocs(collection(tplDb, INSURANCE_TEMPLATES_COLLECTION));
     templates = tplSnap.docs.map((d) => {
       const data = d.data() as Record<string, unknown>;
       return {

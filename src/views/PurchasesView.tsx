@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { collection, doc, setDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { useAuth } from '../hooks/useAuth';
 import { useMedStock } from '../hooks/useMedStock';
 import { useSuppliers } from '../hooks/useSuppliers';
@@ -72,7 +72,9 @@ export const PurchasesView: React.FC = () => {
           await updateMed(updatedMed);
 
           try {
-            const movRef = doc(collection(db, 'med_stock_movements'));
+            const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+            const movCol = tenantDatabaseBridge.getCollectionNamespace('med_stock_movements');
+            const movRef = doc(collection(targetDb, movCol));
             await setDoc(movRef, {
               medId: med.id,
               medicamento: med.nombre || item.medicamento || '',

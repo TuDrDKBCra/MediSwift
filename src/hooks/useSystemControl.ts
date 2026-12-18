@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import type { SystemControl } from '../types/comms';
 
-const REF = doc(db, 'settings', 'system');
+function getSystemControlRef() {
+  return doc(tenantDatabaseBridge.getGlobalPlatformFirestore('settings'), 'settings', 'system');
+}
 
 export function useSystemControl(enabled: boolean) {
   const [control, setControl] = useState<SystemControl>({ suspensionScheduled: false });
@@ -14,7 +16,7 @@ export function useSystemControl(enabled: boolean) {
       setLoading(false);
       return;
     }
-    const unsub = onSnapshot(REF, (snap) => {
+    const unsub = onSnapshot(getSystemControlRef(), (snap) => {
       setControl(snap.exists() ? (snap.data() as SystemControl) : { suspensionScheduled: false });
       setLoading(false);
     });
@@ -25,7 +27,7 @@ export function useSystemControl(enabled: boolean) {
     const noticeAt = new Date();
     const effectiveAt = new Date(noticeAt.getTime() + 7 * 24 * 60 * 60 * 1000);
     await setDoc(
-      REF,
+      getSystemControlRef(),
       {
         suspensionScheduled: true,
         noticeAt: noticeAt.toISOString(),
@@ -40,7 +42,7 @@ export function useSystemControl(enabled: boolean) {
 
   const cancelSuspension = useCallback(async () => {
     await setDoc(
-      REF,
+      getSystemControlRef(),
       { suspensionScheduled: false, message: null, noticeAt: null, effectiveAt: null, updatedAt: serverTimestamp() },
       { merge: true },
     );

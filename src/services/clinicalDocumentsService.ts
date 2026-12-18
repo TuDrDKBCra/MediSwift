@@ -21,6 +21,7 @@ import { tenantDatabaseBridge } from './tenantDatabaseBridge';
 import { stripUndefined } from '../utils/firestore';
 import { normalizeInstitutionId } from './tenantStorage';
 import { logClinicalEvent } from './clinicalAuditService';
+import { extractServerOrIsoMs } from './clinicalNoteGrace';
 import type {
   BlockEditOverlay,
   ClinicalDocumentRecord,
@@ -106,7 +107,10 @@ export async function saveClinicalDocument(
       const isSigned = existing.status === 'final' || existing.locked || Boolean(existing.signedAt);
 
       if (isSigned && !options?.isAddenda) {
-        const signedTimestamp = existing.signedAt ? new Date(existing.signedAt).getTime() : 0;
+        const existingWithServer = existing as ClinicalDocumentRecord & { signedAtServer?: unknown };
+        const signedTimestamp =
+          extractServerOrIsoMs(existingWithServer.signedAtServer) ||
+          extractServerOrIsoMs(existing.signedAt);
         const elapsed = signedTimestamp > 0 ? nowMs - signedTimestamp : NOM004_GRACE_PERIOD_MS + 1;
 
         if (elapsed > NOM004_GRACE_PERIOD_MS) {

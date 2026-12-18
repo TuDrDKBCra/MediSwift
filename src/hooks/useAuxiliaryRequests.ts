@@ -10,9 +10,10 @@ import {
   setDoc,
   updateDoc,
   serverTimestamp,
+  type Firestore,
 } from 'firebase/firestore';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { auth, db } from '../lib/firebase';
+import { auth } from '../lib/firebase';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import type {
   AuxiliaryRequest,
@@ -40,7 +41,7 @@ export type CreateAuxiliaryRequestInput = Omit<
 };
 
 async function appendPatientAuditEntry(
-  targetDb: typeof db,
+  targetDb: Firestore,
   instId: string,
   patientId: string,
   action: AuditAction,
@@ -118,7 +119,6 @@ export function useAuxiliaryRequests(
     }
 
     const instId = normalizeInstitutionId(activeTenantId);
-    const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
     const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', instId);
     let cancelled = false;
     let bridgeUnsub: (() => void) | null = null;
@@ -128,6 +128,15 @@ export function useAuxiliaryRequests(
     // Limpieza inmediata en render para evitar cualquier fuga de solicitudes entre hospitales
     setScopedRequests({ uid: scopeUid, tenantId: instId, items: [] });
     setLoading(true);
+
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+    } catch (err) {
+      console.error(`[useAuxiliaryRequests] Error de aislamiento (${instId}):`, err);
+      setLoading(false);
+      return;
+    }
 
     const publishMerged = () => {
       if (cancelled || instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
@@ -149,7 +158,7 @@ export function useAuxiliaryRequests(
       setLoading(false);
     };
 
-    const buildQuery = (firestoreInstance: typeof db) => {
+    const buildQuery = (firestoreInstance: Firestore) => {
       if (patientId && type) {
         return query(
           collection(firestoreInstance, colName),
@@ -235,7 +244,7 @@ export function useAuxiliaryRequests(
 
   const createRequest = useCallback(async (req: CreateAuxiliaryRequestInput) => {
     const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
-    const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
     const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', instId);
     const id = crypto.randomUUID();
     const nowIso = new Date().toISOString();
@@ -282,7 +291,7 @@ export function useAuxiliaryRequests(
       resultAttachments: { url: string; name: string }[] = [],
     ) => {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
-      const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', instId);
       const completedAt = new Date().toISOString();
       const patch = {
@@ -415,7 +424,7 @@ export function useAuxiliaryRequests(
   const cancelRequest = useCallback(
     async (id: string, cancelledBy: string, notes?: string) => {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
-      const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', instId);
       const nowIso = new Date().toISOString();
       const payload: Record<string, unknown> = {
@@ -453,7 +462,7 @@ export function useAuxiliaryRequests(
   const updateRequest = useCallback(
     async (id: string, patch: Partial<AuxiliaryRequest>) => {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
-      const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', instId);
       const nowIso = new Date().toISOString();
       const payload: Record<string, unknown> = {

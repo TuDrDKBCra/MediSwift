@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import { useTenant } from './useTenant';
 import { tenantService } from '../services/tenantService';
@@ -78,8 +77,9 @@ export function useHospitalDoctors(targetTenantId?: string) {
     let isSubscribed = true;
 
     try {
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenantId);
       const unsub = onSnapshot(
-        doc(db, docPath),
+        doc(targetDb, docPath),
         (snap) => {
           if (!isSubscribed) return;
           if (snap.exists()) {
@@ -151,8 +151,9 @@ export function useHospitalDoctors(targetTenantId?: string) {
         localStorage.setItem(getHospitalDoctorsStorageKey(tenantId), JSON.stringify(nextList));
 
         const docPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', tenantId);
+        const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenantId);
         await setDoc(
-          doc(db, docPath),
+          doc(targetDb, docPath),
           { doctors: nextList, list: nextList, updatedAt: new Date().toISOString() },
           { merge: true },
         );

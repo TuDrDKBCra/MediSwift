@@ -1,6 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { doc, onSnapshot, setDoc, type Firestore } from 'firebase/firestore';
 import { setRoleModuleOverlay, type RoleModuleMap } from '../constants/permissions';
 import type { AppSection } from '../constants/navigation';
 import type { UserRole } from '../types/auth';
@@ -816,11 +815,12 @@ export async function saveAppConfig(
   if (partialConfig.roleModules !== undefined) opsPatch.roleModules = partialConfig.roleModules;
 
   try {
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenantId);
     await Promise.all([
-      setDoc(doc(db, designDocPath), designPatch, { merge: true }),
-      setDoc(doc(db, opsDocPath), opsPatch, { merge: true }),
+      setDoc(doc(targetDb, designDocPath), designPatch, { merge: true }),
+      setDoc(doc(targetDb, opsDocPath), opsPatch, { merge: true }),
       setDoc(
-        doc(db, 'institutions', tenantId),
+        doc(targetDb, 'institutions', tenantId),
         stripUndefined({
           id: tenantId,
           ...(partialConfig.hospitalDisplayName !== undefined ? { name: partialConfig.hospitalDisplayName } : {}),
@@ -995,8 +995,17 @@ export function useAppConfig() {
       setError(null);
     };
 
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenantId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error inicializando base de datos institucional.');
+      setLoadedTenantId(tenantId);
+      return;
+    }
+
     const unsubDesign = onSnapshot(
-      doc(db, designDocPath),
+      doc(targetDb, designDocPath),
       (snap) => {
         if (snap.exists()) {
           designData = snap.data();
@@ -1011,7 +1020,7 @@ export function useAppConfig() {
     );
 
     const unsubOps = onSnapshot(
-      doc(db, opsDocPath),
+      doc(targetDb, opsDocPath),
       (snap) => {
         if (snap.exists()) {
           opsData = snap.data();

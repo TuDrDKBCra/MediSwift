@@ -1,7 +1,7 @@
 /* MediSwift HIS — app-shell service worker + Live OTA Firebase Hosting.
  * Cachea solo estáticos del origen. Nunca intercepta Firebase/Auth/PHI. */
 
-const CACHE = 'mediswift-shell-v233';
+const CACHE = 'mediswift-shell-v234';
 const PWA_CACHE = 'mediswift-hospital-pwa-v1';
 const PRECACHE = [
   '/',

@@ -13,7 +13,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from '../lib/firebase';
+import { auth } from '../lib/firebase';
 import type { UserProfile, UserRole } from '../types/auth';
 import type { PlatformAdminRecord } from '../types/tenant';
 import {
@@ -156,7 +156,8 @@ async function resolveSuperAdminAndClaims(firebaseUser: User): Promise<ResolvedA
   let hasPlatformAdminDoc = false;
   let platformAdminData: Partial<PlatformAdminRecord> | null = null;
   try {
-    const adminSnap = await getDoc(doc(db, 'platform_admins', firebaseUser.uid));
+    const adminDb = tenantDatabaseBridge.getGlobalPlatformFirestore('platform_admins');
+    const adminSnap = await getDoc(doc(adminDb, 'platform_admins', firebaseUser.uid));
     if (adminSnap.exists()) {
       const raw = adminSnap.data() as Partial<PlatformAdminRecord>;
       if (raw.active === true) {
@@ -204,8 +205,9 @@ async function readCanonicalEmployeeDoc(
   uid: string,
 ): Promise<Partial<UserProfile> | null> {
   try {
+    const empDb = tenantDatabaseBridge.getFirestoreForTenant(institutionId);
     const employeesPath = tenantDatabaseBridge.getInstitutionCollectionPath('employees', institutionId);
-    const snap = await getDoc(doc(db, employeesPath, uid));
+    const snap = await getDoc(doc(empDb, employeesPath, uid));
     if (!snap.exists()) return null;
     return snap.data() as Partial<UserProfile>;
   } catch (err) {
@@ -239,7 +241,8 @@ async function loadVerifiedEmployeeProfile(firebaseUser: User): Promise<UserProf
 
   // En una URL exclusiva bloqueada (`/c/{slug}` o dominio dedicado), un usuario no-SuperAdmin solo puede autenticarse si existe en esa institución
   if (lockedOriginId && !claims.isSuperAdmin) {
-    const legacyCheck = await getDoc(doc(db, 'users', firebaseUser.uid)).catch(() => null);
+    const usersDb = tenantDatabaseBridge.getGlobalPlatformFirestore('users');
+    const legacyCheck = await getDoc(doc(usersDb, 'users', firebaseUser.uid)).catch(() => null);
     if (legacyCheck?.exists()) {
       const ld = legacyCheck.data() as Partial<UserProfile>;
       const legInst = normalizeInstitutionId(ld.institutionId || ld.tenantId || '');
@@ -253,7 +256,8 @@ async function loadVerifiedEmployeeProfile(firebaseUser: User): Promise<UserProf
 
   // 2. Respaldo transicional de solo lectura en `/users/{uid}` antes de completar migración a `/institutions/{id}/employees/{uid}`
   try {
-    const legacySnap = await getDoc(doc(db, 'users', firebaseUser.uid));
+    const usersDb = tenantDatabaseBridge.getGlobalPlatformFirestore('users');
+    const legacySnap = await getDoc(doc(usersDb, 'users', firebaseUser.uid));
     if (legacySnap.exists()) {
       const legacyData = legacySnap.data() as Partial<UserProfile>;
       if (legacyData.activo === false) return null;
@@ -323,6 +327,7 @@ export function useAuth() {
 
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (!firebaseUser) {
+        tenantDatabaseBridge.setVerifiedSessionContext(null);
         setUser(null);
         setProfile(null);
         persistSharedSession(null);
@@ -349,6 +354,7 @@ export function useAuth() {
             'Su sesión ha expirado por inactividad. Por seguridad hospitalaria, ingrese nuevamente.',
           );
         } catch {}
+        tenantDatabaseBridge.setVerifiedSessionContext(null);
         setUser(null);
         setProfile(null);
         persistSharedSession(null);
@@ -367,6 +373,7 @@ export function useAuth() {
       try {
         const loaded = await loadVerifiedEmployeeProfile(firebaseUser);
         if (!loaded) {
+          tenantDatabaseBridge.setVerifiedSessionContext(null);
           setProfile(null);
           setUser(null);
           persistSharedSession(null);
@@ -381,6 +388,13 @@ export function useAuth() {
 
         // Aplicar candado de clínica de sesión ANTES de exponer user/profile
         applyProfileTenantIsolation(loaded);
+        tenantDatabaseBridge.setVerifiedSessionContext({
+          uid: firebaseUser.uid,
+          institutionId: normalizeInstitutionId(
+            loaded.institutionId || loaded.tenantId || tenantService.getActiveTenant().id,
+          ),
+          isSuperAdmin: loaded.isSuperAdmin === true,
+        });
 
         const hasExistingActivity = !!lastRaw && !isNaN(lastTime) && lastTime > 0;
         persistSharedSession(loaded, !hasExistingActivity);
@@ -390,6 +404,7 @@ export function useAuth() {
         setError(null);
       } catch (err) {
         console.error('Perfil de usuario:', err);
+        tenantDatabaseBridge.setVerifiedSessionContext(null);
         setProfile(null);
         setUser(null);
         persistSharedSession(null);
@@ -418,6 +433,7 @@ export function useAuth() {
       ch = new BroadcastChannel(AUTH_SYNC_CHANNEL);
       ch.onmessage = (ev) => {
         if (ev.data?.type === 'LOGOUT') {
+          tenantDatabaseBridge.setVerifiedSessionContext(null);
           setProfile(null);
           setUser(null);
           persistSharedSession(null);
@@ -473,6 +489,13 @@ export function useAuth() {
 
       if (loaded) {
         applyProfileTenantIsolation(loaded);
+        tenantDatabaseBridge.setVerifiedSessionContext({
+          uid: userCred.user.uid,
+          institutionId: normalizeInstitutionId(
+            loaded.institutionId || loaded.tenantId || tenantService.getActiveTenant().id,
+          ),
+          isSuperAdmin: loaded.isSuperAdmin === true,
+        });
         persistSharedSession(loaded);
         setProfile(loaded);
         setUser(userCred.user);
@@ -515,6 +538,7 @@ export function useAuth() {
   }, []);
 
   const logout = useCallback(async () => {
+    tenantDatabaseBridge.setVerifiedSessionContext(null);
     setProfile(null);
     setUser(null);
     broadcastAuthEvent('LOGOUT');
@@ -559,8 +583,9 @@ export function useAuth() {
         patch.cedulaProfesional = data.cedulaProfesional.trim() || null;
       if (data.especialidad !== undefined) patch.especialidad = data.especialidad.trim() || null;
 
+      const empDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const employeesPath = tenantDatabaseBridge.getInstitutionCollectionPath('employees', instId);
-      const canonicalRef = doc(db, employeesPath, firebaseUser.uid);
+      const canonicalRef = doc(empDb, employeesPath, firebaseUser.uid);
       await setDoc(canonicalRef, patch, { merge: true });
 
       setProfile((prev) => {

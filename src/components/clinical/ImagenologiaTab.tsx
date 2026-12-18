@@ -15,7 +15,6 @@ import {
 } from '../../utils/clinicalEvents';
 import { appendAudit, actorFromProfile } from '../../utils/auditLog';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
 import { tenantService } from '../../services/tenantService';
 import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 
@@ -104,8 +103,9 @@ export function ImagenologiaTab({ patient, onSave, theme, readOnly, profile }: P
 
     if (cleanStudies.length > 0 && reqId) {
       const tenant = tenantService.getActiveTenant();
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
       const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', tenant);
-      setDoc(doc(db, colName, reqId), {
+      setDoc(doc(targetDb, colName, reqId), {
         tenantId: tenant.id,
         clinicId: tenant.id,
         patientId: patient.id,

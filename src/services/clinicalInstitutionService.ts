@@ -1,5 +1,5 @@
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
-import { db, auth } from '../lib/firebase';
+import { auth } from '../lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { cleanImageSource } from '../utils/imageInputHelper';
 import { ACHE_SWIFT_CHANNEL_NAME } from './acheSwiftSyncService';
@@ -281,7 +281,8 @@ class ClinicalInstitutionService {
       version: 2,
     });
     try {
-      const docRef = doc(db, 'settings', 'hospital_customizations');
+      const settingsDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
+      const docRef = doc(settingsDb, 'settings', 'hospital_customizations');
       await setDoc(docRef, cleaned, { merge: true });
     } catch (err) {
       console.warn('[MediSwift Cloud Customizations]', err);
@@ -370,7 +371,8 @@ class ClinicalInstitutionService {
       onAuthStateChanged(auth, (user) => {
         if (unsubCloud) { unsubCloud(); unsubCloud = null; }
         if (!user || user.isAnonymous) return;
-        const docRef = doc(db, 'settings', 'hospital_customizations');
+        const settingsDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
+        const docRef = doc(settingsDb, 'settings', 'hospital_customizations');
         unsubCloud = onSnapshot(docRef, (snap) => {
         if (!snap.exists()) return;
         const data = snap.data();
@@ -567,8 +569,9 @@ class ClinicalInstitutionService {
     const targetInstId = normalizeInstitutionId(instKeyId);
     const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', targetInstId);
     try {
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(targetInstId);
       void setDoc(
-        doc(db, designDocPath),
+        doc(targetDb, designDocPath),
         cleanFirestoreData({
           institutionId: targetInstId,
           sheetFontFamily: this.getFontFamilyCSS(updated.fontFamily),
@@ -922,9 +925,10 @@ class ClinicalInstitutionService {
     const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', canonicalInstId);
     const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', canonicalInstId);
     try {
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(canonicalInstId);
       void Promise.all([
         setDoc(
-          doc(db, designDocPath),
+          doc(targetDb, designDocPath),
           cleanFirestoreData({
             institutionId: canonicalInstId,
             displayName: record.name,
@@ -939,7 +943,7 @@ class ClinicalInstitutionService {
           { merge: true },
         ),
         setDoc(
-          doc(db, opsDocPath),
+          doc(targetDb, opsDocPath),
           cleanFirestoreData({
             institutionId: canonicalInstId,
             address: record.address,

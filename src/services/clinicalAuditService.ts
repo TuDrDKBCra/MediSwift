@@ -4,7 +4,6 @@
  */
 
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import { stripUndefined } from '../utils/firestore';
 import { computeSha256 } from '../utils/cryptoHash';
 import { tenantService } from './tenantService';
@@ -89,7 +88,8 @@ export async function logClinicalEvent(
     });
 
     const colPath = tenantDatabaseBridge.getCollectionNamespace('audit_logs', instId);
-    const docRef = await addDoc(collection(db, colPath), docData);
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+    const docRef = await addDoc(collection(targetDb, colPath), docData);
     return docRef.id;
   } catch (err) {
     // NOM-024 requiere registro pero la falla de auditoría remota no debe colapsar la atención médica en urgencias

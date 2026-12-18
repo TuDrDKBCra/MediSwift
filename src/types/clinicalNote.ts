@@ -43,6 +43,9 @@ export interface ClinicalNoteRecord {
   createdAt: string;
   updatedAt?: string;
   closedAt?: string;
+  createdAtServer?: unknown;
+  updatedAtServer?: unknown;
+  signedAtServer?: unknown;
   autorNombre: string;
   autorCedula?: string;
   autorUid?: string;

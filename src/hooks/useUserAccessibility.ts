@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import type { UserProfile } from '../types/auth';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../services/tenantStorage';
 import {
   type UserAccessibilitySettings,
   DEFAULT_ACCESSIBILITY_SETTINGS,
@@ -108,10 +109,15 @@ export function useUserAccessibility(userProfile: UserProfile | null) {
         return next;
       });
 
-      // Persistir en Firestore si el usuario está autenticado
+      // Persistir en Firestore en el perfil canónico del empleado (/institutions/{id}/employees/{uid})
       if (userProfile?.uid) {
         try {
-          const userRef = doc(db, 'users', userProfile.uid);
+          const instId = normalizeInstitutionId(
+            userProfile.institutionId || userProfile.tenantId || tenantDatabaseBridge.getInstitutionId(),
+          );
+          const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+          const empCol = tenantDatabaseBridge.getInstitutionCollectionPath('employees', instId);
+          const userRef = doc(targetDb, empCol, userProfile.uid);
           await updateDoc(userRef, {
             accessibility: partial,
             updatedAt: new Date().toISOString(),
@@ -121,7 +127,7 @@ export function useUserAccessibility(userProfile: UserProfile | null) {
         }
       }
     },
-    [storageKey, userProfile?.uid],
+    [storageKey, userProfile?.uid, userProfile?.institutionId, userProfile?.tenantId],
   );
 
   const resetToDefaults = useCallback(async () => {
@@ -135,7 +141,12 @@ export function useUserAccessibility(userProfile: UserProfile | null) {
     applyAccessibilityToDom(DEFAULT_ACCESSIBILITY_SETTINGS);
     if (userProfile?.uid) {
       try {
-        const userRef = doc(db, 'users', userProfile.uid);
+        const instId = normalizeInstitutionId(
+          userProfile.institutionId || userProfile.tenantId || tenantDatabaseBridge.getInstitutionId(),
+        );
+        const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+        const empCol = tenantDatabaseBridge.getInstitutionCollectionPath('employees', instId);
+        const userRef = doc(targetDb, empCol, userProfile.uid);
         await updateDoc(userRef, {
           accessibility: null,
           updatedAt: new Date().toISOString(),
@@ -144,7 +155,7 @@ export function useUserAccessibility(userProfile: UserProfile | null) {
         console.warn('[useUserAccessibility] Could not reset in Firestore:', err);
       }
     }
-  }, [storageKey, userProfile?.uid]);
+  }, [storageKey, userProfile?.uid, userProfile?.institutionId, userProfile?.tenantId]);
 
   return {
     settings,

@@ -1,6 +1,7 @@
 import { doc, getDoc, serverTimestamp, runTransaction } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
-import { db, storage } from '../lib/firebase';
+import { storage } from '../lib/firebase';
+import { tenantDatabaseBridge } from './tenantDatabaseBridge';
 import type {
   BrandingAsset,
   BrandingAssetKind,
@@ -28,7 +29,13 @@ import {
   previewUrlFromPending,
 } from '../utils/brandingPendingQueue';
 
-const FIRESTORE_REF = doc(db, 'settings', 'branding');
+function getSettingsDb() {
+  return tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
+}
+
+function getBrandingDocRef() {
+  return doc(getSettingsDb(), 'settings', 'branding');
+}
 
 export type BrandingCloudErrorKind = 'permission' | 'unavailable' | 'other';
 
@@ -187,7 +194,7 @@ export async function fetchBrandingCatalog(): Promise<{
   let gotCloud = false;
 
   try {
-    const snap = await getDoc(FIRESTORE_REF);
+    const snap = await getDoc(getBrandingDocRef());
     if (snap.exists()) {
       cloud = parseCloudSnap(snap.data() as Partial<BrandingCatalog>);
       // Never trust data URLs from Firestore if somehow present
@@ -213,16 +220,17 @@ export async function fetchBrandingCatalog(): Promise<{
 /** Atomic-ish rewrite of cloud metadata arrays (no data URLs). */
 export async function persistCloudCatalog(catalog: BrandingCatalog): Promise<void> {
   const safe = toCloudSafeCatalog(catalog);
-  await runTransaction(db, async (tx) => {
-    const snap = await tx.get(FIRESTORE_REF);
+  const refDoc = getBrandingDocRef();
+  await runTransaction(getSettingsDb(), async (tx) => {
+    const snap = await tx.get(refDoc);
     const payload = {
       hospitalLogos: safe.hospitalLogos,
       icons: safe.icons,
       thumbnails: safe.thumbnails,
       updatedAt: serverTimestamp(),
     };
-    if (snap.exists()) tx.update(FIRESTORE_REF, payload);
-    else tx.set(FIRESTORE_REF, payload);
+    if (snap.exists()) tx.update(refDoc, payload);
+    else tx.set(refDoc, payload);
   });
 }
 

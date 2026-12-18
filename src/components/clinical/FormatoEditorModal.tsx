@@ -31,7 +31,6 @@ import {
 } from '../../utils/clinicalEvents';
 import { appendAudit, actorFromProfile } from '../../utils/auditLog';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
 import { tenantService } from '../../services/tenantService';
 import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 

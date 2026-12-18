@@ -16765,12 +16765,7 @@ async function syncCloudHistorial() {
     try {
       const ms = await window.ensureMediSwiftBridge();
       if (ms && ms.db && ms.mods) {
-        const primaryMsCount = await pullPatientsFromDb(ms.db, ms.mods, clinicCtx.pacientesGlobalCol, clinicCtx.patientsCol, entriesToMerge, counts);
-        if (primaryMsCount === 0 && (clinicCtx.isFlagship || clinicCtx.isMedicaCiudad)) {
-          const altGlobal = clinicCtx.isFlagship ? 'hc_pacientes_global' : 'mediswift_hc_pacientes_global';
-          const altMedi = clinicCtx.isFlagship ? 'patients' : 'mediswift_patients';
-          await pullPatientsFromDb(ms.db, ms.mods, altGlobal, altMedi, entriesToMerge, counts);
-        }
+        await pullPatientsFromDb(ms.db, ms.mods, clinicCtx.pacientesGlobalCol, clinicCtx.patientsCol, entriesToMerge, counts);
       }
     } catch (eBridge) {
       console.warn('syncCloudHistorial MediSwift bridge error:', eBridge);
@@ -23064,7 +23059,7 @@ const FB_CONFIG_KEY = 'hc_firebase_config';
 const FB_AUTH_KEY = 'hc_firebase_auth';
 const COLA_LIMIT = 100;
 const FB_VERSION = '10.14.1';
-const FB_COLLECTION = 'cola_recepcion';
+const FB_COLLECTION = '/institutions/mediswift-flagship/ache_queue';
 function getColaStorageKey() {
   return typeof window.getAcheClinicContext === 'function'
     ? window.getAcheClinicContext().lsKey(COLA_KEY)
@@ -24591,15 +24586,8 @@ function startPacientesListenerIfNeeded(opts) {
     window.ensureMediSwiftBridge().then((ms) => {
       if (!ms || !ms.db || !ms.mods) return;
       if (!_pacientesListenerActive || _pacientesListenerClinicId !== targetClinicId) return;
-      const altCols = (clinicCtx.isFlagship || clinicCtx.isMedicaCiudad)
-        ? {
-            globalCol: clinicCtx.isFlagship ? 'hc_pacientes_global' : 'mediswift_hc_pacientes_global',
-            mediCol: clinicCtx.isFlagship ? 'patients' : 'mediswift_patients'
-          }
-        : null;
       attachClinicPatientListeners(ms.db, ms.mods, clinicCtx.pacientesGlobalCol, clinicCtx.patientsCol, {
-        trackUnsub: (u) => { if (typeof u === 'function') msBridgeUnsubs.push(u); },
-        altFallbackCols: altCols
+        trackUnsub: (u) => { if (typeof u === 'function') msBridgeUnsubs.push(u); }
       });
     }).catch(() => {});
   }

@@ -27,7 +27,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { APP_SECTIONS, type AppSection } from '../constants/navigation';
 import { CONFIGURABLE_SECTIONS, ROLE_LABELS, defaultConfigurableSections } from '../constants/permissions';
 import type { UserRole } from '../types/auth';
-import { db, auth } from '../lib/firebase';
+import { auth } from '../lib/firebase';
 import { doc, setDoc, getDoc, getDocs, collection } from 'firebase/firestore';
 import {
   Settings2,
@@ -373,8 +373,9 @@ export function GeneralSettingsView({
     const fetchFirestoreDoctorSettings = async () => {
       if (!auth.currentUser || auth.currentUser.isAnonymous) return;
       try {
+        const settingsDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
         const targetDocId = getMedicosFirestoreDocId(activeTenantId);
-        const docMed = await getDoc(doc(db, 'settings', targetDocId));
+        const docMed = await getDoc(doc(settingsDb, 'settings', targetDocId));
         if (docMed.exists()) {
           const data = docMed.data();
           if (Array.isArray(data.list) && data.list.length > 0) {
@@ -386,7 +387,7 @@ export function GeneralSettingsView({
         }
 
         const nomDocId = getNom004FirestoreDocId(activeTenantId);
-        const docNom = await getDoc(doc(db, 'settings', nomDocId));
+        const docNom = await getDoc(doc(settingsDb, 'settings', nomDocId));
         if (docNom.exists()) {
           const data = docNom.data() as Partial<MedicoPrefill>;
           if (data && typeof data === 'object') {
@@ -577,7 +578,8 @@ export function GeneralSettingsView({
             appTarget: 'mediswift',
             status: nextHosting?.status === 'active' ? 'active' : 'pending_dns',
           });
-          await setDoc(doc(db, 'domain_routes', cleanedDomain), cleanFirestoreData(routePayload), { merge: true });
+          const routesDb = tenantDatabaseBridge.getGlobalPlatformFirestore('domain_routes');
+          await setDoc(doc(routesDb, 'domain_routes', cleanedDomain), cleanFirestoreData(routePayload), { merge: true });
         } catch {
           /* ignore offline domain_routes write */
         }
@@ -631,12 +633,13 @@ export function GeneralSettingsView({
       // 3. Sincronizar en Firestore Cloud (sin mezclar campos de design y operaciones)
       try {
         const targetInstId = normalizeInstitutionId(targetTenantId);
+        const targetDb = tenantDatabaseBridge.getFirestoreForTenant(targetInstId);
         const designPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', targetInstId);
         const opsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', targetInstId);
         const nowIso = new Date().toISOString();
         await Promise.all([
           setDoc(
-            doc(db, designPath),
+            doc(targetDb, designPath),
             cleanFirestoreData({
               institutionId: targetInstId,
               displayName: effectiveName,
@@ -664,7 +667,7 @@ export function GeneralSettingsView({
             { merge: true },
           ),
           setDoc(
-            doc(db, opsPath),
+            doc(targetDb, opsPath),
             cleanFirestoreData({
               ...nextDefaults,
               address: cleanedLocal.hospitalAddress ?? '',
@@ -736,9 +739,10 @@ export function GeneralSettingsView({
       localStorage.setItem(medKey, JSON.stringify(nextList));
       void idbSetSetting(medKey, nextList);
       const instId = normalizeInstitutionId(activeTenantId);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const catalogsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', instId);
       await setDoc(
-        doc(db, catalogsPath),
+        doc(targetDb, catalogsPath),
         { list: nextList, doctors: nextList, tenantId: instId, institutionId: instId, updatedAt: new Date().toISOString() },
         { merge: true },
       );
@@ -787,9 +791,10 @@ export function GeneralSettingsView({
       localStorage.setItem(medKey, JSON.stringify(nextList));
       void idbSetSetting(medKey, nextList);
       const instId = normalizeInstitutionId(activeTenantId);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const catalogsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', instId);
       await setDoc(
-        doc(db, catalogsPath),
+        doc(targetDb, catalogsPath),
         { list: nextList, doctors: nextList, tenantId: instId, institutionId: instId, updatedAt: new Date().toISOString() },
         { merge: true },
       );
@@ -809,7 +814,8 @@ export function GeneralSettingsView({
       let patients: Array<Record<string, unknown>> = [];
       if (auth.currentUser && !auth.currentUser.isAnonymous) {
         try {
-          const snap = await getDocs(collection(db, patientsCol));
+          const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+          const snap = await getDocs(collection(targetDb, patientsCol));
           patients = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         } catch {
           /* ignore remote backup read error */
@@ -915,11 +921,12 @@ export function GeneralSettingsView({
     let imported = 0;
     try {
       const instId = normalizeInstitutionId(activeTenantId);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', instId);
       for (const p of restoreConfirmData.patients) {
         const id = String(p.id || p.folio || '').trim();
         if (!id) continue;
-        await setDoc(doc(db, patientsCol, id), cleanFirestoreData({ ...p, institutionId: instId, tenantId: instId, clinicId: instId }), { merge: true });
+        await setDoc(doc(targetDb, patientsCol, id), cleanFirestoreData({ ...p, institutionId: instId, tenantId: instId, clinicId: instId }), { merge: true });
         imported++;
       }
       if (restoreConfirmData.defaultData) {
@@ -932,7 +939,7 @@ export function GeneralSettingsView({
         setMedicoDefaults(mergedDefault);
         const opsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', instId);
         await setDoc(
-          doc(db, opsPath),
+          doc(targetDb, opsPath),
           { ...cleanedDefault, tenantId: instId, institutionId: instId, updatedAt: new Date().toISOString() },
           { merge: true },
         );
@@ -946,7 +953,7 @@ export function GeneralSettingsView({
         setMedicosCatalog(cleanedMedicos);
         const catalogsPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', instId);
         await setDoc(
-          doc(db, catalogsPath),
+          doc(targetDb, catalogsPath),
           { list: cleanedMedicos, doctors: cleanedMedicos, tenantId: instId, institutionId: instId, updatedAt: new Date().toISOString() },
           { merge: true },
         );
@@ -967,7 +974,8 @@ export function GeneralSettingsView({
     onNotify('Iniciando reconciliación cruzada con AcheSwift...', 'warning');
     try {
       const { AcheSwiftSyncService } = await import('../services/acheSwiftSyncService');
-      const res = await AcheSwiftSyncService.reconcileAllAcheSwiftPatients(db);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(activeTenantId);
+      const res = await AcheSwiftSyncService.reconcileAllAcheSwiftPatients(targetDb);
       setReconcileStats(res);
       onNotify(
         `AcheSwift: ${res.imported} nuevos, ${res.updated} actualizados, ${res.skipped} sin cambio.`,
@@ -1562,7 +1570,8 @@ export function GeneralSettingsView({
                               appTarget: 'mediswift',
                               status: 'active',
                             });
-                            await setDoc(doc(db, 'domain_routes', cleaned), cleanFirestoreData(routePayload), { merge: true });
+                            const routesDb = tenantDatabaseBridge.getGlobalPlatformFirestore('domain_routes');
+                            await setDoc(doc(routesDb, 'domain_routes', cleaned), cleanFirestoreData(routePayload), { merge: true });
                             setHostingRevision((r) => r + 1);
                             onNotify(`Dominio propio verificado y activado: ${cleaned}`, 'success');
                           } else {

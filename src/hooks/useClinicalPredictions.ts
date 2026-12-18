@@ -1,22 +1,36 @@
 import { useEffect, useState } from 'react';
 import { collection, query, where, getDocs, limit } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import type { Patient } from '../types';
+import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
+import { normalizeInstitutionId } from '../services/tenantStorage';
 
 export function useClinicalPredictions(medicoId?: string) {
   const [motivos, setMotivos] = useState<string[]>([]);
   const [medicamentos, setMedicamentos] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeTenantId, setActiveTenantId] = useState<string>(() =>
+    normalizeInstitutionId(tenantService.getActiveTenant().id),
+  );
+
+  useEffect(() => {
+    return tenantService.subscribe((t) => setActiveTenantId(normalizeInstitutionId(t.id)));
+  }, []);
 
   useEffect(() => {
     let mounted = true;
+    setMotivos([]);
+    setMedicamentos([]);
     async function fetchPredictions() {
       try {
         setLoading(true);
-        // Traer hasta 300 pacientes recientes para extraer estadísticas.
-        const q = medicoId 
-          ? query(collection(db, 'patients'), where('medicoAtencion', '==', medicoId), limit(300))
-          : query(collection(db, 'patients'), limit(300));
+        const instId = normalizeInstitutionId(activeTenantId);
+        const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+        const patientsCol = tenantDatabaseBridge.getCollectionNamespace('patients', instId);
+        // Traer hasta 300 pacientes recientes de la institución activa para extraer estadísticas.
+        const q = medicoId
+          ? query(collection(targetDb, patientsCol), where('medicoAtencion', '==', medicoId), limit(300))
+          : query(collection(targetDb, patientsCol), limit(300));
         
         const snap = await getDocs(q);
         const motivosCount: Record<string, number> = {};
@@ -93,7 +107,7 @@ export function useClinicalPredictions(medicoId?: string) {
 
     fetchPredictions();
     return () => { mounted = false; };
-  }, [medicoId]);
+  }, [medicoId, activeTenantId]);
 
   return { motivos, medicamentos, loading };
 }

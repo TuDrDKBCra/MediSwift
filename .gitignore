@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+functions/lib/
 *.local
 .tmp.driveupload/
 desktop.ini
@@ -30,6 +31,7 @@ tools/dicom-bridge/tmp/
 
 # Artefactos temporales de desarrollo
 .site-builds/
+.migration-backups/
 tmp_*
 tmp_*/
 test_qualitas.pdf

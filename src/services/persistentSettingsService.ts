@@ -1,5 +1,5 @@
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { tenantDatabaseBridge } from './tenantDatabaseBridge';
 
 const IDB_NAME = 'mediswift_persistent_db';
 const IDB_STORE = 'settings';
@@ -109,7 +109,8 @@ export async function persistMultiLayerSetting<T>(opts: {
 
   if (firestoreDocId) {
     try {
-      const docRef = doc(db, 'settings', firestoreDocId);
+      const globalDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
+      const docRef = doc(globalDb, 'settings', firestoreDocId);
       const payload =
         cleaned && typeof cleaned === 'object' && !Array.isArray(cleaned)
           ? { ...(cleaned as Record<string, unknown>), updatedAt: new Date().toISOString() }
@@ -155,7 +156,8 @@ export function subscribeMultiLayerSetting<T>(opts: {
   let unsubFirestore: (() => void) | undefined;
   if (firestoreDocId) {
     try {
-      const docRef = doc(db, 'settings', firestoreDocId);
+      const globalDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
+      const docRef = doc(globalDb, 'settings', firestoreDocId);
       unsubFirestore = onSnapshot(
         docRef,
         (snap) => {
@@ -205,7 +207,8 @@ export async function fetchSettingFromCloudOrIdb<T>(opts: {
   }
   if (firestoreDocId) {
     try {
-      const snap = await getDoc(doc(db, 'settings', firestoreDocId));
+      const globalDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
+      const snap = await getDoc(doc(globalDb, 'settings', firestoreDocId));
       if (snap.exists()) {
         const raw = snap.data() as Record<string, unknown>;
         const extracted = extractFromFirestore

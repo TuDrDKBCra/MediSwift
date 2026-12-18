@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, onSnapshot, setDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
@@ -205,8 +204,9 @@ export function useStaffDirectory(enabled: boolean, targetTenantId?: string) {
 
       const catalogsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('catalogs', tenantId);
       try {
+        const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenantId);
         await setDoc(
-          doc(db, catalogsDocPath),
+          doc(targetDb, catalogsDocPath),
           { doctors: mergedDoctors, list: mergedDoctors, updatedAt: serverTimestamp() },
           { merge: true },
         );
@@ -267,8 +267,9 @@ export function useStaffDirectory(enabled: boolean, targetTenantId?: string) {
     let unsubCatalogs: (() => void) | null = null;
 
     try {
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenantId);
       unsubStaff = onSnapshot(
-        collection(db, targetStaffCol),
+        collection(targetDb, targetStaffCol),
         (snap) => {
           if (!isSubscribed) return;
           if (snap.empty) {
@@ -297,7 +298,7 @@ export function useStaffDirectory(enabled: boolean, targetTenantId?: string) {
       );
 
       unsubCatalogs = onSnapshot(
-        doc(db, catalogsDocPath),
+        doc(targetDb, catalogsDocPath),
         (snap) => {
           if (!isSubscribed) return;
           if (snap.exists()) {
@@ -355,7 +356,8 @@ export function useStaffDirectory(enabled: boolean, targetTenantId?: string) {
       notifyBroadcast('ADD_STAFF', newMember);
 
       try {
-        await setDoc(doc(db, targetStaffCol, id), {
+        const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenantId);
+        await setDoc(doc(targetDb, targetStaffCol, id), {
           ...newMember,
           institutionId: tenantId,
           updatedAt: serverTimestamp(),
@@ -403,8 +405,9 @@ export function useStaffDirectory(enabled: boolean, targetTenantId?: string) {
       notifyBroadcast('UPDATE_STAFF', { id, patch });
 
       try {
+        const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenantId);
         await setDoc(
-          doc(db, targetStaffCol, id),
+          doc(targetDb, targetStaffCol, id),
           resolvedMember
             ? { ...resolvedMember, institutionId: tenantId, updatedAt: serverTimestamp() }
             : { ...patch, institutionId: tenantId, updatedAt: serverTimestamp() },
@@ -413,7 +416,8 @@ export function useStaffDirectory(enabled: boolean, targetTenantId?: string) {
       } catch (err) {
         console.warn('[useStaffDirectory] Firestore update failed:', err);
         try {
-          await updateDoc(doc(db, targetStaffCol, id), {
+          const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenantId);
+          await updateDoc(doc(targetDb, targetStaffCol, id), {
             ...patch,
             updatedAt: serverTimestamp(),
           });
@@ -454,7 +458,8 @@ export function useStaffDirectory(enabled: boolean, targetTenantId?: string) {
       notifyBroadcast('DELETE_STAFF', { id });
 
       try {
-        await deleteDoc(doc(db, targetStaffCol, id));
+        const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenantId);
+        await deleteDoc(doc(targetDb, targetStaffCol, id));
       } catch (err) {
         console.warn('[useStaffDirectory] Firestore deleteDoc failed:', err);
       }

@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { collection, doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { collection, doc, onSnapshot, setDoc, updateDoc, type Firestore } from 'firebase/firestore';
 import type { PurchaseOrder, PurchaseOrderStatus } from '../types/purchases';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
@@ -29,8 +28,17 @@ export function usePurchaseOrders() {
     setScopedOrders({ tenantId: instId, items: [] });
     setLoading(true);
 
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+    } catch (err) {
+      console.error(`[usePurchaseOrders] Error de aislamiento (${instId}):`, err);
+      setLoading(false);
+      return;
+    }
+
     const unsub = onSnapshot(
-      collection(db, colName),
+      collection(targetDb, colName),
       (snap) => {
         if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
 
@@ -58,9 +66,10 @@ export function usePurchaseOrders() {
   const saveOrder = useCallback(
     async (order: Omit<PurchaseOrder, 'id' | 'createdAt' | 'updatedAt'>, id?: string) => {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colName = tenantDatabaseBridge.getCollectionNamespace('purchase_orders', instId);
       const isNew = !id;
-      const docRef = id ? doc(db, colName, id) : doc(collection(db, colName));
+      const docRef = id ? doc(targetDb, colName, id) : doc(collection(targetDb, colName));
 
       const payload: any = {
         ...order,
@@ -82,6 +91,7 @@ export function usePurchaseOrders() {
   const updateOrderStatus = useCallback(
     async (id: string, status: PurchaseOrderStatus, additionalData?: any) => {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colName = tenantDatabaseBridge.getCollectionNamespace('purchase_orders', instId);
       const payload: any = {
         status,
@@ -91,7 +101,7 @@ export function usePurchaseOrders() {
       if (status === 'Enviada') payload.sentAt = new Date().toISOString();
       if (status === 'Completada') payload.receivedAt = new Date().toISOString();
 
-      await updateDoc(doc(db, colName, id), payload);
+      await updateDoc(doc(targetDb, colName, id), payload);
     },
     []
   );

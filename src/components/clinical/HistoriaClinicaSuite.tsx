@@ -1,5 +1,4 @@
 import { doc, setDoc, serverTimestamp, collection, getDocs } from 'firebase/firestore';
-import { db } from '../../lib/firebase';
 import { tenantService } from '../../services/tenantService';
 import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -816,7 +815,8 @@ export function HistoriaClinicaSuite(props: Props) {
     const loadResolvedSchema = async () => {
       try {
         const instId = activeInstitution.id || 'mediswift-flagship';
-        const extCol = collection(db, 'institutions', instId, 'format_extensions');
+        const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+        const extCol = collection(targetDb, 'institutions', instId, 'format_extensions');
         const extSnap = await getDocs(extCol);
         const ops: ExtensionOp[] = [];
         extSnap.forEach((d) => {

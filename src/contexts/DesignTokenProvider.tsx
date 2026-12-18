@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { doc, onSnapshot, type Firestore } from 'firebase/firestore';
 import type { TenantDesignConfig } from '../types/tenant';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
@@ -288,8 +287,17 @@ export function DesignTokenProvider({
   useEffect(() => {
     injectDesignTokensToDOM(localOrTenantDesign, institutionId);
 
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(institutionId);
+    } catch (err) {
+      console.warn(`[DesignTokenProvider] Error de aislamiento para ${institutionId}:`, err);
+      setLoadedInstitutionId(institutionId);
+      return;
+    }
+
     const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', institutionId);
-    const docRef = doc(db, designDocPath);
+    const docRef = doc(targetDb, designDocPath);
 
     const unsub = onSnapshot(
       docRef,

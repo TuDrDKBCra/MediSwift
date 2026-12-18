@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { collection, doc, onSnapshot, setDoc, deleteDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { collection, doc, onSnapshot, setDoc, deleteDoc, type Firestore } from 'firebase/firestore';
 import type { Supplier } from '../types/purchases';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
@@ -31,8 +30,17 @@ export function useSuppliers() {
     setScopedSuppliers({ tenantId: instId, items: [] });
     setLoading(true);
 
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+    } catch (err) {
+      console.error(`[useSuppliers] Error de aislamiento (${instId}):`, err);
+      setLoading(false);
+      return;
+    }
+
     const unsub = onSnapshot(
-      collection(db, colName),
+      collection(targetDb, colName),
       (snap) => {
         if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
 
@@ -60,9 +68,10 @@ export function useSuppliers() {
   const saveSupplier = useCallback(
     async (supplier: Omit<Supplier, 'id' | 'createdAt' | 'updatedAt'>, id?: string) => {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colName = tenantDatabaseBridge.getCollectionNamespace('suppliers', instId);
       const isNew = !id;
-      const docRef = id ? doc(db, colName, id) : doc(collection(db, colName));
+      const docRef = id ? doc(targetDb, colName, id) : doc(collection(targetDb, colName));
 
       const payload: any = {
         ...supplier,
@@ -84,8 +93,9 @@ export function useSuppliers() {
   const deleteSupplier = useCallback(
     async (id: string) => {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colName = tenantDatabaseBridge.getCollectionNamespace('suppliers', instId);
-      await deleteDoc(doc(db, colName, id));
+      await deleteDoc(doc(targetDb, colName, id));
     },
     []
   );

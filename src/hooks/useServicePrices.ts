@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState, useMemo } from 'react';
-import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { doc, onSnapshot, setDoc, serverTimestamp, type Firestore } from 'firebase/firestore';
 import type { ServicePrice } from '../types/settings';
 import { DEFAULT_SERVICE_PRICES } from '../constants/services';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
@@ -41,8 +40,20 @@ export function useServicePrices(enabled: boolean, targetInstitutionId?: string)
       return;
     }
 
+    setPrices([]);
+    setLoading(true);
+
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(institutionId);
+    } catch (err) {
+      console.warn(`[useServicePrices] Error de aislamiento para ${institutionId}:`, err);
+      setLoading(false);
+      return;
+    }
+
     const docPath = tenantDatabaseBridge.getInstitutionConfigDocPath('service_prices', institutionId);
-    const docRef = doc(db, docPath);
+    const docRef = doc(targetDb, docPath);
 
     const unsub = onSnapshot(
       docRef,
@@ -80,7 +91,8 @@ export function useServicePrices(enabled: boolean, targetInstitutionId?: string)
   const savePrices = useCallback(
     async (items: ServicePrice[]) => {
       const docPath = tenantDatabaseBridge.getInstitutionConfigDocPath('service_prices', institutionId);
-      const docRef = doc(db, docPath);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(institutionId);
+      const docRef = doc(targetDb, docPath);
       setPrices(items);
       storage.setJSON('service_prices', items);
       await setDoc(docRef, { items, updatedAt: serverTimestamp() }, { merge: true });

@@ -3,14 +3,20 @@ import type { Patient } from '../types';
 import { isAppSection, type AppSection } from '../constants/navigation';
 import type { ClinicalTabId, UserRole } from '../types/auth';
 import {
-  getDefaultSection,
   getDefaultTab,
   canWriteTab,
-  canAccessSection,
   normalizeClinicalTab,
 } from '../constants/permissions';
+import {
+  isSectionPermitted,
+  resolveDeepLinkSection,
+  resolveFallbackSection,
+  sanitizeModuloQueryUrl,
+} from '../utils/navigationGuard';
 import { isAnulado } from '../utils/auditLog';
 import { isInUrgenciasQueue } from '../constants/patientStatus';
+
+const PATIENT_SCOPED_SECTIONS = new Set<AppSection>(['urgencias', 'pacientes', 'aseguradoras']);
 
 function readModuloParam(): AppSection | null {
   try {
@@ -39,6 +45,7 @@ export interface UseAppNavigationOptions {
 export function useAppNavigation({
   effectiveRole,
   isSuperAdmin = false,
+  allowedSections,
   allowedTabs,
   patients,
   defaultLanding = 'inicio',
@@ -85,10 +92,23 @@ export function useAppNavigation({
     setHistoryIndex((prev) => Math.min(prev + 1, 49));
   }, [historyIndex]);
 
+  const resolvePermittedSection = useCallback(
+    (target: AppSection | null | undefined): AppSection =>
+      resolveDeepLinkSection({
+        section: target,
+        effectiveRole,
+        isSuperAdmin,
+        allowedSections,
+        defaultLanding,
+      }).section,
+    [effectiveRole, isSuperAdmin, allowedSections, defaultLanding],
+  );
+
   const setActiveSection = useCallback((section: AppSection) => {
-    setActiveSectionState(section);
-    pushHistory({ section, tab: activeTab, patientId: selectedPatientId });
-  }, [activeTab, pushHistory, selectedPatientId]);
+    const safeSection = resolvePermittedSection(section);
+    setActiveSectionState(safeSection);
+    pushHistory({ section: safeSection, tab: activeTab, patientId: selectedPatientId });
+  }, [activeTab, pushHistory, resolvePermittedSection, selectedPatientId]);
 
   const setActiveTab = useCallback((tab: string) => {
     setActiveTabState(tab);
@@ -112,14 +132,14 @@ export function useAppNavigation({
 
     isNavigatingHistory.current = true;
     setHistoryIndex(prevIndex);
-    setActiveSectionState(target.section);
+    setActiveSectionState(resolvePermittedSection(target.section));
     if (target.tab) setActiveTabState(target.tab);
     setSelectedPatientIdState(target.patientId ?? null);
 
     setTimeout(() => {
       isNavigatingHistory.current = false;
     }, 50);
-  }, [canGoBack, historyIndex, historyStack]);
+  }, [canGoBack, historyIndex, historyStack, resolvePermittedSection]);
 
   const goForward = useCallback(() => {
     if (!canGoForward) return;
@@ -129,14 +149,14 @@ export function useAppNavigation({
 
     isNavigatingHistory.current = true;
     setHistoryIndex(nextIndex);
-    setActiveSectionState(target.section);
+    setActiveSectionState(resolvePermittedSection(target.section));
     if (target.tab) setActiveTabState(target.tab);
     setSelectedPatientIdState(target.patientId ?? null);
 
     setTimeout(() => {
       isNavigatingHistory.current = false;
     }, 50);
-  }, [canGoForward, historyIndex, historyStack]);
+  }, [canGoForward, historyIndex, historyStack, resolvePermittedSection]);
 
   // Atajos de teclado (Alt+Left / Alt+Right, Alt+1..6, Ctrl+S, Esc)
   useEffect(() => {
@@ -178,15 +198,27 @@ export function useAppNavigation({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [goBack, goForward, allowedTabs, setActiveTab]);
 
-  // Section access guard
+  // Section access guard (valida rol + allowedSections del tenant)
   useEffect(() => {
     if (!effectiveRole) return;
-    if (!canAccessSection(effectiveRole, activeSection, isSuperAdmin)) {
-      setActiveSectionState(getDefaultSection(effectiveRole));
+    if (!isSectionPermitted({ section: activeSection, effectiveRole, isSuperAdmin, allowedSections })) {
+      const fallback = resolveFallbackSection({
+        effectiveRole,
+        isSuperAdmin,
+        allowedSections,
+        defaultLanding,
+      });
+      setActiveSectionState(fallback);
+      try {
+        const sanitized = sanitizeModuloQueryUrl(window.location.href, fallback);
+        if (sanitized) window.history.replaceState(null, '', sanitized);
+      } catch {
+        // ignore history error
+      }
     }
-  }, [effectiveRole, activeSection, isSuperAdmin]);
+  }, [effectiveRole, activeSection, isSuperAdmin, allowedSections, defaultLanding]);
 
-  // Preferred landing (deep link Android `/?modulo=` tiene prioridad)
+  // Preferred landing (deep link Android `/?modulo=` validado contra allowedSections)
   useEffect(() => {
     if (!effectiveRole || landingApplied) return;
     if (selectedPatientId) {
@@ -194,22 +226,56 @@ export function useAppNavigation({
       return;
     }
     const fromUrl = readModuloParam();
-    if (fromUrl && canAccessSection(effectiveRole, fromUrl, isSuperAdmin)) {
-      setActiveSectionState(fromUrl);
-      setLandingApplied(true);
-      return;
-    }
-    if (defaultLanding && canAccessSection(effectiveRole, defaultLanding, isSuperAdmin)) {
-      setActiveSectionState(defaultLanding);
+    const res = resolveDeepLinkSection({
+      section: fromUrl,
+      effectiveRole,
+      isSuperAdmin,
+      allowedSections,
+      defaultLanding,
+    });
+    setActiveSectionState(res.section);
+    if (res.redirected) {
+      try {
+        const sanitized = sanitizeModuloQueryUrl(window.location.href, res.section);
+        if (sanitized) window.history.replaceState(null, '', sanitized);
+      } catch {
+        // ignore history error
+      }
     }
     setLandingApplied(true);
-  }, [effectiveRole, isSuperAdmin, defaultLanding, landingApplied, selectedPatientId]);
+  }, [effectiveRole, isSuperAdmin, allowedSections, defaultLanding, landingApplied, selectedPatientId]);
 
   useEffect(() => {
     const apply = (modulo: string | null) => {
-      if (!effectiveRole || !isAppSection(modulo)) return;
-      if (!canAccessSection(effectiveRole, modulo, isSuperAdmin)) return;
-      setActiveSectionState(modulo);
+      if (!effectiveRole) return;
+      const requested = isAppSection(modulo) ? modulo : null;
+      if (!requested && modulo != null && modulo.trim() !== '') {
+        const fallback = resolveFallbackSection({
+          effectiveRole,
+          isSuperAdmin,
+          allowedSections,
+          defaultLanding,
+        });
+        setActiveSectionState(fallback);
+        return;
+      }
+      if (!requested) return;
+      const res = resolveDeepLinkSection({
+        section: requested,
+        effectiveRole,
+        isSuperAdmin,
+        allowedSections,
+        defaultLanding,
+      });
+      setActiveSectionState(res.section);
+      if (res.redirected) {
+        try {
+          const sanitized = sanitizeModuloQueryUrl(window.location.href, res.section);
+          if (sanitized) window.history.replaceState(null, '', sanitized);
+        } catch {
+          // ignore history error
+        }
+      }
     };
     const onPop = () => apply(readModuloParam());
     const onCustom = (ev: Event) => {
@@ -224,7 +290,7 @@ export function useAppNavigation({
       window.removeEventListener('popstate', onPop);
       window.removeEventListener('mediswift:open-modulo', onCustom as EventListener);
     };
-  }, [effectiveRole, isSuperAdmin]);
+  }, [effectiveRole, isSuperAdmin, allowedSections, defaultLanding]);
 
   useEffect(() => {
     if (activeTab === 'nota') setIsSidebarOpen(false);
@@ -259,16 +325,16 @@ export function useAppNavigation({
     (id: string) => {
       setSelectedPatientIdState(id);
       rememberRecentPatient(id);
-      if (effectiveRole && canAccessSection(effectiveRole, 'urgencias', isSuperAdmin)) {
+      if (isSectionPermitted({ section: 'urgencias', effectiveRole, isSuperAdmin, allowedSections })) {
         setActiveSectionState('urgencias');
-        const tab = getDefaultTab(effectiveRole) || 'hub';
+        const tab = (effectiveRole && getDefaultTab(effectiveRole)) || 'hub';
         setActiveTabState(tab);
         pushHistory({ section: 'urgencias', tab, patientId: id });
       } else {
         pushHistory({ section: activeSection, tab: activeTab, patientId: id });
       }
     },
-    [activeSection, activeTab, effectiveRole, isSuperAdmin, pushHistory],
+    [activeSection, activeTab, allowedSections, effectiveRole, isSuperAdmin, pushHistory],
   );
 
   /**
@@ -289,15 +355,17 @@ export function useAppNavigation({
     (id: string) => {
       setSelectedPatientIdState(id);
       rememberRecentPatient(id);
-      setActiveSectionState('urgencias');
-      setActiveTabState('signos');
-      setIsSidebarOpen(true);
-      pushHistory({ section: 'urgencias', tab: 'signos', patientId: id });
+      if (isSectionPermitted({ section: 'urgencias', effectiveRole, isSuperAdmin, allowedSections })) {
+        setActiveSectionState('urgencias');
+        setActiveTabState('signos');
+        setIsSidebarOpen(true);
+        pushHistory({ section: 'urgencias', tab: 'signos', patientId: id });
+      } else {
+        pushHistory({ section: activeSection, tab: activeTab, patientId: id });
+      }
     },
-    [pushHistory],
+    [activeSection, activeTab, allowedSections, effectiveRole, isSuperAdmin, pushHistory],
   );
-
-  const PATIENT_SCOPED_SECTIONS = new Set<AppSection>(['urgencias', 'pacientes', 'aseguradoras']);
 
   const navigateToSection = useCallback((section: AppSection) => {
     // Evita arrastrar un expediente abierto a módulos no clínicos (reportes, usuarios, etc.).

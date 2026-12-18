@@ -9,9 +9,9 @@ import {
   query,
   orderBy,
   serverTimestamp,
+  type Firestore,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { db } from '../lib/firebase';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import type { PharmacyRequest, PharmacyRequestItem, RequestArea } from '../types/pharmacy';
 import type { UserRole } from '../types/auth';
@@ -55,6 +55,15 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
     setScopedRequests({ uid: currentUid, tenantId: instId, items: [] });
     setLoading(true);
 
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+    } catch (err) {
+      console.error(`[usePharmacyRequests] Error de aislamiento (${instId}):`, err);
+      setLoading(false);
+      return;
+    }
+
     const publishMerged = () => {
       if (cancelled || instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
       const list = Array.from(mergedMap.values()).sort((a, b) =>
@@ -64,7 +73,7 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
       setLoading(false);
     };
 
-    const q = query(collection(db, colName), orderBy('createdAt', 'desc'));
+    const q = query(collection(targetDb, colName), orderBy('createdAt', 'desc'));
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -128,10 +137,11 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
     }) => {
       if (!user || !data.items.length) return;
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', instId);
       const createdAt = new Date().toISOString();
 
-      const docRef = await addDoc(collection(db, colName), {
+      const docRef = await addDoc(collection(targetDb, colName), {
         ...data,
         tenantId: instId,
         clinicId: instId,
@@ -160,6 +170,7 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
   const markDispatched = useCallback(
     async (requestId: string, dispatchedBy: string) => {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', instId);
       const dispatchedAt = new Date().toISOString();
       const payload = {
@@ -169,9 +180,9 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
         updatedAt: serverTimestamp(),
       };
       try {
-        await updateDoc(doc(db, colName, requestId), payload);
+        await updateDoc(doc(targetDb, colName, requestId), payload);
       } catch {
-        await setDoc(doc(db, colName, requestId), payload, { merge: true });
+        await setDoc(doc(targetDb, colName, requestId), payload, { merge: true });
       }
       void getAcheSwiftBridge().then((bridge) => {
         if (bridge?.db) {
@@ -193,6 +204,7 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
   const markAccepted = useCallback(
     async (requestId: string, acceptedBy: string, notes?: string) => {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', instId);
       const nowIso = new Date().toISOString();
       const payload: Record<string, unknown> = {
@@ -204,10 +216,10 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
       if (notes !== undefined) payload.notes = notes;
 
       try {
-        await updateDoc(doc(db, colName, requestId), payload);
+        await updateDoc(doc(targetDb, colName, requestId), payload);
       } catch (err) {
         console.warn('updateDoc failed, attempting setDoc merge:', err);
-        await setDoc(doc(db, colName, requestId), payload, { merge: true });
+        await setDoc(doc(targetDb, colName, requestId), payload, { merge: true });
       }
 
       setScopedRequests((prev) => ({
@@ -231,6 +243,7 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
   const markRejected = useCallback(
     async (requestId: string, rejectedBy: string, notes?: string) => {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', instId);
       const nowIso = new Date().toISOString();
       const payload: Record<string, unknown> = {
@@ -242,10 +255,10 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
       if (notes !== undefined) payload.notes = notes;
 
       try {
-        await updateDoc(doc(db, colName, requestId), payload);
+        await updateDoc(doc(targetDb, colName, requestId), payload);
       } catch (err) {
         console.warn('updateDoc failed, attempting setDoc merge for rejection:', err);
-        await setDoc(doc(db, colName, requestId), payload, { merge: true });
+        await setDoc(doc(targetDb, colName, requestId), payload, { merge: true });
       }
 
       setScopedRequests((prev) => ({
@@ -269,6 +282,7 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
   const markCancelled = useCallback(
     async (requestId: string, cancelledBy: string, notes?: string) => {
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
       const colName = tenantDatabaseBridge.getCollectionNamespace('pharmacy_requests', instId);
       const nowIso = new Date().toISOString();
       const payload: Record<string, unknown> = {
@@ -280,10 +294,10 @@ export function usePharmacyRequests(user: User | null, enabled: boolean) {
       if (notes !== undefined) payload.notes = notes;
 
       try {
-        await updateDoc(doc(db, colName, requestId), payload);
+        await updateDoc(doc(targetDb, colName, requestId), payload);
       } catch (err) {
         console.warn('updateDoc failed, attempting setDoc merge for cancellation:', err);
-        await setDoc(doc(db, colName, requestId), payload, { merge: true });
+        await setDoc(doc(targetDb, colName, requestId), payload, { merge: true });
       }
 
       setScopedRequests((prev) => ({

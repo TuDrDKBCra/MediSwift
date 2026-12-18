@@ -6,8 +6,8 @@ import {
   onSnapshot,
   serverTimestamp,
   setDoc,
+  type Firestore,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import { stripUndefined, firestoreErrorMessage } from '../utils/firestore';
 import type { AgendaEvent, AgendaKind, AgendaStatus } from '../types/agenda';
 import { tenantService } from '../services/tenantService';
@@ -84,8 +84,17 @@ export function useAgenda(enabled: boolean) {
     setScopedEvents({ tenantId: instId, items: [] });
     setLoading(true);
 
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo conectar a la base de datos.');
+      setLoading(false);
+      return;
+    }
+
     const unsub = onSnapshot(
-      collection(db, colName),
+      collection(targetDb, colName),
       (snap) => {
         if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
 
@@ -113,6 +122,7 @@ export function useAgenda(enabled: boolean) {
 
   const saveEvent = useCallback(async (event: AgendaEvent) => {
     const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
     const colName = tenantDatabaseBridge.getCollectionNamespace('agenda', instId);
     const id = event.id || `ag-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const now = new Date().toISOString();
@@ -126,15 +136,16 @@ export function useAgenda(enabled: boolean) {
       createdAt: event.createdAt || now,
       serverUpdatedAt: serverTimestamp(),
     } as Record<string, unknown>);
-    await setDoc(doc(db, colName, id), payload, { merge: true });
+    await setDoc(doc(targetDb, colName, id), payload, { merge: true });
     return id;
   }, []);
 
   const moveEvent = useCallback(async (id: string, start: string, end: string) => {
     const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
     const colName = tenantDatabaseBridge.getCollectionNamespace('agenda', instId);
     await setDoc(
-      doc(db, colName, id),
+      doc(targetDb, colName, id),
       stripUndefined({
         start,
         end,
@@ -148,13 +159,14 @@ export function useAgenda(enabled: boolean) {
 
   const postponeEvent = useCallback(async (event: AgendaEvent, days: number, reason?: string) => {
     const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
     const colName = tenantDatabaseBridge.getCollectionNamespace('agenda', instId);
     const start = new Date(event.start);
     const end = new Date(event.end || event.start);
     start.setDate(start.getDate() + days);
     end.setDate(end.getDate() + days);
     await setDoc(
-      doc(db, colName, event.id),
+      doc(targetDb, colName, event.id),
       stripUndefined({
         start: start.toISOString(),
         end: end.toISOString(),
@@ -169,8 +181,9 @@ export function useAgenda(enabled: boolean) {
 
   const deleteEvent = useCallback(async (id: string) => {
     const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
     const colName = tenantDatabaseBridge.getCollectionNamespace('agenda', instId);
-    await deleteDoc(doc(db, colName, id));
+    await deleteDoc(doc(targetDb, colName, id));
   }, []);
 
   const events =

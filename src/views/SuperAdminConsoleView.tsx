@@ -9,9 +9,9 @@ import {
   serverTimestamp,
   onSnapshot,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import { useAuth } from '../hooks/useAuth';
 import { tenantService } from '../services/tenantService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { normalizeInstitutionId } from '../services/tenantStorage';
 import type { Theme } from '../types';
 import type {
@@ -278,7 +278,8 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
   const loadInstitutions = useCallback(async () => {
     setLoadingInst(true);
     try {
-      const snap = await getDocs(collection(db, 'institutions'));
+      const globalInstDb = tenantDatabaseBridge.getGlobalPlatformFirestore('institutions');
+      const snap = await getDocs(collection(globalInstDb, 'institutions'));
       const list: Array<{ id: string; name: string; hosting?: TenantHostingConfig; logoUrl?: string; tagline?: string }> = [];
       snap.forEach((d) => {
         const data = d.data();
@@ -323,7 +324,8 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
   const loadDomainRoutes = useCallback(async () => {
     setLoadingRoutes(true);
     try {
-      const snap = await getDocs(collection(db, 'domain_routes'));
+      const routesDb = tenantDatabaseBridge.getGlobalPlatformFirestore('domain_routes');
+      const snap = await getDocs(collection(routesDb, 'domain_routes'));
       const list: DomainRouteItem[] = [];
       snap.forEach((d) => {
         const data = d.data();
@@ -346,7 +348,8 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
   const loadMasterSchemas = useCallback(async () => {
     setLoadingSchemas(true);
     try {
-      const snap = await getDocs(collection(db, 'format_master_schemas'));
+      const schemasDb = tenantDatabaseBridge.getGlobalPlatformFirestore('format_master_schemas');
+      const snap = await getDocs(collection(schemasDb, 'format_master_schemas'));
       const list: FormatMasterSchemaItem[] = [];
       snap.forEach((d) => {
         const data = d.data() as FormatMasterSchemaItem;
@@ -405,9 +408,13 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
           })
         : undefined;
 
+      const globalInstDb = tenantDatabaseBridge.getGlobalPlatformFirestore('institutions');
+      const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(cleanId);
+      const routesDb = tenantDatabaseBridge.getGlobalPlatformFirestore('domain_routes');
+
       // 1. Doc raíz /institutions/{id}
       await setDoc(
-        doc(db, 'institutions', cleanId),
+        doc(globalInstDb, 'institutions', cleanId),
         {
           id: cleanId,
           name: newInstName.trim(),
@@ -451,7 +458,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
         updatedAt: nowIso,
       };
       await setDoc(
-        doc(db, 'institutions', cleanId, 'config', 'design'),
+        doc(tenantDb, 'institutions', cleanId, 'config', 'design'),
         designConfig,
         { merge: true },
       );
@@ -475,21 +482,21 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
         updatedAt: nowIso,
       };
       await setDoc(
-        doc(db, 'institutions', cleanId, 'config', 'operations'),
+        doc(tenantDb, 'institutions', cleanId, 'config', 'operations'),
         opsConfig,
         { merge: true },
       );
 
       // 4. Doc de precios /institutions/{id}/config/service_prices
       await setDoc(
-        doc(db, 'institutions', cleanId, 'config', 'service_prices'),
+        doc(tenantDb, 'institutions', cleanId, 'config', 'service_prices'),
         { items: [], updatedAt: now },
         { merge: true },
       );
 
       // 5. Doc de catálogos /institutions/{id}/config/catalogs
       await setDoc(
-        doc(db, 'institutions', cleanId, 'config', 'catalogs'),
+        doc(tenantDb, 'institutions', cleanId, 'config', 'catalogs'),
         { doctors: [], list: [], updatedAt: now },
         { merge: true },
       );
@@ -551,7 +558,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
           status: 'pending_dns',
           updatedBy: user?.uid,
         });
-        await setDoc(doc(db, 'domain_routes', domainMs), routeMs, { merge: true });
+        await setDoc(doc(routesDb, 'domain_routes', domainMs), routeMs, { merge: true });
       }
       if (domainAs) {
         const routeAs = buildDomainRoutePayload(domainAs, createdProfile, {
@@ -559,7 +566,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
           status: 'pending_dns',
           updatedBy: user?.uid,
         });
-        await setDoc(doc(db, 'domain_routes', domainAs), routeAs, { merge: true });
+        await setDoc(doc(routesDb, 'domain_routes', domainAs), routeAs, { merge: true });
       }
 
       const exclusiveUrls = getInstitutionExclusiveUrls(cleanId, hostingCfg, edgeDomainInput);
@@ -631,9 +638,10 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
       updatedAt: new Date().toISOString(),
     };
     try {
+      const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(cleanId);
       const [dSnap, oSnap] = await Promise.all([
-        getDoc(doc(db, 'institutions', cleanId, 'config', 'design')),
-        getDoc(doc(db, 'institutions', cleanId, 'config', 'operations')),
+        getDoc(doc(tenantDb, 'institutions', cleanId, 'config', 'design')),
+        getDoc(doc(tenantDb, 'institutions', cleanId, 'config', 'operations')),
       ]);
       if (dSnap.exists()) {
         const d = dSnap.data() as Partial<TenantDesignConfig>;
@@ -772,7 +780,8 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
       isNeutral: cleanId === 'mediswift-flagship',
     };
     try {
-      const opsSnap = await getDoc(doc(db, 'institutions', cleanId, 'config', 'operations'));
+      const tenantDb = tenantDatabaseBridge.getFirestoreForTenant(cleanId);
+      const opsSnap = await getDoc(doc(tenantDb, 'institutions', cleanId, 'config', 'operations'));
       if (opsSnap.exists()) {
         const ops = opsSnap.data() as Partial<TenantOperationalConfig>;
         if (ops.hosting) base = { ...base, hosting: ops.hosting };
@@ -813,11 +822,12 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
       );
 
       // Registrar únicamente dominios propios reales en /domain_routes (sin ensuciar con subdominios .web.app no aprovisionados)
+      const routesDb = tenantDatabaseBridge.getGlobalPlatformFirestore('domain_routes');
       await Promise.all([
         ...(msHost
           ? [
               setDoc(
-                doc(db, 'domain_routes', msHost),
+                doc(routesDb, 'domain_routes', msHost),
                 buildDomainRoutePayload(msHost, updatedTenant, {
                   appTarget: 'mediswift',
                   status: nextHosting.status === 'active' ? 'active' : 'pending_dns',
@@ -830,7 +840,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
         ...(asHost
           ? [
               setDoc(
-                doc(db, 'domain_routes', asHost),
+                doc(routesDb, 'domain_routes', asHost),
                 buildDomainRoutePayload(asHost, updatedTenant, {
                   appTarget: 'ache-swift',
                   status: nextHosting.status === 'active' ? 'active' : 'pending_dns',
@@ -880,7 +890,8 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
             status: 'active' as const,
             updatedAt: serverTimestamp(),
           };
-      await setDoc(doc(db, 'domain_routes', cleanHost), routePayload, { merge: true });
+      const routesDb = tenantDatabaseBridge.getGlobalPlatformFirestore('domain_routes');
+      await setDoc(doc(routesDb, 'domain_routes', cleanHost), routePayload, { merge: true });
       notify(`Ruta configurada: ${cleanHost} ➔ /institutions/${cleanInst}`);
       setNewHostname('');
       setNewRouteInstId('');
@@ -896,7 +907,8 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
   // Eliminar ruta de dominio
   const handleDeleteDomainRoute = async (hostname: string) => {
     try {
-      await deleteDoc(doc(db, 'domain_routes', hostname));
+      const routesDb = tenantDatabaseBridge.getGlobalPlatformFirestore('domain_routes');
+      await deleteDoc(doc(routesDb, 'domain_routes', hostname));
       notify(`Ruta eliminada: ${hostname}`);
       await loadDomainRoutes();
     } catch (err: unknown) {
@@ -934,9 +946,10 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
     setPublishingSchema(true);
     try {
       let published = 0;
+      const schemasDb = tenantDatabaseBridge.getGlobalPlatformFirestore('format_master_schemas');
       for (const item of DEFAULT_MASTER_FORMATS) {
         const fullDocId = `${item.id}@${item.version}`;
-        const ref = doc(db, 'format_master_schemas', fullDocId);
+        const ref = doc(schemasDb, 'format_master_schemas', fullDocId);
         const existing = await getDoc(ref);
         if (!existing.exists()) {
           await setDoc(ref, {
@@ -957,10 +970,11 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
     }
   };
 
-  // Utilidad de Migración 1:1 No Destructiva
+  // Utilidad de Migración 1:1 No Destructiva (deshabilitada en navegador; usar Admin SDK)
   const runNonDestructiveMigration = async () => {
     const targetInst = normalizeInstitutionId(migTargetInst);
     setIsMigrating(true);
+    setMigrationSummary(null);
     setMigrationLogs([]);
     const logs: string[] = [];
 
@@ -972,170 +986,20 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
     };
 
     try {
-      addLog(`Iniciando migración no destructiva hacia /institutions/${targetInst}...`);
-      addLog('Principio de seguridad: Copia verificada sin borrado de colecciones origen.');
-
-      // 1. Pacientes raíz -> /institutions/{targetInst}/patients
-      addLog('Fase 1/6: Leyendo colección raíz "patients"...');
-      const patientsSnap = await getDocs(collection(db, 'patients'));
-      let copiedPatients = 0;
-      for (const pDoc of patientsSnap.docs) {
-        const pData = pDoc.data();
-        await setDoc(
-          doc(db, 'institutions', targetInst, 'patients', pDoc.id),
-          {
-            ...pData,
-            institutionId: targetInst,
-            migratedFrom: 'root_patients',
-            migratedAt: serverTimestamp(),
-          },
-          { merge: true },
-        );
-        copiedPatients++;
-      }
-      addLog(`✓ Pacientes copiados a /institutions/${targetInst}/patients: ${copiedPatients} registros.`);
-
-      // 2. Personal raíz -> /institutions/{targetInst}/staff
-      addLog('Fase 2/6: Leyendo colección raíz "staff"...');
-      let copiedStaff = 0;
-      try {
-        const staffSnap = await getDocs(collection(db, 'staff'));
-        for (const sDoc of staffSnap.docs) {
-          const sData = sDoc.data();
-          await setDoc(
-            doc(db, 'institutions', targetInst, 'staff', sDoc.id),
-            {
-              ...sData,
-              institutionId: targetInst,
-              migratedFrom: 'root_staff',
-              migratedAt: serverTimestamp(),
-            },
-            { merge: true },
-          );
-          copiedStaff++;
-        }
-      } catch (err) {
-        addLog(`Nota sobre staff: ${err instanceof Error ? err.message : 'Sin staff previo'}`);
-      }
-      addLog(`✓ Personal médico copiado a /institutions/${targetInst}/staff: ${copiedStaff} registros.`);
-
-      // 3. Empleados raíz -> /institutions/{targetInst}/employees
-      addLog('Fase 3/6: Leyendo colección raíz "users"...');
-      let copiedEmployees = 0;
-      try {
-        const usersSnap = await getDocs(collection(db, 'users'));
-        for (const uDoc of usersSnap.docs) {
-          const uData = uDoc.data();
-          await setDoc(
-            doc(db, 'institutions', targetInst, 'employees', uDoc.id),
-            {
-              ...uData,
-              institutionId: targetInst,
-              migratedFrom: 'root_users',
-              migratedAt: serverTimestamp(),
-            },
-            { merge: true },
-          );
-          copiedEmployees++;
-        }
-      } catch (err) {
-        addLog(`Nota sobre usuarios: ${err instanceof Error ? err.message : 'Sin users previo'}`);
-      }
-      addLog(`✓ Empleados copiados a /institutions/${targetInst}/employees: ${copiedEmployees} registros.`);
-
-      // 4. Farmacia raíz -> /institutions/{targetInst}/med_stock
-      addLog('Fase 4/6: Leyendo colección raíz "meds"...');
-      let copiedMeds = 0;
-      try {
-        const medsSnap = await getDocs(collection(db, 'meds'));
-        for (const mDoc of medsSnap.docs) {
-          const mData = mDoc.data();
-          await setDoc(
-            doc(db, 'institutions', targetInst, 'med_stock', mDoc.id),
-            {
-              ...mData,
-              institutionId: targetInst,
-              migratedFrom: 'root_meds',
-              migratedAt: serverTimestamp(),
-            },
-            { merge: true },
-          );
-          copiedMeds++;
-        }
-      } catch (err) {
-        addLog(`Nota sobre meds: ${err instanceof Error ? err.message : 'Sin meds previo'}`);
-      }
-      addLog(`✓ Medicamentos copiados a /institutions/${targetInst}/med_stock: ${copiedMeds} registros.`);
-
-      // 5. Catálogo de Médicos -> /institutions/{targetInst}/config/catalogs
-      addLog('Fase 5/6: Copiando catálogo de médicos desde settings/hc_medicos_catalog...');
-      let catalogsSynced = false;
-      try {
-        const docSnap = await getDoc(doc(db, 'settings', 'hc_medicos_catalog'));
-        if (docSnap.exists()) {
-          const list = docSnap.data().list || [];
-          await setDoc(
-            doc(db, 'institutions', targetInst, 'config', 'catalogs'),
-            {
-              doctors: list,
-              list: list,
-              migratedFrom: 'settings/hc_medicos_catalog',
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true },
-          );
-          catalogsSynced = true;
-          addLog(`✓ Catálogo de médicos copiado a /institutions/${targetInst}/config/catalogs.`);
-        } else {
-          addLog('Catálogo settings/hc_medicos_catalog no encontrado (omitido).');
-        }
-      } catch (err) {
-        addLog(`Nota sobre catálogos: ${err instanceof Error ? err.message : 'Omitido'}`);
-      }
-
-      // 6. Tarifario de Servicios -> /institutions/{targetInst}/config/service_prices
-      addLog('Fase 6/6: Copiando tarifario de servicios...');
-      let servicePricesSynced = false;
-      try {
-        const pricesSnap = await getDoc(doc(db, 'settings', 'service_prices'));
-        if (pricesSnap.exists()) {
-          const items = pricesSnap.data().items || [];
-          await setDoc(
-            doc(db, 'institutions', targetInst, 'config', 'service_prices'),
-            {
-              items,
-              migratedFrom: 'settings/service_prices',
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true },
-          );
-          servicePricesSynced = true;
-          addLog(`✓ Tarifario copiado a /institutions/${targetInst}/config/service_prices.`);
-        }
-      } catch (err) {
-        addLog(`Nota sobre tarifario: ${err instanceof Error ? err.message : 'Omitido'}`);
-      }
-
-      addLog('====================================================');
-      addLog('MIGRACIÓN 1:1 NO DESTRUCTIVA FINALIZADA CON ÉXITO.');
-      addLog('Los datos originales permanecen intactos en las colecciones raíz.');
-
-      setMigrationSummary({
-        patientsCount: copiedPatients,
-        staffCount: copiedStaff,
-        employeesCount: copiedEmployees,
-        medsCount: copiedMeds,
-        catalogsSynced,
-        servicePricesSynced,
-        completed: true,
-        timestamp: new Date().toISOString(),
-      });
-
-      notify('Migración completada exitosamente sin borrado de origen', 'success');
+      // Confirmar resolución aislada del tenant destino sin acceder a colecciones raíz legadas
+      tenantDatabaseBridge.getFirestoreForTenant(targetInst);
+      addLog(`Institución destino seleccionada: /institutions/${targetInst}`);
+      addLog('Las colecciones raíz legadas (/patients, /staff, /meds, /users) quedaron cerradas al navegador.');
+      addLog('Ejecuta la migración auditada mediante Admin SDK con respaldo SHA-256:');
+      addLog('1) node scripts/migrate-legacy-collections.mjs --project=mediswift-hospital --mode=backup');
+      addLog('2) node scripts/migrate-legacy-collections.mjs --project=mediswift-hospital --mode=dry-run');
+      addLog('3) node scripts/migrate-legacy-collections.mjs --project=mediswift-hospital --mode=apply --confirm-apply --backup-manifest=<ruta>');
+      addLog('4) node scripts/migrate-legacy-collections.mjs --project=mediswift-hospital --mode=verify');
+      notify('Usa scripts/migrate-legacy-collections.mjs (Admin SDK) para migrar colecciones legadas con respaldo y dry-run.', 'warning');
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Error durante la migración';
-      addLog(`ERROR CRÍTICO: ${msg}`);
-      notify(`Fallo en la migración: ${msg}`, 'error');
+      const msg = err instanceof Error ? err.message : 'Error al verificar institución destino';
+      addLog(`ERROR: ${msg}`);
+      notify(`Fallo al verificar institución destino: ${msg}`, 'error');
     } finally {
       setIsMigrating(false);
     }

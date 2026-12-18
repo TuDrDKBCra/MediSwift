@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { collection, doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc, serverTimestamp, type Firestore } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { db } from '../lib/firebase';
 import type { UserProfile } from '../types/auth';
 import type { PresenceRecord, SessionIdentity } from '../types/comms';
 import { tenantService } from '../services/tenantService';
@@ -31,27 +30,32 @@ export function usePresence(
 
   const updatePresence = useCallback(async () => {
     if (!user || !profile) return;
-    const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
-    const colPath = tenantDatabaseBridge.getCollectionNamespace('presence', instId);
+    try {
+      const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+      const colPath = tenantDatabaseBridge.getCollectionNamespace('presence', instId);
 
-    await setDoc(
-      doc(db, colPath, user.uid),
-      {
-        uid: user.uid,
-        accountNombre: profile.nombre,
-        role: profile.role,
-        staffId: identity?.staffId ?? null,
-        staffNombre: identity?.staffNombre ?? profile.nombre,
-        area: identity?.area ?? profile.area ?? null,
-        online: true,
-        lastSeen: new Date().toISOString(),
-        institutionId: instId,
-        tenantId: instId,
-        clinicId: instId,
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true },
-    );
+      await setDoc(
+        doc(targetDb, colPath, user.uid),
+        {
+          uid: user.uid,
+          accountNombre: profile.nombre,
+          role: profile.role,
+          staffId: identity?.staffId ?? null,
+          staffNombre: identity?.staffNombre ?? profile.nombre,
+          area: identity?.area ?? profile.area ?? null,
+          online: true,
+          lastSeen: new Date().toISOString(),
+          institutionId: instId,
+          tenantId: instId,
+          clinicId: instId,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true },
+      );
+    } catch (err) {
+      console.warn('[usePresence] No se pudo actualizar presencia:', err);
+    }
   }, [user, profile, identity]);
 
   useEffect(() => {
@@ -65,11 +69,19 @@ export function usePresence(
 
     setScopedPresence({ tenantId: instId, items: [] });
 
-    updatePresence();
-    const interval = setInterval(updatePresence, 30000);
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+    } catch (err) {
+      console.error(`[usePresence] Error de aislamiento (${instId}):`, err);
+      return;
+    }
+
+    void updatePresence();
+    const interval = setInterval(() => void updatePresence(), 30000);
 
     const unsub = onSnapshot(
-      collection(db, colPath),
+      collection(targetDb, colPath),
       (snap) => {
         if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
         if (snap.docChanges().length === 0) return;
@@ -97,7 +109,7 @@ export function usePresence(
       unsub();
       if (user) {
         setDoc(
-          doc(db, colPath, user.uid),
+          doc(targetDb, colPath, user.uid),
           { online: false, lastSeen: new Date().toISOString() },
           { merge: true },
         ).catch(() => undefined);

@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import type { User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import type { Med, Notification } from '../types';
 import type { UserRole } from '../types/auth';
 import type { SessionIdentity } from '../types/comms';
@@ -14,6 +13,7 @@ import type {
 import { validateMedicationDispatch } from '../services/pharmacy/inventoryAlertEngine.ts';
 import type { MedicationDispatchOptions } from '../types/pharmacyLots.ts';
 import { logClinicalEvent } from '../services/clinicalAuditService';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 
 export interface UsePharmacyWorkflowsOptions {
   user: User | null;
@@ -147,7 +147,9 @@ export function usePharmacyWorkflows({
 
         if (!foundMed) {
           try {
-            const snap = await getDoc(doc(db, 'meds', item.medId));
+            const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+            const medsCol = tenantDatabaseBridge.getCollectionNamespace('meds');
+            const snap = await getDoc(doc(targetDb, medsCol, item.medId));
             if (snap.exists()) {
               foundMed = { id: snap.id, ...(snap.data() as any) } as Med;
             }

@@ -6,7 +6,8 @@ import {
   persistMultiLayerSetting,
 } from '../services/persistentSettingsService';
 import { doc, getDoc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
-import { auth, db } from '../lib/firebase';
+import { auth } from '../lib/firebase';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { getAcheSwiftBridge } from '../lib/acheSwiftFirebase';
 import type { FormatTemplate, InsurerConfig } from '../types/settings';
 
@@ -680,9 +681,10 @@ export async function saveInsurerCatalogToBothClouds(
   );
 
   if (auth.currentUser) {
+    const settingsDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
     writes.push(
       setDoc(
-        doc(db, 'settings', 'hc_aseguradoras_cat'),
+        doc(settingsDb, 'settings', 'hc_aseguradoras_cat'),
         cleanFirestoreData({ ...cloudDoc, updatedAt: serverTimestamp() }),
         { merge: false },
       ).catch(() => {}),
@@ -868,7 +870,8 @@ async function mirrorCanonicalCatalogToMediSwiftIfNeeded(
 ): Promise<void> {
   if (!auth.currentUser || entries.length === 0) return;
   try {
-    const msSnap = await getDoc(doc(db, 'settings', 'hc_aseguradoras_cat'));
+    const settingsDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
+    const msSnap = await getDoc(doc(settingsDb, 'settings', 'hc_aseguradoras_cat'));
     const msData = msSnap.exists() ? (msSnap.data() as Record<string, unknown>) : null;
     const msPolluted = isPollutedLegacyInsurerPayload(msData);
     const msMs = extractCloudUpdatedAtMs(msData);
@@ -877,7 +880,7 @@ async function mirrorCanonicalCatalogToMediSwiftIfNeeded(
     if (shouldRepair) {
       const repairPayload = mapEntriesToCloudPayload(entries, deletedIds, acheUpdatedAtMs || Date.now());
       await setDoc(
-        doc(db, 'settings', 'hc_aseguradoras_cat'),
+        doc(settingsDb, 'settings', 'hc_aseguradoras_cat'),
         cleanFirestoreData({ ...repairPayload, app: 'ache-swift', updatedAt: serverTimestamp() }),
         { merge: false },
       );
@@ -943,8 +946,9 @@ function ensureInsurerCatalogCloudSync(): void {
 
   // 2. Listener secundario en MediSwift (`mediswift-hospital`): únicamente acepta cambios válidos y más recientes
   try {
+    const settingsDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
     onSnapshot(
-      doc(db, 'settings', 'hc_aseguradoras_cat'),
+      doc(settingsDb, 'settings', 'hc_aseguradoras_cat'),
       (snap) => {
         try {
           if (!snap.exists()) return;

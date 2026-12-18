@@ -56,3 +56,11 @@ export const suggestMappingAI = onCall({ region: REGION, timeoutSeconds: 60, mem
     throw new HttpsError('internal', 'Error inesperado en la IA de mapeo.');
   }
 });
+
+export {
+  onAcheSwiftOutboxCreated,
+  processAcheSwiftSyncRetries,
+  retryAcheSwiftSyncOp,
+} from './acheSwiftSyncWorker';
+
+export { verifyPublicPortalPin } from './publicPortalPin';

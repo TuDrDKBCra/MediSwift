@@ -15,6 +15,8 @@ import { UserAccountMenu } from '../UserAccountMenu';
 import { OverlayPortal } from '../ui/OverlayPortal';
 import { useExclusiveOverlay } from '../../hooks/useExclusiveOverlay';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
+import type { UseAcheSwiftSyncStatusResult } from '../../hooks/useAcheSwiftSyncStatus';
+import { AcheSwiftSyncStatusPill } from './AcheSwiftSyncStatusPill';
 import { BRAND_NAME } from '../../constants/brandMeta';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
@@ -85,6 +87,7 @@ interface Props {
   onOpenStatus?: () => void;
   onOpenUniversalSearch?: () => void;
   showPatientCount?: boolean;
+  acheSyncStatus?: UseAcheSwiftSyncStatusResult;
   attentionItems?: AttentionItem[];
   attentionRecentSeen?: AttentionHistoryRecord[];
   attentionHistoryCount?: number;
@@ -141,6 +144,7 @@ export function Header({
   onOpenStatus,
   onOpenUniversalSearch,
   showPatientCount = true,
+  acheSyncStatus,
   sectionAlerts = {},
 }: Props) {
   const { config: appConfig } = useAppConfig();
@@ -369,6 +373,14 @@ export function Header({
               </div>
             </OverlayPortal>
           </div>
+        )}
+
+        {/* Estado de sincronización durable AcheSwift */}
+        {acheSyncStatus && (
+          <AcheSwiftSyncStatusPill
+            syncStatus={acheSyncStatus}
+            canRetry={canCreatePatient || isAdminAccount}
+          />
         )}
 
         {/* Estado de conexión discreto */}

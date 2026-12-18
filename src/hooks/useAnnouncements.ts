@@ -10,8 +10,8 @@ import {
   doc,
   updateDoc,
   deleteDoc,
+  type Firestore,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import type { Announcement } from '../types/comms';
 import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
@@ -45,7 +45,15 @@ export function useAnnouncements(enabled: boolean) {
 
     setScopedAnnouncements({ tenantId: instId, items: [] });
 
-    const q = query(collection(db, colPath), orderBy('createdAt', 'desc'), limit(20));
+    let targetDb: Firestore;
+    try {
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+    } catch (err) {
+      console.error(`[useAnnouncements] Error de aislamiento (${instId}):`, err);
+      return;
+    }
+
+    const q = query(collection(targetDb, colPath), orderBy('createdAt', 'desc'), limit(20));
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -71,8 +79,9 @@ export function useAnnouncements(enabled: boolean) {
 
   const broadcast = useCallback(async (title: string, body: string, fromUid: string, fromName: string) => {
     const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
     const colPath = tenantDatabaseBridge.getCollectionNamespace('announcements', instId);
-    await addDoc(collection(db, colPath), {
+    await addDoc(collection(targetDb, colPath), {
       title: title.trim(),
       body: body.trim(),
       fromUid,
@@ -88,14 +97,16 @@ export function useAnnouncements(enabled: boolean) {
 
   const removeAnnouncement = useCallback(async (id: string) => {
     const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
     const colPath = tenantDatabaseBridge.getCollectionNamespace('announcements', instId);
-    await deleteDoc(doc(db, colPath, id));
+    await deleteDoc(doc(targetDb, colPath, id));
   }, []);
 
   const deactivateAnnouncement = useCallback(async (id: string) => {
     const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
     const colPath = tenantDatabaseBridge.getCollectionNamespace('announcements', instId);
-    await updateDoc(doc(db, colPath, id), { active: false, updatedAt: serverTimestamp() });
+    await updateDoc(doc(targetDb, colPath, id), { active: false, updatedAt: serverTimestamp() });
   }, []);
 
   const announcements =

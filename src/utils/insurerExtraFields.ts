@@ -1,5 +1,5 @@
 import { collection, getDocs } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import type { CanonicalInsurerEntry } from '../constants/catalogs';
 import { INSURANCE_TEMPLATES_COLLECTION, type InsuranceTemplate } from '../types/insuranceTemplate';
 import type { FormatField } from '../engine/insurance/schema';
@@ -313,7 +313,8 @@ let templatesFetchPromise: Promise<InsuranceTemplate[]> | null = null;
 async function loadTemplatesCached(): Promise<InsuranceTemplate[]> {
   if (templatesCache) return templatesCache;
   if (!templatesFetchPromise) {
-    templatesFetchPromise = getDocs(collection(db, INSURANCE_TEMPLATES_COLLECTION))
+    const tplDb = tenantDatabaseBridge.getGlobalPlatformFirestore('insurance_templates');
+    templatesFetchPromise = getDocs(collection(tplDb, INSURANCE_TEMPLATES_COLLECTION))
       .then((snap) => {
         const list: InsuranceTemplate[] = [];
         snap.forEach((d) => {

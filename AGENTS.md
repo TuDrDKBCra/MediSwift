@@ -23,8 +23,8 @@ Traduce la frase a una labor y no mezcles labores en el mismo cambio.
 
 | Si dice | Labor | Haz |
 |---|---|---|
-| arregla, corrige, cambia, acomoda | construir | Edita el código. No publiques. |
-| explica, revisa, por qué | revisar | Lee y responde. No edites. |
+| arregla, corrige, cambia, acomoda | construir | Edita el código y publica al terminar (ver Regla de publicación). |
+| explica, revisa, por qué | revisar | Lee y responde. No edites ni publiques. |
 | publica, sube, deploy, ya quedó | publicar | Sigue la skill `deploy-seguro`. |
 | farmacia, stock, despacho, medicamento | farmacia | Ids de `meds` sin barras. El motivo del bloqueo en español y con la causa real. |
 | hoja, nota, expediente, formato | clínica | La hoja clínica se queda blanca. |
@@ -36,7 +36,7 @@ Traduce la frase a una labor y no mezcles labores en el mismo cambio.
 | se ve, acomoda botones, estética, visor | apariencia | El visor recorre con browser-use. Un control por acción. HIS/EMR sobre lo que ya existe. |
 
 Si el mensaje mezcla dos labores, haz la primera y di cuál queda pendiente.
-Realiza deploy a Firebase al terminar cualquier cambio solicitado, salvo que José pida explícitamente en el prompt no hacerlo.
+**Regla de publicación:** Siempre publica (deploy a Firebase con la skill `deploy-seguro`) al terminar cualquier cambio de código, salvo que José diga explícitamente que no. Esta regla manda sobre cualquier otra que sugiera lo contrario. Para tareas de solo revisar o explicar no hay nada que publicar.
 
 ## Agentes
 

@@ -7,7 +7,8 @@ import {
   setDoc,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { auth, db } from '../lib/firebase';
+import { auth } from '../lib/firebase';
+import { tenantDatabaseBridge } from './tenantDatabaseBridge';
 import { stripUndefined } from '../utils/firestore';
 import {
   INSURANCE_TEMPLATES_COLLECTION,
@@ -15,8 +16,12 @@ import {
   type InsuranceTemplateField,
 } from '../types/insuranceTemplate';
 
+function globalDb() {
+  return tenantDatabaseBridge.getGlobalPlatformFirestore('insurance_templates');
+}
+
 function col() {
-  return collection(db, INSURANCE_TEMPLATES_COLLECTION);
+  return collection(globalDb(), INSURANCE_TEMPLATES_COLLECTION);
 }
 
 function slugId(name: string): string {
@@ -159,7 +164,7 @@ export async function ensureInsuranceTemplateSeed(): Promise<void> {
   if (snap.empty) {
     if (alreadySeeded || deletedSet.size > 0) return;
     const seeds = buildSeedInsuranceTemplates().filter((t) => !deletedSet.has(t.id));
-    await Promise.all(seeds.map((t) => setDoc(doc(db, INSURANCE_TEMPLATES_COLLECTION, t.id), stripUndefined(t))));
+    await Promise.all(seeds.map((t) => setDoc(doc(globalDb(), INSURANCE_TEMPLATES_COLLECTION, t.id), stripUndefined(t))));
     try { localStorage.setItem(SEEDED_TPL_FLAG_KEY, '1'); } catch {}
     return;
   }
@@ -180,7 +185,7 @@ export async function saveInsuranceTemplate(template: InsuranceTemplate): Promis
     createdAt: template.createdAt || Date.now(),
     createdBy: template.createdBy || uid,
   };
-  await setDoc(doc(db, INSURANCE_TEMPLATES_COLLECTION, payload.id), stripUndefined(payload));
+  await setDoc(doc(globalDb(), INSURANCE_TEMPLATES_COLLECTION, payload.id), stripUndefined(payload));
 }
 
 export async function deleteInsuranceTemplate(id: string): Promise<void> {
@@ -190,7 +195,7 @@ export async function deleteInsuranceTemplate(id: string): Promise<void> {
     localStorage.setItem(DELETED_TPL_STORAGE_KEY, JSON.stringify(Array.from(set)));
     localStorage.setItem(SEEDED_TPL_FLAG_KEY, '1');
   } catch {}
-  await deleteDoc(doc(db, INSURANCE_TEMPLATES_COLLECTION, id));
+  await deleteDoc(doc(globalDb(), INSURANCE_TEMPLATES_COLLECTION, id));
 }
 
 export function newBlankInsuranceTemplate(partial?: Partial<InsuranceTemplate>): InsuranceTemplate {

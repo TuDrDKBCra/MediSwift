@@ -1,5 +1,4 @@
 import { collection, doc, getDocs, query, where, writeBatch } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import type { HospitalBed } from '../types/beds';
 import { BED_SYNC_CHANNEL_NAME } from '../hooks/useBeds';
 import { stripUndefined } from '../utils/firestore';
@@ -82,12 +81,13 @@ export async function releaseBedForDischargedPatient(
 
   // 2. Persistir en Firestore collection '/institutions/{institutionId}/beds'
   try {
-    const batch = writeBatch(db);
+    const targetDb = tenantDatabaseBridge.getFirestoreForTenant(instId);
+    const batch = writeBatch(targetDb);
     let operationCount = 0;
 
     // Actualizar las camas identificadas directamente
     for (const bId of affectedBedIds) {
-      const bedRef = doc(db, bedsCol, bId);
+      const bedRef = doc(targetDb, bedsCol, bId);
       batch.set(
         bedRef,
         stripUndefined({
@@ -108,7 +108,7 @@ export async function releaseBedForDischargedPatient(
 
     // Consultar en Firestore si existe alguna otra cama con este patientId
     if (patientId) {
-      const q = query(collection(db, bedsCol), where('patientId', '==', patientId));
+      const q = query(collection(targetDb, bedsCol), where('patientId', '==', patientId));
       const snap = await getDocs(q);
       snap.forEach((docSnap) => {
         if (!affectedBedIds.has(docSnap.id)) {

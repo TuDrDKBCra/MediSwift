@@ -9,11 +9,11 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { db } from '../lib/firebase';
 import { stripUndefined } from '../utils/firestore';
 import { generateClinicalSeal, computeSha256 } from '../utils/cryptoHash';
 import { tenantDatabaseBridge } from './tenantDatabaseBridge';
 import { logClinicalEvent } from './clinicalAuditService';
+import { evaluateClinicalNoteGrace } from './clinicalNoteGrace';
 import type {
   ClinicalAddendum,
   ClinicalNoteKind,
@@ -23,22 +23,26 @@ import type {
 
 function notesCol(patientId: string) {
   const col = tenantDatabaseBridge.getCollectionNamespace('patients');
-  return collection(db, col, patientId, 'clinicalNotes');
+  const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+  return collection(targetDb, col, patientId, 'clinicalNotes');
 }
 
 function noteDoc(patientId: string, noteId: string) {
   const col = tenantDatabaseBridge.getCollectionNamespace('patients');
-  return doc(db, col, patientId, 'clinicalNotes', noteId);
+  const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+  return doc(targetDb, col, patientId, 'clinicalNotes', noteId);
 }
 
 function consentsCol(patientId: string) {
   const col = tenantDatabaseBridge.getCollectionNamespace('patients');
-  return collection(db, col, patientId, 'consentimientos');
+  const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+  return collection(targetDb, col, patientId, 'consentimientos');
 }
 
 function consentDoc(patientId: string, consentId: string) {
   const col = tenantDatabaseBridge.getCollectionNamespace('patients');
-  return doc(db, col, patientId, 'consentimientos', consentId);
+  const targetDb = tenantDatabaseBridge.getFirestoreForTenant();
+  return doc(targetDb, col, patientId, 'consentimientos', consentId);
 }
 
 export function subscribeClinicalNotes(
@@ -131,7 +135,9 @@ export async function closeClinicalNote(input: {
       status: 'cerrada',
       isLocked: true,
       closedAt: now,
+      signedAtServer: serverTimestamp(),
       updatedAt: now,
+      updatedAtServer: serverTimestamp(),
       autorNombre: input.autorNombre,
       autorCedula: input.autorCedula,
       autorUid: input.autorUid,
@@ -190,6 +196,8 @@ export async function createClosedNote(input: {
       hashIntegridad,
       addenda: [],
       createdAtServer: serverTimestamp(),
+      updatedAtServer: serverTimestamp(),
+      signedAtServer: serverTimestamp(),
     }),
   );
 
@@ -211,29 +219,46 @@ export async function updateNoteInGrace(input: {
   autorNombre: string;
   autorCedula?: string;
   autorUid?: string;
+  isAdmin?: boolean;
 }): Promise<void> {
   const ref = noteDoc(input.patientId, input.noteId);
   const snap = await getDoc(ref);
-  if (snap.exists()) {
-    const data = snap.data();
-    if (data?.status === 'cerrada' || data?.isLocked) {
-      throw new Error('La nota clínica ya fue firmada. Para registrar información adicional utilice una nota aclaratoria.');
+  const existing = snap.exists() ? (snap.data() as Partial<ClinicalNoteRecord>) : null;
+  if (existing) {
+    const grace = evaluateClinicalNoteGrace(existing, Date.now(), { isAdmin: input.isAdmin });
+    if (!grace.canEdit) {
+      throw new Error(
+        'Tiempo de edición concluido (30 min desde la firma). Para registrar información adicional utilice una nota aclaratoria (adenda).',
+      );
     }
   }
 
   const now = new Date().toISOString();
+  const hashIntegridad = await generateClinicalSeal({
+    recordId: input.noteId,
+    patientId: input.patientId,
+    timestamp: now,
+    authorId: input.autorUid,
+    authorName: input.autorNombre,
+    body: input.body,
+  });
+
   await updateDoc(
     ref,
     stripUndefined({
       body: input.body,
       ...(input.title ? { title: input.title } : {}),
+      hashIntegridad,
       updatedAt: now,
+      updatedAtServer: serverTimestamp(),
       revisions: arrayUnion({
         at: now,
         autorNombre: input.autorNombre,
         autorCedula: input.autorCedula,
         autorUid: input.autorUid,
-        detalle: 'Edición del documento dentro de los 30 minutos',
+        detalle: input.isAdmin
+          ? 'Corrección administrativa registrada'
+          : 'Edición dentro del plazo de 30 min desde la firma',
       }),
     }),
   );
@@ -249,13 +274,17 @@ export async function softDeleteNoteInGrace(input: {
   noteId: string;
   autorNombre: string;
   autorUid?: string;
+  isAdmin?: boolean;
 }): Promise<void> {
   const ref = noteDoc(input.patientId, input.noteId);
   const snap = await getDoc(ref);
-  if (snap.exists()) {
-    const data = snap.data();
-    if (data?.status === 'cerrada' || data?.isLocked) {
-      throw new Error('La nota clínica ya fue firmada. Para registrar una corrección utilice una nota aclaratoria.');
+  const existing = snap.exists() ? (snap.data() as Partial<ClinicalNoteRecord>) : null;
+  if (existing) {
+    const grace = evaluateClinicalNoteGrace(existing, Date.now(), { isAdmin: input.isAdmin });
+    if (!grace.canSoftDelete) {
+      throw new Error(
+        'Tiempo de anulación concluido (30 min desde la firma). Para registrar una corrección utilice una nota aclaratoria (adenda).',
+      );
     }
   }
 
@@ -267,11 +296,14 @@ export async function softDeleteNoteInGrace(input: {
       deletedAt: now,
       deletedBy: input.autorNombre,
       updatedAt: now,
+      updatedAtServer: serverTimestamp(),
       revisions: arrayUnion({
         at: now,
         autorNombre: input.autorNombre,
         autorUid: input.autorUid,
-        detalle: 'Eliminación (huella) dentro de los 30 minutos',
+        detalle: input.isAdmin
+          ? 'Anulación administrativa registrada'
+          : 'Anulación (huella) dentro de 30 min desde la firma',
       }),
     }),
   );
@@ -328,6 +360,7 @@ export async function appendNoteAddendum(input: {
   await updateDoc(noteDoc(input.patientId, input.noteId), {
     addenda: arrayUnion(stripUndefined(entry)),
     updatedAt: entry.at,
+    updatedAtServer: serverTimestamp(),
   });
 
   void logClinicalEvent('addenda', 'expediente', input.patientId, {

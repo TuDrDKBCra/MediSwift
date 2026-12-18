@@ -1,10 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../lib/firebase';
-import { useAuxiliaryRequests } from '../hooks/useAuxiliaryRequests';
 import { tenantService } from '../services/tenantService';
-import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
-import type { Patient } from '../types';
+import type { PortalPublicLookupResponse, PortalPublicResultItem } from '../services/publicPortalPinCore';
 import { Lock, FileText, Download, LogOut, Loader2, Hospital } from 'lucide-react';
 
 interface Props {
@@ -13,110 +9,61 @@ interface Props {
 }
 
 export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
-  const [patient, setPatient] = useState<Patient | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
-  const [authenticated, setAuthenticated] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [portalData, setPortalData] = useState<PortalPublicLookupResponse | null>(null);
 
   const activeTenant = tenantService.getActiveTenant();
   const brandName = activeTenant?.name || 'MediSwift';
 
-  // Load patient data to verify access and PIN
   useEffect(() => {
     const splash = document.getElementById('boot-splash');
     if (splash) splash.remove();
+  }, []);
 
-    const loadPatient = async () => {
-      try {
-        const tenant = tenantService.getActiveTenant();
-        const primaryCol = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
-        const candidateCols = Array.from(new Set([primaryCol, 'mediswift_patients', 'patients']));
-
-        let foundSnap = null;
-        for (const col of candidateCols) {
-          const snap = await getDoc(doc(db, col, patientId));
-          if (snap.exists()) {
-            foundSnap = snap;
-            break;
-          }
-        }
-
-        if (!foundSnap) {
-          setError('Expediente no encontrado.');
-          return;
-        }
-        
-        const data = foundSnap.data() as Patient;
-        const asegNorm = String(data.aseguradora || '').trim().toLowerCase();
-        const isAllowedAseg =
-          !asegNorm ||
-          asegNorm === 'consultas privadas' ||
-          asegNorm === 'consulta privada' ||
-          asegNorm === 'consulta_privada' ||
-          asegNorm === 'particular';
-
-        if (!isAllowedAseg && !data.portalAccessEnabled) {
-          setError('El acceso al portal de pacientes no está habilitado para este expediente.');
-          return;
-        }
-
-        setPatient({ ...data, id: foundSnap.id });
-      } catch (err) {
-        console.error(err);
-        setError('Error de conexión.');
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadPatient();
-  }, [patientId]);
-
-  const { requests, loading: reqsLoading } = useAuxiliaryRequests(
-    patientId,
-    undefined,
-    { enabled: authenticated, allowUnauthenticated: true },
-  );
-
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!patient) return;
+    const cleanPin = pin.trim();
+    if (!cleanPin) {
+      setPinError('Ingresa tu PIN de seguridad.');
+      return;
+    }
+
     setPinError(null);
-    
-    const lastDigits = (patient.folioNumero || patient.id).slice(-4);
-    const expectedPin = patient.portalPin || lastDigits;
-    
-    if (pin === expectedPin) {
-      setAuthenticated(true);
-    } else {
-      setPinError('Código de acceso incorrecto. Verifique e intente nuevamente.');
+    setSubmitting(true);
+    try {
+      const [{ getFunctions, httpsCallable }, { app }] = await Promise.all([
+        import('firebase/functions'),
+        import('../lib/firebase'),
+      ]);
+      const functions = getFunctions(app, 'us-central1');
+      const verifyFn = httpsCallable<
+        { institutionId: string; patientId: string; pin: string },
+        PortalPublicLookupResponse
+      >(functions, 'verifyPublicPortalPin');
+      const res = await verifyFn({
+        institutionId: activeTenant.id,
+        patientId,
+        pin: cleanPin,
+      });
+      setPortalData(res.data);
+    } catch (err: unknown) {
+      const rawCode =
+        err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      if (rawCode.includes('resource-exhausted')) {
+        setPinError('Demasiados intentos fallidos. Intenta de nuevo en unos minutos.');
+      } else if (rawCode.includes('permission-denied') || rawCode.includes('invalid-argument')) {
+        setPinError('Código de acceso incorrecto o portal no habilitado.');
+      } else {
+        setPinError('No se pudo validar el PIN en este momento. Intenta de nuevo.');
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <Loader2 className="w-8 h-8 animate-spin text-teal-600" />
-      </div>
-    );
-  }
-
-  if (error || !patient) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 text-center">
-        <div className="bg-white p-8 rounded-2xl shadow-xl max-w-sm w-full border border-slate-200">
-          <Lock className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-          <h1 className="text-lg font-bold text-slate-800 mb-2">Acceso Denegado</h1>
-          <p className="text-slate-500 mb-6 text-sm">{error}</p>
-          <button onClick={onExit} className="his-btn-secondary w-full">Volver al Inicio</button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!authenticated) {
+  if (!portalData) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
         <div className="bg-white p-8 rounded-2xl shadow-xl max-w-sm w-full border border-slate-200">
@@ -125,9 +72,9 @@ export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
               <Hospital className="w-8 h-8 text-teal-600" />
             </div>
             <h1 className="text-xl font-bold text-slate-900">Portal del Paciente</h1>
-            <p className="text-slate-500 text-sm mt-1">{patient.nombre}</p>
+            <p className="text-slate-500 text-sm mt-1">{brandName}</p>
           </div>
-          
+
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">
@@ -135,12 +82,16 @@ export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
               </label>
               <input
                 type="password"
-                maxLength={6}
+                maxLength={12}
                 value={pin}
-                onChange={(e) => { setPin(e.target.value); setPinError(null); }}
+                onChange={(e) => {
+                  setPin(e.target.value);
+                  setPinError(null);
+                }}
                 placeholder="Ingresa tu PIN"
                 className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-teal-500 focus:border-transparent outline-none transition text-center tracking-[0.5em] font-mono text-lg"
                 autoFocus
+                disabled={submitting}
               />
               {pinError && (
                 <p className="mt-2 text-xs font-semibold text-red-600 text-center bg-red-50 border border-red-200 rounded-lg py-1.5 px-2">
@@ -148,8 +99,13 @@ export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
                 </p>
               )}
             </div>
-            <button type="submit" className="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 rounded-xl transition shadow-sm">
-              Acceder a Resultados
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition shadow-sm flex items-center justify-center gap-2"
+            >
+              {submitting ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Lock className="w-4 h-4" aria-hidden="true" />}
+              <span>{submitting ? 'Verificando...' : 'Acceder a Resultados'}</span>
             </button>
           </form>
           <div className="mt-6 text-center">
@@ -162,7 +118,7 @@ export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
     );
   }
 
-  const completedRequests = requests.filter(r => r.status === 'completado');
+  const completedRequests: PortalPublicResultItem[] = portalData.results || [];
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans">
@@ -173,15 +129,20 @@ export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
         </div>
         <div className="flex items-center gap-4">
           <div className="text-right">
-            <p className="text-sm font-bold text-slate-900 leading-none">{patient.nombre}</p>
+            <p className="text-sm font-bold text-slate-900 leading-none">{portalData.patient.nombre}</p>
             <p className="text-xs text-slate-500 mt-1">
-              Folio: {patient.folioPrefijo || 'MDC'}-{patient.folioNumero || patient.id}
+              Folio: {portalData.patient.folioPrefijo || 'MDC'}-{portalData.patient.folioNumero || portalData.patient.id}
             </p>
           </div>
           <button
-            onClick={() => setAuthenticated(false)}
+            type="button"
+            onClick={() => {
+              setPortalData(null);
+              setPin('');
+            }}
             className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition"
             title="Cerrar sesión"
+            aria-label="Cerrar sesión"
           >
             <LogOut className="w-4 h-4" />
           </button>
@@ -194,10 +155,8 @@ export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
             <FileText className="w-5 h-5 text-teal-600" />
             Resultados de Laboratorio e Imagenología
           </h2>
-          
-          {reqsLoading ? (
-            <div className="py-8 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-teal-600" /></div>
-          ) : completedRequests.length === 0 ? (
+
+          {completedRequests.length === 0 ? (
             <div className="text-center py-12 border-2 border-dashed border-slate-200 rounded-xl">
               <p className="text-slate-500">No hay resultados de estudios disponibles por el momento.</p>
               <p className="text-xs text-slate-400 mt-2">Los resultados aparecerán aquí una vez que el personal médico los haya liberado.</p>
@@ -212,12 +171,14 @@ export const PublicPortalView: React.FC<Props> = ({ patientId, onExit }) => {
                         {req.type === 'laboratorio' ? 'Laboratorio Clínico' : 'Imagenología'}
                       </span>
                       <h3 className="font-bold text-slate-800 text-base">{req.studies.join(', ')}</h3>
-                      <p className="text-xs text-slate-500">
-                        Publicado el {new Date(req.completedAt!).toLocaleDateString()} a las {new Date(req.completedAt!).toLocaleTimeString()}
-                      </p>
+                      {req.completedAt && (
+                        <p className="text-xs text-slate-500">
+                          Publicado el {new Date(req.completedAt).toLocaleDateString()} a las {new Date(req.completedAt).toLocaleTimeString()}
+                        </p>
+                      )}
                     </div>
                   </div>
-                  
+
                   {req.resultsText && (
                     <div className="mt-3 p-3 bg-white border border-slate-200 rounded-lg text-sm text-slate-700 whitespace-pre-wrap">
                       {req.resultsText}

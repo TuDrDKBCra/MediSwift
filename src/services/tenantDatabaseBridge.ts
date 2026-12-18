@@ -1,4 +1,4 @@
-import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
+import { initializeApp, getApps, type FirebaseApp, type FirebaseOptions } from 'firebase/app';
 import { getFirestore, doc, getDoc, type Firestore } from 'firebase/firestore';
 import { app as defaultApp, db as defaultDb } from '../lib/firebase';
 import type { TenantProfile } from '../types/tenant';
@@ -6,6 +6,72 @@ import { normalizeInstitutionId } from './tenantStorage';
 import { tenantService } from './tenantService';
 
 export type InstitutionConfigDocId = 'design' | 'operations' | 'service_prices' | 'catalogs';
+
+export const GLOBAL_PLATFORM_COLLECTIONS = Object.freeze([
+  'platform_admins',
+  'domain_routes',
+  'format_master_schemas',
+  'format_resolved',
+  'plantillas_pdf',
+  'insurance_templates',
+  'settings',
+  'users',
+  'institutions',
+] as const);
+
+export type GlobalPlatformCollection = (typeof GLOBAL_PLATFORM_COLLECTIONS)[number];
+
+const GLOBAL_PLATFORM_COLLECTION_SET = new Set<string>(GLOBAL_PLATFORM_COLLECTIONS);
+
+export type DedicatedTenantDatabaseErrorCode =
+  | 'DEDICATED_DB_CONFIG_INVALID'
+  | 'DEDICATED_DB_INIT_FAILED'
+  | 'GLOBAL_DB_FORBIDDEN_FOR_CLINICAL_DATA';
+
+export class DedicatedTenantDatabaseError extends Error {
+  public readonly code: DedicatedTenantDatabaseErrorCode;
+  public readonly institutionId: string;
+  public readonly projectId?: string;
+  public readonly cause?: unknown;
+
+  constructor(
+    code: DedicatedTenantDatabaseErrorCode,
+    institutionId: string,
+    message: string,
+    projectId?: string,
+    cause?: unknown,
+  ) {
+    super(message);
+    this.name = 'DedicatedTenantDatabaseError';
+    this.code = code;
+    this.institutionId = institutionId;
+    this.projectId = projectId;
+    this.cause = cause;
+  }
+}
+
+export interface VerifiedSessionTenantContext {
+  uid: string;
+  institutionId: string;
+  isSuperAdmin: boolean;
+}
+
+export interface ResolvedTenantFirestoreContext {
+  db: Firestore;
+  institutionId: string;
+  projectId: string;
+  isDedicated: boolean;
+}
+
+export interface TenantDatabaseBridgeDeps {
+  defaultApp?: FirebaseApp;
+  defaultDb?: Firestore;
+  initializeAppFn?: (options: FirebaseOptions, name?: string) => FirebaseApp;
+  getAppsFn?: () => FirebaseApp[];
+  getFirestoreFn?: (app: FirebaseApp) => Firestore;
+  getActiveTenantFn?: () => TenantProfile;
+  getTenantByIdFn?: (institutionId: string) => TenantProfile | undefined;
+}
 
 const ACHE_QUEUE_LEGACY_COLLECTIONS = new Set([
   'hc_pacientes_global',
@@ -20,70 +86,297 @@ function trimSlashes(path: string): string {
 /**
  * Puente de Aislamiento Canónico Multi-Institución.
  * Unifica todas las rutas hacia `/institutions/{institutionId}/...` y `/domain_routes/{normalizedHostname}`,
- * erradicando los prefijos sueltos (`hosp_{id}_`, `mediswift_`).
+ * y resuelve la instancia de Firestore por institución sin fallback silencioso a la base global.
  */
-class TenantDatabaseBridge {
+export class TenantDatabaseBridge {
   private tenantAppMap: Map<string, FirebaseApp> = new Map();
   private tenantDbMap: Map<string, Firestore> = new Map();
+  private verifiedSessionContext: VerifiedSessionTenantContext | null = null;
+  private lastErrorByTenant: Map<string, DedicatedTenantDatabaseError> = new Map();
+  private lastError: DedicatedTenantDatabaseError | null = null;
+  private errorListeners: Set<(err: DedicatedTenantDatabaseError | null) => void> = new Set();
+
+  private readonly deps: TenantDatabaseBridgeDeps;
+
+  constructor(deps: TenantDatabaseBridgeDeps = {}) {
+    this.deps = deps;
+  }
+
+  private getDefaultApp(): FirebaseApp {
+    return this.deps.defaultApp ?? defaultApp;
+  }
+
+  private getDefaultDb(): Firestore {
+    return this.deps.defaultDb ?? defaultDb;
+  }
+
+  private getActiveTenant(): TenantProfile {
+    if (this.deps.getActiveTenantFn) {
+      return this.deps.getActiveTenantFn();
+    }
+    return tenantService.getActiveTenant();
+  }
+
+  private findTenantById(institutionId: string): TenantProfile | undefined {
+    const normalized = normalizeInstitutionId(institutionId);
+    if (this.deps.getTenantByIdFn) {
+      return this.deps.getTenantByIdFn(normalized);
+    }
+    const active = tenantService.getActiveTenant();
+    if (normalizeInstitutionId(active.id) === normalized) {
+      return active;
+    }
+    return tenantService
+      .getRegistry()
+      .find((t) => normalizeInstitutionId(t.id) === normalized);
+  }
+
+  public setVerifiedSessionContext(ctx: VerifiedSessionTenantContext | null): void {
+    if (!ctx) {
+      this.verifiedSessionContext = null;
+      return;
+    }
+    this.verifiedSessionContext = {
+      uid: String(ctx.uid || '').trim(),
+      institutionId: normalizeInstitutionId(ctx.institutionId),
+      isSuperAdmin: ctx.isSuperAdmin === true,
+    };
+  }
+
+  public getVerifiedSessionContext(): VerifiedSessionTenantContext | null {
+    return this.verifiedSessionContext ? { ...this.verifiedSessionContext } : null;
+  }
+
+  public subscribeErrors(
+    listener: (err: DedicatedTenantDatabaseError | null) => void,
+  ): () => void {
+    this.errorListeners.add(listener);
+    listener(this.lastError);
+    return () => {
+      this.errorListeners.delete(listener);
+    };
+  }
+
+  public getLastError(institutionId?: string): DedicatedTenantDatabaseError | null {
+    if (institutionId) {
+      return this.lastErrorByTenant.get(normalizeInstitutionId(institutionId)) ?? null;
+    }
+    return this.lastError;
+  }
+
+  public clearError(institutionId?: string): void {
+    if (institutionId) {
+      const id = normalizeInstitutionId(institutionId);
+      const removed = this.lastErrorByTenant.delete(id);
+      if (this.lastError && this.lastError.institutionId === id) {
+        this.lastError = null;
+        this.notifyErrorListeners();
+      } else if (removed) {
+        this.notifyErrorListeners();
+      }
+      return;
+    }
+    if (this.lastError || this.lastErrorByTenant.size > 0) {
+      this.lastErrorByTenant.clear();
+      this.lastError = null;
+      this.notifyErrorListeners();
+    }
+  }
+
+  public resetForTests(): void {
+    this.tenantAppMap.clear();
+    this.tenantDbMap.clear();
+    this.verifiedSessionContext = null;
+    this.lastErrorByTenant.clear();
+    this.lastError = null;
+    this.errorListeners.clear();
+  }
+
+  private notifyErrorListeners(): void {
+    for (const listener of this.errorListeners) {
+      try {
+        listener(this.lastError);
+      } catch {
+        // Ignorar errores de suscriptores UI
+      }
+    }
+  }
+
+  private recordError(err: DedicatedTenantDatabaseError): void {
+    this.lastErrorByTenant.set(err.institutionId, err);
+    this.lastError = err;
+    this.notifyErrorListeners();
+  }
+
+  private resolveTargetTenant(tenant?: TenantProfile | string): {
+    institutionId: string;
+    profile?: TenantProfile;
+  } {
+    const verified = this.verifiedSessionContext;
+    if (verified && !verified.isSuperAdmin) {
+      const verifiedId = normalizeInstitutionId(verified.institutionId);
+      if (tenant && typeof tenant === 'object' && normalizeInstitutionId(tenant.id) === verifiedId) {
+        return { institutionId: verifiedId, profile: tenant };
+      }
+      const found = this.findTenantById(verifiedId);
+      return { institutionId: verifiedId, profile: found };
+    }
+
+    if (tenant && typeof tenant === 'object') {
+      const id = normalizeInstitutionId(tenant.id);
+      return { institutionId: id, profile: tenant };
+    }
+
+    if (typeof tenant === 'string' && tenant.trim()) {
+      const id = normalizeInstitutionId(tenant);
+      const found = this.findTenantById(id);
+      return { institutionId: id, profile: found };
+    }
+
+    const active = this.getActiveTenant();
+    return { institutionId: normalizeInstitutionId(active.id), profile: active };
+  }
 
   public getInstitutionId(tenant?: TenantProfile | string): string {
-    if (typeof tenant === 'string') {
-      return normalizeInstitutionId(tenant);
+    return this.resolveTargetTenant(tenant).institutionId;
+  }
+
+  /**
+   * Devuelve la instancia de Firestore global únicamente para colecciones de plataforma explícitamente permitidas.
+   * Rechaza cualquier colección clínica u operativa para evitar fugas hacia la base global.
+   */
+  public getGlobalPlatformFirestore(collectionName: GlobalPlatformCollection): Firestore {
+    const cleanName = trimSlashes(collectionName);
+    if (!GLOBAL_PLATFORM_COLLECTION_SET.has(cleanName)) {
+      const instId = this.getInstitutionId();
+      throw new DedicatedTenantDatabaseError(
+        'GLOBAL_DB_FORBIDDEN_FOR_CLINICAL_DATA',
+        instId,
+        `Operación rechazada: "${cleanName}" no es una colección global de plataforma; debe resolverse vía getFirestoreForTenant().`,
+      );
     }
-    if (tenant && typeof tenant === 'object') {
-      return normalizeInstitutionId(tenant.id);
-    }
-    return normalizeInstitutionId(tenantService.getActiveTenant().id);
+    return this.getDefaultDb();
   }
 
   /**
    * Obtiene la instancia de Firestore correspondiente a la institución activa o especificada.
+   * Si la clínica tiene modo `isolated` o `customConfig`, exige inicialización válida y NUNCA hace fallback silencioso a defaultDb.
    */
-  public getFirestoreForTenant(tenant?: TenantProfile): Firestore {
-    const target = tenant || tenantService.getActiveTenant();
+  public getFirestoreForTenant(tenant?: TenantProfile | string): Firestore {
+    return this.resolveTenantContext(tenant).db;
+  }
 
-    if (!target.database?.customConfig?.projectId) {
-      return defaultDb;
+  public resolveTenantContext(tenant?: TenantProfile | string): ResolvedTenantFirestoreContext {
+    const { institutionId, profile } = this.resolveTargetTenant(tenant);
+    const cfg = profile?.database?.customConfig;
+    const hasCustomCfgFields = Boolean(
+      cfg && (cfg.projectId || cfg.apiKey || cfg.appId || cfg.authDomain),
+    );
+    const requiresDedicated = profile?.database?.mode === 'isolated' || hasCustomCfgFields;
+
+    if (!requiresDedicated) {
+      this.clearError(institutionId);
+      const defaultProjectId = String(
+        (this.getDefaultApp()?.options?.projectId as string | undefined) || 'mediswift-hospital',
+      );
+      return {
+        db: this.getDefaultDb(),
+        institutionId,
+        projectId: defaultProjectId,
+        isDedicated: false,
+      };
     }
 
-    const institutionId = this.getInstitutionId(target);
-    const appName = `mediswift_tenant_${institutionId}`;
+    const projectId = typeof cfg?.projectId === 'string' ? cfg.projectId.trim() : '';
+    const apiKey = typeof cfg?.apiKey === 'string' ? cfg.apiKey.trim() : '';
+    const authDomain = typeof cfg?.authDomain === 'string' ? cfg.authDomain.trim() : '';
+    const appId = typeof cfg?.appId === 'string' ? cfg.appId.trim() : '';
 
-    if (this.tenantDbMap.has(appName)) {
-      return this.tenantDbMap.get(appName)!;
+    if (!projectId || !apiKey || !authDomain || !appId) {
+      const missingFields: string[] = [];
+      if (!projectId) missingFields.push('projectId');
+      if (!apiKey) missingFields.push('apiKey');
+      if (!authDomain) missingFields.push('authDomain');
+      if (!appId) missingFields.push('appId');
+      const err = new DedicatedTenantDatabaseError(
+        'DEDICATED_DB_CONFIG_INVALID',
+        institutionId,
+        `Error de aislamiento (${institutionId}): configuración incompleta de base dedicada (${missingFields.join(', ')}). Escrituras clínicas detenidas.`,
+        projectId || undefined,
+      );
+      this.recordError(err);
+      throw err;
     }
+
+    const baseAppName = `mediswift_tenant_${institutionId}`;
+    const cacheKey = `${baseAppName}::${projectId}`;
+
+    if (this.tenantDbMap.has(cacheKey)) {
+      this.clearError(institutionId);
+      return {
+        db: this.tenantDbMap.get(cacheKey)!,
+        institutionId,
+        projectId,
+        isDedicated: true,
+      };
+    }
+
+    const getAppsFn = this.deps.getAppsFn ?? getApps;
+    const initializeAppFn = this.deps.initializeAppFn ?? initializeApp;
+    const getFirestoreFn = this.deps.getFirestoreFn ?? getFirestore;
 
     try {
+      const existingApps = getAppsFn();
+      const sameProjectApp = existingApps.find(
+        (a) =>
+          (a.name === baseAppName || a.name === `${baseAppName}_${projectId}`) &&
+          a.options?.projectId === projectId,
+      );
+
       let tenantApp: FirebaseApp;
-      const existing = getApps().find((a) => a.name === appName);
-      if (existing) {
-        tenantApp = existing;
+      if (sameProjectApp) {
+        tenantApp = sameProjectApp;
       } else {
-        const cfg = target.database.customConfig;
-        tenantApp = initializeApp(
+        const nameCollision = existingApps.some((a) => a.name === baseAppName);
+        const appName = nameCollision ? `${baseAppName}_${projectId}` : baseAppName;
+        tenantApp = initializeAppFn(
           {
-            apiKey: cfg.apiKey,
-            authDomain: cfg.authDomain,
-            projectId: cfg.projectId,
-            storageBucket: cfg.storageBucket,
-            messagingSenderId: cfg.messagingSenderId,
-            appId: cfg.appId,
+            apiKey,
+            authDomain,
+            projectId,
+            storageBucket: cfg?.storageBucket,
+            messagingSenderId: cfg?.messagingSenderId,
+            appId,
           },
           appName,
         );
       }
 
-      const tenantDb = getFirestore(tenantApp);
-      this.tenantAppMap.set(appName, tenantApp);
-      this.tenantDbMap.set(appName, tenantDb);
+      const tenantDb = getFirestoreFn(tenantApp);
+      this.tenantAppMap.set(cacheKey, tenantApp);
+      this.tenantDbMap.set(cacheKey, tenantDb);
+      this.clearError(institutionId);
 
-      return tenantDb;
-    } catch (err) {
-      console.error(
-        `[TenantDatabaseBridge] Error al inicializar base de datos aislada para ${institutionId}. Usando fallback seguro:`,
-        err,
-      );
-      return defaultDb;
+      return {
+        db: tenantDb,
+        institutionId,
+        projectId,
+        isDedicated: true,
+      };
+    } catch (rawErr) {
+      const detail = rawErr instanceof Error ? rawErr.message : String(rawErr);
+      const err =
+        rawErr instanceof DedicatedTenantDatabaseError
+          ? rawErr
+          : new DedicatedTenantDatabaseError(
+              'DEDICATED_DB_INIT_FAILED',
+              institutionId,
+              `Error al inicializar base dedicada para ${institutionId} (${projectId}): ${detail}. Operaciones detenidas sin fallback.`,
+              projectId,
+              rawErr,
+            );
+      this.recordError(err);
+      throw err;
     }
   }
 
@@ -170,8 +463,8 @@ class TenantDatabaseBridge {
   }
 
   public isFlagship(tenant?: TenantProfile): boolean {
-    const target = tenant || tenantService.getActiveTenant();
-    return this.getInstitutionId(target) === 'mediswift-flagship' || Boolean(target.isNeutral);
+    const resolved = this.resolveTargetTenant(tenant);
+    return resolved.institutionId === 'mediswift-flagship' || Boolean(resolved.profile?.isNeutral);
   }
 
   /**
@@ -186,34 +479,31 @@ class TenantDatabaseBridge {
   }> {
     const start = performance.now();
     try {
-      const institutionId = this.getInstitutionId(tenant);
-      const isIsolated = Boolean(tenant.database?.customConfig?.projectId);
-      const projectId =
-        tenant.database?.customConfig?.projectId ||
-        (defaultApp.options.projectId as string) ||
-        'mediswift-hospital';
-
-      const targetDb = this.getFirestoreForTenant(tenant);
-      const pingRef = doc(targetDb, 'institutions', institutionId);
+      const ctx = this.resolveTenantContext(tenant);
+      const pingRef = doc(ctx.db, 'institutions', ctx.institutionId);
       await getDoc(pingRef);
       const latencyMs = Math.round(performance.now() - start);
 
       return {
         ok: true,
         latencyMs,
-        mode: isIsolated ? 'Servidor Dedicado (Aislado 100%)' : 'Entorno Institucional Aislado',
-        projectId,
-        message: isIsolated
-          ? `Conexión verificada con el proyecto ${projectId}. Aislamiento total activo.`
+        mode: ctx.isDedicated ? 'Servidor Dedicado (Aislado 100%)' : 'Entorno Institucional Aislado',
+        projectId: ctx.projectId,
+        message: ctx.isDedicated
+          ? `Conexión verificada con el proyecto ${ctx.projectId}. Aislamiento total activo.`
           : 'Operando en entorno institucional aislado de MediSwift.',
       };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error desconocido';
+      const projectId =
+        err instanceof DedicatedTenantDatabaseError && err.projectId
+          ? err.projectId
+          : tenant.database?.customConfig?.projectId || 'Desconocido';
       return {
         ok: false,
         latencyMs: Math.round(performance.now() - start),
         mode: 'Error',
-        projectId: 'Desconocido',
+        projectId,
         message: `Fallo al verificar el servidor del hospital: ${msg}`,
       };
     }
