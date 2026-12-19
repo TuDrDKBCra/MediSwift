@@ -32,6 +32,9 @@ import {
 } from '../utils/patientSearch';
 import { displayFolio } from '../utils/patientFolio';
 import { useAuth } from '../hooks/useAuth';
+import { useDeviceProfile } from '../hooks/useDeviceProfile';
+
+const PATIENTS_PAGE_SIZE = 50;
 
 const EN_CURSO = new Set([
   'Registrado',
@@ -158,6 +161,9 @@ export function PatientsView({
 
   const [filters, setFilters] = useState<PatientFilterState>(EMPTY_PATIENT_FILTERS);
   const { profile } = useAuth();
+  const device = useDeviceProfile();
+  const isDesktopTable = device.viewportWidth >= 768;
+  const [visibleCount, setVisibleCount] = useState(PATIENTS_PAGE_SIZE);
   const [filterScope, setFilterScope] = useState<
     'todos' | 'hoy' | 'mis_pacientes' | 'con_seguro' | 'hospitalizados' | 'con_alergias'
   >('todos');
@@ -294,6 +300,15 @@ export function PatientsView({
       return ta.localeCompare(tb) * dir;
     });
   }, [patients, filters, viewMode, filterScope, profile, sortKey, sortDir]);
+
+  useEffect(() => {
+    setVisibleCount(PATIENTS_PAGE_SIZE);
+  }, [filters, viewMode, filterScope, sortKey, sortDir]);
+
+  const visiblePatients = useMemo(
+    () => filteredPatients.slice(0, visibleCount),
+    [filteredPatients, visibleCount],
+  );
 
   const allFilteredSelected =
     filteredPatients.length > 0 && filteredPatients.every((p) => selectedIds.has(p.id));
@@ -573,9 +588,10 @@ export function PatientsView({
             </div>
           )}
 
-          {/* Vista de Tarjetas Planas para Móvil (< 768px) */}
-          <div className="block md:hidden space-y-2.5">
-            {filteredPatients.map((p) => {
+          {/* Vista de Tarjetas Planas para Móvil (< 768px) o Tabla Limpia para Escritorio/Tablet (>= 768px) — sin doble DOM */}
+          {!isDesktopTable ? (
+          <div className="space-y-2.5">
+            {visiblePatients.map((p) => {
                   const { hora, fecha } = formatReceptionDateTime(p.fechaIngreso, p.horaRecepcion);
                   const isSelected = selectedIds.has(p.id);
                   const triage = getTriageBadge(p.prioridad);
@@ -765,9 +781,9 @@ export function PatientsView({
               );
             })}
           </div>
-
-          {/* Vista de Tabla Limpia para Escritorio y Tablets (>= 768px) */}
-          <div className="hidden md:block rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] overflow-x-auto">
+          ) : (
+          /* Vista de Tabla Limpia para Escritorio y Tablets (>= 768px) */
+          <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-[11px] font-semibold text-[var(--ms-muted)]">
@@ -845,7 +861,7 @@ export function PatientsView({
                 </tr>
               </thead>
               <tbody>
-                {filteredPatients.map((p) => {
+                {visiblePatients.map((p) => {
                   const { hora, fecha } = formatReceptionDateTime(p.fechaIngreso, p.horaRecepcion);
                   const isSelected = selectedIds.has(p.id);
                   const triage = getTriageBadge(p.prioridad);
@@ -1059,6 +1075,32 @@ export function PatientsView({
               </tbody>
             </table>
           </div>
+          )}
+
+          {filteredPatients.length > visiblePatients.length && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-xs">
+              <span className="text-[var(--ms-muted)] tabular-nums">
+                Mostrando <strong className="text-[var(--ms-text)]">{visiblePatients.length}</strong> de{' '}
+                <strong className="text-[var(--ms-text)]">{filteredPatients.length}</strong> expedientes
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((prev) => prev + PATIENTS_PAGE_SIZE)}
+                  className="px-3 py-1.5 min-h-[38px] rounded-xl text-xs font-semibold border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] transition-colors cursor-pointer"
+                >
+                  Mostrar {Math.min(PATIENTS_PAGE_SIZE, filteredPatients.length - visiblePatients.length)} más
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount(filteredPatients.length)}
+                  className="px-3 py-1.5 min-h-[38px] rounded-xl text-xs font-medium text-[var(--ms-muted)] hover:text-[var(--ms-text)] transition-colors cursor-pointer"
+                >
+                  Ver todos
+                </button>
+              </div>
+            </div>
+          )}
 
           {filteredPatients.length === 0 && (
             <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-center py-10 px-4">

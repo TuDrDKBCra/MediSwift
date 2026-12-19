@@ -27,6 +27,9 @@ import { logClinicalEvent } from '../services/clinicalAuditService';
 import { tenantService } from '../services/tenantService';
 import { idbGetSetting, idbSetSetting, persistMultiLayerSetting, fetchSettingFromCloudOrIdb } from '../services/persistentSettingsService';
 import { resolveActivePrintBranding } from '../types/printConfig';
+import { useDeviceProfile } from '../hooks/useDeviceProfile';
+
+const MEDS_PAGE_SIZE = 60;
 
 interface Props {
   theme: Theme;
@@ -260,6 +263,9 @@ export function PharmacyView({
   }, []);
 
   const alerts = useMemo(() => getExpiringLotsAlert(medStock), [medStock]);
+  const device = useDeviceProfile();
+  const isDesktopTable = device.viewportWidth >= 768;
+  const [visibleCount, setVisibleCount] = useState(MEDS_PAGE_SIZE);
 
   // Categorías y ubicaciones únicas para los filtros de columna
   const uniqueCategories = useMemo(() => {
@@ -562,6 +568,28 @@ export function PharmacyView({
     sortField,
     sortDirection,
   ]);
+
+  useEffect(() => {
+    setVisibleCount(MEDS_PAGE_SIZE);
+  }, [
+    debouncedSearch,
+    activeFilter,
+    categoryFilter,
+    locationFilter,
+    stockStatusFilter,
+    sortField,
+    sortDirection,
+  ]);
+
+  useEffect(() => {
+    if (!highlightedMedId) return;
+    const idx = filtered.findIndex((m) => m.id === highlightedMedId);
+    if (idx >= visibleCount) {
+      setVisibleCount(idx + 10);
+    }
+  }, [highlightedMedId, filtered, visibleCount]);
+
+  const visibleMeds = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
 
   const isFilteredOrSorted =
     search.trim().length > 0 ||
@@ -1071,9 +1099,10 @@ export function PharmacyView({
           <p className={theme.muted}>Cargando inventario…</p>
         ) : (
           <>
-            {/* Vista Móvil: Tarjetas Compactas sin scroll horizontal roto (< md) */}
-            <div className="grid grid-cols-1 gap-2.5 md:hidden">
-              {filtered.map((med) => {
+            {/* Vista Móvil (< md) o Tablet/Escritorio (>= md) — sin doble DOM */}
+            {!isDesktopTable ? (
+            <div className="grid grid-cols-1 gap-2.5">
+              {visibleMeds.map((med) => {
                 const stock = getStockLevel(med.stock);
                 const code = medInternationalCode(med);
                 const expBadge = getExpirationBadge(med.fechaCaducidad);
@@ -1181,9 +1210,9 @@ export function PharmacyView({
                 <p className={`text-center py-6 text-sm ${theme.muted}`}>Sin coincidencias en el inventario.</p>
               )}
             </div>
-
-            {/* Vista Tablet/Escritorio: Tabla Completa con Ordenación por Encabezado (≥ md) */}
-            <div className="hidden md:block his-table-wrap">
+            ) : (
+            /* Vista Tablet/Escritorio: Tabla Completa con Ordenación por Encabezado (≥ md) */
+            <div className="his-table-wrap">
               <table className="w-full text-sm min-w-[640px]">
                 <thead>
                   <tr className={`text-left text-[10px] uppercase tracking-wide ${theme.muted} border-b ${theme.border}`}>
@@ -1303,7 +1332,7 @@ export function PharmacyView({
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((med) => {
+                  {visibleMeds.map((med) => {
                     const stock = getStockLevel(med.stock);
                     const code = medInternationalCode(med);
                     const expBadge = getExpirationBadge(med.fechaCaducidad);
@@ -1406,6 +1435,32 @@ export function PharmacyView({
                 <p className={`text-center py-8 text-sm ${theme.muted}`}>Sin coincidencias en el inventario.</p>
               )}
             </div>
+            )}
+
+            {filtered.length > visibleMeds.length && (
+              <div className={`flex flex-wrap items-center justify-between gap-2 pt-3 mt-3 border-t ${theme.border} text-xs`}>
+                <span className={`${theme.muted} tabular-nums`}>
+                  Mostrando <strong className={theme.text}>{visibleMeds.length}</strong> de{' '}
+                  <strong className={theme.text}>{filtered.length}</strong> medicamentos
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + MEDS_PAGE_SIZE)}
+                    className="his-btn-secondary text-xs px-3 py-1.5 min-h-[36px] font-semibold cursor-pointer"
+                  >
+                    Mostrar {Math.min(MEDS_PAGE_SIZE, filtered.length - visibleMeds.length)} más
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount(filtered.length)}
+                    className={`px-3 py-1.5 min-h-[36px] text-xs font-medium ${theme.muted} hover:${theme.text} transition-colors cursor-pointer`}
+                  >
+                    Ver todos
+                  </button>
+                </div>
+              </div>
+            )}
           </>
         )}
       </HisPanel>

@@ -25,6 +25,7 @@ import { isAnulado } from '../../utils/auditLog';
 import { financeSnapshot } from '../../utils/patientSearch';
 import { useAppConfig } from '../../hooks/useAppConfig';
 import { useTenant } from '../../hooks/useTenant';
+import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 import { isOriginLockedToSingleTenant } from '../../utils/bootBrandingSync';
 import { BRAND_NAME } from '../../constants/brandMeta';
 
@@ -111,6 +112,8 @@ export function HomeDashboard({
 }: Props) {
   const { config: settings } = useAppConfig();
   const { activeTenant } = useTenant();
+  const device = useDeviceProfile();
+  const isDesktopGrid = device.viewportWidth >= 1024;
   const census = useMemo(() => patientOperationalCensus(patients), [patients]);
   const waitingTriage = census.waiting;
   const inConsult = census.inConsult;
@@ -344,47 +347,50 @@ export function HomeDashboard({
       </section>
 
       {/* Selector de pestañas para móvil / tablet (< 1024px) */}
-      <div
-        className="lg:hidden shrink-0 grid grid-cols-2 gap-1 p-1 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)]"
-        role="tablist"
-        aria-label="Vistas de inicio"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobilePane === 'ops'}
-          onClick={() => setMobilePane('ops')}
-          style={stagePillStyle(mobilePane === 'ops', isDark)}
-          className={`min-h-[44px] py-2 px-3 rounded-xl border border-transparent text-xs font-medium transition cursor-pointer ${
-            mobilePane === 'ops' ? 'font-semibold' : 'text-[var(--ms-muted)]'
-          }`}
+      {!isDesktopGrid && (
+        <div
+          className="shrink-0 grid grid-cols-2 gap-1 p-1 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)]"
+          role="tablist"
+          aria-label="Vistas de inicio"
         >
-          Tablero y Atenciones
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobilePane === 'agenda'}
-          onClick={() => setMobilePane('agenda')}
-          style={stagePillStyle(mobilePane === 'agenda', isDark)}
-          className={`min-h-[44px] py-2 px-3 rounded-xl border border-transparent text-xs font-medium transition cursor-pointer ${
-            mobilePane === 'agenda' ? 'font-semibold' : 'text-[var(--ms-muted)]'
-          }`}
-        >
-          Agenda Hospitalaria
-        </button>
-      </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === 'ops'}
+            onClick={() => setMobilePane('ops')}
+            style={stagePillStyle(mobilePane === 'ops', isDark)}
+            className={`min-h-[44px] py-2 px-3 rounded-xl border border-transparent text-xs font-medium transition cursor-pointer ${
+              mobilePane === 'ops' ? 'font-semibold' : 'text-[var(--ms-muted)]'
+            }`}
+          >
+            Tablero y Atenciones
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === 'agenda'}
+            onClick={() => setMobilePane('agenda')}
+            style={stagePillStyle(mobilePane === 'agenda', isDark)}
+            className={`min-h-[44px] py-2 px-3 rounded-xl border border-transparent text-xs font-medium transition cursor-pointer ${
+              mobilePane === 'agenda' ? 'font-semibold' : 'text-[var(--ms-muted)]'
+            }`}
+          >
+            Agenda Hospitalaria
+          </button>
+        </div>
+      )}
 
-      {/* 3. Grid principal 12 columnas: Izquierda 5 cols (Atenciones + Pendientes + Camas) / Derecha 7 cols (Agenda) */}
-      <div className="hidden lg:grid lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-5 min-w-0">{opsPanel}</div>
-        <div className="lg:col-span-7 min-w-0">{agendaPanel}</div>
-      </div>
-
-      {/* Vista móvil / tablet */}
-      <div className="lg:hidden min-h-0 flex-1">
-        {mobilePane === 'ops' ? opsPanel : agendaPanel}
-      </div>
+      {/* 3. Grid principal (sin doble montaje): Escritorio (>= 1024px) o Móvil/Tablet (< 1024px) */}
+      {isDesktopGrid ? (
+        <div className="grid grid-cols-12 gap-5 items-start">
+          <div className="col-span-5 min-w-0">{opsPanel}</div>
+          <div className="col-span-7 min-w-0">{agendaPanel}</div>
+        </div>
+      ) : (
+        <div className="min-h-0 flex-1">
+          {mobilePane === 'ops' ? opsPanel : agendaPanel}
+        </div>
+      )}
 
       {/* 4. Barra inferior de filtro por etapas en cliente */}
       <nav
