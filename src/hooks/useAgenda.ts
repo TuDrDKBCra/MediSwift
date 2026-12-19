@@ -53,19 +53,21 @@ function fromDoc(id: string, raw: Record<string, unknown>): AgendaEvent {
   };
 }
 
+const agendaCacheByTenant = new Map<string, AgendaEvent[]>();
+
 export function useAgenda(enabled: boolean) {
+  const initialTenantId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+  const initialCached = enabled ? agendaCacheByTenant.get(initialTenantId) : undefined;
   const [scopedEvents, setScopedEvents] = useState<{
     tenantId: string;
     items: AgendaEvent[];
-  }>({
-    tenantId: '',
-    items: [],
-  });
-  const [loading, setLoading] = useState(true);
+  }>(() => ({
+    tenantId: initialCached ? initialTenantId : '',
+    items: initialCached ?? [],
+  }));
+  const [loading, setLoading] = useState(() => !initialCached);
   const [error, setError] = useState<string | null>(null);
-  const [activeTenantId, setActiveTenantId] = useState<string>(() =>
-    normalizeInstitutionId(tenantService.getActiveTenant().id)
-  );
+  const [activeTenantId, setActiveTenantId] = useState<string>(initialTenantId);
 
   // Escuchar cambios síncronos de inquilino/hospital para re-aislar al instante (0.00 ms)
   useEffect(() => {
@@ -80,9 +82,10 @@ export function useAgenda(enabled: boolean) {
 
     const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
     const colName = tenantDatabaseBridge.getCollectionNamespace('agenda', instId);
+    const cached = agendaCacheByTenant.get(instId);
 
-    setScopedEvents({ tenantId: instId, items: [] });
-    setLoading(true);
+    setScopedEvents({ tenantId: instId, items: cached ?? [] });
+    setLoading(!cached);
 
     let targetDb: Firestore;
     try {
@@ -93,20 +96,33 @@ export function useAgenda(enabled: boolean) {
       return;
     }
 
+    const eventMap = new Map<string, AgendaEvent>();
     const unsub = onSnapshot(
       collection(targetDb, colName),
       (snap) => {
         if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
+        const changes = snap.docChanges();
+        if (changes.length === 0 && eventMap.size > 0) {
+          setError(null);
+          setLoading(false);
+          return;
+        }
 
-        const list: AgendaEvent[] = [];
-        snap.forEach((d) => {
+        changes.forEach((ch) => {
+          const d = ch.doc;
+          if (ch.type === 'removed') {
+            eventMap.delete(d.id);
+            return;
+          }
           const raw = d.data() as Record<string, unknown>;
           if (raw.institutionId && normalizeInstitutionId(String(raw.institutionId)) !== instId) return;
           if (raw.tenantId && normalizeInstitutionId(String(raw.tenantId)) !== instId) return;
           if (raw.clinicId && normalizeInstitutionId(String(raw.clinicId)) !== instId) return;
-          list.push(fromDoc(d.id, raw));
+          eventMap.set(d.id, fromDoc(d.id, raw));
         });
-        list.sort((a, b) => a.start.localeCompare(b.start));
+
+        const list = Array.from(eventMap.values()).sort((a, b) => a.start.localeCompare(b.start));
+        agendaCacheByTenant.set(instId, list);
         setScopedEvents({ tenantId: instId, items: list });
         setError(null);
         setLoading(false);

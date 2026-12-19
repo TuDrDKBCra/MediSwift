@@ -1,7 +1,7 @@
 import { doc, setDoc, serverTimestamp, collection, getDocs } from 'firebase/firestore';
 import { tenantService } from '../../services/tenantService';
 import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import type { Patient, Theme, RecetaItem } from '../../types';
 import type { UserProfile } from '../../types/auth';
 import { HISTORIA_CLINICA_MASTER_SCHEMA } from '../../engine/format-core/masterSchemas';
@@ -33,7 +33,9 @@ import { useClinicalPredictions } from '../../hooks/useClinicalPredictions';
 import { useSectionLock } from '../../hooks/useSectionLock';
 import { hasNotaData } from '../../utils/sectionData';
 import { SectionLockActions } from '../SectionLockActions';
-import { ResumenClinicoModal } from '../ResumenClinicoModal';
+const ResumenClinicoModal = lazy(() =>
+  import('../ResumenClinicoModal').then((m) => ({ default: m.ResumenClinicoModal })),
+);
 import { ClinicalEngine } from '../../services/clinicalEngine';
 import { SPECIALTY_TEMPLATES, CLINICAL_SMART_PHRASES_CATALOG } from '../../utils/swiftsClinicalCore';
 import { displayFolio } from '../../utils/patientFolio';
@@ -65,21 +67,33 @@ import {
   ClipboardList,
   SlidersHorizontal,
 } from 'lucide-react';
-import { FormatoEditorModal } from './FormatoEditorModal';
+const FormatoEditorModal = lazy(() =>
+  import('./FormatoEditorModal').then((m) => ({ default: m.FormatoEditorModal })),
+);
 import { AcheSwiftSyncService } from '../../services/acheSwiftSyncService';
-import { ClinicalCommandCenter } from './ClinicalCommandCenter';
+const ClinicalCommandCenter = lazy(() =>
+  import('./ClinicalCommandCenter').then((m) => ({ default: m.ClinicalCommandCenter })),
+);
 import { TelemetryGlanceBar } from './TelemetryGlanceBar';
-import { ClinicalCalculatorsModal } from './ClinicalCalculatorsModal';
-import { VademecumViewerModal } from '../pharmacy/VademecumViewerModal';
+const ClinicalCalculatorsModal = lazy(() =>
+  import('./ClinicalCalculatorsModal').then((m) => ({ default: m.ClinicalCalculatorsModal })),
+);
+const VademecumViewerModal = lazy(() =>
+  import('../pharmacy/VademecumViewerModal').then((m) => ({ default: m.VademecumViewerModal })),
+);
 import { ClinicalSectionNavRail, type SectionNavItem } from './ClinicalSectionNavRail';
 import { ClinicalEditorToolbar } from './ClinicalEditorToolbar';
-import { Cie10ContextModal } from './Cie10ContextModal';
+const Cie10ContextModal = lazy(() =>
+  import('./Cie10ContextModal').then((m) => ({ default: m.Cie10ContextModal })),
+);
 import { firestoreErrorMessage, stripUndefined } from '../../utils/firestore';
 import { LetterSheetHostProvider, type LetterMargin } from './LetterSheetCanvas';
 import { useDeviceProfile } from '../../hooks/useDeviceProfile';
 import { idbGetSetting, idbSetSetting } from '../../services/persistentSettingsService';
 import { ClinicalErrorBoundary } from '../layout/ClinicalErrorBoundary';
-import { SplitInsuranceLiveViewer } from './SplitInsuranceLiveViewer';
+const SplitInsuranceLiveViewer = lazy(() =>
+  import('./SplitInsuranceLiveViewer').then((m) => ({ default: m.SplitInsuranceLiveViewer })),
+);
 import { AcheSwiftHistoriaClinicaSheet } from './AcheSwiftHistoriaClinicaSheet';
 import { ClinicalInstitutionBar } from './ClinicalInstitutionBar';
 import { ClinicalFormatFormView } from './ClinicalFormatFormView';
@@ -89,7 +103,9 @@ import {
 } from '../../services/clinicalInstitutionService';
 import { autorellenarNegadosAcheSwift } from './historia-clinica/useHistoriaClinicaState';
 import { ListTree } from 'lucide-react';
-import { FirmaAvanzadaModal } from './FirmaAvanzadaModal';
+const FirmaAvanzadaModal = lazy(() =>
+  import('./FirmaAvanzadaModal').then((m) => ({ default: m.FirmaAvanzadaModal })),
+);
 import { Nom004AuditBadge } from './Nom004AuditBadge';
 import { ALL_CLINICAL_TEMPLATES } from '../../constants/clinicalTemplates';
 import {
@@ -2651,7 +2667,8 @@ export function HistoriaClinicaSuite(props: Props) {
         )}
 
         {sideRailTab === 'asistente' && (
-          <ClinicalCommandCenter
+          <Suspense fallback={null}>
+            <ClinicalCommandCenter
             patient={patient}
             theme={theme}
             readOnly={fieldsLocked}
@@ -2677,6 +2694,7 @@ export function HistoriaClinicaSuite(props: Props) {
               if (isMobile) closeSectionMobileDrawer();
             }}
           />
+          </Suspense>
         )}
       </div>
     </div>
@@ -3637,13 +3655,15 @@ export function HistoriaClinicaSuite(props: Props) {
                     }`}
                   >
                     <ClinicalErrorBoundary fallbackTitle="No se pudo cargar el formato de aseguradora">
-                      <SplitInsuranceLiveViewer
-                        patient={patient}
-                        nota={nota}
-                        profile={profile}
-                        onClose={() => setIsSplitInsuranceOpen(false)}
-                        selectedAseguradora={patient.aseguradora || ''}
-                      />
+                      <Suspense fallback={<div className="p-6 text-xs text-[var(--ms-muted)]">Cargando visor de aseguradora…</div>}>
+                        <SplitInsuranceLiveViewer
+                          patient={patient}
+                          nota={nota}
+                          profile={profile}
+                          onClose={() => setIsSplitInsuranceOpen(false)}
+                          selectedAseguradora={patient.aseguradora || ''}
+                        />
+                      </Suspense>
                     </ClinicalErrorBoundary>
                   </div>
                 )}
@@ -3677,57 +3697,73 @@ export function HistoriaClinicaSuite(props: Props) {
         </div>
       </main>
 
-      {/* MODALES CLÍNICOS */}
-      <ResumenClinicoModal
-        isOpen={showResumenModal}
-        onClose={() => setShowResumenModal(false)}
-        patient={patient}
-        nota={nota}
-        theme={theme}
-        profile={profile}
-      />
+      {/* MODALES CLÍNICOS (carga diferida bajo demanda) */}
+      {showResumenModal && (
+        <Suspense fallback={null}>
+          <ResumenClinicoModal
+            isOpen={showResumenModal}
+            onClose={() => setShowResumenModal(false)}
+            patient={patient}
+            nota={nota}
+            theme={theme}
+            profile={profile}
+          />
+        </Suspense>
+      )}
 
-      <FormatoEditorModal
-        isOpen={showFormatEditorModal}
-        onClose={() => setShowFormatEditorModal(false)}
-        patient={patient}
-        theme={theme}
-        profile={profile}
-        nota={nota}
-        initialFormatId={formatEditorId}
-        onSavePatient={onSavePatient}
-      />
+      {showFormatEditorModal && (
+        <Suspense fallback={null}>
+          <FormatoEditorModal
+            isOpen={showFormatEditorModal}
+            onClose={() => setShowFormatEditorModal(false)}
+            patient={patient}
+            theme={theme}
+            profile={profile}
+            nota={nota}
+            initialFormatId={formatEditorId}
+            onSavePatient={onSavePatient}
+          />
+        </Suspense>
+      )}
 
       {showCalculatorsModal && (
-        <ClinicalCalculatorsModal
-          patient={patient}
-          theme={theme}
-          onClose={() => setShowCalculatorsModal(false)}
-          onInsertIntoNote={(text) => {
-            appendToField('exploracionFisica', text);
-            setShowCalculatorsModal(false);
-          }}
-        />
+        <Suspense fallback={null}>
+          <ClinicalCalculatorsModal
+            patient={patient}
+            theme={theme}
+            onClose={() => setShowCalculatorsModal(false)}
+            onInsertIntoNote={(text) => {
+              appendToField('exploracionFisica', text);
+              setShowCalculatorsModal(false);
+            }}
+          />
+        </Suspense>
       )}
 
       {showVademecumModal && (
-        <VademecumViewerModal
-          theme={theme}
-          onClose={() => setShowVademecumModal(false)}
-          onSelectDrug={(drugName) => {
-            appendToField('tratamientoPlan', `${drugName} — posología según indicación`);
-          }}
-        />
+        <Suspense fallback={null}>
+          <VademecumViewerModal
+            theme={theme}
+            onClose={() => setShowVademecumModal(false)}
+            onSelectDrug={(drugName) => {
+              appendToField('tratamientoPlan', `${drugName} — posología según indicación`);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Selector Contextual CIE-10 Flotante */}
-      <Cie10ContextModal
-        isOpen={showCie10ContextModal}
-        onClose={() => setShowCie10ContextModal(false)}
-        onSelect={handleCie10Select}
-        theme={theme}
-        targetFieldLabel={activeSectionLabel}
-      />
+      {showCie10ContextModal && (
+        <Suspense fallback={null}>
+          <Cie10ContextModal
+            isOpen={showCie10ContextModal}
+            onClose={() => setShowCie10ContextModal(false)}
+            onSelect={handleCie10Select}
+            theme={theme}
+            targetFieldLabel={activeSectionLabel}
+          />
+        </Suspense>
+      )}
 
       
       {showMacrosModal && (
@@ -3937,6 +3973,8 @@ export function HistoriaClinicaSuite(props: Props) {
       </OverlayPortal>
 
       {/* Modal de Firma Electrónica Avanzada */}
+      {showFirmaAvanzada && (
+      <Suspense fallback={null}>
       <FirmaAvanzadaModal
         isOpen={showFirmaAvanzada}
         onClose={() => setShowFirmaAvanzada(false)}
@@ -4012,6 +4050,8 @@ export function HistoriaClinicaSuite(props: Props) {
           triggerNotification('Expediente firmado y bloqueado con sello digital SHA-256 e.firma', 'success');
         }}
       />
+      </Suspense>
+      )}
 
       <OverlayPortal open={confirmNew}>
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4">

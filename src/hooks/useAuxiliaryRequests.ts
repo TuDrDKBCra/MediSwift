@@ -69,6 +69,8 @@ async function appendPatientAuditEntry(
   }
 }
 
+const auxiliaryCacheByScope = new Map<string, AuxiliaryRequest[]>();
+
 export function useAuxiliaryRequests(
   patientId?: string,
   type?: AuxiliaryRequestType,
@@ -120,14 +122,16 @@ export function useAuxiliaryRequests(
 
     const instId = normalizeInstitutionId(activeTenantId);
     const colName = tenantDatabaseBridge.getCollectionNamespace('auxiliary_requests', instId);
+    const cacheKey = `${scopeUid}::${instId}::${patientId ?? '*'}::${type ?? '*'}`;
+    const cached = auxiliaryCacheByScope.get(cacheKey);
     let cancelled = false;
     let bridgeUnsub: (() => void) | null = null;
     const primaryMap = new Map<string, AuxiliaryRequest>();
     const bridgeMap = new Map<string, AuxiliaryRequest>();
 
-    // Limpieza inmediata en render para evitar cualquier fuga de solicitudes entre hospitales
-    setScopedRequests({ uid: scopeUid, tenantId: instId, items: [] });
-    setLoading(true);
+    // Hidratación instantánea (0ms) solo si el caché pertenece al mismo uid + hospital + filtros
+    setScopedRequests({ uid: scopeUid, tenantId: instId, items: cached ?? [] });
+    setLoading(!cached);
 
     let targetDb: Firestore;
     try {
@@ -154,6 +158,7 @@ export function useAuxiliaryRequests(
         return true;
       });
       items.sort((a, b) => String(b.requestedAt || '').localeCompare(String(a.requestedAt || '')));
+      auxiliaryCacheByScope.set(cacheKey, items);
       setScopedRequests({ uid: scopeUid, tenantId: instId, items });
       setLoading(false);
     };
