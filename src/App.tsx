@@ -596,6 +596,11 @@ export default function App() {
     return map;
   }, [roleSim.allowedTabs, attention]);
 
+  const activePatientCount = useMemo(
+    () => patients.filter((p) => !p.anulado && p.estado !== 'Alta').length,
+    [patients],
+  );
+
   const handleSectionChange = useCallback(
     (section: AppSection) => {
       attention.dismissSection(section);
@@ -820,7 +825,7 @@ export default function App() {
             <Header
               connectionStatus={status}
               connectionError={connectionError}
-              patientCount={patients.filter((p) => !p.anulado && p.estado !== 'Alta').length}
+              patientCount={activePatientCount}
               themeMode={mode}
               activeSection={activeSection}
               allowedSections={allowedSections}

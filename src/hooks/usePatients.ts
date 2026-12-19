@@ -205,6 +205,31 @@ export function usePatients(user: User | null) {
       commitScopedItems(Array.from(patientMapRef.current.values()));
     } catch {}
 
+    let cachePersistTimer: number | null = null;
+    const schedulePersistPatientsCache = (items: Patient[]) => {
+      if (cachePersistTimer !== null) window.clearTimeout(cachePersistTimer);
+      cachePersistTimer = window.setTimeout(() => {
+        cachePersistTimer = null;
+        if (cancelled) return;
+        const persist = () => {
+          if (cancelled) return;
+          try {
+            storage.setJSON('patients_cache', items);
+          } catch {
+            /* localStorage lleno o no disponible */
+          }
+        };
+        if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+          (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(
+            persist,
+            { timeout: 2000 },
+          );
+        } else {
+          persist();
+        }
+      }, 900);
+    };
+
     // 1. Escuchar la colección correspondiente a la institución activa: /institutions/{institutionId}/patients
     const unsubPatients = onSnapshot(
       collection(targetDb, targetCollection),
@@ -286,7 +311,7 @@ export function usePatients(user: User | null) {
         });
 
         const currentItems = Array.from(patientMapRef.current.values()).filter((p) => !p.purgado);
-        storage.setJSON('patients_cache', currentItems);
+        schedulePersistPatientsCache(currentItems);
         commitScopedItems(currentItems);
         setSyncError(null);
         setLoading(false);
@@ -310,6 +335,15 @@ export function usePatients(user: User | null) {
       },
     );
 
+    let cloudFlushTimer: number | null = null;
+    const flushCloudPatients = () => {
+      cloudFlushTimer = null;
+      if (cancelled) return;
+      const nextItems = Array.from(patientMapRef.current.values()).filter((p) => !p.purgado);
+      schedulePersistPatientsCache(nextItems);
+      commitScopedItems(nextItems);
+    };
+
     const applyCloudPatient = (patient: Patient) => {
       if (cancelled) return;
       if (patient.purgado) {
@@ -317,9 +351,9 @@ export function usePatients(user: User | null) {
       } else {
         patientMapRef.current.set(patient.id, patient);
       }
-      const nextItems = Array.from(patientMapRef.current.values()).filter((p) => !p.purgado);
-      storage.setJSON('patients_cache', nextItems);
-      commitScopedItems(nextItems);
+      if (cloudFlushTimer === null) {
+        cloudFlushTimer = window.setTimeout(flushCloudPatients, 80);
+      }
     };
 
     let unsubHcGlobal: (() => void) | null = null;
@@ -370,6 +404,8 @@ export function usePatients(user: User | null) {
 
     return () => {
       cancelled = true;
+      if (cachePersistTimer !== null) window.clearTimeout(cachePersistTimer);
+      if (cloudFlushTimer !== null) window.clearTimeout(cloudFlushTimer);
       unsubPatients();
       unsubHcGlobal?.();
       unsubAcheCloud();

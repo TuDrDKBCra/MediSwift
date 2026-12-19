@@ -323,6 +323,10 @@ export function useAppNavigation({
 
   const selectPatient = useCallback(
     (id: string) => {
+      if (!id) {
+        setSelectedPatientIdState(null);
+        return;
+      }
       setSelectedPatientIdState(id);
       rememberRecentPatient(id);
       if (isSectionPermitted({ section: 'urgencias', effectiveRole, isSuperAdmin, allowedSections })) {
@@ -405,32 +409,60 @@ export function useAppNavigation({
   const tabReadOnly =
     effectiveRole && resolvedTab ? !canWriteTab(effectiveRole, resolvedTab) : true;
 
-  return {
-    activeSection,
-    setActiveSection,
-    activeTab,
-    setActiveTab,
-    selectedPatientId,
-    setSelectedPatientId,
-    searchQuery,
-    setSearchQuery,
-    statusFilter,
-    setStatusFilter,
-    isSidebarOpen,
-    setIsSidebarOpen,
-    selectPatient,
-    selectPatientQuiet,
-    startTurn,
-    navigateToSection,
-    activePatient,
-    filteredPatients,
-    resolvedTab,
-    tabReadOnly,
-    canGoBack,
-    canGoForward,
-    goBack,
-    goForward,
-  };
+  return useMemo(
+    () => ({
+      activeSection,
+      setActiveSection,
+      activeTab,
+      setActiveTab,
+      selectedPatientId,
+      setSelectedPatientId,
+      searchQuery,
+      setSearchQuery,
+      statusFilter,
+      setStatusFilter,
+      isSidebarOpen,
+      setIsSidebarOpen,
+      selectPatient,
+      selectPatientQuiet,
+      startTurn,
+      navigateToSection,
+      activePatient,
+      filteredPatients,
+      resolvedTab,
+      tabReadOnly,
+      canGoBack,
+      canGoForward,
+      goBack,
+      goForward,
+    }),
+    [
+      activeSection,
+      setActiveSection,
+      activeTab,
+      setActiveTab,
+      selectedPatientId,
+      setSelectedPatientId,
+      searchQuery,
+      setSearchQuery,
+      statusFilter,
+      setStatusFilter,
+      isSidebarOpen,
+      setIsSidebarOpen,
+      selectPatient,
+      selectPatientQuiet,
+      startTurn,
+      navigateToSection,
+      activePatient,
+      filteredPatients,
+      resolvedTab,
+      tabReadOnly,
+      canGoBack,
+      canGoForward,
+      goBack,
+      goForward,
+    ],
+  );
 }
 
 export type AppNavigationState = ReturnType<typeof useAppNavigation>;

@@ -167,7 +167,7 @@ export interface AppMainContentProps {
   isSuperAdmin?: boolean;
 }
 
-export function AppMainContent({
+export const AppMainContent = React.memo(function AppMainContent({
   nav,
   roleSim,
   theme,
@@ -606,4 +606,4 @@ export function AppMainContent({
       )}
     </div>
   );
-}
+});

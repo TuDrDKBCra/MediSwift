@@ -78,7 +78,8 @@ export function usePresence(
     }
 
     void updatePresence();
-    const interval = setInterval(() => void updatePresence(), 30000);
+    const interval = setInterval(() => void updatePresence(), 90000);
+    let lastPresenceSig = '';
 
     const unsub = onSnapshot(
       collection(targetDb, colPath),
@@ -97,6 +98,13 @@ export function usePresence(
         list.sort((a, b) =>
           (a.staffNombre ?? a.accountNombre).localeCompare(b.staffNombre ?? b.accountNombre, 'es'),
         );
+
+        const nextSig = list
+          .map((r) => `${r.uid}:${r.online ? 1 : 0}:${r.staffNombre ?? ''}:${r.accountNombre ?? ''}:${r.role ?? ''}:${r.area ?? ''}`)
+          .join('|');
+        if (nextSig === lastPresenceSig) return;
+        lastPresenceSig = nextSig;
+
         setScopedPresence({ tenantId: instId, items: list });
       },
       (err) => {

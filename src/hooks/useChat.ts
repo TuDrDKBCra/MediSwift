@@ -5,6 +5,7 @@ import {
   onSnapshot,
   query,
   orderBy,
+  limitToLast,
   serverTimestamp,
   doc,
   writeBatch,
@@ -56,20 +57,34 @@ export function useChat(user: User | null, senderName: string) {
       return;
     }
 
-    const q = query(collection(targetDb, colPath), orderBy('createdAt', 'asc'));
+    const q = query(collection(targetDb, colPath), orderBy('createdAt', 'asc'), limitToLast(150));
+    const msgMap = new Map<string, ChatMessage>();
     const unsub = onSnapshot(
       q,
       (snap) => {
         if (instId !== normalizeInstitutionId(tenantService.getActiveTenant().id)) return;
+        const changes = snap.docChanges();
+        if (changes.length === 0 && msgMap.size > 0) {
+          setLoading(false);
+          return;
+        }
 
-        const list: ChatMessage[] = [];
-        snap.forEach((d) => {
+        changes.forEach((ch) => {
+          const d = ch.doc;
+          if (ch.type === 'removed') {
+            msgMap.delete(d.id);
+            return;
+          }
           const data = d.data() as ChatMessage & { tenantId?: string; clinicId?: string; institutionId?: string };
           if (data.institutionId && normalizeInstitutionId(data.institutionId) !== instId) return;
           if (data.tenantId && normalizeInstitutionId(data.tenantId) !== instId) return;
           if (data.clinicId && normalizeInstitutionId(data.clinicId) !== instId) return;
-          list.push({ ...data, id: d.id } as ChatMessage);
+          msgMap.set(d.id, { ...data, id: d.id } as ChatMessage);
         });
+
+        const list = Array.from(msgMap.values()).sort((a, b) =>
+          String(a.createdAt || '').localeCompare(String(b.createdAt || '')),
+        );
         setScopedMessages({ tenantId: instId, items: list });
         setLoading(false);
       },
