@@ -2,7 +2,6 @@ import React, { createContext, useContext, useMemo } from 'react';
 import { useThemeMode, type ThemeMode, type ResolvedTheme } from '../hooks/useThemeMode';
 import { getTheme } from '../theme/hospitalTheme';
 import type { Theme } from '../types';
-import { useAppConfig } from '../hooks/useAppConfig';
 
 interface ThemeContextValue {
   /** Preferencia guardada: light | dark | system */
@@ -20,8 +19,6 @@ const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const { mode, resolved, isDark, toggle: toggleTheme, setMode: setThemeMode } = useThemeMode();
   const theme = useMemo(() => getTheme(isDark), [isDark]);
-
-  useAppConfig();
 
   const value = useMemo(
     () => ({

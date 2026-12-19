@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { createContext, useContext, useEffect, useState, useMemo, useRef } from 'react';
 import { doc, onSnapshot, setDoc, type Firestore } from 'firebase/firestore';
 import { setRoleModuleOverlay, type RoleModuleMap } from '../constants/permissions';
 import type { AppSection } from '../constants/navigation';
@@ -890,16 +890,20 @@ interface BrandingUpdateDetail extends Partial<AppConfig> {
   };
 }
 
-export function useAppConfig() {
+export function useAppConfigState() {
   const [tenantId, setTenantId] = useState<string>(() =>
     normalizeSwiftTenantId(tenantService.getActiveTenant().id),
   );
   const storage = useMemo(() => createTenantStorage(tenantId), [tenantId]);
   const [config, setConfig] = useState<AppConfig>(() => loadCachedConfig(tenantId));
-  setRoleModuleOverlay(config.roleModules);
+  const lastAppliedSigRef = useRef<string>('');
   const [loadedTenantId, setLoadedTenantId] = useState<string | null>(null);
   const loading = loadedTenantId !== tenantId;
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRoleModuleOverlay(config.roleModules);
+  }, [config.roleModules]);
 
   // Escuchar cambios de hospital activo para cargar inmediatamente su configuración independiente
   useEffect(() => {
@@ -921,6 +925,7 @@ export function useAppConfig() {
 
   // Suscripción canónica a /institutions/{tenantId}/config/design y /operations
   useEffect(() => {
+    lastAppliedSigRef.current = '';
     const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', tenantId);
     const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', tenantId);
 
@@ -988,9 +993,13 @@ export function useAppConfig() {
         },
         tenantId,
       );
-      setConfig(combined);
-      storage.setJSON('app_config', combined);
-      applyAppConfigToDom(combined);
+      const nextSig = `${tenantId}:${JSON.stringify(combined)}`;
+      if (lastAppliedSigRef.current !== nextSig) {
+        lastAppliedSigRef.current = nextSig;
+        setConfig(combined);
+        storage.setJSON('app_config', combined);
+        applyAppConfigToDom(combined);
+      }
       setLoadedTenantId(tenantId);
       setError(null);
     };
@@ -1099,5 +1108,17 @@ export function useAppConfig() {
     };
   }, []);
 
-  return { config, loading, error };
+  return useMemo(() => ({ config, loading, error }), [config, loading, error]);
+}
+
+export type AppConfigContextValue = ReturnType<typeof useAppConfigState>;
+
+export const AppConfigContext = createContext<AppConfigContextValue | null>(null);
+
+export function useAppConfig(): AppConfigContextValue {
+  const ctx = useContext(AppConfigContext);
+  if (!ctx) {
+    throw new Error('useAppConfig must be used within an AppConfigProvider');
+  }
+  return ctx;
 }

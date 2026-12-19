@@ -3,6 +3,8 @@ import { StrictMode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import { ThemeProvider, useTheme } from './contexts/ThemeContext';
+import { AuthProvider } from './contexts/AuthContext';
+import { AppConfigProvider } from './contexts/AppConfigContext';
 import { HospitalBrandingModal } from './components/modals/HospitalBrandingModal';
 import type { UserRole } from './types/auth';
 
@@ -65,9 +67,13 @@ export function mountBrandingPreview() {
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <ThemeProvider>
-        <PreviewShell role={role} />
-      </ThemeProvider>
+      <AuthProvider>
+        <AppConfigProvider>
+          <ThemeProvider>
+            <PreviewShell role={role} />
+          </ThemeProvider>
+        </AppConfigProvider>
+      </AuthProvider>
     </StrictMode>,
   );
 }

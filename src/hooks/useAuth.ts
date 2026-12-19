@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -314,7 +314,7 @@ async function loadVerifiedEmployeeProfile(firebaseUser: User): Promise<UserProf
   return null;
 }
 
-export function useAuth() {
+export function useAuthState() {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
@@ -600,22 +600,56 @@ export function useAuth() {
   const isLoadingSession = status === 'connecting' || !authReady;
   const isAuthenticated = !!user && !!profile;
   const verifiedUser = !isLoadingSession && isAuthenticated ? user : null;
+  const role = profile?.role ?? null;
+  const institutionId = profile?.institutionId ?? null;
+  const isSuperAdmin = profile?.isSuperAdmin === true;
 
-  return {
-    user,
-    verifiedUser,
-    profile,
-    role: profile?.role ?? null,
-    institutionId: profile?.institutionId ?? null,
-    isSuperAdmin: profile?.isSuperAdmin === true,
-    status,
-    error,
-    profileError,
-    login,
-    logout,
-    changePassword,
-    updateOwnProfile,
-    isAuthenticated,
-    isLoadingSession,
-  };
+  return useMemo(
+    () => ({
+      user,
+      verifiedUser,
+      profile,
+      role,
+      institutionId,
+      isSuperAdmin,
+      status,
+      error,
+      profileError,
+      login,
+      logout,
+      changePassword,
+      updateOwnProfile,
+      isAuthenticated,
+      isLoadingSession,
+    }),
+    [
+      user,
+      verifiedUser,
+      profile,
+      role,
+      institutionId,
+      isSuperAdmin,
+      status,
+      error,
+      profileError,
+      login,
+      logout,
+      changePassword,
+      updateOwnProfile,
+      isAuthenticated,
+      isLoadingSession,
+    ],
+  );
+}
+
+export type AuthContextValue = ReturnType<typeof useAuthState>;
+
+export const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return ctx;
 }
