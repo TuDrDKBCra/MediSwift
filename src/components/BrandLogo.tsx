@@ -129,7 +129,7 @@ export function BrandLogo({
           src={resolvedCustomLogo}
           alt={logoAlt}
           loading="eager"
-          decoding="sync"
+          decoding="async"
           fetchPriority="high"
           className="h-full w-auto max-h-full max-w-full object-contain bg-transparent select-none"
         />
