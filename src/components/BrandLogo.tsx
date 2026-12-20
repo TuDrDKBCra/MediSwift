@@ -205,6 +205,8 @@ export function BrandLogo({
         <img
           src={iconSrc}
           alt={alt || 'MediSwift'}
+          width={40}
+          height={40}
           className="h-full w-auto max-h-full max-w-full object-contain bg-transparent select-none"
         />
       </div>
@@ -224,6 +226,8 @@ export function BrandLogo({
       <img
         src={officialLogoSrc}
         alt={alt || 'MediSwift Clinical Platform'}
+        width={180}
+        height={48}
         className="h-full w-auto max-h-full max-w-full object-contain bg-transparent select-none"
       />
     </div>
