@@ -236,7 +236,11 @@ export const processAcheSwiftSyncRetries = onSchedule(
       .limit(50)
       .get();
 
+    const stalePendingCutoffMs = nowMs - 60_000;
+    const processedPaths = new Set<string>();
+
     for (const docSnap of snap.docs) {
+      processedPaths.add(docSnap.ref.path);
       const parentInst = docSnap.ref.parent.parent?.id || '';
       const institutionId = normalizeSyncInstitutionId(parentInst);
       if (!institutionId) continue;
@@ -246,6 +250,30 @@ export const processAcheSwiftSyncRetries = onSchedule(
         docSnap.data() as Record<string, unknown>,
       );
       await processSyncOutboxOperation(deps, op, Date.now());
+    }
+
+    // Also recover stale 'pending' ops (>60s) in case onDocumentCreated missed or crashed
+    const instsSnap = await sourceDb.collection('institutions').get();
+    let staleProcessed = 0;
+    for (const instDoc of instsSnap.docs) {
+      if (staleProcessed >= 50) break;
+      const institutionId = normalizeSyncInstitutionId(instDoc.id);
+      if (!institutionId) continue;
+      const pendingSnap = await sourceDb
+        .collection(`institutions/${institutionId}/sync_outbox`)
+        .where('status', '==', 'pending')
+        .limit(25)
+        .get();
+      for (const docSnap of pendingSnap.docs) {
+        if (staleProcessed >= 50) break;
+        if (processedPaths.has(docSnap.ref.path)) continue;
+        const raw = docSnap.data() as Record<string, unknown>;
+        const updatedAtMs = Number(raw.updatedAtMs || raw.createdAtMs || 0);
+        if (updatedAtMs > stalePendingCutoffMs) continue;
+        const op = hydrateOutboxRecord(docSnap.id, institutionId, raw);
+        await processSyncOutboxOperation(deps, op, Date.now());
+        staleProcessed += 1;
+      }
     }
   },
 );
@@ -308,7 +336,7 @@ export const retryAcheSwiftSyncOp = onCall(
         );
       }
     } else {
-      const [deadSnap, retrySnap] = await Promise.all([
+      const [deadSnap, retrySnap, pendingSnap] = await Promise.all([
         sourceDb
           .collection(`institutions/${institutionId}/sync_outbox`)
           .where('status', '==', 'dead_letter')
@@ -319,8 +347,13 @@ export const retryAcheSwiftSyncOp = onCall(
           .where('status', '==', 'retrying')
           .limit(25)
           .get(),
+        sourceDb
+          .collection(`institutions/${institutionId}/sync_outbox`)
+          .where('status', '==', 'pending')
+          .limit(25)
+          .get(),
       ]);
-      for (const d of [...deadSnap.docs, ...retrySnap.docs]) {
+      for (const d of [...deadSnap.docs, ...retrySnap.docs, ...pendingSnap.docs]) {
         opsToRetry.push(
           hydrateOutboxRecord(d.id, institutionId, d.data() as Record<string, unknown>),
         );
