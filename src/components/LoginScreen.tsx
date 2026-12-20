@@ -197,7 +197,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <User className="w-4 h-4" />
+                  <User className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <input
                   ref={usernameInputRef}
@@ -223,14 +223,14 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
                   Contraseña
                 </label>
                 {capsLockActive && (
-                  <span className="text-[11px] font-bold text-amber-400 flex items-center gap-1">
-                    <AlertTriangle className="w-3 h-3" /> Bloq Mayús activo
+                  <span role="status" aria-live="polite" className="text-[11px] font-bold text-amber-400 flex items-center gap-1">
+                    <AlertTriangle className="w-3 h-3" aria-hidden="true" /> Bloq Mayús activo
                   </span>
                 )}
               </div>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <KeyRound className="w-4 h-4" />
+                  <KeyRound className="w-4 h-4" aria-hidden="true" />
                 </div>
                 <input
                   ref={passwordInputRef}
@@ -280,12 +280,12 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
             >
               {loading ? (
                 <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
                   <span>Iniciando sesión…</span>
                 </>
               ) : (
                 <>
-                  <CheckCircle className="w-4 h-4" />
+                  <CheckCircle className="w-4 h-4" aria-hidden="true" />
                   <span>Entrar al sistema</span>
                 </>
               )}

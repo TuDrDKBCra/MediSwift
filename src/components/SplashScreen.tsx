@@ -6,6 +6,9 @@ export function SplashScreen() {
 
   return (
     <div
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
       className="fixed inset-0 z-50 flex flex-col items-center justify-center transition-colors"
       style={{
         backgroundColor: isDark ? 'var(--ms-bg-canvas, #090D16)' : 'var(--ms-bg-canvas, #F8FAFC)',
@@ -27,6 +30,7 @@ export function SplashScreen() {
           style={{ backgroundColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)' }}
           role="progressbar"
           aria-label="Cargando"
+          aria-busy="true"
         >
           <div
             className="splash-bar h-full w-full origin-left rounded-full"
