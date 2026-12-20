@@ -1201,7 +1201,7 @@ export function openAsDocWin(
           Desbloquear y Editar
         </button>` : ''}
         <button type="button" onclick="window.print()" style="background:#0ea5e9;color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
-          Imprimir
+          Imprimir / Guardar PDF
         </button>
         <button type="button" onclick="window.close()" style="background:#334155;color:#e2e8f0;border:none;padding:6px 11px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">
           Cerrar

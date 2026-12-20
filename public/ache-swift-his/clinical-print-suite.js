@@ -39,6 +39,11 @@
   }
 
   function resolvePrintLogoHeightPx(clinicId, activeFmt, inst) {
+    // Prioridad 1: configuración hidratada desde Firestore (nube) para cero dependencia de localStorage local
+    var cloudRaw = Number((activeFmt && activeFmt.logoHeight) || (inst && (inst.logoHeightPx || inst.logoHeight)) || 0);
+    if (isFinite(cloudRaw) && cloudRaw >= 28 && cloudRaw <= 160) {
+      return Math.round(cloudRaw);
+    }
     try {
       var cid = String(clinicId || (inst && inst.id) || '').trim();
       if (!cid && typeof global.getAcheClinicContext === 'function') {
@@ -51,8 +56,7 @@
         if (isFinite(stored) && stored >= 28 && stored <= 160) return Math.round(stored);
       }
     } catch (e) {}
-    var raw = Number((activeFmt && activeFmt.logoHeight) || (inst && (inst.logoHeight || inst.logoHeightPx)) || 64);
-    return isFinite(raw) && raw > 0 ? Math.min(Math.max(Math.round(raw), 28), 160) : 64;
+    return 64;
   }
 
   function getHospitalConfig() {
@@ -162,7 +166,7 @@
       accentColor: '#1F4E79',
       headerLayout: 'modern',
       fontFamily: (activeFmt && activeFmt.fontFamily) || '',
-      logoHeightPx: Number((activeFmt && activeFmt.logoHeight) || 52) || 52,
+      logoHeightPx: Number((activeFmt && activeFmt.logoHeight) || 64) || 64,
       showLogo: true,
       isPreprinted: false,
       showWatermark: false,
@@ -271,7 +275,7 @@
         flex-direction: column;
         gap: 8px;
         border-radius: 8px;
-        max-width: 840px;
+        max-width: 820px;
         margin: 12px auto 14px;
         box-shadow: 0 4px 14px rgba(0,0,0,0.28);
         font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
@@ -481,7 +485,7 @@
           </button>` : ''}
 
           <button type="button" onclick="window.print()" class="print-btn btn-print-action">
-            ${options.isPdfAction ? 'Guardar como PDF / Imprimir' : 'Imprimir'}
+            Imprimir / Guardar PDF
           </button>
           <button type="button" onclick="window.close()" class="print-btn btn-close-action">
             Cerrar

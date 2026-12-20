@@ -5,6 +5,7 @@ import { QUALITAS_TEMPLATE_URL } from '../utils/qualitasFill';
 import { fillBuiltinInsurerPdf } from '../insurance/fillInsurerPdf';
 import { generateOrOpenUniversalInsurerReport } from '../insurance/resolveInsurerAutofill';
 import { openFilePreview } from '../utils/filePreview';
+import { printAcheSwiftHistoriaClinica } from '../utils/printAcheSwiftHc';
 import { logClinicalEvent } from './clinicalAuditService';
 
 export type PdfTemplateType = 'hospital' | 'qualitas' | 'chubb' | 'pemex';
@@ -20,14 +21,24 @@ export class PdfExportService {
     profile?: UserProfile | null,
     signatureDataUrl?: string | null,
   ): Promise<void> {
+    if (template === 'hospital') {
+      void logClinicalEvent(
+        'export_pdf',
+        'expediente',
+        patient.id,
+        { template: 'hospital_acheswift', paciente: patient.nombre },
+        profile,
+      );
+      printAcheSwiftHistoriaClinica(patient, undefined, profile);
+      return;
+    }
+
     const url =
-      template === 'hospital'
-        ? '/pdfs/historia_clinica.pdf'
-        : template === 'chubb'
-          ? '/pdfs/chubb_informe.pdf'
-          : template === 'pemex'
-            ? '/pdfs/pemex_informe.pdf'
-            : QUALITAS_TEMPLATE_URL;
+      template === 'chubb'
+        ? '/pdfs/chubb_informe.pdf'
+        : template === 'pemex'
+          ? '/pdfs/pemex_informe.pdf'
+          : QUALITAS_TEMPLATE_URL;
 
     try {
       const response = await fetch(url);

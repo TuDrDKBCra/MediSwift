@@ -11,9 +11,9 @@ import {
   type PublishedInsurerFormatMatch,
 } from '../insurance/resolveInsurerAutofill';
 import { NOM004_SECTIONS } from '../types/nom004';
-import { FileText, Shield, AlertTriangle, Download } from '../constants/icons';
+import { FileText, Shield, AlertTriangle, Printer } from '../constants/icons';
 import { InsurerTemplateViewer } from './InsurerTemplateViewer';
-import { downloadHistoriaClinicaDocx } from '../utils/historiaClinicaDocx';
+import { printAcheSwiftHistoriaClinica } from '../utils/printAcheSwiftHc';
 
 interface Props {
   patient: Patient;
@@ -132,23 +132,20 @@ export function InsurerPdfPanel({ patient, theme, profile, context = 'historial'
           <div className="flex flex-wrap gap-2 shrink-0">
             <button
               type="button"
-              onClick={async () => {
-                setLoading(true);
+              onClick={() => {
                 setErrorMsg(null);
                 try {
-                  await downloadHistoriaClinicaDocx(patient, profile);
+                  printAcheSwiftHistoriaClinica(patient, undefined, profile);
                 } catch (e) {
                   console.error(e);
-                  setErrorMsg('No se pudo generar el Word de historia clínica hospitalaria.');
-                } finally {
-                  setLoading(false);
+                  setErrorMsg('No se pudo abrir la historia clínica oficial.');
                 }
               }}
               disabled={loading}
               className="his-btn-primary disabled:opacity-50"
             >
-              <Download className="w-4 h-4" strokeWidth={1.75} />
-              Historia clínica (Word)
+              <Printer className="w-4 h-4" strokeWidth={1.75} />
+              Historia clínica oficial (Imprimir / PDF)
             </button>
             <button
               type="button"

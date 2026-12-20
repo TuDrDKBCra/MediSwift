@@ -4,7 +4,7 @@ import type { UserProfile } from '../types/auth';
 import type { StaffMember } from '../types/staff';
 import type { SessionIdentity } from '../types/comms';
 import { SomatometryEngine } from '../services/clinicalEngine/somatometry.ts';
-import { openFilePreview } from './filePreview.ts';
+import { printAcheSwiftHistoriaClinica } from './printAcheSwiftHc';
 import { sanitizeWinAnsi } from './pdfFormHelpers.ts';
 import { displayFolio } from './patientFolio.ts';
 import { HOSPITAL_NAME } from '../constants/hospitalBranding.ts';
@@ -346,20 +346,23 @@ export class ClinicalPdfEngine {
   }
 
   /**
-   * Genera el PDF y abre la vista previa en el navegador
+   * Abre la vista oficial unificada (.as-doc) idéntica a AcheSwift para impresión o guardado como PDF.
    */
   static async exportAndPreviewPdf(
     patient: Patient,
     nota: NotaMedicaNom004,
     profile?: UserProfile | StaffMember | SessionIdentity | null,
   ): Promise<void> {
-    const pdfBytes = await this.generateExpedientePdf(patient, nota, profile);
-    const blob = new Blob([pdfBytes as BlobPart], { type: 'application/pdf' });
-    openFilePreview({
-      blob,
-      filename: `${patient.nombre} - Expediente_Clinico.pdf`,
-      title: `Expediente Clínico — ${patient.nombre}`,
-    });
+    const resolved = resolvePhysicianSignature(profile);
+    const mergedProfile: UserProfile | null = resolved.nombre
+      ? ({
+          ...(profile && typeof profile === 'object' ? profile : {}),
+          nombre: resolved.nombre,
+          cedulaProfesional: resolved.cedulaProfesional,
+          especialidad: resolved.especialidad,
+        } as UserProfile)
+      : null;
+    printAcheSwiftHistoriaClinica(patient, nota, mergedProfile);
   }
 }
 
