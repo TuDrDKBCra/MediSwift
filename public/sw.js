@@ -1,42 +1,15 @@
 /* MediSwift HIS — app-shell service worker + Live OTA Firebase Hosting.
  * Cachea solo estáticos del origen. Nunca intercepta Firebase/Auth/PHI. */
 
-const CACHE = 'mediswift-shell-v241';
+const CACHE = 'mediswift-shell-v242';
 const PWA_CACHE = 'mediswift-hospital-pwa-v1';
 const PRECACHE = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/vendor/pdfjs/pdf.min.js',
-  '/vendor/pdfjs/pdf.worker.min.js',
-  '/vendor/tesseract/worker.min.js',
-  '/pdfs/chubb_informe.pdf',
-  '/pdfs/qualitas_informe.pdf',
-  '/logo-mediswift.png',
-  '/mediswift-logo.png',
-  '/mediswift-logo-white.png',
-  '/mediswift-logo-dark.png',
-  '/mediswift-app-icon.png',
-  '/mediswift-app-icon-dark.png',
   '/favicon.svg',
-  '/favicon.png',
-  '/apple-touch-icon.png',
-  '/icons/icon-16.png',
-  '/icons/icon-32.png',
-  '/icons/icon-48.png',
-  '/icons/icon-72.png',
-  '/icons/icon-96.png',
-  '/icons/icon-128.png',
-  '/icons/icon-144.png',
-  '/icons/icon-152.png',
-  '/icons/icon-180.png',
   '/icons/icon-192.png',
-  '/icons/icon-192-maskable.png',
-  '/icons/icon-256.png',
-  '/icons/icon-384.png',
   '/icons/icon-512.png',
-  '/icons/icon-512-maskable.png',
-  '/icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (event) => {
