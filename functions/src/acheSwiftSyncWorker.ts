@@ -275,8 +275,134 @@ export const processAcheSwiftSyncRetries = onSchedule(
         staleProcessed += 1;
       }
     }
+
+    // Reverse sync durable: replicar cambios hechos en AcheSwift hacia MediSwift sin escrituras anónimas
+    if (destDb !== sourceDb) {
+      await syncRecentAcheSwiftChangesToMediSwift(sourceDb, destDb, instsSnap.docs.map((d) => d.id));
+    }
   },
 );
+
+function mapAcheSwiftEntryToMediSwiftPatch(
+  raw: Record<string, unknown>,
+  docId: string,
+  institutionId: string,
+): Record<string, unknown> {
+  const data = (raw.data && typeof raw.data === 'object' ? raw.data : {}) as Record<string, unknown>;
+  const str = (...vals: unknown[]): string => {
+    for (const v of vals) {
+      if (v != null && String(v).trim()) return String(v).trim();
+    }
+    return '';
+  };
+  const nombre = str(data.nombre, raw.nombre);
+  const sexoRaw = str(data.genero, raw.sexo).toLowerCase();
+  const sexo = sexoRaw.startsWith('f') ? 'F' : sexoRaw.startsWith('m') ? 'M' : str(raw.sexo);
+  const isPurged = Boolean(raw.purgado);
+  const isDeleted = isPurged || Boolean(raw.papelera || raw.anulado || raw.deleted);
+  const rev = Math.max(1, Number(raw.rev || 0) || Date.now());
+
+  const patch: Record<string, unknown> = {
+    id: docId,
+    folio: str(data.folio, raw.folio, docId),
+    institutionId,
+    clinicId: institutionId,
+    rev,
+    anulado: isDeleted,
+    papelera: isDeleted,
+    deleted: isDeleted,
+    purgado: isPurged,
+    syncedFrom: 'ache-swift-reverse-worker',
+    lastModifiedAt: new Date().toISOString(),
+    updatedAt: FieldValue.serverTimestamp(),
+  };
+
+  if (nombre) patch.nombre = nombre;
+  const apPat = str(data.apellido_paterno, raw.apellidoPaterno);
+  const apMat = str(data.apellido_materno, raw.apellidoMaterno);
+  const curp = str(data.curp, raw.curp);
+  const edad = str(data.edad, raw.edad);
+  const fnac = str(data.fnac, raw.fechaNacimiento);
+  const tel = str(data.tel, raw.telefono);
+  const dx = str(data.dx, data.diagnostico, raw.diagnostico);
+  const aseg = str(data.aseguradora, data.expediente, raw.aseguradora);
+  const poliza = str(data.n_poliza, raw.poliza);
+
+  if (apPat) patch.apellidoPaterno = apPat;
+  if (apMat) patch.apellidoMaterno = apMat;
+  if (curp) patch.curp = curp.toUpperCase();
+  if (edad) patch.edad = edad;
+  if (sexo) patch.sexo = sexo;
+  if (fnac) patch.fechaNacimiento = fnac;
+  if (tel) patch.telefono = tel;
+  if (dx) patch.diagnostico = dx;
+  if (aseg) patch.aseguradora = aseg;
+  if (poliza) patch.poliza = poliza;
+  if (Object.keys(data).length > 0) {
+    patch.acheSwift = {
+      id: docId,
+      rev,
+      data,
+      updatedAtMs: Date.now(),
+    };
+  }
+  return patch;
+}
+
+async function syncRecentAcheSwiftChangesToMediSwift(
+  sourceDb: Firestore,
+  destDb: Firestore,
+  institutionIds: string[],
+): Promise<void> {
+  for (const rawInst of institutionIds) {
+    const institutionId = normalizeSyncInstitutionId(rawInst);
+    if (!institutionId || !isSafeFirestoreSegment(institutionId, 128)) continue;
+    try {
+      const metricsRef = sourceDb.doc(`institutions/${institutionId}/sync_metrics/summary`);
+      const metricsSnap = await metricsRef.get();
+      const watermark = Number(metricsSnap.data()?.lastReverseSyncRev || 0);
+
+      const destSnap = await destDb
+        .collection(`institutions/${institutionId}/patients`)
+        .where('rev', '>', watermark)
+        .orderBy('rev', 'asc')
+        .limit(50)
+        .get();
+
+      if (destSnap.empty) continue;
+
+      let maxSeenRev = watermark;
+      for (const d of destSnap.docs) {
+        const raw = d.data() as Record<string, unknown>;
+        const asRev = Number(raw.rev || 0);
+        if (asRev > maxSeenRev) maxSeenRev = asRev;
+        if (raw.syncedFrom === 'medi-swift-worker') continue;
+        if (!isSafeFirestoreSegment(d.id, 128)) continue;
+
+        const srcRef = sourceDb.doc(`institutions/${institutionId}/patients/${d.id}`);
+        const srcSnap = await srcRef.get();
+        const msRev = srcSnap.exists ? Number(srcSnap.data()?.rev || 0) : 0;
+        if (srcSnap.exists && msRev >= asRev) continue;
+
+        const patch = mapAcheSwiftEntryToMediSwiftPatch(raw, d.id, institutionId);
+        await srcRef.set(patch, { merge: true });
+      }
+
+      if (maxSeenRev > watermark) {
+        await metricsRef.set(
+          {
+            lastReverseSyncRev: maxSeenRev,
+            lastReverseSyncAtMs: Date.now(),
+          },
+          { merge: true },
+        );
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn(`[reverseSync:${institutionId}] skipped:`, message);
+    }
+  }
+}
 
 function isSafeFirestoreSegment(value: string, maxLength = 128): boolean {
   if (!value || value.length > maxLength) return false;

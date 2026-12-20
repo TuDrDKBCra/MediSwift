@@ -4766,6 +4766,75 @@
     overflow: hidden;
   }
   #hist_quick_peek.show { display: flex; }
+  #ache_cie10_ac_menu {
+    position: fixed;
+    z-index: 12000;
+    background: var(--surface, #ffffff);
+    color: var(--text, #0f172a);
+    border: 1px solid var(--ms-border, #cbd5e1);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+    max-height: 270px;
+    overflow-y: auto;
+    font-size: 12px;
+    min-width: 260px;
+    max-width: min(560px, 94vw);
+    display: none;
+  }
+  #ache_cie10_ac_menu.is-open { display: block; }
+  .ache-cie-ac-head {
+    padding: 5px 10px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--muted, #64748b);
+    background: var(--ms-surface-alt, #f8fafc);
+    border-bottom: 1px solid var(--ms-border, #e2e8f0);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .ache-cie-ac-opt {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    padding: 7px 10px;
+    border: none;
+    border-bottom: 1px solid var(--ms-border, #f1f5f9);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .ache-cie-ac-opt:last-child { border-bottom: none; }
+  .ache-cie-ac-opt:hover,
+  .ache-cie-ac-opt.is-active {
+    background: rgba(2, 132, 199, 0.12);
+    color: var(--text, #0f172a);
+  }
+  .ache-cie-ac-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    font-size: 11px;
+    color: #0284c7;
+    background: rgba(2, 132, 199, 0.1);
+    padding: 1px 5px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  html[data-theme="dark"]:not(.embed-hc) .ache-cie-ac-code {
+    color: #7dd3fc;
+    background: rgba(14, 165, 233, 0.18);
+  }
+  .ache-cie-ac-empty {
+    padding: 10px 12px;
+    font-size: 11.5px;
+    color: var(--muted, #64748b);
+    text-align: center;
+  }
   .hist-qp-header {
     display: flex;
     align-items: center;
@@ -6667,12 +6736,7 @@
             <option value="consent_alta_voluntaria">Alta voluntaria / egreso</option>
           </optgroup>
         </select>
-        <div id="lr_doc_confirm_box" class="lr-confirm-recuadro" title="Recuadro para confirmar creación del documento">
-          <input type="checkbox" id="lr_doc_confirm_chk" aria-label="Confirmar creación del documento" onchange="onDocConfirmCheckboxChange(this)" style="margin:0;cursor:pointer;">
-          <button type="button" class="lr-confirm-btn" id="lr_btn_confirmar_doc" onclick="confirmarCreacionDocumentoActual()">Confirmar</button>
-        </div>
       </div>
-      <p class="lr-hint-mini" id="lr_doc_confirm_hint">Seleccione un tipo o edítelo; no se crea hasta confirmar.</p>
     </div>
 
     <div class="lr-menu" id="lr_menu_recepcion" data-view="recepcion">
@@ -6827,51 +6891,91 @@
 </div>
 
 <div class="publish-modal-backdrop" id="nuevo_doc_modal" role="dialog" aria-modal="true" aria-labelledby="nuevo_doc_title" onclick="if(event.target===this)cerrarNuevoDocumento()" hidden>
-  <div class="publish-modal">
-    <h3 id="nuevo_doc_title">Nuevo documento</h3>
-    <p style="font-size:13px;color:#555;margin:0 0 10px;">1) Elija el tipo de nota. 2) Pulse <b>Crear documento</b> para confirmar. No se crea nada solo al seleccionar.</p>
-    <p id="nuevo_doc_hint" style="font-size:12px;color:#64748b;margin:0 0 12px;line-height:1.4;">Se guardará el documento actual (si tiene nombre) y se abrirá un formulario en blanco del tipo elegido. Los datos del médico se conservan.</p>
+  <div class="publish-modal" style="width:min(540px, 95vw);max-height:92vh;overflow-y:auto;">
+    <h3 id="nuevo_doc_title">Nuevo paciente / documento</h3>
+    <p style="font-size:12.5px;color:#475569;margin:0 0 10px;">Seleccione un paciente existente o capture solo <b>Nombre</b> y <b>Fecha de nacimiento</b> para iniciar de inmediato.</p>
+
+    <div style="margin-bottom:10px;">
+      <label for="nuevo_doc_existing_patient" style="display:block;font-size:11px;font-weight:700;color:#334155;margin-bottom:3px;">Paciente (lista o cola)</label>
+      <select id="nuevo_doc_existing_patient" onchange="onNuevoDocExistingPatientChange()" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:12.5px;background:#fff;box-sizing:border-box;">
+        <option value="">— Nuevo paciente (capturar datos básicos) —</option>
+      </select>
+    </div>
+
+    <div id="nuevo_doc_basic_fields" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;">
+      <div style="grid-column:span 2;">
+        <label for="nd_nombres" style="display:block;font-size:11px;font-weight:700;color:#1e293b;margin-bottom:2px;">Nombre(s) *</label>
+        <input id="nd_nombres" type="text" autocomplete="given-name" placeholder="" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;box-sizing:border-box;">
+      </div>
+      <div>
+        <label for="nd_ap" style="display:block;font-size:11px;font-weight:700;color:#1e293b;margin-bottom:2px;">Apellido paterno</label>
+        <input id="nd_ap" type="text" autocomplete="family-name" placeholder="" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;box-sizing:border-box;">
+      </div>
+      <div>
+        <label for="nd_am" style="display:block;font-size:11px;font-weight:700;color:#1e293b;margin-bottom:2px;">Apellido materno</label>
+        <input id="nd_am" type="text" placeholder="" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;box-sizing:border-box;">
+      </div>
+      <div>
+        <label for="nd_fnac" style="display:block;font-size:11px;font-weight:700;color:#1e293b;margin-bottom:2px;">Fecha de nacimiento *</label>
+        <input id="nd_fnac" type="date" oninput="actualizarEdadNuevoDocModal()" onchange="actualizarEdadNuevoDocModal()" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;box-sizing:border-box;">
+      </div>
+      <div>
+        <label for="nd_edad_calc" style="display:block;font-size:11px;font-weight:700;color:#1e293b;margin-bottom:2px;">Edad calculada</label>
+        <input id="nd_edad_calc" type="text" readonly tabindex="-1" placeholder="Automática" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;background:#eef2f7;color:#334155;box-sizing:border-box;">
+      </div>
+      <div>
+        <label for="nd_genero" style="display:block;font-size:11px;font-weight:700;color:#1e293b;margin-bottom:2px;">Género (opcional)</label>
+        <select id="nd_genero" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;background:#fff;box-sizing:border-box;">
+          <option value="">—</option>
+          <option>Femenino</option>
+          <option>Masculino</option>
+          <option>Otro</option>
+        </select>
+      </div>
+      <div>
+        <label for="nd_aseg" style="display:block;font-size:11px;font-weight:700;color:#1e293b;margin-bottom:2px;">Aseguradora (opcional)</label>
+        <select id="nd_aseg" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;background:#fff;box-sizing:border-box;">
+          <option value="particular">Particular</option>
+        </select>
+      </div>
+      <div style="grid-column:span 2;">
+        <label for="nd_folio" style="display:block;font-size:11px;font-weight:700;color:#1e293b;margin-bottom:2px;">Folio (opcional · editable, no se asigna solo)</label>
+        <div style="display:flex;gap:6px;">
+          <input id="nd_folio" type="text" autocomplete="off" placeholder="Dejar en blanco o escribir folio" style="flex:1;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;box-sizing:border-box;">
+          <button type="button" class="btn-ui soft-blue" onclick="sugerirFolioNuevoDocModal()" style="padding:6px 10px;font-size:11.5px;font-weight:700;white-space:nowrap;">Sugerir folio</button>
+        </div>
+      </div>
+    </div>
+
     <fieldset id="nuevo_doc_tipo_group" style="border:none;margin:0;padding:0;" role="radiogroup" aria-label="Tipo de documento nuevo">
-      <label class="nuevo-doc-opt" style="display:flex;align-items:flex-start;gap:10px;width:100%;margin:0 0 6px;padding:10px 12px;border:1.5px solid #cbd5e1;border-radius:8px;cursor:pointer;background:#fff;box-sizing:border-box;">
-        <input type="radio" name="nuevo_doc_tipo" value="hc" style="margin-top:3px;flex-shrink:0;" onchange="onNuevoDocTipoSelected()">
-        <span>
-          <span style="display:block;font-weight:800;color:#0f172a;font-size:13px;">Historia clínica</span>
-          <span style="display:block;font-size:11px;color:#64748b;margin-top:2px;">Expediente completo adultos / general</span>
-        </span>
-      </label>
-      <label class="nuevo-doc-opt" style="display:flex;align-items:flex-start;gap:10px;width:100%;margin:0 0 6px;padding:10px 12px;border:1.5px solid #93c5fd;border-radius:8px;cursor:pointer;background:#eff6ff;box-sizing:border-box;">
-        <input type="radio" name="nuevo_doc_tipo" value="hc_ped" style="margin-top:3px;flex-shrink:0;" onchange="onNuevoDocTipoSelected()">
-        <span>
-          <span style="display:block;font-weight:800;color:#1e40af;font-size:13px;">Historia clínica pediátrica</span>
-          <span style="display:block;font-size:11px;color:#64748b;margin-top:2px;">Perinatal, vacunas, crecimiento</span>
-        </span>
-      </label>
-      <label class="nuevo-doc-opt" style="display:flex;align-items:flex-start;gap:10px;width:100%;margin:0 0 6px;padding:10px 12px;border:1.5px solid #5eead4;border-radius:8px;cursor:pointer;background:#f0fdfa;box-sizing:border-box;">
-        <input type="radio" name="nuevo_doc_tipo" value="hc_rn" style="margin-top:3px;flex-shrink:0;" onchange="onNuevoDocTipoSelected()">
-        <span>
-          <span style="display:block;font-weight:800;color:#0f766e;font-size:13px;">Historia clínica · recién nacido</span>
-          <span style="display:block;font-size:11px;color:#64748b;margin-top:2px;">APGAR, tamiz, lactancia</span>
-        </span>
-      </label>
-      <label class="nuevo-doc-opt" style="display:flex;align-items:flex-start;gap:10px;width:100%;margin:0 0 6px;padding:10px 12px;border:1.5px solid #99f6e4;border-radius:8px;cursor:pointer;background:#f0fdfa;box-sizing:border-box;">
-        <input type="radio" name="nuevo_doc_tipo" value="evol" style="margin-top:3px;flex-shrink:0;" onchange="onNuevoDocTipoSelected()">
-        <span>
-          <span style="display:block;font-weight:800;color:#0f766e;font-size:13px;">Nota de evolución médica</span>
-          <span style="display:block;font-size:11px;color:#64748b;margin-top:2px;">Seguimiento del mismo u otro paciente</span>
-        </span>
-      </label>
-      <label class="nuevo-doc-opt" style="display:flex;align-items:flex-start;gap:10px;width:100%;margin:0 0 6px;padding:10px 12px;border:1.5px solid #bbf7d0;border-radius:8px;cursor:pointer;background:#f0fdf4;box-sizing:border-box;">
-        <input type="radio" name="nuevo_doc_tipo" value="interconsulta" style="margin-top:3px;flex-shrink:0;" onchange="onNuevoDocTipoSelected()">
-        <span>
-          <span style="display:block;font-weight:800;color:#166534;font-size:13px;">Interconsulta médica</span>
-          <span style="display:block;font-size:11px;color:#64748b;margin-top:2px;">Solicitud a otra especialidad</span>
-        </span>
-      </label>
+      <div style="font-size:11px;font-weight:700;color:#334155;margin-bottom:4px;">Tipo de documento</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        <label class="nuevo-doc-opt" style="display:flex;align-items:center;gap:7px;padding:7px 9px;border:1.5px solid #cbd5e1;border-radius:7px;cursor:pointer;background:#fff;box-sizing:border-box;">
+          <input type="radio" name="nuevo_doc_tipo" value="hc" checked onchange="onNuevoDocTipoSelected()">
+          <span style="font-weight:700;color:#0f172a;font-size:12px;">Historia clínica</span>
+        </label>
+        <label class="nuevo-doc-opt" style="display:flex;align-items:center;gap:7px;padding:7px 9px;border:1.5px solid #93c5fd;border-radius:7px;cursor:pointer;background:#eff6ff;box-sizing:border-box;">
+          <input type="radio" name="nuevo_doc_tipo" value="hc_ped" onchange="onNuevoDocTipoSelected()">
+          <span style="font-weight:700;color:#1e40af;font-size:12px;">HC pediátrica</span>
+        </label>
+        <label class="nuevo-doc-opt" style="display:flex;align-items:center;gap:7px;padding:7px 9px;border:1.5px solid #5eead4;border-radius:7px;cursor:pointer;background:#f0fdfa;box-sizing:border-box;">
+          <input type="radio" name="nuevo_doc_tipo" value="hc_rn" onchange="onNuevoDocTipoSelected()">
+          <span style="font-weight:700;color:#0f766e;font-size:12px;">HC recién nacido</span>
+        </label>
+        <label class="nuevo-doc-opt" style="display:flex;align-items:center;gap:7px;padding:7px 9px;border:1.5px solid #99f6e4;border-radius:7px;cursor:pointer;background:#f0fdfa;box-sizing:border-box;">
+          <input type="radio" name="nuevo_doc_tipo" value="evol" onchange="onNuevoDocTipoSelected()">
+          <span style="font-weight:700;color:#0f766e;font-size:12px;">Nota de evolución</span>
+        </label>
+        <label class="nuevo-doc-opt" style="display:flex;align-items:center;gap:7px;padding:7px 9px;border:1.5px solid #bbf7d0;border-radius:7px;cursor:pointer;background:#f0fdf4;box-sizing:border-box;grid-column:span 2;">
+          <input type="radio" name="nuevo_doc_tipo" value="interconsulta" onchange="onNuevoDocTipoSelected()">
+          <span style="font-weight:700;color:#166534;font-size:12px;">Interconsulta médica</span>
+        </label>
+      </div>
     </fieldset>
-    <p id="nuevo_doc_selection" style="font-size:12px;color:#334155;margin:10px 0 0;font-weight:700;min-height:1.2em;">Seleccione un tipo de documento…</p>
-    <div class="actions" style="justify-content:stretch;flex-direction:column;margin-top:12px;gap:6px;">
-      <button type="button" class="btn-ui primary" id="btn_confirmar_nuevo_doc" style="width:100%;font-weight:800;padding:10px 14px;opacity:0.55;" disabled onclick="confirmarCrearNuevoDocumento()" title="Confirmar y crear el documento del tipo seleccionado">Crear documento</button>
-      <button type="button" class="btn-ui muted" style="width:100%;" onclick="cerrarNuevoDocumento()">Cerrar</button>
+    <p id="nuevo_doc_selection" style="font-size:11.5px;color:#1e40af;margin:8px 0 0;font-weight:600;min-height:1.1em;"></p>
+    <div class="actions" style="justify-content:flex-end;margin-top:10px;gap:8px;">
+      <button type="button" class="btn-ui muted" onclick="cerrarNuevoDocumento()">Cancelar</button>
+      <button type="button" class="btn-ui primary" id="btn_confirmar_nuevo_doc" style="font-weight:800;padding:8px 16px;" onclick="confirmarCrearNuevoDocumento()">Iniciar documento</button>
     </div>
   </div>
 </div>
@@ -7562,14 +7666,10 @@
     <div class="dcb-meta" id="dcb_patient_meta"></div>
   </div>
   <div class="dcb-side">
-    <div class="as-autosave-pill unsaved" id="as_autosave_indicator" title="Estado de creación y guardado del documento">
+    <div class="as-autosave-pill saved" id="as_autosave_indicator" title="Estado de guardado del documento">
       <span class="dot"></span>
-      <span class="dcb-state" id="dcb_doc_state" style="border:none;background:transparent;padding:0;">Sin confirmar creación</span>
+      <span class="dcb-state" id="dcb_doc_state" style="border:none;background:transparent;padding:0;">Listo para guardar</span>
     </div>
-    <button type="button" class="btn-ui primary" id="btn_confirmar_doc_bar" style="padding:4px 11px;font-size:11px;font-weight:800;display:inline-flex;align-items:center;gap:5px;" onclick="confirmarCreacionDocumentoActual()" title="Confirmar creación del documento actual en el expediente">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-      <span>Confirmar creación</span>
-    </button>
     <span class="dcb-alergias" id="dcb_alergias" hidden></span>
     <button type="button" class="btn-ui soft-blue" id="dcb_btn_previa" style="padding:4px 10px;font-size:11px;font-weight:700;" onclick="verHistorialPacienteActivo()" title="Ver atenciones previas de este paciente" hidden>Atenciones previas</button>
     <button type="button" class="btn-ui muted dcb-tools-btn" id="btn_tools_bar_toggle" onclick="toggleToolsDrawerDesktop()" title="Abrir panel de herramientas clínicas" aria-expanded="false" aria-controls="doc_sidebar"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="15" y1="3" x2="15" y2="21"></line></svg><span>Herramientas</span></button>
@@ -7667,6 +7767,13 @@
       <select name="expediente" id="sel_aseg" onchange="toggleAsegFields()">
         <option value="">— Seleccione tipo de atención —</option>
       </select>
+    </div>
+    <div class="field">
+      <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+        <span>Folio (opcional)</span>
+        <button type="button" class="no-print" onclick="sugerirFolioEnHc()" title="Sugerir siguiente folio consecutivo si desea asignarlo" style="font-size:9.5px;padding:1px 6px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;border-radius:4px;cursor:pointer;font-weight:700;">Sugerir</button>
+      </label>
+      <input name="folio" type="text" autocomplete="off" placeholder="" title="Folio editable; no se asigna automáticamente si no lo solicita">
     </div>
     <div class="field">
       <label>Fecha HC</label>
@@ -8120,8 +8227,8 @@
 
 
   <div class="actions no-print" style="margin-top:20px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-    <span class="doc-confirm-footer-hint" style="font-size:12px;font-weight:600;color:#475569;">Confirme para registrar la Historia Clínica en el expediente del paciente.</span>
-    <button type="button" class="btn-ui primary" onclick="confirmarCreacionDocumentoActual({panelMode:'hc'});" style="font-weight:800;padding:8px 20px;font-size:13px;">Confirmar creación de Historia Clínica</button>
+    <span class="doc-confirm-footer-hint" style="font-size:12px;font-weight:600;color:#475569;">Guarde para registrar y abrir vista de impresión.</span>
+    <button type="button" class="btn-ui primary" onclick="confirmarCreacionDocumentoActual({panelMode:'hc'});" style="font-weight:800;padding:8px 20px;font-size:13px;">Guardar Historia Clínica</button>
   </div>
 
   <div class="doc-footer-static" style="margin-top:18px; padding-top:10px; border-top:1.5px solid #1F4E79; text-align:center; font-size:11px; color:#555;">
@@ -8246,7 +8353,7 @@
 
   <div class="actions no-print" style="margin-top:20px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
     <button type="button" class="btn-ui muted" onclick="setDocMode('hc');" style="font-weight:700;">Volver a Historia Clínica</button>
-    <button type="button" class="btn-ui primary" onclick="confirmarCreacionDocumentoActual({panelMode:'evol'});" style="font-weight:800;padding:8px 20px;font-size:13px;">Confirmar creación de Nota de Evolución</button>
+    <button type="button" class="btn-ui primary" onclick="confirmarCreacionDocumentoActual({panelMode:'evol'});" style="font-weight:800;padding:8px 20px;font-size:13px;">Guardar Nota de Evolución</button>
   </div>
 
   <div class="doc-footer-static">
@@ -8405,7 +8512,7 @@
 
   <div class="actions no-print" style="margin-top:20px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
     <button type="button" class="btn-ui muted" onclick="setDocMode('hc');" style="font-weight:700;">Volver a Historia Clínica</button>
-    <button type="button" class="btn-ui primary" onclick="confirmarCreacionDocumentoActual({panelMode:'interconsulta'});" style="font-weight:800;padding:8px 20px;font-size:13px;">Confirmar creación de Interconsulta</button>
+    <button type="button" class="btn-ui primary" onclick="confirmarCreacionDocumentoActual({panelMode:'interconsulta'});" style="font-weight:800;padding:8px 20px;font-size:13px;">Guardar Interconsulta</button>
   </div>
 
   <div class="doc-footer-static" style="margin-top:16px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;font-size:10px;color:#555;">
@@ -8514,7 +8621,7 @@
 
   <div class="actions no-print" style="margin-top:20px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
     <button type="button" class="btn-ui muted" onclick="setDocMode('hc');" style="font-weight:700;">Volver a Historia Clínica</button>
-    <button type="button" class="btn-ui primary" onclick="confirmarCreacionDocumentoActual({panelMode:'receta'});" style="font-weight:800;padding:8px 20px;font-size:13px;">Confirmar creación de Receta Médica</button>
+    <button type="button" class="btn-ui primary" onclick="confirmarCreacionDocumentoActual({panelMode:'receta'});" style="font-weight:800;padding:8px 20px;font-size:13px;">Guardar Receta Médica</button>
   </div>
 
   <div class="doc-footer-static" style="margin-top:20px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;font-size:9.5px;color:#555;">
@@ -8601,7 +8708,7 @@
 
   <div class="actions no-print" style="margin-top:20px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
     <button type="button" class="btn-ui muted" onclick="setDocMode('hc');" style="font-weight:700;">Volver a Historia Clínica</button>
-    <button type="button" class="btn-ui primary" onclick="guardarYEmitirSolicitudLab();" style="font-weight:800;padding:8px 20px;font-size:13px;">Confirmar creación y Emitir Solicitud de Laboratorio</button>
+    <button type="button" class="btn-ui primary" onclick="guardarYEmitirSolicitudLab();" style="font-weight:800;padding:8px 20px;font-size:13px;">Guardar y Emitir Solicitud de Laboratorio</button>
   </div>
 </template></div><!-- /doc_lab -->
 
@@ -8689,7 +8796,7 @@
 
   <div class="actions no-print" style="margin-top:20px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
     <button type="button" class="btn-ui muted" onclick="setDocMode('hc');" style="font-weight:700;">Volver a Historia Clínica</button>
-    <button type="button" class="btn-ui primary" onclick="guardarYEmitirSolicitudImagen();" style="font-weight:800;padding:8px 20px;font-size:13px;">Confirmar creación y Emitir Solicitud de Imagenología</button>
+    <button type="button" class="btn-ui primary" onclick="guardarYEmitirSolicitudImagen();" style="font-weight:800;padding:8px 20px;font-size:13px;">Guardar y Emitir Solicitud de Imagenología</button>
   </div>
 </template></div><!-- /doc_imagen -->
 
@@ -8773,13 +8880,6 @@
             <option value="consent_alta_voluntaria">Alta voluntaria / egreso</option>
           </optgroup>
         </select>
-        <div id="sb_doc_confirm_box" class="sb-confirm-recuadro" title="Recuadro para confirmar creación del documento">
-          <label style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;cursor:pointer;margin:0;">
-            <input type="checkbox" id="sb_doc_confirm_chk" onchange="onDocConfirmCheckboxChange(this)">
-            <span id="sb_doc_confirm_label">Creación</span>
-          </label>
-          <button type="button" class="btn-ui primary" id="sb_btn_confirmar_doc" style="min-height:26px;padding:3px 9px;font-size:10.5px;font-weight:800;" onclick="confirmarCreacionDocumentoActual()" title="Confirmar creación en el expediente">Confirmar</button>
-        </div>
       </div>
     </div>
   </div>
@@ -11391,11 +11491,67 @@ function nowTimeHHMM() {
 }
 
 /** Rellena ficha de identificación + médico en sesión + hora de solicitud en el panel activo */
+function getPatientPrimaryDiagnosis(patientKeyOrGroup) {
+  try {
+    let items = [];
+    if (patientKeyOrGroup && typeof patientKeyOrGroup === 'object' && Array.isArray(patientKeyOrGroup.items)) {
+      items = patientKeyOrGroup.items;
+    } else if (patientKeyOrGroup && typeof patientKeyOrGroup === 'object' && Array.isArray(patientKeyOrGroup.docs)) {
+      items = patientKeyOrGroup.docs;
+    } else {
+      const targetKey = String(patientKeyOrGroup || (typeof selectedPatientKey !== 'undefined' ? selectedPatientKey : '') || '').trim();
+      const hist = typeof getHistorial === 'function' ? getHistorial() : [];
+      if (targetKey) {
+        items = hist.filter(h => h && !h.papelera && (
+          (typeof computeCanonicalPatientGroupKey === 'function' && computeCanonicalPatientGroupKey(h) === targetKey) ||
+          h.patientKey === targetKey ||
+          String(h.id) === targetKey
+        ));
+      }
+    }
+    const hcDoc = items.find(it => {
+      const t = String((it && it.tipo) || '').toLowerCase();
+      const dt = String((it && it.data && it.data._doc_tipo) || '').toLowerCase();
+      return t === 'hc' || t === 'hc ped.' || t === 'hc rn' || dt.startsWith('historia_clinica');
+    });
+    if (hcDoc) {
+      const dHc = String((hcDoc.data && (hcDoc.data.dx || hcDoc.data.diagnostico)) || hcDoc.dx || '').trim();
+      if (dHc && dHc !== 'Atención médica') return dHc;
+    }
+    // Respaldo: campo dx actualmente cargado en #doc_hc (si corresponde al paciente activo)
+    const hcDxEl = document.querySelector('#doc_hc [name="dx"]');
+    if (hcDxEl && String(hcDxEl.value || '').trim()) {
+      return String(hcDxEl.value).trim();
+    }
+    const anyDx = items.find(it => it && String(it.dx || (it.data && it.data.dx) || '').trim() && String(it.dx || '').trim() !== 'Atención médica');
+    if (anyDx) return String((anyDx.data && anyDx.data.dx) || anyDx.dx || '').trim();
+    return '';
+  } catch (e) {
+    return '';
+  }
+}
+window.getPatientPrimaryDiagnosis = getPatientPrimaryDiagnosis;
+
+function sugerirFolioEnHc() {
+  const hc = document.getElementById('doc_hc');
+  if (!hc) return;
+  const fEl = hc.querySelector('[name="folio"]');
+  const aseg = (hc.querySelector('[name="expediente"]')?.value || 'particular');
+  if (!fEl || typeof computeNextConsecutiveFolioAche !== 'function') return;
+  const next = computeNextConsecutiveFolioAche(aseg, typeof getHistorial === 'function' ? getHistorial() : []);
+  if (next && next.folio) {
+    fEl.value = next.folio;
+    fEl.dispatchEvent(new Event('input', { bubbles: true }));
+    toast('Folio sugerido: ' + next.folio);
+  }
+}
+window.sugerirFolioEnHc = sugerirFolioEnHc;
+
 function precargarDatosNota(tipo, opts) {
   opts = opts || {};
   const forceTime = opts.forceTime !== false;
   const med = getMedicoSesion();
-  let panelId = tipo === 'receta' ? 'doc_receta' : (tipo === 'interconsulta' ? 'doc_interconsulta' : (tipo === 'evol' ? 'doc_evol' : 'doc_hc'));
+  let panelId = tipo === 'receta' ? 'doc_receta' : (tipo === 'interconsulta' ? 'doc_interconsulta' : (tipo === 'evol' ? 'doc_evol' : (tipo === 'lab' ? 'doc_lab' : (tipo === 'imagen' ? 'doc_imagen' : 'doc_hc'))));
   // Si el modo activo es ped/RN, precargar en ese panel
   try {
     if (typeof docMode !== 'undefined' && (docMode === 'hc_ped' || docMode === 'hc_rn') &&
@@ -11408,8 +11564,8 @@ function precargarDatosNota(tipo, opts) {
 
   // Prefer shared data from HC panel (o el panel ped/RN activo)
   const hc = document.getElementById('doc_hc');
-  const src = (panel && panel.id && panel.id !== 'doc_evol' && panel.id !== 'doc_interconsulta' ? panel : null) || hc || panel;
-  const copyNames = ['apellido_paterno','apellido_materno','nombres','fnac','edad','genero','expediente','tel','direccion','correo','curp','alergias_lista','nombre','peso','talla','pa','temp'];
+  const src = (panel && panel.id && panel.id !== 'doc_evol' && panel.id !== 'doc_interconsulta' && panel.id !== 'doc_receta' && panel.id !== 'doc_lab' && panel.id !== 'doc_imagen' ? panel : null) || hc || panel;
+  const copyNames = ['apellido_paterno','apellido_materno','nombres','fnac','edad','genero','expediente','folio','tel','direccion','correo','curp','alergias_lista','nombre','peso','talla','pa','temp'];
   copyNames.forEach(name => {
     const from = src.querySelector('[name="' + name + '"]');
     const to = panel.querySelector('[name="' + name + '"]');
@@ -11429,12 +11585,17 @@ function precargarDatosNota(tipo, opts) {
     if (!el.value || opts.forceMed) el.value = med[name];
   });
 
+  // Autorrelleno del diagnóstico principal en notas/solicitudes (modificable solo para esa nota)
+  const primaryDx = opts.primaryDx !== undefined ? String(opts.primaryDx || '').trim() : getPatientPrimaryDiagnosis();
+
   if (tipo === 'interconsulta') {
     const dt = panel.querySelector('[name="ic_fecha_hora"]');
     if (dt && (forceTime || !dt.value)) {
       if (dt.type === 'datetime-local') dt.value = nowDatetimeLocalValue();
       else dt.value = nowDatetimeLocalValue().replace('T', ' ');
     }
+    const icDx = panel.querySelector('[name="ic_diagnostico"]');
+    if (icDx && !String(icDx.value || '').trim() && primaryDx) icDx.value = primaryDx;
     // También med_fecha si existe
     const mf = panel.querySelector('[name="med_fecha"]');
     if (mf && !mf.value) {
@@ -11451,14 +11612,23 @@ function precargarDatosNota(tipo, opts) {
     const rf = panel.querySelector('[name="rx_fecha"]');
     if (rf && !rf.value) rf.value = localISODate();
     const rxd = panel.querySelector('[name="rx_diagnostico"]');
-    const srcDx = document.querySelector('#doc_hc [name="dx_principal"]')?.value || document.querySelector('#doc_evol [name="ne_diagnostico_txt"]')?.value || '';
-    if (rxd && !rxd.value && srcDx) rxd.value = srcDx;
+    if (rxd && !String(rxd.value || '').trim() && primaryDx) rxd.value = primaryDx;
   }
   if (tipo === 'evol') {
     const nf = panel.querySelector('[name="ne_fecha"]');
     if (nf && !nf.value) nf.value = localISODate();
     const nh = panel.querySelector('[name="ne_hora"]');
     if (nh && (forceTime || !nh.value)) nh.value = nowTimeHHMM();
+    const neDx = panel.querySelector('[name="ne_dx"]');
+    if (neDx && !String(neDx.value || '').trim() && primaryDx) neDx.value = primaryDx;
+  }
+  if (tipo === 'lab') {
+    const labDx = panel.querySelector('[name="lab_dx"]');
+    if (labDx && !String(labDx.value || '').trim() && primaryDx) labDx.value = primaryDx;
+  }
+  if (tipo === 'imagen') {
+    const imgDx = panel.querySelector('[name="img_dx"]');
+    if (imgDx && !String(imgDx.value || '').trim() && primaryDx) imgDx.value = primaryDx;
   }
   if (tipo === 'hc') {
     const fh = panel.querySelector('[name="fecha_hc"]');
@@ -12104,18 +12274,12 @@ function getCurrentDocConfirmationState() {
     const mode = (typeof docMode !== 'undefined' && docMode) ? docMode : 'hc';
     const expectedTipo = resolveExpectedTipoDocForMode(mode);
     const id = (typeof currentDocHistorialId !== 'undefined') ? currentDocHistorialId : null;
-    if (id == null) {
-      return { confirmed: false, entry: null, mode: mode, expectedTipo: expectedTipo };
-    }
     const hist = typeof getHistorial === 'function' ? getHistorial() : [];
-    const prev = hist.find(h => String(h.id) === String(id)) || null;
-    const prevHospMatch = isHospitalDocMode(mode) && prev && prev.data && prev.data._doc_tipo === mode;
-    if (!prev || (!prevHospMatch && prev.tipo !== expectedTipo) || prev.creacionConfirmada === false) {
-      return { confirmed: false, entry: prev, mode: mode, expectedTipo: expectedTipo };
-    }
-    return { confirmed: true, entry: prev, mode: mode, expectedTipo: expectedTipo };
+    const prev = id != null ? (hist.find(h => String(h.id) === String(id)) || null) : null;
+    const hasName = Boolean(typeof nombreCompletoDesdeForm === 'function' && nombreCompletoDesdeForm().trim());
+    return { confirmed: Boolean(prev || hasName), entry: prev, mode: mode, expectedTipo: expectedTipo };
   } catch (e) {
-    return { confirmed: false, entry: null, mode: 'hc', expectedTipo: 'HC' };
+    return { confirmed: true, entry: null, mode: 'hc', expectedTipo: 'HC' };
   }
 }
 
@@ -12123,66 +12287,14 @@ function isCurrentDocConfirmed() {
   return getCurrentDocConfirmationState().confirmed;
 }
 
-function onDocConfirmCheckboxChange(chk) {
-  if (!chk) return;
-  const confirmed = isCurrentDocConfirmed();
-  if (confirmed) {
-    chk.checked = true;
-    return;
-  }
-  const lrChk = document.getElementById('lr_doc_confirm_chk');
-  const sbChk = document.getElementById('sb_doc_confirm_chk');
-  if (lrChk && lrChk !== chk) lrChk.checked = chk.checked;
-  if (sbChk && sbChk !== chk) sbChk.checked = chk.checked;
-  if (chk.checked && typeof toast === 'function') {
-    toast('Casilla marcada. Pulse «Confirmar» para crear y guardar el documento.');
-  }
-}
+function onDocConfirmCheckboxChange() {}
 window.onDocConfirmCheckboxChange = onDocConfirmCheckboxChange;
 
 function updateDocConfirmationUI() {
   try {
-    const st = getCurrentDocConfirmationState();
-    const isConf = !!st.confirmed;
-    const lrBox = document.getElementById('lr_doc_confirm_box');
-    const lrChk = document.getElementById('lr_doc_confirm_chk');
-    const lrBtn = document.getElementById('lr_btn_confirmar_doc');
-    const lrHint = document.getElementById('lr_doc_confirm_hint');
-    const sbBox = document.getElementById('sb_doc_confirm_box');
-    const sbChk = document.getElementById('sb_doc_confirm_chk');
-    const sbLbl = document.getElementById('sb_doc_confirm_label');
-    const sbBtn = document.getElementById('sb_btn_confirmar_doc');
-    const barBtn = document.getElementById('btn_confirmar_doc_bar');
-
-    if (lrBox) lrBox.classList.toggle('is-confirmed', isConf);
-    if (lrChk) {
-      if (isConf) lrChk.checked = true;
-      else if (lrBox && !lrBox.dataset.userToggled) lrChk.checked = false;
-    }
-    if (lrBtn) {
-      lrBtn.textContent = isConf ? 'Confirmado' : 'Confirmar';
-      lrBtn.title = isConf ? 'Creación confirmada en el expediente' : 'Confirmar creación del documento';
-    }
-    if (lrHint) {
-      lrHint.textContent = isConf
-        ? ('Documento confirmado en el expediente (' + st.expectedTipo + ').')
-        : ('Vista previa (' + st.expectedTipo + '): no se crea hasta confirmar.');
-    }
-
-    if (sbBox) sbBox.classList.toggle('is-confirmed', isConf);
-    if (sbChk && isConf) sbChk.checked = true;
-    if (sbLbl) sbLbl.textContent = isConf ? 'Confirmado' : 'Sin confirmar';
-    if (sbBtn) {
-      sbBtn.textContent = isConf ? 'Confirmado' : 'Confirmar';
-      sbBtn.className = isConf ? 'btn-ui soft-green' : 'btn-ui primary';
-    }
-    if (barBtn) {
-      barBtn.className = isConf ? 'btn-ui soft-green' : 'btn-ui primary';
-      const span = barBtn.querySelector('span');
-      if (span) span.textContent = isConf ? 'Creación confirmada' : 'Confirmar creación';
-    }
-    if (!isConf && typeof setAutosaveStatus === 'function') {
-      setAutosaveStatus('Sin confirmar creación', 'unsaved');
+    const stateEl = document.getElementById('dcb_doc_state');
+    if (stateEl && stateEl.textContent === 'Sin confirmar creación') {
+      stateEl.textContent = 'Listo para guardar';
     }
   } catch (e) {}
 }
@@ -12266,8 +12378,8 @@ async function confirmarCreacionDocumentoActual(opts) {
   });
   updateDocConfirmationUI();
   if (res && res.entry) {
-    setAutosaveStatus('Creación confirmada', 'saved');
-    toast('Creación confirmada: ' + (res.entry.tipo || 'Documento'));
+    setAutosaveStatus('Guardado', 'saved');
+    toast('Documento guardado: ' + (res.entry.tipo || 'Documento'));
     return true;
   }
   return false;
@@ -12377,11 +12489,11 @@ const NUEVO_DOC_LABELS = {
 
 function getNuevoDocTipoSeleccionado() {
   const checked = document.querySelector('#nuevo_doc_modal input[name="nuevo_doc_tipo"]:checked');
-  return checked ? checked.value : '';
+  return checked ? checked.value : 'hc';
 }
 
 function onNuevoDocTipoSelected() {
-  const tipo = getNuevoDocTipoSeleccionado();
+  const tipo = getNuevoDocTipoSeleccionado() || 'hc';
   const btn = document.getElementById('btn_confirmar_nuevo_doc');
   const sel = document.getElementById('nuevo_doc_selection');
   const labels = document.querySelectorAll('#nuevo_doc_tipo_group .nuevo-doc-opt');
@@ -12392,20 +12504,70 @@ function onNuevoDocTipoSelected() {
     lab.style.boxShadow = on ? '0 0 0 3px rgba(29,78,216,0.15)' : 'none';
   });
   if (btn) {
-    btn.disabled = !tipo;
-    btn.style.opacity = tipo ? '1' : '0.55';
-    btn.textContent = tipo
-      ? ('Crear documento · ' + (NUEVO_DOC_LABELS[tipo] || tipo))
-      : 'Crear documento';
+    btn.disabled = false;
+    btn.style.opacity = '1';
+    btn.textContent = 'Iniciar · ' + (NUEVO_DOC_LABELS[tipo] || tipo);
   }
   if (sel) {
-    sel.textContent = tipo
-      ? ('Tipo elegido: ' + (NUEVO_DOC_LABELS[tipo] || tipo) + '. Pulse «Crear documento» para continuar.')
-      : 'Seleccione un tipo de documento…';
-    sel.style.color = tipo ? '#1e40af' : '#334155';
+    sel.textContent = 'Se abrirá: ' + (NUEVO_DOC_LABELS[tipo] || tipo);
+    sel.style.color = '#1e40af';
   }
 }
 window.onNuevoDocTipoSelected = onNuevoDocTipoSelected;
+
+function actualizarEdadNuevoDocModal() {
+  const fnEl = document.getElementById('nd_fnac');
+  const edEl = document.getElementById('nd_edad_calc');
+  if (!fnEl || !edEl) return;
+  if (!fnEl.value) { edEl.value = ''; return; }
+  const years = typeof edadDesdeFechaNac === 'function' ? edadDesdeFechaNac(fnEl.value) : null;
+  if (years == null) { edEl.value = ''; return; }
+  edEl.value = years === 1 ? '1 año' : (years + ' años');
+}
+window.actualizarEdadNuevoDocModal = actualizarEdadNuevoDocModal;
+
+function sugerirFolioNuevoDocModal() {
+  const aseg = document.getElementById('nd_aseg')?.value || 'particular';
+  const fEl = document.getElementById('nd_folio');
+  if (!fEl || typeof computeNextConsecutiveFolioAche !== 'function') return;
+  const next = computeNextConsecutiveFolioAche(aseg, typeof getHistorial === 'function' ? getHistorial() : []);
+  if (next && next.folio) {
+    fEl.value = next.folio;
+    fEl.focus();
+  }
+}
+window.sugerirFolioNuevoDocModal = sugerirFolioNuevoDocModal;
+
+function onNuevoDocExistingPatientChange() {
+  const sel = document.getElementById('nuevo_doc_existing_patient');
+  const basic = document.getElementById('nuevo_doc_basic_fields');
+  if (!sel || !basic) return;
+  basic.style.display = sel.value ? 'none' : 'grid';
+}
+window.onNuevoDocExistingPatientChange = onNuevoDocExistingPatientChange;
+
+function _populateNuevoDocModalOptions() {
+  const asegSel = document.getElementById('nd_aseg');
+  if (asegSel && typeof getAseguradorasList === 'function') {
+    const cur = asegSel.value || 'particular';
+    const list = getAseguradorasList();
+    asegSel.innerHTML = list.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.alias || a.nombre)}</option>`).join('');
+    if (list.some(a => a.id === cur)) asegSel.value = cur;
+    else if (list.some(a => a.id === 'particular')) asegSel.value = 'particular';
+  }
+  const pacSel = document.getElementById('nuevo_doc_existing_patient');
+  if (pacSel && typeof getPacientesAgrupados === 'function') {
+    const groups = getPacientesAgrupados().slice(0, 100);
+    let html = '<option value="">— Nuevo paciente (capturar datos básicos) —</option>';
+    groups.forEach(g => {
+      const f = typeof resolvePatientGroupFolio === 'function' ? resolvePatientGroupFolio({ items: g.docs || [] }) : '—';
+      const folTxt = f && f !== '—' ? (' [' + f + ']') : '';
+      html += `<option value="${escapeHtml(g.key)}">${escapeHtml(g.nombre + folTxt)}</option>`;
+    });
+    pacSel.innerHTML = html;
+    pacSel.value = '';
+  }
+}
 
 function _nuevoDocModalKeyHandler(ev) {
   if (ev.key === 'Escape') {
@@ -12415,13 +12577,8 @@ function _nuevoDocModalKeyHandler(ev) {
   }
   if (ev.key === 'Enter' && !ev.shiftKey) {
     const t = ev.target;
-    // Enter en un radio = seleccionar y habilitar botón; segundo Enter en botón crea
-    if (t && t.name === 'nuevo_doc_tipo') {
-      onNuevoDocTipoSelected();
-      return;
-    }
-    const btn = document.getElementById('btn_confirmar_nuevo_doc');
-    if (btn && !btn.disabled && (t === btn || t === document.getElementById('nuevo_doc_modal'))) {
+    if (t && t.tagName === 'TEXTAREA') return;
+    if (t && t.id === 'btn_confirmar_nuevo_doc') {
       ev.preventDefault();
       confirmarCrearNuevoDocumento();
     }
@@ -12429,21 +12586,28 @@ function _nuevoDocModalKeyHandler(ev) {
 }
 
 function abrirNuevoDocumento() {
-  // Reset: ninguna opción marcada; no se crea hasta confirmar
-  document.querySelectorAll('#nuevo_doc_modal input[name="nuevo_doc_tipo"]').forEach(function (r) {
-    r.checked = false;
+  _populateNuevoDocModalOptions();
+  ['nd_nombres', 'nd_ap', 'nd_am', 'nd_fnac', 'nd_edad_calc', 'nd_folio'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
   });
+  const gen = document.getElementById('nd_genero');
+  if (gen) gen.value = '';
+  onNuevoDocExistingPatientChange();
+
+  const hcRadio = document.querySelector('#nuevo_doc_modal input[name="nuevo_doc_tipo"][value="hc"]');
+  if (hcRadio) hcRadio.checked = true;
   onNuevoDocTipoSelected();
+
   const modal = document.getElementById('nuevo_doc_modal');
   if (modal) {
     modal.removeEventListener('keydown', _nuevoDocModalKeyHandler);
     modal.addEventListener('keydown', _nuevoDocModalKeyHandler);
   }
   setOverlayOpen('nuevo_doc_modal', true);
-  // Enfocar primer radio para teclado (sin marcarlo)
   try {
-    const first = document.querySelector('#nuevo_doc_modal input[name="nuevo_doc_tipo"]');
-    if (first) setTimeout(function () { first.focus(); }, 80);
+    const first = document.getElementById('nd_nombres');
+    if (first) setTimeout(function () { first.focus(); }, 60);
   } catch (e) {}
 }
 function cerrarNuevoDocumento() {
@@ -12452,14 +12616,53 @@ function cerrarNuevoDocumento() {
   setOverlayOpen('nuevo_doc_modal', false);
 }
 
-/** Confirma desde el modal: solo crea si hay tipo seleccionado */
+/** Inicia un documento nuevo para paciente existente o con datos básicos (solo Nombre + Fecha de nacimiento). */
 function confirmarCrearNuevoDocumento() {
-  const tipo = getNuevoDocTipoSeleccionado();
-  if (!tipo) {
-    toast('Seleccione primero el tipo de documento');
+  const tipo = getNuevoDocTipoSeleccionado() || 'hc';
+  const existingKey = (document.getElementById('nuevo_doc_existing_patient')?.value || '').trim();
+  if (existingKey) {
+    cerrarNuevoDocumento();
+    if (typeof nuevaAtencionMismoPaciente === 'function') {
+      nuevaAtencionMismoPaciente(existingKey, tipo);
+    }
     return;
   }
-  crearNuevoDocumento(tipo, { skipBrowserConfirm: true });
+
+  const nombres = (document.getElementById('nd_nombres')?.value || '').trim();
+  const ap = (document.getElementById('nd_ap')?.value || '').trim();
+  const am = (document.getElementById('nd_am')?.value || '').trim();
+  const fnac = (document.getElementById('nd_fnac')?.value || '').trim();
+  const genero = (document.getElementById('nd_genero')?.value || '').trim();
+  const aseg = (document.getElementById('nd_aseg')?.value || 'particular').trim();
+  const folio = (document.getElementById('nd_folio')?.value || '').trim();
+
+  if (!nombres && !ap) {
+    toast('Capture el nombre del paciente para iniciar');
+    const el = document.getElementById('nd_nombres');
+    if (el) el.focus();
+    return;
+  }
+  if (!fnac) {
+    toast('Capture la fecha de nacimiento del paciente para iniciar');
+    const el = document.getElementById('nd_fnac');
+    if (el) el.focus();
+    return;
+  }
+
+  const years = typeof edadDesdeFechaNac === 'function' ? edadDesdeFechaNac(fnac) : null;
+  const edadTxt = years == null ? '' : (years === 1 ? '1 año' : (years + ' años'));
+  const basicData = {
+    nombres: nombres,
+    apellido_paterno: ap,
+    apellido_materno: am,
+    nombre: [nombres, ap, am].filter(Boolean).join(' ').trim(),
+    fnac: fnac,
+    edad: edadTxt,
+    genero: genero,
+    expediente: aseg || 'particular',
+    folio: folio
+  };
+  crearNuevoDocumento(tipo, { skipBrowserConfirm: true, basicPatientData: basicData });
 }
 window.confirmarCrearNuevoDocumento = confirmarCrearNuevoDocumento;
 
@@ -12521,9 +12724,35 @@ async function crearNuevoDocumento(tipo, opts) {
   selectedPatientKey = '';
   selectedNoteId = null;
   setDocMode(tipo, true);
+  if (opts.basicPatientData && typeof opts.basicPatientData === 'object') {
+    const bp = opts.basicPatientData;
+    const targetPanel = document.getElementById(
+      (window.AchePedRN && AchePedRN.panelIdForMode)
+        ? AchePedRN.panelIdForMode(tipo)
+        : (tipo === 'interconsulta' ? 'doc_interconsulta' : (tipo === 'evol' ? 'doc_evol' : 'doc_hc'))
+    ) || document.getElementById('doc_hc');
+    const hcEl = document.getElementById('doc_hc');
+    const applyBasic = (p) => {
+      if (!p) return;
+      ['nombres', 'apellido_paterno', 'apellido_materno', 'nombre', 'fnac', 'edad', 'genero', 'expediente', 'folio'].forEach(k => {
+        const el = p.querySelector('[name="' + k + '"]');
+        if (!el) return;
+        if (k === 'expediente' && el.tagName === 'SELECT' && typeof setInsurerSelectValue === 'function') {
+          setInsurerSelectValue(el, bp[k] || 'particular');
+        } else if (bp[k] !== undefined && bp[k] !== null) {
+          el.value = String(bp[k]);
+        }
+      });
+    };
+    applyBasic(hcEl);
+    if (targetPanel && targetPanel !== hcEl) applyBasic(targetPanel);
+    try { if (typeof syncNombreCompleto === 'function') syncNombreCompleto(); } catch (e) {}
+    try { if (typeof calcularEdad === 'function') calcularEdad(); } catch (e) {}
+    try { if (typeof toggleAsegFields === 'function') toggleAsegFields(); } catch (e) {}
+  }
   try {
     const preTipo = (tipo === 'interconsulta' || tipo === 'evol') ? tipo : 'hc';
-    precargarDatosNota(preTipo, { forceTime: true, forceMed: true });
+    precargarDatosNota(preTipo, { forceTime: true, forceMed: true, primaryDx: opts.basicPatientData ? '' : undefined });
   } catch (e) {}
 
   if (tipo === 'interconsulta' && icSnap) {
@@ -12561,7 +12790,7 @@ async function crearNuevoDocumento(tipo, opts) {
   }
 
   setAppView('documento');
-  toast('Formulario de ' + label + ' listo · confirme para registrarlo');
+  toast('Formulario de ' + label + ' listo');
   try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
   const pidFocus = (window.AchePedRN && AchePedRN.panelIdForMode)
     ? AchePedRN.panelIdForMode(tipo === 'interconsulta' ? 'interconsulta' : (tipo === 'evol' ? 'evol' : tipo))
@@ -13492,19 +13721,19 @@ function filtrarCIE(isOnlineUpdate, immediate) {
         score += 100;
         matches.push({ item, score, freq });
       } else if (words.length > 0) {
-        let matched = false;
+        let allMatched = true;
         for (let j = 0; j < words.length; j++) {
           const w = words[j];
-          if (name.includes(w)) {
-            score += 25;
-            matched = true;
+          const wClean = w.replace(/[.\-\s]/g, '');
+          const inName = name.includes(w);
+          const inCode = code.includes(w) || (wClean && codeClean.includes(wClean));
+          if (!inName && !inCode) {
+            allMatched = false;
+            break;
           }
-          if (code.includes(w)) {
-            score += 20;
-            matched = true;
-          }
+          score += inCode ? 30 : 25;
         }
-        if (matched) {
+        if (allMatched) {
           matches.push({ item, score, freq });
         }
       }
@@ -13536,6 +13765,320 @@ function filtrarCIE(isOnlineUpdate, immediate) {
     _cieOnlineTimer = setTimeout(() => buscarCIEOnline(q), 250);
   }
 }
+
+/* ===== Autocompletado Universal CIE-10 (API notasalud.com + catálogo local, coincidencia estricta AND) ===== */
+(function initAcheCie10Autocomplete() {
+  const DX_SELECTOR = [
+    '[name="dx"]',
+    '[name="ne_dx"]',
+    '[name="ic_diagnostico"]',
+    '[name="rx_diagnostico"]',
+    '[name="lab_dx"]',
+    '[name="img_dx"]',
+    '[name="diagnostico"]',
+    '[name="diagnosticoIngreso"]',
+    '[name="diagnosticoFinal"]',
+    '[name="diagnosticoPreoperatorio"]',
+    '[name="diagnosticoPostoperatorio"]',
+    '[name="ci_dx"]',
+    '[data-cie10-autocomplete="1"]'
+  ].join(',');
+
+  const apiCache = new Map();
+  let menuEl = null;
+  let activeInput = null;
+  let currentItems = [];
+  let activeIndex = -1;
+  let debounceTimer = null;
+  let abortCtrl = null;
+
+  function normStrict(s) {
+    return String(s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+  }
+
+  function formatApiCode(code) {
+    const raw = String(code || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (/^[A-Z]\d{3}$/.test(raw)) return raw.slice(0, 3) + '.' + raw.slice(3);
+    return raw;
+  }
+
+  function getActiveLineInfo(el) {
+    const val = String(el.value || '');
+    if (el.tagName !== 'TEXTAREA') {
+      return { text: val, start: 0, end: val.length };
+    }
+    const pos = typeof el.selectionStart === 'number' ? el.selectionStart : val.length;
+    const lineStart = val.lastIndexOf('\n', Math.max(0, pos - 1)) + 1;
+    let lineEnd = val.indexOf('\n', pos);
+    if (lineEnd === -1) lineEnd = val.length;
+    return { text: val.slice(lineStart, lineEnd), start: lineStart, end: lineEnd };
+  }
+
+  function matchesAllTokensStrict(item, tokens) {
+    if (!tokens.length) return false;
+    const codeRaw = normStrict(item.c || '');
+    const codeClean = codeRaw.replace(/[.\-\s]/g, '');
+    const descNorm = normStrict(item.n || '');
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      const tClean = t.replace(/[.\-\s]/g, '');
+      const ok = descNorm.includes(t) || codeRaw.includes(t) || (tClean && codeClean.includes(tClean));
+      if (!ok) return false;
+    }
+    return true;
+  }
+
+  function searchLocalStrict(query, limit) {
+    const qNorm = normStrict(query);
+    if (qNorm.length < 2) return [];
+    const tokens = qNorm.split(/\s+/).filter(Boolean);
+    const list = typeof getCIEActiveList === 'function' ? getCIEActiveList() : (typeof CIE10_LIST !== 'undefined' ? CIE10_LIST : []);
+    const out = [];
+    const qClean = qNorm.replace(/[.\-\s]/g, '');
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      if (!it || !it.c) continue;
+      if (!matchesAllTokensStrict(it, tokens)) continue;
+      const codeNorm = normStrict(it.c);
+      const codeClean = codeNorm.replace(/[.\-\s]/g, '');
+      const descNorm = normStrict(it.n);
+      let score = 0;
+      if (codeNorm === qNorm || codeClean === qClean || descNorm === qNorm) score = 1000;
+      else if (codeNorm.startsWith(qNorm) || codeClean.startsWith(qClean) || descNorm.startsWith(qNorm)) score = 500;
+      else score = 100;
+      out.push({ c: String(it.c).toUpperCase(), n: String(it.n || ''), score: score, source: 'local' });
+    }
+    out.sort((a, b) => b.score - a.score || a.c.localeCompare(b.c));
+    return out.slice(0, limit || 20);
+  }
+
+  async function searchApiStrict(query, limit) {
+    const qNorm = normStrict(query);
+    if (qNorm.length < 2) return [];
+    const tokens = qNorm.split(/\s+/).filter(Boolean);
+    const cacheKey = qNorm;
+    let rawItems = apiCache.get(cacheKey);
+    if (!rawItems) {
+      if (abortCtrl) {
+        try { abortCtrl.abort(); } catch (e) {}
+      }
+      abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      try {
+        const apiQuery = tokens.length > 1 ? tokens.sort((a, b) => b.length - a.length)[0] : query;
+        const url = 'https://notasalud.com/buscar/cie-10?q=' + encodeURIComponent(apiQuery) + '&limit=30';
+        const res = await fetch(url, abortCtrl ? { signal: abortCtrl.signal } : undefined);
+        if (!res.ok) return [];
+        const json = await res.json();
+        const arr = Array.isArray(json && json.results) ? json.results : [];
+        rawItems = arr
+          .filter(x => x && x.codigo && x.nombre)
+          .map(x => ({ c: formatApiCode(x.codigo), n: String(x.nombre).trim(), source: 'api' }));
+        apiCache.set(cacheKey, rawItems);
+        if (apiCache.size > 80) {
+          const firstKey = apiCache.keys().next().value;
+          apiCache.delete(firstKey);
+        }
+      } catch (e) {
+        return [];
+      }
+    }
+    return rawItems.filter(it => matchesAllTokensStrict(it, tokens)).slice(0, limit || 20);
+  }
+
+  function mergeStrictResults(localArr, apiArr, limit) {
+    const map = new Map();
+    const push = (it) => {
+      const k = String(it.c || '').toUpperCase().replace(/[.\-\s]/g, '');
+      if (!k || map.has(k)) return;
+      map.set(k, it);
+    };
+    apiArr.forEach(push);
+    localArr.forEach(push);
+    return Array.from(map.values()).slice(0, limit || 20);
+  }
+
+  function ensureMenuEl() {
+    if (menuEl && document.body.contains(menuEl)) return menuEl;
+    menuEl = document.createElement('div');
+    menuEl.id = 'ache_cie10_ac_menu';
+    menuEl.setAttribute('role', 'listbox');
+    menuEl.setAttribute('aria-label', 'Sugerencias de diagnóstico CIE-10');
+    document.body.appendChild(menuEl);
+    return menuEl;
+  }
+
+  function positionMenu(el) {
+    if (!menuEl || !el) return;
+    const rect = el.getBoundingClientRect();
+    const width = Math.max(260, Math.min(540, rect.width));
+    let left = rect.left;
+    if (left + width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - width - 8);
+    const spaceBelow = window.innerHeight - rect.bottom - 10;
+    let top = rect.bottom + 4;
+    if (spaceBelow < 180 && rect.top > 200) {
+      top = Math.max(8, rect.top - Math.min(260, menuEl.offsetHeight || 220) - 4);
+    }
+    menuEl.style.left = left + 'px';
+    menuEl.style.top = top + 'px';
+    menuEl.style.width = width + 'px';
+  }
+
+  function closeMenu() {
+    if (menuEl) {
+      menuEl.classList.remove('is-open');
+      menuEl.innerHTML = '';
+    }
+    currentItems = [];
+    activeIndex = -1;
+  }
+
+  function applySelection(idx) {
+    if (!activeInput || idx < 0 || idx >= currentItems.length) return;
+    const picked = currentItems[idx];
+    const lineInfo = getActiveLineInfo(activeInput);
+    const formatted = picked.c + ' — ' + picked.n;
+    const curVal = String(activeInput.value || '');
+    if (activeInput.tagName === 'TEXTAREA') {
+      const before = curVal.slice(0, lineInfo.start);
+      const after = curVal.slice(lineInfo.end);
+      activeInput.value = before + formatted + after;
+    } else {
+      activeInput.value = formatted;
+    }
+    // Actualizar campo oculto cie10 del mismo panel si existe
+    const panel = activeInput.closest('.doc-panel');
+    if (panel) {
+      const cieHidden = panel.querySelector('[name="cie10"]');
+      if (cieHidden) {
+        const prevCodes = String(cieHidden.value || '').split(',').map(s => s.trim()).filter(Boolean);
+        if (!prevCodes.includes(picked.c)) prevCodes.push(picked.c);
+        cieHidden.value = prevCodes.join(', ');
+      }
+    }
+    try {
+      if (typeof registrarUsoCIE === 'function') registrarUsoCIE(picked.c);
+    } catch (e) {}
+    activeInput.dispatchEvent(new Event('input', { bubbles: true }));
+    activeInput.dispatchEvent(new Event('change', { bubbles: true }));
+    const keepFocus = activeInput;
+    closeMenu();
+    try { keepFocus.focus(); } catch (e) {}
+  }
+
+  function renderMenu(query, items, isLoadingApi) {
+    const el = ensureMenuEl();
+    currentItems = items;
+    activeIndex = -1;
+    const esc = (s) => (typeof escapeHtml === 'function' ? escapeHtml(s) : String(s || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c])));
+    let html = `<div class="ache-cie-ac-head"><span>CIE-10 · «${esc(query)}»</span><span>${isLoadingApi ? 'Consultando API…' : (items.length + ' coincidencia(s)')}</span></div>`;
+    if (!items.length) {
+      html += `<div class="ache-cie-ac-empty">${isLoadingApi ? 'Buscando diagnósticos en CIE-10…' : 'Sin coincidencias en CIE-10 para esta búsqueda.'}</div>`;
+    } else {
+      items.forEach((it, idx) => {
+        html += `<button type="button" class="ache-cie-ac-opt" role="option" data-cie-idx="${idx}"><span class="ache-cie-ac-code">${esc(it.c)}</span><span>${esc(it.n)}</span></button>`;
+      });
+    }
+    el.innerHTML = html;
+    el.classList.add('is-open');
+    positionMenu(activeInput);
+    el.querySelectorAll('.ache-cie-ac-opt').forEach(btn => {
+      btn.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const i = parseInt(btn.getAttribute('data-cie-idx') || '-1', 10);
+        applySelection(i);
+      });
+    });
+  }
+
+  function highlightActiveOpt() {
+    if (!menuEl) return;
+    menuEl.querySelectorAll('.ache-cie-ac-opt').forEach((btn, i) => {
+      btn.classList.toggle('is-active', i === activeIndex);
+      if (i === activeIndex) btn.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function triggerSearchFor(el) {
+    const info = getActiveLineInfo(el);
+    const q = info.text.trim();
+    if (q.length < 2 || /\s—\s/.test(q)) {
+      closeMenu();
+      return;
+    }
+    activeInput = el;
+    const localMatches = searchLocalStrict(q, 20);
+    renderMenu(q, localMatches, true);
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(async () => {
+      if (activeInput !== el) return;
+      const curQ = getActiveLineInfo(el).text.trim();
+      if (curQ !== q) return;
+      if (typeof cargarCatalogoCIE10Espanol === 'function') {
+        cargarCatalogoCIE10Espanol(false).catch(() => {});
+      }
+      const apiMatches = await searchApiStrict(q, 20);
+      if (activeInput !== el || getActiveLineInfo(el).text.trim() !== q) return;
+      const refreshedLocal = searchLocalStrict(q, 20);
+      const merged = mergeStrictResults(refreshedLocal, apiMatches, 20);
+      renderMenu(q, merged, false);
+    }, 180);
+  }
+
+  document.addEventListener('input', (ev) => {
+    const t = ev.target;
+    if (!t || !t.matches || !t.matches(DX_SELECTOR)) return;
+    if (t.readOnly || t.disabled) return;
+    triggerSearchFor(t);
+  }, true);
+
+  document.addEventListener('keydown', (ev) => {
+    if (!menuEl || !menuEl.classList.contains('is-open') || !activeInput) return;
+    if (ev.target !== activeInput) return;
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      closeMenu();
+    } else if (ev.key === 'ArrowDown') {
+      if (!currentItems.length) return;
+      ev.preventDefault();
+      activeIndex = (activeIndex + 1) % currentItems.length;
+      highlightActiveOpt();
+    } else if (ev.key === 'ArrowUp') {
+      if (!currentItems.length) return;
+      ev.preventDefault();
+      activeIndex = activeIndex <= 0 ? currentItems.length - 1 : activeIndex - 1;
+      highlightActiveOpt();
+    } else if (ev.key === 'Enter' && activeIndex >= 0) {
+      ev.preventDefault();
+      applySelection(activeIndex);
+    }
+  }, true);
+
+  document.addEventListener('click', (ev) => {
+    if (!menuEl || !menuEl.classList.contains('is-open')) return;
+    if (menuEl.contains(ev.target) || ev.target === activeInput) return;
+    closeMenu();
+  });
+
+  window.addEventListener('scroll', () => {
+    if (menuEl && menuEl.classList.contains('is-open') && activeInput) positionMenu(activeInput);
+  }, true);
+  window.addEventListener('resize', () => {
+    if (menuEl && menuEl.classList.contains('is-open') && activeInput) positionMenu(activeInput);
+  });
+
+  window.AcheCie10Autocomplete = {
+    close: closeMenu,
+    searchLocalStrict,
+    searchApiStrict,
+    mergeStrictResults,
+    triggerFor: triggerSearchFor
+  };
+})();
 
 function agregarCIESeleccionado() {
   const els = getActiveCieEls();
@@ -16647,7 +17190,20 @@ async function pullPatientsFromDb(targetDb, mods, globalCol, mediCol, entriesToM
     const rev = getEntryRev(raw);
 
     let entryObj = null;
-    if (raw.data) {
+    const hasMediSwiftPayload = Boolean(raw.acheSwift || raw.signosVitales || raw.historiaClinicaNom004 || raw.nombre);
+    if (
+      (raw.syncedFrom === 'medi-swift-worker' && hasMediSwiftPayload) ||
+      (!raw.data && (raw.acheSwift || raw.signosVitales || raw.historiaClinicaNom004))
+    ) {
+      const mergedInput = raw.data && typeof raw.data === 'object'
+        ? Object.assign({}, raw, {
+            acheSwift: Object.assign({}, raw.acheSwift || {}, {
+              data: Object.assign({}, raw.data, (raw.acheSwift && raw.acheSwift.data) || {})
+            })
+          })
+        : raw;
+      entryObj = convertMediSwiftDocToAcheEntry(mergedInput, docId);
+    } else if (raw.data) {
       entryObj = Object.assign({}, raw, {
         id: docId,
         nombre: raw.nombre != null ? String(raw.nombre) : '',
@@ -16757,20 +17313,11 @@ async function syncCloudHistorial() {
         lsKey: (k) => 'ms:v2:mediswift-flagship:' + k
       };
 
-  // 1. Obtener de ache-swift
+  // 1. Obtener de ache-swift (fuente canónica institucional sincronizada por el worker backend)
   await pullPatientsFromDb(ctx.db, ctx.mods, clinicCtx.pacientesGlobalCol, clinicCtx.patientsCol, entriesToMerge, counts);
 
-  // 2. Obtener del proyecto hermano mediswift-hospital mediante ensureMediSwiftBridge()
-  if (typeof window.ensureMediSwiftBridge === 'function') {
-    try {
-      const ms = await window.ensureMediSwiftBridge();
-      if (ms && ms.db && ms.mods) {
-        await pullPatientsFromDb(ms.db, ms.mods, clinicCtx.pacientesGlobalCol, clinicCtx.patientsCol, entriesToMerge, counts);
-      }
-    } catch (eBridge) {
-      console.warn('syncCloudHistorial MediSwift bridge error:', eBridge);
-    }
-  }
+  // Nota: El puente directo anónimo hacia mediswift-hospital fue retirado al activar reglas zero-trust;
+  // la replicación MediSwift <-> AcheSwift fluye de forma durable vía Cloud Functions v2 hacia /institutions/{clinicId}/patients.
 
   const errors = counts.errors;
 
@@ -17588,7 +18135,9 @@ async function cambiarColorAseguradora(id, color) {
   if (idx < 0) return;
   list[idx].color = color;
   saveAseguradorasList(list);
-  await renderGestorAseguradoras();
+  try {
+    await renderGestorAseguradoras();
+  } catch (e) {}
   try {
     if (typeof invalidateHistorialCache === 'function') invalidateHistorialCache();
     const box = document.getElementById('historial_tabla');
@@ -19483,10 +20032,7 @@ function saveToHistorial(opts) {
     }
 
     const explicitConfirm = Boolean(opts.explicitConfirm);
-    const existingConfirmedSameType = Boolean(!isNew && prev && prev.tipo === tipoDoc && prev.creacionConfirmada !== false);
-    if (!explicitConfirm && !existingConfirmedSameType) {
-      return null;
-    }
+    // Sin bloqueo por "confirmar creación": basta con que exista el nombre del paciente
 
     // Blindar institución activa en los datos guardados (nunca mezclar datos de hospital al guardar paciente)
     try {
@@ -19521,30 +20067,33 @@ function saveToHistorial(opts) {
     const resolvedAsegSave = (typeof resolveActiveInsurerValue === 'function' ? resolveActiveInsurerValue({ data, prev: anchor }) : '') || data.expediente || data.aseguradora || (anchor && anchor.aseguradora) || '';
     if (resolvedAsegSave) data.expediente = resolvedAsegSave;
 
+    // Folio opcional y editable: nunca se asigna automáticamente si el usuario no lo pide
     let resolvedFolio = extractCleanClinicalFolioFromItem({
-      folio: data.folio || (anchor && anchor.folio),
-      folioPrefijo: data.folioPrefijo || (anchor && anchor.folioPrefijo),
-      folioNumero: data.folioNumero || (anchor && anchor.folioNumero),
+      folio: data.folio !== undefined ? data.folio : (anchor && anchor.folio),
+      folioPrefijo: data.folioPrefijo !== undefined ? data.folioPrefijo : (anchor && anchor.folioPrefijo),
+      folioNumero: data.folioNumero !== undefined ? data.folioNumero : (anchor && anchor.folioNumero),
       aseguradora: resolvedAsegSave,
       data: data
     });
-    let resolvedFolioPref = String(data.folioPrefijo || (anchor && anchor.folioPrefijo) || '').trim().toUpperCase();
-    let resolvedFolioNum = String(data.folioNumero || (anchor && anchor.folioNumero) || '').trim();
-    if (!resolvedFolio && explicitConfirm) {
-      const nextF = computeNextConsecutiveFolioAche(resolvedAsegSave, allHistBeforeSave);
-      resolvedFolio = nextF.folio;
-      resolvedFolioPref = nextF.folioPrefijo;
-      resolvedFolioNum = nextF.folioNumero;
-    } else if (resolvedFolio && (!resolvedFolioPref || !resolvedFolioNum)) {
+    if (data.folio !== undefined && String(data.folio).trim() === '' && prev && prev.folio && !isNew) {
+      // Usuario borró explícitamente el folio en la ficha
+      resolvedFolio = '';
+    }
+    let resolvedFolioPref = '';
+    let resolvedFolioNum = '';
+    if (resolvedFolio) {
       const mFol = resolvedFolio.match(/^([A-Z]+)(\d+)$/);
       if (mFol) {
         resolvedFolioPref = mFol[1];
         resolvedFolioNum = mFol[2];
+      } else {
+        resolvedFolioPref = String(data.folioPrefijo || '').trim().toUpperCase();
+        resolvedFolioNum = String(data.folioNumero || '').trim();
       }
     }
-    if (resolvedFolio) data.folio = resolvedFolio;
-    if (resolvedFolioPref) data.folioPrefijo = resolvedFolioPref;
-    if (resolvedFolioNum) data.folioNumero = resolvedFolioNum;
+    data.folio = resolvedFolio;
+    data.folioPrefijo = resolvedFolioPref;
+    data.folioNumero = resolvedFolioNum;
     if (mergedPatientUid) data.mergedPatientUid = mergedPatientUid;
     data.creacionConfirmada = true;
     const entry = {
@@ -22639,7 +23188,7 @@ function programarAutoguardado(opts) {
   markLocalEdit();
   const confirmedDoc = typeof isCurrentDocConfirmed === 'function' ? isCurrentDocConfirmed() : false;
   if (!confirmedDoc) {
-    setAutosaveStatus('Sin confirmar creación', 'unsaved');
+    setAutosaveStatus('Listo para guardar', 'unsaved');
     clearTimeout(_autosaveTimer);
     _autosaveTimer = setTimeout(() => {
       _autosaveTimer = null;
@@ -22723,7 +23272,7 @@ function flushAutoguardado() {
       if (currentDocHistorialId == null) {
         storageSet(getUltimoFormKey(), JSON.stringify(getFormData()));
       }
-      setAutosaveStatus('Sin confirmar creación', 'unsaved');
+      setAutosaveStatus('Listo para guardar', 'unsaved');
       return 'unsaved';
     }
     const data = getFormData();
@@ -24336,8 +24885,19 @@ function attachClinicPatientListeners(targetDb, mods, globalCol, mediCol, option
   const normalizeDocToEntry = (docSnap) => {
     const raw = docSnap.data() || {};
     const docId = String(raw.id || docSnap.id);
-    if (!raw.data && (raw.acheSwift || raw.signosVitales || raw.historiaClinicaNom004)) {
-      const conv = convertMediSwiftDocToAcheEntry(raw, docId);
+    const hasMediSwiftPayload = Boolean(raw.acheSwift || raw.signosVitales || raw.historiaClinicaNom004 || raw.nombre);
+    if (
+      (raw.syncedFrom === 'medi-swift-worker' && hasMediSwiftPayload) ||
+      (!raw.data && (raw.acheSwift || raw.signosVitales || raw.historiaClinicaNom004))
+    ) {
+      const mergedInput = raw.data && typeof raw.data === 'object'
+        ? Object.assign({}, raw, {
+            acheSwift: Object.assign({}, raw.acheSwift || {}, {
+              data: Object.assign({}, raw.data, (raw.acheSwift && raw.acheSwift.data) || {})
+            })
+          })
+        : raw;
+      const conv = convertMediSwiftDocToAcheEntry(mergedInput, docId);
       if (conv) return conv;
     }
     const purged = typeof isEntryPurged === 'function' ? isEntryPurged(raw) : !!raw.purgado;
@@ -24581,16 +25141,8 @@ function startPacientesListenerIfNeeded(opts) {
     console.warn('startPacientesListener', err);
   });
 
-  // Puente en tiempo real hacia mediswift-hospital
-  if (typeof window.ensureMediSwiftBridge === 'function') {
-    window.ensureMediSwiftBridge().then((ms) => {
-      if (!ms || !ms.db || !ms.mods) return;
-      if (!_pacientesListenerActive || _pacientesListenerClinicId !== targetClinicId) return;
-      attachClinicPatientListeners(ms.db, ms.mods, clinicCtx.pacientesGlobalCol, clinicCtx.patientsCol, {
-        trackUnsub: (u) => { if (typeof u === 'function') msBridgeUnsubs.push(u); }
-      });
-    }).catch(() => {});
-  }
+  // La sincronización MediSwift <-> AcheSwift opera mediante Cloud Functions v2 sobre /institutions/{clinicId}/patients
+  // (sin listener directo anónimo hacia mediswift-hospital para evitar PERMISSION_DENIED en reglas zero-trust).
 }
 
 /** Reconcilia cambios locales pendientes hacia la nube sin resucitar eliminados/purgados */
@@ -24925,7 +25477,7 @@ async function syncPatientToCloud(entry, opts) {
         correo: d.correo || '',
         curp: d.curp || '',
         direccion: d.direccion || '',
-        diagnostico: entry.dx || d.dx || d.diagnostico || d.ne_dx || '',
+        ...(String(_docTipoSync || '').startsWith('historia_clinica') ? { diagnostico: entry.dx || d.dx || d.diagnostico || '' } : {}),
         medicoAtencion: d.med_nombre || d.medicoTratante || '',
         medicoTratante: d.med_nombre || d.medicoTratante || '',
         papelera: _isPapelera,
@@ -24951,7 +25503,7 @@ async function syncPatientToCloud(entry, opts) {
           exploracionFisica: _efSummary,
           estudiosParaclinicos: d.estudios || '',
           estudiosAuxiliares: d.estudios || '',
-          diagnostico: entry.dx || d.dx || d.diagnostico || d.ne_dx || '',
+          ...(String(_docTipoSync || '').startsWith('historia_clinica') ? { diagnostico: entry.dx || d.dx || d.diagnostico || '' } : {}),
           codigoCie10: d.cie10 || '',
           pronostico: d.pronostico || d.ne_pronostico || '',
           tratamientoPlan: d.plan || d.plan_tratamiento || d.ne_plan || '',
@@ -28780,6 +29332,110 @@ function agregarEstudioImgRapido(estudio) {
   el.value = cur ? cur + '\n' + estudio : estudio;
 }
 
+function resolveActivePatientForSolicitud() {
+  var curData = typeof getFormData === 'function' ? getFormData() : {};
+  var hist = typeof getHistorial === 'function' ? getHistorial() : [];
+  var targetId = curData.id || currentDocHistorialId || curData.folio || '';
+  var targetKey = (typeof selectedPatientKey === 'string' && selectedPatientKey) || '';
+  var existingIndex = -1;
+  for (var i = 0; i < hist.length; i++) {
+    var item = hist[i];
+    if (!item || item.papelera || item.anulado || item.deleted || item.purgado) continue;
+    if (targetId && (String(item.id) === String(targetId) || String(item.folio || '') === String(targetId) || String((item.data && item.data.folio) || '') === String(targetId))) {
+      existingIndex = i;
+      break;
+    }
+  }
+  if (existingIndex === -1 && targetKey) {
+    for (var j = 0; j < hist.length; j++) {
+      var itemK = hist[j];
+      if (!itemK || itemK.papelera || itemK.anulado || itemK.deleted || itemK.purgado) continue;
+      if (String(itemK.patientKey || '') === String(targetKey)) {
+        existingIndex = j;
+        break;
+      }
+    }
+  }
+  var existing = existingIndex >= 0 ? hist[existingIndex] : null;
+  var baseData = Object.assign({}, (existing && existing.data) || {}, curData || {});
+  var patientNom = [baseData.apellido_paterno, baseData.apellido_materno, baseData.nombres].filter(Boolean).join(' ')
+    || baseData.nombre
+    || (existing && existing.nombre)
+    || 'Paciente';
+  var curp = String(baseData.curp || (existing && existing.curp) || '').trim().toUpperCase();
+  var edad = String(baseData.edad || (existing && existing.edad) || '').trim();
+  var genero = String(baseData.genero || (existing && existing.genero) || (existing && existing.sexo) || '').trim();
+  var aseguradora = String(baseData.expediente || baseData.aseguradora || (existing && existing.aseguradora) || '').trim();
+  var dx = String(baseData.dx || baseData.diagnostico || (existing && existing.dx) || '').trim();
+  var pKey = targetKey
+    || (existing && existing.patientKey)
+    || (typeof patientKeyFromNombre === 'function' ? patientKeyFromNombre(patientNom) : patientNom.toLowerCase());
+  var realPatientId = String((existing && existing.id) || baseData.id || baseData.folio || currentDocHistorialId || pKey || Date.now());
+  return {
+    existing: existing,
+    existingIndex: existingIndex,
+    baseData: Object.assign({}, baseData, {
+      id: realPatientId,
+      folio: String((existing && existing.folio) || baseData.folio || realPatientId),
+      nombre: patientNom,
+      curp: curp,
+      edad: edad,
+      genero: genero,
+      expediente: aseguradora,
+      aseguradora: aseguradora,
+      dx: dx
+    }),
+    patientNom: patientNom,
+    curp: curp,
+    edad: edad,
+    genero: genero,
+    aseguradora: aseguradora,
+    dx: dx,
+    pKey: pKey,
+    realPatientId: realPatientId
+  };
+}
+
+function prefillSolicitudPanelFromActivePatient(panelId) {
+  var panel = document.getElementById(panelId);
+  if (!panel) return;
+  var ctx = resolveActivePatientForSolicitud();
+  var dxInput = panel.querySelector(panelId === 'doc_lab' ? '[name="lab_dx"]' : '[name="img_dx"]');
+  if (dxInput && !String(dxInput.value || '').trim() && ctx.dx) {
+    dxInput.value = ctx.dx;
+  }
+  var bannerId = panelId + '_patient_autofill_banner';
+  var banner = document.getElementById(bannerId);
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = bannerId;
+    banner.style.cssText = 'margin:0 0 12px 0;padding:10px 14px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;';
+    panel.insertBefore(banner, panel.firstChild);
+  }
+  var parts = [
+    '<strong>Paciente vinculado:</strong> ' + String(ctx.patientNom || 'Sin nombre').replace(/</g, '&lt;'),
+    ctx.curp ? ('<strong>CURP:</strong> ' + ctx.curp.replace(/</g, '&lt;')) : '',
+    ctx.edad ? ('<strong>Edad:</strong> ' + ctx.edad.replace(/</g, '&lt;')) : '',
+    ctx.genero ? ('<strong>Sexo:</strong> ' + ctx.genero.replace(/</g, '&lt;')) : '',
+    '<strong>Folio:</strong> ' + String(ctx.realPatientId).replace(/</g, '&lt;')
+  ].filter(Boolean);
+  banner.innerHTML = parts.join(' &middot; ');
+}
+
+(function initSolicitudAutofillObservers() {
+  if (typeof MutationObserver !== 'function') return;
+  ['doc_lab', 'doc_imagen'].forEach(function (pid) {
+    var el = document.getElementById(pid);
+    if (!el) return;
+    var obs = new MutationObserver(function () {
+      if (el.offsetParent !== null || el.classList.contains('active') || el.style.display !== 'none') {
+        prefillSolicitudPanelFromActivePatient(pid);
+      }
+    });
+    obs.observe(el, { attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+  });
+})();
+
 function guardarYEmitirSolicitudLab() {
   var panel = document.getElementById('doc_lab');
   if (!panel) return;
@@ -28788,48 +29444,101 @@ function guardarYEmitirSolicitudLab() {
     if (typeof toast === 'function') toast('Por favor capture al menos un estudio de laboratorio');
     return;
   }
-  var dx = (panel.querySelector('[name="lab_dx"]')?.value || '').trim();
+  var ctx = resolveActivePatientForSolicitud();
+  var dx = (panel.querySelector('[name="lab_dx"]')?.value || '').trim() || ctx.dx;
   var indicaciones = (panel.querySelector('[name="lab_indicaciones"]')?.value || '').trim();
   var prioridad = panel.querySelector('[name="lab_prioridad"]')?.value || 'Ordinaria / Rutina';
 
-  var curData = typeof getFormData === 'function' ? getFormData() : {};
-  var patientNom = [curData.apellido_paterno, curData.apellido_materno, curData.nombres].filter(Boolean).join(' ') || curData.nombre || 'Paciente';
-  var pKey = (typeof selectedPatientKey === 'string' && selectedPatientKey) || (typeof patientKeyFromNombre === 'function' ? patientKeyFromNombre(patientNom) : patientNom.toLowerCase());
-  var recId = Date.now();
-  var realPatientId = String(curData.folio || curData.id || currentDocHistorialId || pKey || recId);
+  var curData = ctx.baseData;
+  var patientNom = ctx.patientNom;
+  var pKey = ctx.pKey;
+  var nowIso = new Date().toISOString();
+  var nowMs = Date.now();
+  var realPatientId = ctx.realPatientId;
+  var eventId = 'sol_lab_' + String(nowMs);
 
-  var record = {
-    id: recId,
-    tipo: 'Laboratorio',
-    nombre: patientNom,
-    edad: curData.edad || '',
-    genero: curData.genero || '',
-    aseguradora: curData.expediente || curData.aseguradora || '',
-    patientKey: pKey,
-    dx: dx || curData.dx || 'Atención médica',
-    fecha: new Date().toISOString(),
-    estado: 'confirmado',
-    creacionConfirmada: true,
-    confirmadoAt: new Date().toISOString(),
-    data: Object.assign({}, curData, {
-      _doc_tipo: 'solicitud_laboratorio',
-      creacionConfirmada: true,
-      folio: realPatientId,
-      lab_estudios: estudios,
-      lab: estudios,
+  var newEvent = {
+    id: eventId,
+    type: 'solicitud_laboratorio',
+    title: 'Solicitud de Laboratorio Clínico',
+    createdAt: nowIso,
+    createdBy: curData.med_nombre || 'Médico Tratante',
+    body: JSON.stringify({
+      __templateId: 'sol_lab',
       estudios: estudios,
-      lab_dx: dx,
-      dx: dx || curData.dx || '',
-      lab_indicaciones: indicaciones,
-      indicaciones: indicaciones,
-      lab_prioridad: prioridad,
-      prioridad: prioridad
+      diagnostico: dx,
+      indicacionesMuestra: indicaciones,
+      prioridad: prioridad,
+      patientNombre: patientNom,
+      patientCurp: ctx.curp
     })
   };
 
+  var existing = ctx.existing;
+  var mergedData = Object.assign({}, curData, {
+    creacionConfirmada: true,
+    folio: String((existing && existing.folio) || curData.folio || ''),
+    nombre: patientNom,
+    curp: ctx.curp,
+    lab_estudios: estudios,
+    lab: estudios,
+    estudios: estudios,
+    lab_dx: dx,
+    lab_indicaciones: indicaciones,
+    indicaciones: indicaciones,
+    lab_prioridad: prioridad,
+    prioridad: prioridad
+  });
+
+  var record = existing
+    ? Object.assign({}, existing, {
+        id: existing.id,
+        nombre: patientNom,
+        curp: ctx.curp || existing.curp || '',
+        edad: ctx.edad || existing.edad || '',
+        genero: ctx.genero || existing.genero || '',
+        aseguradora: ctx.aseguradora || existing.aseguradora || '',
+        patientKey: pKey,
+        // Preservar el diagnóstico principal del paciente (no sobrescribir con el de la solicitud)
+        dx: existing.dx || '',
+        rev: nowMs,
+        lastModifiedAt: nowIso,
+        solicitudes: Object.assign({}, existing.solicitudes || {}, {
+          lab: estudios,
+          labNotas: indicaciones
+        }),
+        eventosClinicos: [newEvent].concat(Array.isArray(existing.eventosClinicos) ? existing.eventosClinicos : []),
+        data: mergedData
+      })
+    : {
+        id: realPatientId,
+        folio: realPatientId,
+        tipo: 'Laboratorio',
+        nombre: patientNom,
+        curp: ctx.curp,
+        edad: ctx.edad,
+        genero: ctx.genero,
+        aseguradora: ctx.aseguradora,
+        patientKey: pKey,
+        dx: dx || 'Atención médica',
+        fecha: nowIso,
+        rev: nowMs,
+        lastModifiedAt: nowIso,
+        estado: 'confirmado',
+        creacionConfirmada: true,
+        confirmadoAt: nowIso,
+        solicitudes: { lab: estudios, labNotas: indicaciones },
+        eventosClinicos: [newEvent],
+        data: Object.assign({}, mergedData, { _doc_tipo: 'solicitud_laboratorio' })
+      };
+
   try {
     var hist = typeof getHistorial === 'function' ? getHistorial().slice() : [];
-    hist.unshift(record);
+    if (ctx.existingIndex >= 0 && ctx.existingIndex < hist.length) {
+      hist[ctx.existingIndex] = record;
+    } else {
+      hist.unshift(record);
+    }
     if (typeof setHistorialActivo === 'function') {
       setHistorialActivo(hist);
     } else {
@@ -28842,17 +29551,22 @@ function guardarYEmitirSolicitudLab() {
       syncPatientToCloud(record, { silent: true }).catch(function () {});
     }
     var auxPayload = {
-      id: 'aux_' + String(record.id),
-      patientId: realPatientId,
+      id: 'aux_' + eventId,
+      patientId: String(record.id),
       patientKey: pKey,
       patientNombre: patientNom,
+      patientCurp: ctx.curp,
+      patientEdad: ctx.edad,
+      patientSexo: ctx.genero,
+      patientAseguradora: ctx.aseguradora,
+      diagnosticoPresuntivo: dx,
       type: 'laboratorio',
       studies: estudios.split(/\n|;/).map(function(s) { return s.trim(); }).filter(Boolean),
       notes: [dx ? 'Dx: ' + dx : '', indicaciones].filter(Boolean).join(' · '),
       priority: prioridad,
       requestedBy: curData.med_nombre || 'Médico Tratante',
       status: 'pendiente',
-      requestedAt: record.fecha
+      requestedAt: nowIso
     };
     var clinicCtxAux = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
     var auxCol = (clinicCtxAux && clinicCtxAux.auxiliaryCol) || 'auxiliary_requests';
@@ -28863,13 +29577,6 @@ function guardarYEmitirSolicitudLab() {
         }
       }).catch(function () {});
     }
-    if (typeof window.ensureMediSwiftBridge === 'function') {
-      window.ensureMediSwiftBridge().then(function(ms) {
-        if (ms && ms.db && ms.mods && typeof ms.mods.setDoc === 'function') {
-          return ms.mods.setDoc(ms.mods.doc(ms.db, auxCol, auxPayload.id), auxPayload, { merge: true });
-        }
-      }).catch(function () {});
-    }
     if (typeof refreshPatientPanel === 'function') refreshPatientPanel();
     if (window.AcheHIS && typeof window.AcheHIS.refresh === 'function') window.AcheHIS.refresh();
     if (typeof updateDocConfirmationUI === 'function') updateDocConfirmationUI();
@@ -28877,17 +29584,18 @@ function guardarYEmitirSolicitudLab() {
     console.error(e);
   }
 
-  if (typeof toast === 'function') toast('Solicitud de laboratorio guardada');
+  if (typeof toast === 'function') toast('Solicitud de laboratorio guardada en el expediente del paciente');
 
   // Abre inmediatamente el popup con botón de imprimir
   if (typeof AchePrintSolicitudLab === 'function') {
     AchePrintSolicitudLab({
       patient: {
-        id: realPatientId,
+        id: String(record.id),
         nombre: patientNom,
-        edad: curData.edad,
-        genero: curData.genero,
-        expediente: curData.expediente
+        curp: ctx.curp,
+        edad: ctx.edad,
+        genero: ctx.genero,
+        expediente: ctx.aseguradora
       },
       data: record.data
     });
@@ -28904,51 +29612,105 @@ function guardarYEmitirSolicitudImagen() {
     if (typeof toast === 'function') toast('Por favor capture al menos un estudio de imagenología');
     return;
   }
+  var ctx = resolveActivePatientForSolicitud();
   var region = (panel.querySelector('[name="img_region"]')?.value || '').trim();
-  var dx = (panel.querySelector('[name="img_dx"]')?.value || '').trim();
+  var dx = (panel.querySelector('[name="img_dx"]')?.value || '').trim() || ctx.dx;
   var indicaciones = (panel.querySelector('[name="img_indicaciones"]')?.value || '').trim();
   var prioridad = panel.querySelector('[name="img_prioridad"]')?.value || 'Ordinaria / Rutina';
 
-  var curData = typeof getFormData === 'function' ? getFormData() : {};
-  var patientNom = [curData.apellido_paterno, curData.apellido_materno, curData.nombres].filter(Boolean).join(' ') || curData.nombre || 'Paciente';
-  var pKey = (typeof selectedPatientKey === 'string' && selectedPatientKey) || (typeof patientKeyFromNombre === 'function' ? patientKeyFromNombre(patientNom) : patientNom.toLowerCase());
-  var recId = Date.now();
-  var realPatientId = String(curData.folio || curData.id || currentDocHistorialId || pKey || recId);
+  var curData = ctx.baseData;
+  var patientNom = ctx.patientNom;
+  var pKey = ctx.pKey;
+  var nowIso = new Date().toISOString();
+  var nowMs = Date.now();
+  var realPatientId = ctx.realPatientId;
+  var eventId = 'sol_img_' + String(nowMs);
 
-  var record = {
-    id: recId,
-    tipo: 'Imagenología',
-    nombre: patientNom,
-    edad: curData.edad || '',
-    genero: curData.genero || '',
-    aseguradora: curData.expediente || curData.aseguradora || '',
-    patientKey: pKey,
-    dx: dx || curData.dx || 'Atención médica',
-    fecha: new Date().toISOString(),
-    estado: 'confirmado',
-    creacionConfirmada: true,
-    confirmadoAt: new Date().toISOString(),
-    data: Object.assign({}, curData, {
-      _doc_tipo: 'solicitud_imagenologia',
-      creacionConfirmada: true,
-      folio: realPatientId,
-      img_estudios: estudios,
-      imaging: estudios,
+  var newEvent = {
+    id: eventId,
+    type: 'solicitud_radiologia',
+    title: 'Solicitud de Imagenología y Rayos X',
+    createdAt: nowIso,
+    createdBy: curData.med_nombre || 'Médico Tratante',
+    body: JSON.stringify({
+      __templateId: 'sol_imagen',
       estudios: estudios,
-      img_region: region,
       regionAnatomica: region,
-      img_dx: dx,
-      dx: dx || curData.dx || '',
-      img_indicaciones: indicaciones,
-      indicaciones: indicaciones,
-      img_prioridad: prioridad,
-      prioridad: prioridad
+      diagnosticoPresuntivo: dx,
+      indicacionesPreparacion: indicaciones,
+      prioridad: prioridad,
+      patientNombre: patientNom,
+      patientCurp: ctx.curp
     })
   };
 
+  var existing = ctx.existing;
+  var mergedData = Object.assign({}, curData, {
+    creacionConfirmada: true,
+    folio: String((existing && existing.folio) || curData.folio || ''),
+    nombre: patientNom,
+    curp: ctx.curp,
+    img_estudios: estudios,
+    imaging: estudios,
+    estudios: estudios,
+    img_region: region,
+    regionAnatomica: region,
+    img_dx: dx,
+    img_indicaciones: indicaciones,
+    indicaciones: indicaciones,
+    img_prioridad: prioridad,
+    prioridad: prioridad
+  });
+
+  var record = existing
+    ? Object.assign({}, existing, {
+        id: existing.id,
+        nombre: patientNom,
+        curp: ctx.curp || existing.curp || '',
+        edad: ctx.edad || existing.edad || '',
+        genero: ctx.genero || existing.genero || '',
+        aseguradora: ctx.aseguradora || existing.aseguradora || '',
+        patientKey: pKey,
+        // Preservar el diagnóstico principal del paciente (no sobrescribir con el de la solicitud)
+        dx: existing.dx || '',
+        rev: nowMs,
+        lastModifiedAt: nowIso,
+        solicitudes: Object.assign({}, existing.solicitudes || {}, {
+          imaging: estudios,
+          imagingNotas: indicaciones
+        }),
+        eventosClinicos: [newEvent].concat(Array.isArray(existing.eventosClinicos) ? existing.eventosClinicos : []),
+        data: mergedData
+      })
+    : {
+        id: realPatientId,
+        folio: realPatientId,
+        tipo: 'Imagenología',
+        nombre: patientNom,
+        curp: ctx.curp,
+        edad: ctx.edad,
+        genero: ctx.genero,
+        aseguradora: ctx.aseguradora,
+        patientKey: pKey,
+        dx: dx || 'Atención médica',
+        fecha: nowIso,
+        rev: nowMs,
+        lastModifiedAt: nowIso,
+        estado: 'confirmado',
+        creacionConfirmada: true,
+        confirmadoAt: nowIso,
+        solicitudes: { imaging: estudios, imagingNotas: indicaciones },
+        eventosClinicos: [newEvent],
+        data: Object.assign({}, mergedData, { _doc_tipo: 'solicitud_imagenologia' })
+      };
+
   try {
     var hist = typeof getHistorial === 'function' ? getHistorial().slice() : [];
-    hist.unshift(record);
+    if (ctx.existingIndex >= 0 && ctx.existingIndex < hist.length) {
+      hist[ctx.existingIndex] = record;
+    } else {
+      hist.unshift(record);
+    }
     if (typeof setHistorialActivo === 'function') {
       setHistorialActivo(hist);
     } else {
@@ -28961,17 +29723,22 @@ function guardarYEmitirSolicitudImagen() {
       syncPatientToCloud(record, { silent: true }).catch(function () {});
     }
     var auxPayloadImg = {
-      id: 'aux_' + String(record.id),
-      patientId: realPatientId,
+      id: 'aux_' + eventId,
+      patientId: String(record.id),
       patientKey: pKey,
       patientNombre: patientNom,
+      patientCurp: ctx.curp,
+      patientEdad: ctx.edad,
+      patientSexo: ctx.genero,
+      patientAseguradora: ctx.aseguradora,
+      diagnosticoPresuntivo: dx,
       type: 'imagenologia',
       studies: estudios.split(/\n|;/).map(function(s) { return s.trim(); }).filter(Boolean),
       notes: [region ? 'Región: ' + region : '', dx ? 'Dx: ' + dx : '', indicaciones].filter(Boolean).join(' · '),
       priority: prioridad,
       requestedBy: curData.med_nombre || 'Médico Tratante',
       status: 'pendiente',
-      requestedAt: record.fecha
+      requestedAt: nowIso
     };
     var clinicCtxImg = typeof window.getAcheClinicContext === 'function' ? window.getAcheClinicContext() : null;
     var auxColImg = (clinicCtxImg && clinicCtxImg.auxiliaryCol) || 'auxiliary_requests';
@@ -28982,13 +29749,6 @@ function guardarYEmitirSolicitudImagen() {
         }
       }).catch(function () {});
     }
-    if (typeof window.ensureMediSwiftBridge === 'function') {
-      window.ensureMediSwiftBridge().then(function(ms) {
-        if (ms && ms.db && ms.mods && typeof ms.mods.setDoc === 'function') {
-          return ms.mods.setDoc(ms.mods.doc(ms.db, auxColImg, auxPayloadImg.id), auxPayloadImg, { merge: true });
-        }
-      }).catch(function () {});
-    }
     if (typeof refreshPatientPanel === 'function') refreshPatientPanel();
     if (window.AcheHIS && typeof window.AcheHIS.refresh === 'function') window.AcheHIS.refresh();
     if (typeof updateDocConfirmationUI === 'function') updateDocConfirmationUI();
@@ -28996,17 +29756,18 @@ function guardarYEmitirSolicitudImagen() {
     console.error(e);
   }
 
-  if (typeof toast === 'function') toast('Solicitud de imagenología guardada');
+  if (typeof toast === 'function') toast('Solicitud de imagenología guardada en el expediente del paciente');
 
   // Abre inmediatamente el popup con botón de imprimir
   if (typeof AchePrintSolicitudImagen === 'function') {
     AchePrintSolicitudImagen({
       patient: {
-        id: realPatientId,
+        id: String(record.id),
         nombre: patientNom,
-        edad: curData.edad,
-        genero: curData.genero,
-        expediente: curData.expediente
+        curp: ctx.curp,
+        edad: ctx.edad,
+        genero: ctx.genero,
+        expediente: ctx.aseguradora
       },
       data: record.data
     });

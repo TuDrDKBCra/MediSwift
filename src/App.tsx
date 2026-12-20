@@ -8,6 +8,7 @@ import { useInactivityTimeout } from './hooks/useInactivityTimeout';
 import { usePatients } from './hooks/usePatients';
 import { useAcheSwiftSyncStatus } from './hooks/useAcheSwiftSyncStatus';
 import { useMedStock } from './hooks/useMedStock';
+import { scheduleLocalStorageMaintenance } from './utils/localStorageCleanup';
 import { usePresence } from './hooks/usePresence';
 import { useStaffDirectory } from './hooks/useStaffDirectory';
 import { useChat } from './hooks/useChat';
@@ -101,7 +102,6 @@ export default function App() {
 
   const { activePrices } = useServicePrices(!!verifiedUser);
   const { patients, loading: loadingPatients, syncError, savePatient, deletePatient, deletePatientsBulk, restorePatient, purgePatient } = usePatients(verifiedUser);
-  const { medStock, loading: medStockLoading, updateMed, decrementMedStock, importMeds } = useMedStock(verifiedUser);
 
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(() => {
@@ -189,6 +189,20 @@ export default function App() {
 
   const { users: allUsers } = useUsers(isAdminAccount);
   const pharmacyHookEnabled = isAdminAccount || permissions.canManagePharmacy;
+  const medStockHookEnabled =
+    pharmacyHookEnabled ||
+    Boolean(activePatient) ||
+    activeSection === 'farmacia' ||
+    activeSection === 'urgencias' ||
+    activeSection === 'compras' ||
+    activeSection === 'configuracion';
+  const { medStock, loading: medStockLoading, updateMed, decrementMedStock, importMeds } = useMedStock(
+    verifiedUser,
+    medStockHookEnabled,
+  );
+  useEffect(() => {
+    scheduleLocalStorageMaintenance();
+  }, []);
   const {
     requests: pharmacyRequests,
     pendingCount: pharmacyPending,

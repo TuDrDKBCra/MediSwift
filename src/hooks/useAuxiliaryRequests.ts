@@ -4,6 +4,7 @@ import {
   query,
   where,
   orderBy,
+  limit,
   onSnapshot,
   doc,
   getDoc,
@@ -170,21 +171,24 @@ export function useAuxiliaryRequests(
           where('patientId', '==', patientId),
           where('type', '==', type),
           orderBy('requestedAt', 'desc'),
+          limit(100),
         );
       } else if (patientId) {
         return query(
           collection(firestoreInstance, colName),
           where('patientId', '==', patientId),
           orderBy('requestedAt', 'desc'),
+          limit(100),
         );
       } else if (type) {
         return query(
           collection(firestoreInstance, colName),
           where('type', '==', type),
           orderBy('requestedAt', 'desc'),
+          limit(150),
         );
       }
-      return query(collection(firestoreInstance, colName), orderBy('requestedAt', 'desc'));
+      return query(collection(firestoreInstance, colName), orderBy('requestedAt', 'desc'), limit(150));
     };
 
     const belongsToActiveTenant = (data: AuxiliaryRequest & { institutionId?: string }) => {

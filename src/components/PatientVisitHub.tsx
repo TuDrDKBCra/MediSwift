@@ -31,6 +31,7 @@ import {
   buildRequestSoftDeletePatch,
   isDeletableClinicalRequestEvent,
 } from '../utils/clinicalDeleteRequest';
+import { buildStudyPrefillFromPatient } from '../utils/studyPrefill';
 import {
   documentLockState,
   formatGraceRemaining,
@@ -454,7 +455,9 @@ export function PatientVisitHub({
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           <button
             type="button"
-            onClick={() => handleOpenFormatModal('sol_lab')}
+            onClick={() =>
+              handleOpenFormatModal('sol_lab', buildStudyPrefillFromPatient(patient, hcNota, 'sol_lab'))
+            }
             className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
           >
             <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 transition-colors">
@@ -465,7 +468,9 @@ export function PatientVisitHub({
 
           <button
             type="button"
-            onClick={() => handleOpenFormatModal('sol_imagen')}
+            onClick={() =>
+              handleOpenFormatModal('sol_imagen', buildStudyPrefillFromPatient(patient, hcNota, 'sol_imagen'))
+            }
             className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
           >
             <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-sky-50 dark:group-hover:bg-sky-950/60 flex items-center justify-center text-sky-600 dark:text-sky-400 transition-colors">

@@ -27,6 +27,11 @@ export interface AuxiliaryRequest {
   id: string;
   patientId: string;
   patientNombre: string;
+  patientCurp?: string;
+  patientEdad?: string;
+  patientSexo?: string;
+  patientAseguradora?: string;
+  diagnosticoPresuntivo?: string;
   type: AuxiliaryRequestType;
   studies: string[];
   status: AuxiliaryRequestStatus;

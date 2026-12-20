@@ -224,6 +224,13 @@ export function useSolicitudPrintSync(
             await setDoc(doc(tenantDb, targetCol, reqId), {
               patientId: patientId,
               patientNombre: currentPatient.nombreCompleto || currentPatient.nombre,
+              patientCurp: String(currentPatient.curp || '').trim().toUpperCase(),
+              patientEdad: currentPatient.edad != null ? String(currentPatient.edad) : '',
+              patientSexo: String(currentPatient.sexo || ''),
+              patientAseguradora: String(currentPatient.aseguradora || ''),
+              diagnosticoPresuntivo: String(
+                values.diagnostico || values.diagnosticoPresuntivo || values.dx || currentPatient.diagnostico || '',
+              ),
               type: reqType,
               studies: cleanList,
               priority: 'rutina',

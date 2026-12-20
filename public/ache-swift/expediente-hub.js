@@ -932,7 +932,9 @@
       let latestDx = '';
       if (group && group.items && group.items.length) {
         const latest = group.items[0];
-        latestDx = (latest.data && (latest.data.dx || latest.data.ne_dx)) || latest.dx || '';
+        latestDx = typeof global.getPatientPrimaryDiagnosis === 'function'
+          ? global.getPatientPrimaryDiagnosis(group)
+          : ((latest.data && latest.data.dx) || latest.dx || '');
         if (typeof global.abrirDocumentoPaciente === 'function') {
           global.abrirDocumentoPaciente(latest.id, false);
         }
@@ -1042,9 +1044,6 @@
       '<option value="consent_transfusion">Transfusión Sanguínea y Hemoderivados</option>' +
       '<option value="consent_alta_voluntaria">Alta Voluntaria / Deslinde Médico</option>' +
       '</select>' +
-      '<div class="doc-confirm-recuadro no-print" data-confirm-scope="consent" style="display:flex;align-items:center;gap:6px;padding:4px 8px;border:1.5px solid #93c5fd;border-radius:8px;background:#eff6ff;">' +
-      '<label style="display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#1e3a8a;margin:0;cursor:pointer;"><input type="checkbox" class="as-confirm-chk" data-confirm-chk="consent" aria-label="Confirmar creación del consentimiento"> Confirmar</label>' +
-      '<button type="button" class="btn-ui primary" style="padding:4px 10px;font-size:11px;font-weight:700;" onclick="if(window.AcheExpediente&&AcheExpediente.saveAndPrintConsent)AcheExpediente.saveAndPrintConsent();">Confirmar creación</button>' +
       '</div></div></div>' +
       '<div class="field"><label>Fecha</label><input name="ci_fecha" type="datetime-local"></div>' +
       '</div>' +
@@ -1114,7 +1113,7 @@
       '</div>' +
       '<div class="actions no-print" style="margin-top:18px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
       '<button type="button" class="btn-ui muted" onclick="setDocMode(\'hc\');" style="min-height:44px;font-weight:700;">Volver a Historia Clínica</button>' +
-      '<button type="button" class="btn-ui primary" onclick="if(window.AcheExpediente&&AcheExpediente.saveAndPrintConsent)AcheExpediente.saveAndPrintConsent();" style="min-height:44px;font-weight:800;padding:8px 20px;font-size:13px;">Confirmar creación e Imprimir Consentimiento Oficial</button>' +
+      '<button type="button" class="btn-ui primary" onclick="if(window.AcheExpediente&&AcheExpediente.saveAndPrintConsent)AcheExpediente.saveAndPrintConsent();" style="min-height:44px;font-weight:800;padding:8px 20px;font-size:13px;">Guardar e Imprimir Consentimiento Oficial</button>' +
       '</div>' +
       '<div class="doc-footer-static" style="margin-top:18px;padding-top:8px;border-top:1.5px solid #1F4E79;text-align:center;">' +
       '<div style="font-size:10.5px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.3px;">' + esc(brandObj.name.toUpperCase()) + '</div>' +
@@ -1249,7 +1248,7 @@
       '</div>' +
       '<div class="actions no-print" style="margin-top:18px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
       '<button type="button" class="btn-ui muted" onclick="setDocMode(\'hc\');" style="min-height:44px;font-weight:700;">Volver a Historia Clínica</button>' +
-      '<button type="button" class="btn-ui primary" onclick="if(window.AcheExpediente&&AcheExpediente.saveAndPrintHospitalFormat)AcheExpediente.saveAndPrintHospitalFormat();" style="min-height:44px;font-weight:800;padding:8px 20px;font-size:13px;">Confirmar creación y Emitir Formato Oficial</button>' +
+      '<button type="button" class="btn-ui primary" onclick="if(window.AcheExpediente&&AcheExpediente.saveAndPrintHospitalFormat)AcheExpediente.saveAndPrintHospitalFormat();" style="min-height:44px;font-weight:800;padding:8px 20px;font-size:13px;">Guardar y Emitir Formato Oficial</button>' +
       '</div>';
     return panel;
   }
@@ -1383,13 +1382,25 @@
       return;
     }
     const latest = group.items[0] || {};
+    const primaryDx = typeof global.getPatientPrimaryDiagnosis === 'function'
+      ? global.getPatientPrimaryDiagnosis(group)
+      : (latest.dx || (latest.data && latest.data.dx) || '');
     const keep = Object.assign({
       nombre: latest.nombre || group.nombre || '',
       edad: latest.edad || '',
       genero: latest.genero || '',
       expediente: latest.aseguradora || '',
-      dx: latest.dx || ''
-    }, latest.data || {});
+      folio: latest.folio || (latest.data && latest.data.folio) || '',
+      dx: primaryDx,
+      diagnostico: primaryDx,
+      diagnosticoIngreso: primaryDx,
+      diagnosticoPreoperatorio: primaryDx
+    }, latest.data || {}, {
+      dx: primaryDx,
+      diagnostico: primaryDx,
+      diagnosticoIngreso: primaryDx,
+      diagnosticoPreoperatorio: primaryDx
+    });
     keep._doc_tipo = formatId;
 
     clearClinicalPatientFieldsInPrintArea();

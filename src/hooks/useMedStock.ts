@@ -59,7 +59,7 @@ async function publishPharmacyStockMirror(tenantId: string, list: Med[]): Promis
   }
 }
 
-export function useMedStock(user: User | null) {
+export function useMedStock(user: User | null, enabled = true) {
   const [scopedMeds, setScopedMeds] = useState<{ uid: string; tenantId: string; items: Med[] }>({
     uid: '',
     tenantId: '',
@@ -74,7 +74,7 @@ export function useMedStock(user: User | null) {
   }, []);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || !enabled) {
       setScopedMeds({ uid: '', tenantId: '', items: [] });
       setLoading(false);
       return;
@@ -132,7 +132,7 @@ export function useMedStock(user: User | null) {
       if (mirrorDebounceRef.current) window.clearTimeout(mirrorDebounceRef.current);
       unsub();
     };
-  }, [user, activeTenantId]);
+  }, [user, activeTenantId, enabled]);
 
   const updateMed = useCallback(async (med: Med) => {
     const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);

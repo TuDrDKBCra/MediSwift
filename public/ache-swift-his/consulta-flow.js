@@ -89,6 +89,9 @@
       }
     } catch (e) {}
 
+    const primaryDx = typeof global.getPatientPrimaryDiagnosis === 'function'
+      ? global.getPatientPrimaryDiagnosis(g)
+      : (latest.dx || keep.dx || '');
     const restore = {
       apellido_paterno: keep.apellido_paterno || '',
       apellido_materno: keep.apellido_materno || '',
@@ -100,9 +103,15 @@
       direccion: keep.direccion || '',
       correo: keep.correo || '',
       expediente: keep.expediente || keep.aseguradora || '',
+      folio: keep.folio || latest.folio || '',
       curp: keep.curp || '',
       alergias_lista: keep.alergias_lista || '',
-      nombre: nombre
+      nombre: nombre,
+      ...(tipo === 'evol' ? { ne_dx: primaryDx } : {}),
+      ...(tipo === 'interconsulta' ? { ic_diagnostico: primaryDx } : {}),
+      ...(tipo === 'receta' ? { rx_diagnostico: primaryDx } : {}),
+      ...(tipo === 'lab' ? { lab_dx: primaryDx } : {}),
+      ...(tipo === 'imagen' ? { img_dx: primaryDx } : {})
     };
     // médico sesión
     try {
