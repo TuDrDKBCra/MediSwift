@@ -164,7 +164,8 @@ export const ReceptionModal: FC<Props> = ({
   const initialPrefix = prefixForInsurer(aseguradora || 'Particular');
   const [hasFolio, setHasFolio] = useState(false);
   const [folioPrefix, setFolioPrefix] = useState<string>(initialPrefix);
-  const [folioSerial, setFolioSerial] = useState(() => nextFolioSerial(patients, initialPrefix));
+  // Folio no se asigna automáticamente si el usuario no lo pide
+  const [folioSerial, setFolioSerial] = useState('');
   const [folioNotice, setFolioNotice] = useState<{ message: string; conflict: Patient | null } | null>(null);
   const [insurerCatalog, setInsurerCatalog] = useState<CanonicalInsurerEntry[]>(getAcheSwiftInsurerCatalog);
 
@@ -928,7 +929,6 @@ export const ReceptionModal: FC<Props> = ({
                 if (hasFolio && !linkedPatient) {
                   const pref = prefixForInsurer(next);
                   setFolioPrefix(pref);
-                  setFolioSerial(nextFolioSerial(patients, pref));
                 }
               }}
               theme={theme}
@@ -947,7 +947,6 @@ export const ReceptionModal: FC<Props> = ({
                     if (hasFolio && !linkedPatient) {
                       const pref = prefixForInsurer(trimmed);
                       setFolioPrefix(pref);
-                      setFolioSerial(nextFolioSerial(patients, pref));
                     }
                   }
                 }}
@@ -971,7 +970,6 @@ export const ReceptionModal: FC<Props> = ({
               } else {
                 const pref = folioPrefix || prefixForInsurer(aseguradora) || initialPrefix;
                 setFolioPrefix(pref);
-                setFolioSerial(nextFolioSerial(patients, pref));
               }
             }}
             onPrefixChange={setFolioPrefix}

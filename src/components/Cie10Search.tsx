@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState, useRef } from 'react';
 import type { Theme } from '../types';
 import { Search, X, Loader2, Sparkles, Check, ArrowRight } from '../constants/icons';
 import { formatDiagnosticoCie10 } from '../utils/cie10Search';
+import { matchesCie10StrictAnd, mergeCie10Results, searchCie10ApiStrict } from '../utils/cie10Api';
 import { useCie10Catalog, preloadCie10Catalog } from '../hooks/useCie10Catalog';
 import { CIE10_URGENCIAS, searchCie10UrgenciasFallback } from '../data/cie10Urgencias';
+import type { Cie10Entry } from '../types/cie10';
 
 interface Props {
   theme: Theme;
@@ -32,6 +34,7 @@ export function Cie10Search({ theme, readOnly, codigoActual, onSelect }: Props) 
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
+  const [apiResults, setApiResults] = useState<Cie10Entry[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -39,11 +42,30 @@ export function Cie10Search({ theme, readOnly, codigoActual, onSelect }: Props) 
     preloadCie10Catalog();
   }, []);
 
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setApiResults([]);
+      return;
+    }
+    const ctrl = new AbortController();
+    const t = window.setTimeout(async () => {
+      const api = await searchCie10ApiStrict(q, { limit: 25, signal: ctrl.signal });
+      if (!ctrl.signal.aborted) setApiResults(api);
+    }, 180);
+    return () => {
+      window.clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [query]);
+
   const results = useMemo(() => {
-    if (query.trim().length < 2) return [];
-    if (ready) return search(query, 30);
-    return searchCie10UrgenciasFallback(query, 15);
-  }, [query, ready, search]);
+    const q = query.trim();
+    if (q.length < 2) return [];
+    const local = ready ? search(q, 30) : searchCie10UrgenciasFallback(q, 15);
+    const localStrict = local.filter((e) => matchesCie10StrictAnd(e, q));
+    return mergeCie10Results(localStrict, apiResults, 30);
+  }, [query, ready, search, apiResults]);
 
   useEffect(() => {
     setHighlightedIndex(results.length > 0 ? 0 : -1);

@@ -4,6 +4,7 @@ import type { UserProfile } from '../../types/auth';
 import type { ClinicalTemplateDef } from '../../constants/clinicalTemplates';
 import { displayFolio } from '../../utils/patientFolio';
 import { LetterSheetCanvas } from './LetterSheetCanvas';
+import { Cie10AutocompleteInput } from '../Cie10AutocompleteInput';
 import {
   Check,
   ChevronLeft,
@@ -225,6 +226,9 @@ export function ClinicalFormatFormView({
 
               if (field.id === 'titulo') return null;
 
+              const fieldIdLow = field.id.toLowerCase();
+              const isDxField = fieldIdLow.includes('diagnostico') || fieldIdLow === 'dx' || fieldIdLow.endsWith('_dx');
+
               return (
                 <div key={field.id} className="space-y-1">
                   <label
@@ -234,7 +238,20 @@ export function ClinicalFormatFormView({
                     {field.label}
                   </label>
 
-                  {isMulti ? (
+                  {isDxField ? (
+                    <Cie10AutocompleteInput
+                      id={`form-field-${field.id}`}
+                      name={field.id}
+                      dataFieldId={field.id}
+                      multiline={isMulti}
+                      rows={field.id === 'evolucion_continua' ? 12 : 3}
+                      value={val}
+                      disabled={readOnly}
+                      onChange={(nextVal) => onChange(field.id, nextVal)}
+                      placeholder={`Escriba código o diagnóstico CIE-10...`}
+                      className="w-full p-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs sm:text-sm font-medium focus:ring-2 focus:ring-[#1F4E79] focus:outline-none transition leading-relaxed"
+                    />
+                  ) : isMulti ? (
                     <textarea
                       id={`form-field-${field.id}`}
                       name={field.id}
@@ -284,7 +301,7 @@ export function ClinicalFormatFormView({
         <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
           <Clock className="w-4 h-4 text-[#0B2F64] dark:text-cyan-400 shrink-0" />
           <span>
-            Este formato no se registra automáticamente: presione <strong>Confirmar creación</strong> para asentarlo en el expediente.
+            Modifique los campos necesarios y presione <strong>Guardar</strong> para registrar este formato en el expediente.
           </span>
         </div>
 
@@ -307,7 +324,7 @@ export function ClinicalFormatFormView({
             className="px-6 py-2 rounded-xl bg-[#0B2F64] hover:bg-blue-800 active:bg-blue-900 text-white text-sm font-black shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <Check className="w-4 h-4 text-cyan-300" />
-            <span>{isSaving ? 'Confirmando…' : `Confirmar creación · ${template.title}`}</span>
+            <span>{isSaving ? 'Guardando…' : `Guardar ${template.title}`}</span>
           </button>
         </div>
       </div>

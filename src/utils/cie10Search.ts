@@ -254,20 +254,20 @@ export function searchCie10Catalog(
       else if (desc.startsWith(q)) score += 65;
       else if (desc.includes(q)) score += 35;
 
-      let matchedWord = false;
+      let allMatched = true;
       for (let j = 0; j < words.length; j++) {
         const w = words[j];
-        if (desc.includes(w)) {
-          score += 14;
-          matchedWord = true;
+        const inDesc = desc.includes(w);
+        const inCode = code.includes(w) || cleanCode.includes(w);
+        if (!inDesc && !inCode) {
+          allMatched = false;
+          break;
         }
-        if (code.includes(w) || cleanCode.includes(w)) {
-          score += 10;
-          matchedWord = true;
-        }
+        if (inDesc) score += 14;
+        if (inCode) score += 10;
       }
 
-      if (score === 0 && !matchedWord) continue;
+      if (words.length > 0 ? !allMatched : score === 0) continue;
 
       // Ponderación por frecuencia histórica de uso del médico
       const freq = frecuencias[item.code.toUpperCase()] || 0;
@@ -298,19 +298,19 @@ export function searchCie10Catalog(
     else if (desc.startsWith(q)) score += 65;
     else if (desc.includes(q)) score += 35;
 
-    let matchedWord = false;
+    let allMatched = true;
     for (let j = 0; j < words.length; j++) {
       const w = words[j];
-      if (desc.includes(w)) {
-        score += 14;
-        matchedWord = true;
+      const inDesc = desc.includes(w);
+      const inCode = code.includes(w);
+      if (!inDesc && !inCode) {
+        allMatched = false;
+        break;
       }
-      if (code.includes(w)) {
-        score += 10;
-        matchedWord = true;
-      }
+      if (inDesc) score += 14;
+      if (inCode) score += 10;
     }
-    if (score === 0 && !matchedWord) continue;
+    if (words.length > 0 ? !allMatched : score === 0) continue;
 
     const freq = frecuencias[item.code.toUpperCase()] || 0;
     if (freq > 0) score += Math.min(freq * 15, 60);

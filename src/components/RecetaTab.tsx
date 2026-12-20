@@ -379,7 +379,7 @@ export const RecetaTab = ({
                 onEdit={lock.startEdit}
                 onCancel={handleCancel}
                 onSave={handleSave}
-                saveLabel="Confirmar creación de receta"
+                saveLabel="Guardar receta"
                 extra={
                   <div className="flex flex-wrap items-center gap-2">
                     {onPharmacyRequest && (structuredItems.length > 0 || pendingPharmacy.length > 0) && (

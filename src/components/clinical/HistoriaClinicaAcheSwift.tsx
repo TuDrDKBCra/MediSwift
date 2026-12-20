@@ -23,6 +23,7 @@ import {
   resolveInitialSessionTenantId,
 } from '../../utils/bootBrandingSync';
 import './HistoriaClinicaAcheSwift.css';
+import { Cie10AutocompleteInput } from '../Cie10AutocompleteInput';
 
 export interface AcheSwiftFormProps {
   data: Record<string, string>;
@@ -575,7 +576,18 @@ export const HistoriaClinicaAcheSwift: React.FC<AcheSwiftFormProps> = ({ data, o
         </div>
         <div id="cie_tags" style={{ marginTop: '8px', display: 'flex', flexWrap: 'wrap', gap: '4px' }}></div>
       </div>
-      <div className="field full"><label>Diagnóstico(s) seleccionados</label><textarea name="dx" id="dx_textarea" rows={1} placeholder="" value={localData.dx || ''} onChange={e => handleLocalChange('dx', e.target.value)} /></div>
+      <div className="field full">
+        <label>Diagnóstico(s) seleccionados</label>
+        <Cie10AutocompleteInput
+          multiline
+          rows={2}
+          id="dx_textarea"
+          name="dx"
+          value={localData.dx || ''}
+          onChange={(val) => handleLocalChange('dx', val)}
+          placeholder="Escriba código o diagnóstico CIE-10..."
+        />
+      </div>
     </div>
   </div>
 

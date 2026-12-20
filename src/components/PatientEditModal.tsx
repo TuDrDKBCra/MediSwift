@@ -160,9 +160,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
   const [folioPrefix, setFolioPrefix] = useState(
     patient.folioPrefijo || prefixForInsurer(patient.aseguradora) || 'MDCXLS',
   );
-  const [folioSerial, setFolioSerial] = useState(
-    patient.folioNumero || (hasInitialFolio ? '' : nextFolioSerial(patients.filter((p) => p.id !== patient.id), prefixForInsurer(patient.aseguradora) || 'MDCXLS')),
-  );
+  const [folioSerial, setFolioSerial] = useState(patient.folioNumero || '');
   const [folioNotice, setFolioNotice] = useState<{ message: string; conflict: Patient | null } | null>(null);
   const [insurerCatalog, setInsurerCatalog] = useState<CanonicalInsurerEntry[]>(getAcheSwiftInsurerCatalog);
 
@@ -556,7 +554,6 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                       if (hasFolio && !patient.folioPrefijo) {
                         const pref = prefixForInsurer(next);
                         setFolioPrefix(pref);
-                        setFolioSerial(nextFolioSerial(patients.filter((p) => p.id !== patient.id), pref));
                       }
                     }}
                     theme={theme}
@@ -577,7 +574,6 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                       if (hasFolio && !patient.folioPrefijo) {
                         const pref = prefixForInsurer(trimmed);
                         setFolioPrefix(pref);
-                        setFolioSerial(nextFolioSerial(patients.filter((p) => p.id !== patient.id), pref));
                       }
                     }
                   }}
@@ -602,7 +598,6 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
               } else {
                 const pref = folioPrefix || prefixForInsurer(aseguradora) || 'MDCXLS';
                 setFolioPrefix(pref);
-                setFolioSerial(nextFolioSerial(patients.filter((p) => p.id !== patient.id), pref));
               }
             }}
             onPrefixChange={setFolioPrefix}

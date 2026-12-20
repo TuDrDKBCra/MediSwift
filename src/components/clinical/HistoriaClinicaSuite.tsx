@@ -305,21 +305,31 @@ export function HistoriaClinicaSuite(props: Props) {
   );
   const buildInitialPatientFormats = useCallback(
     (pt: Patient): Record<string, Record<string, string>> => {
+      const primaryDx = (pt.diagnostico || pt.historiaClinicaNom004?.diagnostico || '').trim();
       const initial: Record<string, Record<string, string>> = {};
       ALL_CLINICAL_TEMPLATES.forEach((t) => {
         let base: Record<string, string> = { ...t.defaultFields };
+        // Autorrelleno del diagnóstico principal en notas y solicitudes (solo para esta nota, no altera perfil principal)
+        if (primaryDx) {
+          t.fields.forEach((f) => {
+            const fl = f.id.toLowerCase();
+            if ((fl.includes('diagnostico') || fl === 'dx' || fl.endsWith('_dx')) && !base[f.id]) {
+              base[f.id] = primaryDx;
+            }
+          });
+        }
         if (t.id === 'sol_lab') {
           base = {
             ...base,
             estudios: (pt.solicitudes?.lab || '').trim(),
-            diagnostico: pt.diagnostico || base.diagnostico || '',
+            diagnostico: primaryDx || base.diagnostico || '',
             indicacionesMuestra: pt.solicitudes?.labNotas || base.indicacionesMuestra || '',
           };
         } else if (t.id === 'sol_imagen') {
           base = {
             ...base,
             estudios: (pt.solicitudes?.imaging || '').trim(),
-            diagnosticoPresuntivo: pt.diagnostico || base.diagnosticoPresuntivo || '',
+            diagnosticoPresuntivo: primaryDx || base.diagnosticoPresuntivo || '',
             regionAnatomica: pt.solicitudes?.imagingNotas || base.regionAnatomica || '',
           };
         }
@@ -343,7 +353,7 @@ export function HistoriaClinicaSuite(props: Props) {
   const [customFormatValues, setCustomFormatValues] = useState<
     Record<string, Record<string, string>>
   >(() => buildInitialPatientFormats(patient));
-  const [confirmBoxChecked, setConfirmBoxChecked] = useState<boolean>(false);
+  const [, setConfirmBoxChecked] = useState<boolean>(false);
   const [confirmedFormatIds, setConfirmedFormatIds] = useState<Record<string, boolean>>({});
   const [dirtyTemplateIds, setDirtyTemplateIds] = useState<Record<string, boolean>>({});
   const [pendingFormatSwitch, setPendingFormatSwitch] = useState<{
@@ -1647,7 +1657,7 @@ export function HistoriaClinicaSuite(props: Props) {
   };
 
   const handleSave = async (): Promise<boolean> => {
-    if (isManualSaving || faltaNotaClinica()) return false;
+    if (isManualSaving) return false;
     setIsManualSaving(true);
     setAutosaveStatus('saving');
     try {
@@ -1800,8 +1810,8 @@ export function HistoriaClinicaSuite(props: Props) {
       lock.lock();
       triggerNotification({
         type: 'success',
-        title: 'Creación Confirmada',
-        message: 'Historia clínica confirmada y registrada en el expediente.',
+        title: 'Guardado',
+        message: 'Historia clínica guardada en el expediente.',
       });
       return true;
     } catch (err: unknown) {
@@ -1827,37 +1837,10 @@ export function HistoriaClinicaSuite(props: Props) {
     lock.cancelEdit();
   };
 
-  const faltaNotaClinica = () => {
-    if (activeDocumentId && activeDocumentId !== 'hc') return false;
-    const asd = (nota.acheSwiftData || {}) as Record<string, unknown>;
-    const hasMotivo = Boolean(nota.motivoConsulta?.trim() || String(asd.motivo || '').trim());
-    const hasEf = Boolean(
-      nota.exploracionFisica?.trim() ||
-        String(asd.habitus || '').trim() ||
-        String(asd.ef_cabeza || '').trim() ||
-        String(asd.ef_torax || '').trim() ||
-        String(asd.ef_cv || '').trim() ||
-        String(asd.ef_abd || '').trim() ||
-        String(asd.ef_ext || '').trim() ||
-        String(asd.ef_neuro || '').trim() ||
-        String(asd.pa || '').trim() ||
-        String(asd.fc || '').trim() ||
-        String(asd.temp || '').trim(),
-    );
-    if (hasMotivo && hasEf) return false;
-    triggerNotification({
-      type: 'warning',
-      title: 'La hoja está vacía',
-      message: 'Escriba el motivo de consulta y la exploración física antes de guardar o imprimir.',
-    });
-    return true;
-  };
-
   const printDocumentWithData = (
     overridePatient?: Patient,
     overrideNota?: NotaMedicaNom004,
   ) => {
-    if (!overrideNota && faltaNotaClinica()) return;
     const targetPatient = overridePatient || patient;
     const targetNota = overrideNota || nota;
     const targetAseg = resolvePatientInsurerForFileName(targetPatient, targetNota);
@@ -2077,10 +2060,10 @@ export function HistoriaClinicaSuite(props: Props) {
 
       triggerNotification({
         type: 'success',
-        title: altaHospitalaria ? 'Alta hospitalaria' : 'Creación Confirmada en Expediente',
+        title: altaHospitalaria ? 'Alta hospitalaria' : 'Guardado en Expediente',
         message: altaHospitalaria
-          ? 'Nota de alta confirmada y guardada. El paciente queda en Alta.'
-          : `«${activeTemplateDef.title}» confirmado y registrado con éxito.`,
+          ? 'Nota de alta guardada. El paciente queda en Alta.'
+          : `«${activeTemplateDef.title}» guardado correctamente.`,
       });
       return true;
     } catch (e) {
@@ -2159,8 +2142,8 @@ export function HistoriaClinicaSuite(props: Props) {
     if (!ok) {
       setFormatSwitchError(
         activeTemplateDef
-          ? 'No se pudo confirmar el formato actual. Revise los datos o use «Conservar borrador y cambiar».'
-          : 'Escriba el motivo de consulta y la exploración física antes de confirmar, o elija «Conservar borrador y cambiar».',
+          ? 'No se pudo guardar el formato actual. Revise los datos o use «Conservar borrador y cambiar».'
+          : 'No se pudo guardar la historia clínica actual. Revise los datos o elija «Conservar borrador y cambiar».',
       );
       return;
     }
@@ -2801,28 +2784,6 @@ export function HistoriaClinicaSuite(props: Props) {
                   ))}
                 </optgroup>
               </select>
-
-              <label
-                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-medium cursor-pointer select-none min-h-[44px] lg:min-h-[34px] shrink-0 ${
-                  isActiveDocumentConfirmed
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                    : 'border-amber-500/45 bg-amber-500/10 text-amber-800 dark:text-amber-300'
-                }`}
-                title="Confirmación de creación o registro del documento seleccionado"
-              >
-                <input
-                  type="checkbox"
-                  checked={isActiveDocumentConfirmed || confirmBoxChecked}
-                  onChange={(e) => {
-                    if (!isActiveDocumentConfirmed) setConfirmBoxChecked(e.target.checked);
-                  }}
-                  disabled={fieldsLocked || isActiveDocumentConfirmed}
-                  className="rounded border-[var(--ms-border)] text-[var(--ms-primary)] focus:ring-[var(--ms-primary)]"
-                />
-                <span className="hidden md:inline">
-                  {isActiveDocumentConfirmed ? 'Confirmado' : 'Sin confirmar'}
-                </span>
-              </label>
             </div>
 
             {/* Indicador compacto de autoguardado / borrador */}
@@ -2841,7 +2802,7 @@ export function HistoriaClinicaSuite(props: Props) {
               {autosaveStatus === 'draft' && (
                 <span
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-800 dark:text-amber-300"
-                  title="Cambios en borrador sin confirmar; presione Confirmar creación para registrar"
+                  title="Cambios en borrador sin guardar"
                 >
                   Borrador
                 </span>
@@ -2892,12 +2853,12 @@ export function HistoriaClinicaSuite(props: Props) {
               saving={isManualSaving}
               saveLabel={
                 isManualSaving
-                  ? 'Confirmando…'
+                  ? 'Guardando…'
                   : activeDocumentId === 'nota_egreso' && requiresAltaNote(patient)
-                    ? 'Confirmar y dar de alta'
+                    ? 'Guardar y dar de alta'
                     : isActiveDocumentConfirmed
                       ? 'Actualizar'
-                      : 'Confirmar creación'
+                      : 'Guardar'
               }
             />
 
@@ -3619,9 +3580,7 @@ export function HistoriaClinicaSuite(props: Props) {
                       />
                       <div className="print:hidden mt-3 p-3.5 rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)] shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
                         <span className="text-xs font-medium text-[var(--ms-muted)]">
-                          {isActiveDocumentConfirmed
-                            ? 'Creación confirmada en el expediente. Puede actualizar cambios cuando lo requiera.'
-                            : 'La Historia Clínica no se crea automáticamente al seleccionar modalidad ni editar; confirme para registrarla.'}
+                          Guarde los cambios para registrarlos en el expediente del paciente.
                         </span>
                         <button
                           type="button"
@@ -3632,14 +3591,14 @@ export function HistoriaClinicaSuite(props: Props) {
                           <Check className="w-4 h-4 shrink-0" aria-hidden />
                           <span>
                             {isManualSaving
-                              ? 'Confirmando…'
+                              ? 'Guardando…'
                               : isActiveDocumentConfirmed
-                                ? 'Confirmar actualización de HC'
+                                ? 'Actualizar Historia Clínica'
                                 : modalidad === 'pediatrico'
-                                  ? 'Confirmar creación de HC Pediátrica'
+                                  ? 'Guardar HC Pediátrica'
                                   : modalidad === 'rn'
-                                    ? 'Confirmar creación de HC Recién Nacido'
-                                    : 'Confirmar creación de Historia Clínica'}
+                                    ? 'Guardar HC Recién Nacido'
+                                    : 'Guardar Historia Clínica'}
                           </span>
                         </button>
                       </div>
@@ -3924,10 +3883,10 @@ export function HistoriaClinicaSuite(props: Props) {
               <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden />
               <div>
                 <h3 id="hc-format-switch-title" className="font-semibold text-sm text-[var(--ms-text)]">
-                  Cambios sin confirmar en el documento actual
+                  Cambios sin guardar en el documento actual
                 </h3>
                 <p id="hc-format-switch-desc" className="text-xs mt-1 text-[var(--ms-muted)] leading-relaxed">
-                  Tiene ediciones sin confirmar antes de cambiar a{' '}
+                  Tiene ediciones sin guardar antes de cambiar a{' '}
                   <strong className="font-semibold text-[var(--ms-text)]">
                     {pendingFormatSwitch?.label}
                   </strong>
@@ -3965,7 +3924,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 onClick={() => void handleConfirmAndSwitchFormat()}
                 className="his-btn-primary px-3.5 py-2 rounded-lg text-xs font-semibold min-h-[44px] cursor-pointer disabled:opacity-50"
               >
-                {isManualSaving ? 'Confirmando…' : 'Confirmar y cambiar'}
+                {isManualSaving ? 'Guardando…' : 'Guardar y cambiar'}
               </button>
             </div>
           </div>
