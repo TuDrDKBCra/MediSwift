@@ -809,7 +809,14 @@ export function DicomViewer({
 
   const loadWithNativeDicomParser = useCallback(
     async (arrayBuffer: ArrayBuffer, options?: { didactic?: boolean }) => {
-      const dicomParser = (window as unknown as { dicomParser?: DicomParserLike }).dicomParser;
+      const win = window as unknown as {
+        dicomParser?: DicomParserLike;
+        __loadDicomLibraries?: () => Promise<void>;
+      };
+      if (!win.dicomParser && typeof win.__loadDicomLibraries === 'function') {
+        await win.__loadDicomLibraries();
+      }
+      const dicomParser = win.dicomParser;
       if (!dicomParser) {
         throw new Error('El analizador dicomParser no está disponible en el entorno');
       }
@@ -933,7 +940,14 @@ export function DicomViewer({
 
   const loadMultipleDicomFiles = useCallback(
     async (files: File[]) => {
-      const dicomParser = (window as unknown as { dicomParser?: DicomParserLike }).dicomParser;
+      const win = window as unknown as {
+        dicomParser?: DicomParserLike;
+        __loadDicomLibraries?: () => Promise<void>;
+      };
+      if (!win.dicomParser && typeof win.__loadDicomLibraries === 'function') {
+        await win.__loadDicomLibraries();
+      }
+      const dicomParser = win.dicomParser;
       if (!dicomParser) throw new Error('dicomParser no disponible en el navegador');
 
       setLoadingPatient(true);
