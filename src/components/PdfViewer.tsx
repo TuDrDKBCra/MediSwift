@@ -31,13 +31,15 @@ export function PdfViewer({ url, fileName, theme, title, minHeight = 480 }: Prop
             rel="noopener noreferrer"
             className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-mdc-blue dark:text-mdc-teal"
             title="Abrir en nueva pestaña"
+            aria-label="Abrir PDF en nueva pestaña"
           >
-            <ExternalLink className="w-4 h-4" strokeWidth={1.75} />
+            <ExternalLink className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
           </a>
           <button
             type="button"
             className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-mdc-blue dark:text-mdc-teal"
             title="Vista previa y descargar"
+            aria-label="Vista previa y descargar PDF"
             onClick={() => {
               const name = fileName || url.split('/').pop()?.split('?')[0] || 'documento.pdf';
               openUrlPreview(url, name, title || name).catch((e) => {
@@ -46,7 +48,7 @@ export function PdfViewer({ url, fileName, theme, title, minHeight = 480 }: Prop
               });
             }}
           >
-            <Download className="w-4 h-4" strokeWidth={1.75} />
+            <Download className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -61,7 +63,7 @@ export function PdfViewer({ url, fileName, theme, title, minHeight = 480 }: Prop
           <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
             <p className={`text-sm ${theme.muted} mb-3`}>No se pudo mostrar el PDF en el visor integrado.</p>
             <a href={url} target="_blank" rel="noopener noreferrer" className="his-btn-secondary text-xs">
-              <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
               Abrir PDF en nueva pestaña
             </a>
           </div>
