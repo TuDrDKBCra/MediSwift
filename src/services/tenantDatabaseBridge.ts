@@ -260,7 +260,9 @@ export class TenantDatabaseBridge {
 
   /**
    * Obtiene la instancia de Firestore correspondiente a la institución activa o especificada.
-   * Si la clínica tiene modo `isolated` o `customConfig`, exige inicialización válida y NUNCA hace fallback silencioso a defaultDb.
+   * Si la clínica declara `database.customConfig` (servidor Firebase externo dedicado),
+   * exige inicialización válida (projectId, apiKey, authDomain, appId) y NUNCA hace fallback silencioso a defaultDb.
+   * Si `mode === 'isolated'` sin `customConfig`, opera con aislamiento lógico estricto bajo `/institutions/{institutionId}` en la base principal.
    */
   public getFirestoreForTenant(tenant?: TenantProfile | string): Firestore {
     return this.resolveTenantContext(tenant).db;
@@ -270,9 +272,15 @@ export class TenantDatabaseBridge {
     const { institutionId, profile } = this.resolveTargetTenant(tenant);
     const cfg = profile?.database?.customConfig;
     const hasCustomCfgFields = Boolean(
-      cfg && (cfg.projectId || cfg.apiKey || cfg.appId || cfg.authDomain),
+      cfg &&
+        (String(cfg.projectId ?? '').trim() ||
+          String(cfg.apiKey ?? '').trim() ||
+          String(cfg.appId ?? '').trim() ||
+          String(cfg.authDomain ?? '').trim() ||
+          String(cfg.storageBucket ?? '').trim() ||
+          String(cfg.messagingSenderId ?? '').trim()),
     );
-    const requiresDedicated = profile?.database?.mode === 'isolated' || hasCustomCfgFields;
+    const requiresDedicated = hasCustomCfgFields;
 
     if (!requiresDedicated) {
       this.clearError(institutionId);
