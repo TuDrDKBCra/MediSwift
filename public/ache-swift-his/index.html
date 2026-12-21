@@ -7412,6 +7412,23 @@
     <!-- PESTAÑA 7: Nube y Respaldo -->
     <div class="as-cfg-tab-pane" id="as_cfg_pane_nube" style="display:none;">
       <div class="as-cfg-section-grid">
+        <article class="as-cfg-card" id="ache_cloud_auth_card">
+          <div class="as-cfg-card-title">Sesión en la Nube (MediSwift)</div>
+          <p class="as-cfg-card-desc">Inicie sesión con su cuenta de MediSwift para sincronizar pacientes y cola de recepción en tiempo real.</p>
+          <div id="ache_cloud_login_form" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+            <input type="email" id="ache_cloud_email" placeholder="Correo electrónico" autocomplete="email" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;" onkeydown="if(event.key==='Enter'){event.preventDefault();iniciarSesionNubeUI();}">
+            <input type="password" id="ache_cloud_pass" placeholder="Contraseña" autocomplete="current-password" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;" onkeydown="if(event.key==='Enter'){event.preventDefault();iniciarSesionNubeUI();}">
+            <button type="button" class="as-cfg-btn primary" id="ache_cloud_login_btn" onclick="iniciarSesionNubeUI()">Iniciar sesión en la nube</button>
+          </div>
+          <div id="ache_cloud_session_info" style="display:none;flex-direction:column;gap:8px;margin-top:8px;">
+            <div style="font-size:13px;color:#166534;background:#dcfce7;border:1px solid #86efac;border-radius:8px;padding:8px 10px;">
+              Sesión activa: <strong id="ache_cloud_user_email">—</strong>
+            </div>
+            <button type="button" class="as-cfg-btn" id="ache_cloud_logout_btn" onclick="cerrarSesionNubeUI()">Cerrar sesión</button>
+          </div>
+          <div id="ache_cloud_auth_msg" style="font-size:12px;color:#b91c1c;margin-top:6px;min-height:16px;"></div>
+        </article>
+
         <article class="as-cfg-card">
           <div class="as-cfg-card-title">Sincronización en la Nube y Cola Offline</div>
           <p class="as-cfg-card-desc">Sincronización automática por clínica con MediSwift (Firestore) y respaldo inmediato fuera de línea cuando no hay internet.</p>
@@ -17298,6 +17315,12 @@ async function syncCloudHistorial() {
   }
   let ctx = await ensureFirebase();
   if (!ctx) throw new Error('No se pudo conectar a Firebase');
+  if (!isCloudAuthenticated() && (getFirebaseAuthStored().mode || 'email') === 'email') {
+    setCloudStatus('sin_sesion');
+    const authErr = new Error('Inicie sesión con su cuenta de MediSwift para sincronizar con la nube.');
+    authErr.code = 'auth/unauthenticated';
+    throw authErr;
+  }
 
   let n = 0;
   const counts = { errors: 0, remoteSummary: {} };
@@ -17391,6 +17414,10 @@ async function sincronizarYRecuperarNubeHistorial(opts) {
     }
   } catch (e) {
     console.error('Error al sincronizar nube:', e);
+    if (e && e.code === 'auth/unauthenticated') {
+      if (!silent) openCloudAuthPanel(e.message || 'Inicie sesión con su cuenta de MediSwift para sincronizar con la nube.');
+      return;
+    }
     let msg = e.message || String(e);
     if (/permission|insufficient/i.test(msg)) {
       msg = 'Sin permiso de lectura en hc_pacientes_global. Revise reglas Firestore.';
@@ -23769,6 +23796,44 @@ function getFirebaseAuthStored() {
   } catch (e) { return { mode: 'email' }; }
 }
 
+function isCloudAuthenticated() {
+  return Boolean(fbAuth && fbAuth.currentUser && !fbAuth.currentUser.isAnonymous);
+}
+window.isCloudAuthenticated = isCloudAuthenticated;
+
+function refreshCloudAuthUI() {
+  try {
+    const loginForm = document.getElementById('ache_cloud_login_form');
+    const sessInfo = document.getElementById('ache_cloud_session_info');
+    const userEmail = document.getElementById('ache_cloud_user_email');
+    const emailInput = document.getElementById('ache_cloud_email');
+    const authed = isCloudAuthenticated();
+    if (loginForm) loginForm.style.display = authed ? 'none' : 'flex';
+    if (sessInfo) sessInfo.style.display = authed ? 'flex' : 'none';
+    if (userEmail) userEmail.textContent = (authed && fbAuth.currentUser.email) ? fbAuth.currentUser.email : '—';
+    if (!authed && emailInput && !emailInput.value) {
+      const storedAuth = getFirebaseAuthStored();
+      if (storedAuth && storedAuth.email) emailInput.value = storedAuth.email;
+    }
+  } catch (e) {}
+}
+window.refreshCloudAuthUI = refreshCloudAuthUI;
+
+function openCloudAuthPanel(msg) {
+  try {
+    if (typeof openConfigFromMenu === 'function') openConfigFromMenu('nube');
+    else if (typeof switchConfigTab === 'function') switchConfigTab('nube');
+  } catch (e) {}
+  refreshCloudAuthUI();
+  setTimeout(() => {
+    try {
+      const el = document.getElementById('ache_cloud_email');
+      if (el && el.offsetParent !== null) el.focus();
+    } catch (e) {}
+  }, 150);
+  if (msg) toast(msg);
+}
+
 function setCloudStatus(status, detail) {
   cloudStatus = status;
   const el = document.getElementById('cloud_status');
@@ -23776,6 +23841,7 @@ function setCloudStatus(status, detail) {
   el.classList.remove('cloud-sin', 'cloud-ok', 'cloud-off', 'cloud-err');
   const map = {
     sin_config: ['Nube: sin configurar', 'cloud-sin'],
+    sin_sesion: ['Nube: inicia sesión', 'cloud-off'],
     offline: ['Nube: offline', 'cloud-off'],
     conectando: ['Nube: conectando…', 'cloud-off'],
     conectado: ['Nube: conectado', 'cloud-ok'],
@@ -23790,9 +23856,11 @@ function setCloudStatus(status, detail) {
   if (footStatus) {
     if (status === 'conectado') footStatus.textContent = 'En vivo · multi-PC';
     else if (status === 'conectando') footStatus.textContent = 'Conectando…';
+    else if (status === 'sin_sesion') footStatus.textContent = 'Sesión requerida';
     else if (status === 'offline' || !navigator.onLine) footStatus.textContent = 'Sin conexión';
     else footStatus.textContent = 'Modo local';
   }
+  refreshCloudAuthUI();
   try {
     if (window.AcheHIS && typeof window.AcheHIS.setSyncBadge === 'function') window.AcheHIS.setSyncBadge();
     if (typeof updateRecepcionStats === 'function') updateRecepcionStats();
@@ -24214,56 +24282,14 @@ function startSettingsListenerIfNeeded() {
   if (!getFirebaseConfigStored()) return;
   _settingsStarting = true;
   ensureFirebase().then(({ db, mods }) => {
-    // Admin pass
-    const unsubAdmin = mods.onSnapshot(mods.doc(db, 'settings', CLOUD_ADMIN_FS_DOC), (snap) => {
-      try {
-        const exists = snap && (typeof snap.exists === 'function' ? snap.exists() : snap.exists);
-        if (!exists) return;
-        const data = snap.data() || {};
-        if (!data.passHash) return;
-        const prev = getStoredAdminPassHash();
-        if (prev !== data.passHash) {
-          storageSet(CLOUD_ADMIN_PASS_KEY, data.passHash);
-          window._cloudAdminHashCache = data.passHash;
-          clearCloudAdminUnlock();
-          toast('Contraseña admin sincronizada desde otro equipo. Inicie sesión de nuevo.');
-        }
-      } catch (e) { console.warn(e); }
-    }, (err) => console.warn('settings admin listener', err));
-
-    // PIN hospital
-    const unsubPin = mods.onSnapshot(mods.doc(db, 'settings', 'hc_hospital_pin'), (snap) => {
-      try {
-        const exists = snap && (typeof snap.exists === 'function' ? snap.exists() : snap.exists);
-        if (!exists) return;
-        const data = snap.data() || {};
-        if (!data.pin) return;
-        const cur = (function () {
-          try { return localStorage.getItem('hc_hospital_pin') || 'HMC2026'; } catch (e) { return 'HMC2026'; }
-        })();
-        if (String(data.pin) !== String(cur)) {
-          try { localStorage.setItem('hc_hospital_pin', String(data.pin)); } catch (e) {}
-          toast('PIN de acceso actualizado desde la nube.');
-        }
-      } catch (e) { console.warn(e); }
-    }, (err) => console.warn('settings pin listener', err));
-
-    // Prefill del médico (compartido multi-PC)
-    const unsubPrefill = mods.onSnapshot(mods.doc(db, 'settings', 'hc_prefill_defaults'), (snap) => {
-      try {
-        const exists = snap && (typeof snap.exists === 'function' ? snap.exists() : snap.exists);
-        if (!exists) return;
-        const data = snap.data() || {};
-        if (data.deviceId && data.deviceId === getDeviceId()) return;
-        if (data.data && typeof data.data === 'object') {
-          try {
-            localStorage.setItem(PREFILL_KEY, JSON.stringify(data.data));
-            if (Array.isArray(data.names)) localStorage.setItem(PREFILL_NAMES_KEY, JSON.stringify(data.names));
-            toast('Configuración de llenado actualizada desde otro equipo');
-          } catch (e) {}
-        }
-      } catch (e) { console.warn(e); }
-    }, (err) => console.warn('settings prefill listener', err));
+    if (!isCloudAuthenticated() && (getFirebaseAuthStored().mode || 'email') === 'email') {
+      _settingsStarting = false;
+      return;
+    }
+    // Admin pass, PIN hospital y prefill legacy desactivados en reglas zero-trust (evita errores permission-denied)
+    const unsubAdmin = () => {};
+    const unsubPin = () => {};
+    const unsubPrefill = () => {};
 
     // Catálogo aseguradoras (ache-swift es la fuente primaria autoritativa)
     const isPollutedMsAsegDoc = (d) => {
@@ -24682,8 +24708,32 @@ async function ensureFirebase() {
       fbDb = mods.getFirestore(fbApp);
       fbAuth = mods.getAuth(fbApp);
 
+      // Esperar a que Firebase Auth restaure la sesión persistida en IndexedDB (evita falsos "sin sesión" / permission-denied).
+      if (typeof fbAuth.authStateReady === 'function') {
+        try { await fbAuth.authStateReady(); } catch (eReady) {}
+      }
+
+      if (!window._acheAuthWatchBound && typeof mods.onAuthStateChanged === 'function') {
+        window._acheAuthWatchBound = true;
+        mods.onAuthStateChanged(fbAuth, (user) => {
+          refreshCloudAuthUI();
+          if (user && !user.isAnonymous) {
+            if (cloudStatus === 'sin_sesion' || cloudStatus === 'error') {
+              setCloudStatus(navigator.onLine ? 'conectando' : 'offline');
+              if (navigator.onLine && !(typeof isEmbedHc === 'function' && isEmbedHc()) && typeof bootstrapCloudSync === 'function') {
+                bootstrapCloudSync().catch(() => {});
+              }
+            }
+          } else {
+            try { if (typeof stopColaListener === 'function') stopColaListener(); } catch (eSt) {}
+            try { if (typeof stopPacientesListener === 'function') stopPacientesListener(); } catch (eSp) {}
+            if (getFirebaseConfigStored()) setCloudStatus('sin_sesion');
+          }
+        });
+      }
+
       const authCfg = getFirebaseAuthStored();
-      const mode = authCfg.mode || 'anon';
+      const mode = authCfg.mode || 'email';
       let authNetError = false;
       if (!fbAuth.currentUser) {
         if (mode === 'email' && authCfg.email && authCfg.password) {
@@ -24695,7 +24745,7 @@ async function ensureFirebase() {
               authNetError = true;
             }
           }
-        } else {
+        } else if (mode === 'anon') {
           const anonDisabledKey = 'ache_anon_disabled_' + String(cfg.projectId || 'default');
           if (!localStorage.getItem(anonDisabledKey)) {
             try {
@@ -24715,7 +24765,14 @@ async function ensureFirebase() {
         }
       }
 
-      setCloudStatus(authNetError || !navigator.onLine ? 'offline' : 'conectando');
+      refreshCloudAuthUI();
+      if (authNetError || !navigator.onLine) {
+        setCloudStatus('offline');
+      } else if (mode === 'email' && !isCloudAuthenticated()) {
+        setCloudStatus('sin_sesion');
+      } else {
+        setCloudStatus('conectando');
+      }
       return { db: fbDb, auth: fbAuth, mods };
     } catch (e) {
       console.error('Firebase init error', e);
@@ -24736,6 +24793,70 @@ async function ensureFirebase() {
 
   return cloudReadyPromise;
 }
+
+async function iniciarSesionNubeUI() {
+  const emailEl = document.getElementById('ache_cloud_email');
+  const passEl = document.getElementById('ache_cloud_pass');
+  const msgEl = document.getElementById('ache_cloud_auth_msg');
+  const btnEl = document.getElementById('ache_cloud_login_btn');
+  const email = (emailEl && emailEl.value || '').trim();
+  const password = passEl && passEl.value || '';
+  if (msgEl) msgEl.textContent = '';
+  if (!email || !password) {
+    if (msgEl) msgEl.textContent = 'Ingrese su correo electrónico y contraseña de MediSwift.';
+    return;
+  }
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Iniciando sesión…'; }
+  try {
+    if (typeof ensureAcheSwiftFirebaseConfig === 'function') ensureAcheSwiftFirebaseConfig();
+    const ctx = await ensureFirebase();
+    if (!ctx || !ctx.auth || !ctx.mods) throw new Error('No se pudo inicializar Firebase.');
+    await ctx.mods.signInWithEmailAndPassword(ctx.auth, email, password);
+    try { storageSet(FB_AUTH_KEY, JSON.stringify({ mode: 'email', email })); } catch (eLs) {}
+    if (passEl) passEl.value = '';
+    refreshCloudAuthUI();
+    setCloudStatus('conectando');
+    toast('Sesión iniciada · Sincronizando con la nube');
+    if (typeof bootstrapCloudSync === 'function') {
+      await bootstrapCloudSync();
+    }
+  } catch (e) {
+    console.error('iniciarSesionNubeUI', e);
+    const code = e && e.code;
+    let errText = (e && e.message) || String(e);
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+      errText = 'Correo o contraseña incorrectos.';
+    } else if (code === 'auth/too-many-requests') {
+      errText = 'Demasiados intentos. Espere un momento e intente de nuevo.';
+    } else if (code === 'auth/network-request-failed') {
+      errText = 'Sin conexión con Firebase. Revise internet e intente de nuevo.';
+    }
+    if (msgEl) msgEl.textContent = errText;
+    toast(errText);
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.textContent = 'Iniciar sesión en la nube'; }
+  }
+}
+window.iniciarSesionNubeUI = iniciarSesionNubeUI;
+
+async function cerrarSesionNubeUI() {
+  const msgEl = document.getElementById('ache_cloud_auth_msg');
+  if (msgEl) msgEl.textContent = '';
+  try {
+    try { if (typeof stopColaListener === 'function') stopColaListener(); } catch (e1) {}
+    try { if (typeof stopPacientesListener === 'function') stopPacientesListener(); } catch (e2) {}
+    if (fbAuth && typeof fbAuth.signOut === 'function') {
+      await fbAuth.signOut();
+    }
+    setCloudStatus('sin_sesion');
+    refreshCloudAuthUI();
+    toast('Sesión cerrada.');
+  } catch (e) {
+    console.error('cerrarSesionNubeUI', e);
+    toast('No se pudo cerrar sesión: ' + ((e && e.message) || e));
+  }
+}
+window.cerrarSesionNubeUI = cerrarSesionNubeUI;
 
 async function guardarConfigNube() {
   if (!requireCloudAdmin()) return;
@@ -25069,6 +25190,10 @@ function startPacientesListenerIfNeeded(opts) {
   _pacientesListenerClinicId = targetClinicId;
 
   ensureFirebase().then(({ db, mods }) => {
+    if (!isCloudAuthenticated() && (getFirebaseAuthStored().mode || 'email') === 'email') {
+      _pacientesListenerActive = false;
+      return;
+    }
     if (!_pacientesListenerActive || _pacientesListenerClinicId !== targetClinicId) return;
     attachClinicPatientListeners(db, mods, clinicCtx.pacientesGlobalCol, clinicCtx.patientsCol, {
       assignMainGlobal: true,
@@ -25218,6 +25343,10 @@ async function bootstrapCloudSync() {
     setCloudStatus(navigator.onLine ? 'conectando' : 'offline');
     if (!navigator.onLine) return;
     await ensureFirebase();
+    if (!isCloudAuthenticated() && (getFirebaseAuthStored().mode || 'email') === 'email') {
+      setCloudStatus('sin_sesion');
+      return;
+    }
     try { startSettingsListenerIfNeeded(); } catch (e) {}
     try { startColaListenerIfNeeded(); } catch (e) {}
     let pulled = 0;
@@ -25694,6 +25823,11 @@ function startColaListenerIfNeeded() {
   startPacientesListenerIfNeeded();
   // Listener activo siempre que haya config (sirve a médico y recepción)
   ensureFirebase().then(({ db, mods }) => {
+    if (!isCloudAuthenticated() && (getFirebaseAuthStored().mode || 'email') === 'email') {
+      _colaStarting = false;
+      setCloudStatus('sin_sesion');
+      return;
+    }
     if (typeof colaUnsub === 'function') {
       _colaStarting = false;
       return;
@@ -26662,7 +26796,7 @@ function updateRecepcionStats(colaRaw) {
   if (elT) elT.textContent = String(list.length);
   if (elC) {
     const st = (typeof cloudStatus !== 'undefined' ? cloudStatus : '') || '';
-    const map = { conectado: 'OK', conectando: '…', offline: 'Local', error: 'Err', sin_config: '—' };
+    const map = { conectado: 'OK', conectando: '…', sin_sesion: 'Sesión', offline: 'Local', error: 'Err', sin_config: '—' };
     elC.textContent = map[st] || (st ? st : '—');
   }
   const isRec = document.body.classList.contains('app-view-recepcion') || (typeof esPcRecepcion === 'function' && esPcRecepcion());
@@ -28860,6 +28994,8 @@ function refreshConfigStats() {
   try {
     if (typeof isFirestoreConnected === 'function' && isFirestoreConnected()) {
       nube = 'Online';
+    } else if (typeof cloudStatus !== 'undefined' && cloudStatus === 'sin_sesion') {
+      nube = 'Inicie sesión';
     } else if (typeof getFirebaseConfigStored === 'function' && getFirebaseConfigStored()) {
       nube = navigator.onLine ? 'Modo local' : 'Sin conexión';
     } else nube = 'Sin config';
