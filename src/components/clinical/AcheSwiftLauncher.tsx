@@ -49,7 +49,7 @@ function prepareSharedSession(patient: Patient, profile?: UserProfile | null) {
     localStorage.setItem('ache_swift_patient_payload', JSON.stringify(patientData));
     sessionStorage.setItem('hc_staff_authenticated', 'true');
     localStorage.setItem('hc_staff_authenticated', 'true');
-    localStorage.setItem('hc_auth_bypassed', 'true');
+    localStorage.removeItem('hc_auth_bypassed');
     localStorage.setItem('hc_security_pin_disabled', 'true');
 
     // Sincronización de configuración y credenciales Firebase compartidas
@@ -64,7 +64,6 @@ function prepareSharedSession(patient: Patient, profile?: UserProfile | null) {
     };
     localStorage.setItem('hc_firebase_config_v1', JSON.stringify(sharedFbCfg));
     sessionStorage.setItem('hc_firebase_config_v1', JSON.stringify(sharedFbCfg));
-    localStorage.setItem('hc_firebase_auth_v1', JSON.stringify({ mode: 'anon' }));
 
     // Emitir en el BroadcastChannel para que cualquier pestaña/mirror abierta actualice al paciente
     if (typeof BroadcastChannel !== 'undefined') {
@@ -154,16 +153,16 @@ export function AcheSwiftLauncher({
 
   if (variant === 'banner') {
     return (
-      <div className={`p-3 rounded-xl border border-slate-400 dark:border-slate-600 bg-white dark:bg-[#192642] flex flex-wrap items-center justify-between gap-3 ${className}`}>
+      <div className={`p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-3 ${className}`}>
         <div className="flex items-center gap-3 min-w-0">
           <div className="p-2 rounded-lg bg-[#0B2F64]/10 dark:bg-blue-400/15 text-[#0B2F64] dark:text-blue-300 shrink-0">
             <Stethoscope className="w-5 h-5" strokeWidth={2} />
           </div>
           <div className="min-w-0">
-            <div className="text-xs font-bold text-slate-950 dark:text-white">
+            <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
               Historia clínica (Ache-Swift HIS)
             </div>
-            <p className="text-[11px] text-slate-700 dark:text-slate-200">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Hoja clínica de Ache-Swift integrada con el expediente hospitalario.
             </p>
           </div>
@@ -177,7 +176,7 @@ export function AcheSwiftLauncher({
               setSelectedDocTipo(val);
               handleLaunch(val);
             }}
-            className="px-3 py-2 text-xs font-bold rounded-lg bg-white dark:bg-[#0F172A] text-slate-950 dark:text-white border border-slate-400 dark:border-slate-500 focus:ring-2 focus:ring-[#1F4E79] focus:outline-none min-h-[40px] cursor-pointer"
+            className="px-3 py-2 text-xs font-semibold rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-[#1F4E79] focus:outline-none min-h-[40px] cursor-pointer"
             aria-label="Seleccionar tipo de nota para generar directamente"
           >
             {ACHE_SWIFT_NOTE_TYPES.map((t) => (
@@ -190,7 +189,7 @@ export function AcheSwiftLauncher({
           <button
             type="button"
             onClick={() => handleLaunch()}
-            className="his-btn-primary text-xs font-bold px-4 py-2 shrink-0 flex items-center gap-1.5 min-h-[40px]"
+            className="his-btn-primary text-xs font-semibold px-4 py-2 shrink-0 flex items-center gap-1.5 min-h-[40px]"
             title="Abrir expediente en ventana clínica HIS"
           >
             <span>Abrir en HIS</span>
@@ -210,7 +209,7 @@ export function AcheSwiftLauncher({
           setSelectedDocTipo(val);
           handleLaunch(val);
         }}
-        className="px-2.5 py-1.5 text-xs font-bold rounded-lg bg-slate-800 text-white border border-slate-700 focus:ring-2 focus:ring-cyan-400 min-h-[38px] cursor-pointer"
+        className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-[#1F4E79] focus:outline-none min-h-[38px] cursor-pointer"
         aria-label="Seleccionar tipo de nota"
       >
         {ACHE_SWIFT_NOTE_TYPES.map((t) => (
@@ -222,7 +221,7 @@ export function AcheSwiftLauncher({
       <button
         type="button"
         onClick={() => handleLaunch()}
-        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gradient-to-r from-mdc-blue to-teal-600 hover:from-teal-600 hover:to-teal-500 text-white text-xs font-bold shadow-md transition active:scale-95 min-h-[38px]"
+        className="his-btn-primary inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition active:scale-95 min-h-[38px]"
         title="Abrir documento en Ache-Swift"
       >
         <Stethoscope className="w-4 h-4" strokeWidth={2} />

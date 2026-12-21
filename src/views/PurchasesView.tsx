@@ -165,7 +165,7 @@ export const PurchasesView: React.FC = () => {
                 <div className="py-8 text-center text-slate-500">Cargando inventario...</div>
               ) : medsToOrder.length === 0 ? (
                 <div className="text-center py-12 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl">
-                  <CheckCircle className="w-12 h-12 text-emerald-400 mx-auto mb-3" />
+                  <CheckCircle className="w-12 h-12 text-emerald-600 dark:text-emerald-400 mx-auto mb-3" />
                   <p className="text-slate-500 font-medium">El inventario está en niveles óptimos.</p>
                 </div>
               ) : (
@@ -219,7 +219,7 @@ export const PurchasesView: React.FC = () => {
                 <div className="py-8 text-center text-slate-500">Cargando órdenes...</div>
               ) : orders.length === 0 ? (
                 <div className="text-center py-12 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl">
-                  <FileText className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                  <FileText className="w-12 h-12 text-slate-500 dark:text-slate-400 mx-auto mb-3" />
                   <p className="text-slate-500 font-medium">No hay órdenes de compra registradas.</p>
                 </div>
               ) : (
@@ -228,7 +228,7 @@ export const PurchasesView: React.FC = () => {
                     <div key={order.id} className="p-4 border border-slate-200 dark:border-slate-700 rounded-xl hover:shadow-md transition bg-slate-50 dark:bg-slate-800/50">
                       <div className="flex justify-between items-start">
                         <div>
-                          <span className="text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full inline-block mb-2">
+                          <span className="text-xs font-bold text-emerald-800 bg-emerald-100 dark:bg-emerald-900/40 dark:text-emerald-300 px-2 py-0.5 rounded-full inline-block mb-2">
                             {order.status}
                           </span>
                           <h3 className="font-bold text-slate-800 dark:text-slate-100">{order.supplierNombre}</h3>
@@ -236,7 +236,7 @@ export const PurchasesView: React.FC = () => {
                         </div>
                         <div className="text-right">
                           <p className="text-xs text-slate-500">Creada por {order.requestedBy}</p>
-                          <p className="text-xs text-slate-400">{new Date(order.createdAt).toLocaleDateString()}</p>
+                          <p className="text-xs text-slate-600 dark:text-slate-400">{new Date(order.createdAt).toLocaleDateString()}</p>
                           
                           {order.status !== 'Completada' && (
                             <button onClick={() => {
@@ -270,7 +270,7 @@ export const PurchasesView: React.FC = () => {
                 <div className="py-8 text-center text-slate-500">Cargando proveedores...</div>
               ) : suppliers.length === 0 ? (
                 <div className="text-center py-12 border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl">
-                  <Truck className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                  <Truck className="w-12 h-12 text-slate-500 dark:text-slate-400 mx-auto mb-3" />
                   <p className="text-slate-500 font-medium">No hay proveedores registrados.</p>
                 </div>
               ) : (
@@ -315,8 +315,8 @@ export const PurchasesView: React.FC = () => {
         <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="font-bold text-lg dark:text-white">Recibir Mercancía en Almacén</h3>
-              <button onClick={() => setReceivingOrder(null)}><X className="w-5 h-5 dark:text-slate-400" /></button>
+              <h3 className="font-bold text-lg text-slate-900 dark:text-white">Recibir Mercancía en Almacén</h3>
+              <button type="button" aria-label="Cerrar" onClick={() => setReceivingOrder(null)}><X className="w-5 h-5 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200" /></button>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
               Se sumarán <strong>{receivingOrder.items?.length || 0}</strong> partidas del proveedor <strong>{receivingOrder.supplierNombre}</strong> al inventario y se registrará la entrada en bitácora.
@@ -360,8 +360,8 @@ export const PurchasesView: React.FC = () => {
         <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="font-bold text-lg dark:text-white">{editingSupplier ? 'Editar Proveedor' : 'Nuevo Proveedor'}</h3>
-              <button onClick={() => { setShowSupplierModal(false); setEditingSupplier(null); }}><X className="w-5 h-5 dark:text-slate-400" /></button>
+              <h3 className="font-bold text-lg text-slate-900 dark:text-white">{editingSupplier ? 'Editar Proveedor' : 'Nuevo Proveedor'}</h3>
+              <button type="button" aria-label="Cerrar" onClick={() => { setShowSupplierModal(false); setEditingSupplier(null); }}><X className="w-5 h-5 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200" /></button>
             </div>
             <form key={editingSupplier?.id || 'new'} onSubmit={async (e) => {
               e.preventDefault();
@@ -406,8 +406,8 @@ export const PurchasesView: React.FC = () => {
         <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6">
             <div className="flex justify-between items-center mb-4">
-              <h3 className="font-bold text-lg dark:text-white">Nueva Orden de Compra</h3>
-              <button onClick={() => setShowOrderModal(false)}><X className="w-5 h-5 dark:text-slate-400" /></button>
+              <h3 className="font-bold text-lg text-slate-900 dark:text-white">Nueva Orden de Compra</h3>
+              <button type="button" aria-label="Cerrar" onClick={() => setShowOrderModal(false)}><X className="w-5 h-5 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200" /></button>
             </div>
             <form onSubmit={async (e) => {
               e.preventDefault();
@@ -460,14 +460,14 @@ export const PurchasesView: React.FC = () => {
                       <input type="number" min="1" required value={item.cantidad} onChange={e => {
                          const n = [...orderItems]; n[idx].cantidad = parseInt(e.target.value)||1; setOrderItems(n);
                       }} className="w-20 border rounded-lg p-1.5 text-sm dark:bg-slate-900 dark:border-slate-700 dark:text-white" />
-                      <button type="button" onClick={() => {
+                      <button type="button" aria-label="Quitar medicamento" onClick={() => {
                         setOrderItems(orderItems.filter((_, i) => i !== idx));
-                      }} className="text-red-500">
+                      }} className="text-red-600 dark:text-red-400">
                          <X className="w-4 h-4"/>
                       </button>
                     </div>
                   ))}
-                  {orderItems.length === 0 && <p className="text-xs text-slate-400">Sin items. Agrega uno.</p>}
+                  {orderItems.length === 0 && <p className="text-xs text-slate-600 dark:text-slate-400">Sin items. Agrega uno.</p>}
                 </div>
               </div>
 

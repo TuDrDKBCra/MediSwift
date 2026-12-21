@@ -113,7 +113,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
               : `${theme.panel} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800 border ${theme.border}`
           }`}
         >
-          <FileText className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+          <FileText className={`w-4 h-4 ${subTab === 'formats' ? 'text-emerald-300' : 'text-emerald-600 dark:text-emerald-400'}`} aria-hidden="true" />
           <span className="sm:hidden" aria-hidden="true">Formatos</span>
           <span className="sr-only sm:not-sr-only">Aseguradoras y Formatos Oficiales</span>
           {subTab === 'formats' ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : null}
@@ -128,7 +128,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
               : `${theme.panel} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800 border ${theme.border}`
           }`}
         >
-          <Settings2 className="w-4 h-4 text-cyan-400" aria-hidden="true" />
+          <Settings2 className={`w-4 h-4 ${subTab === 'dynamic' ? 'text-cyan-300' : 'text-cyan-700 dark:text-cyan-400'}`} aria-hidden="true" />
           <span className="sm:hidden" aria-hidden="true">Editor</span>
           <span className="sr-only sm:not-sr-only">Editor de Plantillas y Mapeos Dinámicos</span>
           {subTab === 'dynamic' ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : null}
@@ -143,7 +143,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
               : `${theme.panel} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800 border ${theme.border}`
           }`}
         >
-          <Shield className="w-4 h-4 text-amber-400" aria-hidden="true" />
+          <Shield className={`w-4 h-4 ${subTab === 'engine' ? 'text-amber-300' : 'text-amber-700 dark:text-amber-400'}`} aria-hidden="true" />
           <span className="sm:hidden" aria-hidden="true">Motor</span>
           <span className="sr-only sm:not-sr-only">Motor de Plantillas y Mapeo</span>
           {subTab === 'engine' ? <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : null}
