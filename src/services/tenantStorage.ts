@@ -392,7 +392,7 @@ export function createTenantStorage(institutionId: string): TenantStorage {
     };
     // Capa 1: IndexedDB prioritario (0 ms + sin límite estricto de 5 MB de localStorage)
     const idbOk = await idbSet(draftKey, envelope);
-    let lsOk = false;
+    let lsOk: boolean;
     try {
       lsOk = setJSON(draftKey, envelope);
     } catch {

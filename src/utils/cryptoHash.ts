@@ -14,8 +14,8 @@ function sha256Sync(ascii: string): string {
 
   const mathPow = Math.pow;
   const maxWord = mathPow(2, 32);
-  let i = 0;
-  let j = 0;
+  let i: number;
+  let j: number;
   const words: number[] = [];
   const asciiBitLength = ascii.length * 8;
 

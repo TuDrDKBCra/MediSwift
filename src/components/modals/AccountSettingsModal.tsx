@@ -23,7 +23,6 @@ import {
   Zap,
   Clock,
   Award,
-  AlertTriangle,
   KeyRound,
   RotateCcw,
 } from '../../constants/icons';
@@ -79,9 +78,9 @@ export function AccountSettingsModal({
   onClearIdentity,
   onSelectIdentity,
   onChangePassword,
-  onScheduleSuspension,
-  onCancelSuspension,
-  systemMessage,
+  onScheduleSuspension: _onScheduleSuspension,
+  onCancelSuspension: _onCancelSuspension,
+  systemMessage: _systemMessage,
 }: AccountSettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('perfil');
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -105,10 +104,10 @@ export function AccountSettingsModal({
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deletingStaff, setDeletingStaff] = useState<StaffMember | null>(null);
 
-  const [suspendMsg, setSuspendMsg] = useState('');
+  const [_suspendMsg, _setSuspendMsg] = useState('');
 
   const canManageStaff = canPerform(profile.role, 'manageStaff') || profile.role === 'administradora';
-  const canSystem = canPerform(profile.role, 'manageSystemControl');
+  const _canSystem = canPerform(profile.role, 'manageSystemControl');
 
   useEffect(() => {
     setNombre(profile.nombre);

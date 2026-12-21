@@ -1,7 +1,6 @@
 import React from 'react';
 import type { BaseSectionProps } from './types';
 import { AcheField } from './AcheField';
-import { ShieldCheck, Activity, AlertTriangle } from 'lucide-react';
 
 export const SectionRn03ValoracionInmediata: React.FC<BaseSectionProps> = ({
   data,

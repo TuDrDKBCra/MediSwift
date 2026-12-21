@@ -396,7 +396,7 @@ export function openFilePreview(opts: OpenFilePreviewOptions): Window | null {
       });
       ` : ''}
     })();
-  <\/script>
+  </script>
 </body>
 </html>`;
 

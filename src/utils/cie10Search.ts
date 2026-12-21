@@ -21,9 +21,7 @@ export function formatDiagnosticoCie10(code: string, desc: string): string {
   return `${code} — ${desc}`;
 }
 
-const NFD_REGEX = /[\u0300-\u036f]/g;
 const NON_ALPHANUM_REGEX = /[^a-z0-9]/g;
-const WHITESPACE_REGEX = /\s+/;
 
 const ACCENT_MAP: Record<string, string> = {
   'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a', 'ã': 'a',
@@ -34,6 +32,7 @@ const ACCENT_MAP: Record<string, string> = {
   'ñ': 'n', 'ç': 'c',
 };
 const ACCENT_REGEX = /[áàäâãéèëêíìïîóòöôõúùüûñç]/g;
+// eslint-disable-next-line no-misleading-character-class
 const HAS_ACCENT_REGEX = /[áàäâãéèëêíìïîóòöôõúùüûñç\u0300-\u036f]/;
 
 export function norm(value: string): string {

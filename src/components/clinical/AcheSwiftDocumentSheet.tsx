@@ -263,7 +263,7 @@ function Signs({
   profile,
   left,
   right,
-  sealSha256,
+  sealSha256: _sealSha256,
 }: {
   patient?: Patient;
   values?: Record<string, string>;

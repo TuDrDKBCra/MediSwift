@@ -140,7 +140,7 @@ export function createClaimFromPatient(
   const totals = calculateFinanzasTotals(patient.finanzas, patient.aseguradora);
 
   // Derive claim items from patient.finanzas.cargos or generate standard items
-  let items: ClaimItem[] = [];
+  let items: ClaimItem[];
 
   if (options?.itemsOverride && options.itemsOverride.length > 0) {
     items = options.itemsOverride;

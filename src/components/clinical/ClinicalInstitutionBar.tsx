@@ -6,16 +6,12 @@ import {
   Type,
   LayoutGrid,
   Settings,
-  Plus,
-  Trash2,
-  Edit2,
   Upload,
   Check,
   X,
   ShieldCheck,
   Cloud,
   Palette,
-  Keyboard,
   ArrowRight,
 } from 'lucide-react';
 import {
@@ -195,7 +191,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
     setIsModalOpen(false);
   };
 
-  const handleDelete = (id: string) => {
+  const _handleDelete = (id: string) => {
     if (institutions.length <= 1) return;
     const next = clinicalInstitutionService.deleteInstitution(id);
     setInstitutions(next);

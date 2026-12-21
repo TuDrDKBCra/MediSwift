@@ -146,7 +146,7 @@ export const DEFAULT_STAFF_MEMBERS: StaffMember[] = [];
 export function normalizeStaffMember(item: any): StaffMember {
   const rol: StaffRole = item.rol || item.role || 'medico';
   const role: UserRole = item.role || mapStaffRoleToUserRole(rol);
-  let rolLabel = item.rolLabel || STAFF_ROLE_LABELS[rol] || STAFF_ROLE_LABELS[role as StaffRole] || 'Personal Clínico';
+  const rolLabel = item.rolLabel || STAFF_ROLE_LABELS[rol] || STAFF_ROLE_LABELS[role as StaffRole] || 'Personal Clínico';
   const now = new Date().toISOString();
 
   return {

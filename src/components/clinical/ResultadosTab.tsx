@@ -105,7 +105,7 @@ export function ResultadosTab({ patient, theme, readOnly = false, profile }: Pro
 
     setUploadingDicom(true);
     try {
-      const safeName = file.name.replace(/[^\w.\-]+/g, '_');
+      const safeName = file.name.replace(/[^\w.-]+/g, '_');
       const instId = normalizeInstitutionId(tenantService.getActiveTenant().id);
       const path = tenantDatabaseBridge.getStorageDicomPath(
         instId,

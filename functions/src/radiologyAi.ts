@@ -106,7 +106,7 @@ export const analyzeRadiographAbcde = onCall(
     const rawText =
       resJson.output_text ||
       (Array.isArray(resJson.outputs) ? resJson.outputs.map((o) => o.text || '').join('') : '');
-    let parsed: Partial<AnalyzeRadiographResult> = {};
+    let parsed: Partial<AnalyzeRadiographResult>;
     try {
       parsed = JSON.parse(rawText) as Partial<AnalyzeRadiographResult>;
     } catch {

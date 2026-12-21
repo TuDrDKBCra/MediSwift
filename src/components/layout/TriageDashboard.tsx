@@ -3,8 +3,7 @@ import type { Patient, Theme } from '../../types';
 import { 
   AlertTriangle, 
   Clock, 
-  Stethoscope, 
-  Activity, 
+  Stethoscope,
   Search,
   User
 } from 'lucide-react';
@@ -28,7 +27,7 @@ const TRIAGE_LEVELS = {
   Azul: { color: 'bg-blue-500', text: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200 dark:border-blue-800', label: 'No Urgencia', time: 240 },
 };
 
-export function TriageDashboard({ theme, patients, onSelectPatient, onCodeRed }: Props) {
+export function TriageDashboard({ theme: _theme, patients, onSelectPatient, onCodeRed }: Props) {
   const [query, setQuery] = useState('');
   // Cola de espera: quien ya está en consulta, ambulatorio u hospitalizado no espera turno.
   const activePatients = useMemo(() => {

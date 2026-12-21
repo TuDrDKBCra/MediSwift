@@ -39,6 +39,7 @@ function sanitizePdfText(value: string): string {
     .replace(/[‘’]/g, "'")
     .replace(/•/g, '-')
     .replace(/°/g, 'o')
+    // eslint-disable-next-line no-control-regex
     .replace(/[^\x09\x0A\x0D\x20-\x7E\u00A0-\u00FF]/g, '');
 }
 

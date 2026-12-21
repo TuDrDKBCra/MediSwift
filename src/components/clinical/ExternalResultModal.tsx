@@ -45,7 +45,7 @@ export function ExternalResultModal({ patientId, patientName, actorName, theme, 
 
       if (file) {
         const isDicomOrZip = /\.(dcm|dicom|zip)$/i.test(file.name);
-        const safeName = file.name.replace(/[^\w.\-]+/g, '_');
+        const safeName = file.name.replace(/[^\w.-]+/g, '_');
         const storagePath = isDicomOrZip
           ? tenantDatabaseBridge.getStorageDicomPath(instId, `${patientId}/${Date.now()}_${safeName}`)
           : tenantDatabaseBridge.getStoragePatientPath(

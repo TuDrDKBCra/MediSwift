@@ -74,7 +74,7 @@ export function parseCopiedLabText(text: string): LabResultItem[] {
     // Caso 1: Separado por tabuladores o 2+ espacios continuos o pleca "|" (formato de tabla copiada)
     const cols = line.split(/\t+|\s{3,}|\s*\|\s*/);
     if (cols.length >= 2) {
-      const p = cols[0].replace(/[:\-–—\.]/g, ' ').trim();
+      const p = cols[0].replace(/[:\-–—.]/g, ' ').trim();
       const r = cols[1].trim();
 
       // Verificar si cols[1] parece un resultado (número o valor cualitativo)
@@ -112,7 +112,7 @@ export function parseCopiedLabText(text: string): LabResultItem[] {
     }
 
     // Caso 2: Referencia entre paréntesis o corchetes: "Glucosa : 108 mg/dL (70 - 100)"
-    const refMatch = line.match(/[\(\[]\s*([^()\[\]]+)\s*[\)\]]/);
+    const refMatch = line.match(/[([[]\s*([^()[\]]+)\s*[)\]]/);
     let lineSinRef = line;
     if (refMatch) {
       referencia = refMatch[1].trim();
@@ -121,11 +121,11 @@ export function parseCopiedLabText(text: string): LabResultItem[] {
 
     // Caso 3: Búsqueda del valor numérico o cualitativo en la línea
     const valMatch = lineSinRef.match(
-      /(?:[:\s]|^)([<>]?\s*\d+(?:\.\d+)?(?:\s*[*HL])?|negativo|positivo|transparente|amarillo|escasas?|no reactivo|reactivo)(?:\s+([a-zA-Z%µ\^\d\/]+))?(.*)$/i
+      /(?:[:\s]|^)([<>]?\s*\d+(?:\.\d+)?(?:\s*[*HL])?|negativo|positivo|transparente|amarillo|escasas?|no reactivo|reactivo)(?:\s+([a-zA-Z%µ^\d/]+))?(.*)$/i
     );
 
     if (valMatch && valMatch.index !== undefined && valMatch.index > 0) {
-      parametro = lineSinRef.substring(0, valMatch.index).replace(/[:\-–—\.]/g, ' ').trim();
+      parametro = lineSinRef.substring(0, valMatch.index).replace(/[:\-–—.]/g, ' ').trim();
       resultado = valMatch[1].replace(/[*HL]/g, '').trim();
       unidades = valMatch[2] || '';
       const resto = (valMatch[3] || '').trim();
@@ -295,7 +295,7 @@ export async function extractLabDataFromFile(
       await worker.terminate();
     } catch (err) {
       console.error('Error al ejecutar OCR con Tesseract:', err);
-      throw new Error('No se pudo procesar la imagen mediante OCR. Intente pegar el texto manualmente.');
+      throw new Error('No se pudo procesar la imagen mediante OCR. Intente pegar el texto manualmente.', { cause: err });
     }
   }
 

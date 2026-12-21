@@ -13,7 +13,6 @@ import {
   resolveActivePrintBranding,
   type HospitalPrintConfig,
   type PrintHeaderLayout,
-  type PrintPaperMargin,
 } from '../../types/printConfig';
 import {
   Printer,
@@ -25,12 +24,9 @@ import {
   Check,
   RotateCcw,
   FileText,
-  FlaskConical,
-  Activity,
-  Pill,
   Shield,
 } from '../../constants/icons';
-import { Clipboard, HelpCircle } from 'lucide-react';
+import { Clipboard } from 'lucide-react';
 import { cleanImageSource, pasteImageOrUrlFromClipboard } from '../../utils/imageInputHelper';
 import { openAsDocWin } from '../../utils/printOfficialClinical';
 
@@ -288,7 +284,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
           saveHospitalPrintConfig(activeTenantId, merged);
           onNotify?.('Diseño importado y aplicado correctamente al hospital.', 'success');
         }
-      } catch (err) {
+      } catch {
         onNotify?.('El archivo seleccionado no tiene un formato JSON válido de impresión.', 'error');
       }
     };

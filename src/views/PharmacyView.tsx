@@ -19,7 +19,6 @@ import {
 import { PharmacyRequestsPanel } from '../components/pharmacy/PharmacyRequestsPanel';
 import type { PharmacyRequest } from '../types/pharmacy';
 import { evaluateLotStatus, getExpiringLotsAlert } from '../services/pharmacy/inventoryAlertEngine.ts';
-import { INVENTORY_DOC_ID } from '../constants/brandMeta';
 import { openUrlPreview } from '../utils/filePreview';
 import { escapeHtml } from '../utils/clinicalPrint';
 import { asFooter, asHeader, openAsDocWin } from '../utils/printOfficialClinical';
@@ -523,7 +522,7 @@ export function PharmacyView({
     }
 
     return [...list].sort((a, b) => {
-      let cmp = 0;
+      let cmp: number;
       switch (sortField) {
         case 'codigo': {
           const codeA = medInternationalCode(a).toLowerCase();

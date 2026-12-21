@@ -2,8 +2,8 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import type { BaseSectionProps } from './types';
 import { AcheField } from './AcheField';
 import { CIE10_URGENCIAS, searchCie10UrgenciasFallback } from '../../../data/cie10Urgencias';
-import { CIE11_URGENCIAS, searchCie11Urgencias } from '../../../data/cie11Urgencias';
-import { formatDiagnosticoCie10, registrarFrecuenciaCie } from '../../../utils/cie10Search';
+import { searchCie11Urgencias } from '../../../data/cie11Urgencias';
+import { registrarFrecuenciaCie } from '../../../utils/cie10Search';
 import { useCie10Catalog } from '../../../hooks/useCie10Catalog';
 import { Cie11WhoModal } from '../Cie11WhoModal';
 import { Plus, Search, Globe, X, Check } from 'lucide-react';

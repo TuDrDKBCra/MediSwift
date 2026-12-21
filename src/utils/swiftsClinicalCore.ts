@@ -237,7 +237,7 @@ export function evaluateVitalsScores(input: {
   }
 
   const rawPa = String(input.pa ?? input.ta ?? '').trim();
-  const paMatch = rawPa.match(/(\d{2,3})\s*[/\-]\s*(\d{2,3})/);
+  const paMatch = rawPa.match(/(\d{2,3})\s*[/-]\s*(\d{2,3})/);
   const pas = paMatch ? parseFloat(paMatch[1]) : NaN;
   const pad = paMatch ? parseFloat(paMatch[2]) : NaN;
 

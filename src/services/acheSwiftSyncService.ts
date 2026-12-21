@@ -546,7 +546,7 @@ export class AcheSwiftSyncService {
     try {
       const revision = rev ?? Date.now();
       const isPurged = Boolean(patient.purgado);
-      const isAnulado = isPurged || Boolean(patient.anulado || patient.papelera || patient.deleted);
+      const _isAnulado = isPurged || Boolean(patient.anulado || patient.papelera || patient.deleted);
       const cloudPayload = this.buildAcheSwiftCloudPayload(patient, ns, revision);
 
       const isUnified = ns.pacientesGlobalCol === ns.patientsCol;

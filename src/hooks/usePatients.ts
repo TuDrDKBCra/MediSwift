@@ -520,7 +520,7 @@ export function usePatients(user: User | null) {
         );
       } catch (err) {
         console.error('savePatient failed:', err);
-        throw new Error(firestoreErrorMessage(err));
+        throw new Error(firestoreErrorMessage(err), { cause: err });
       }
 
       const optimistic = {
@@ -619,7 +619,7 @@ export function usePatients(user: User | null) {
         );
       } catch (err) {
         console.error('deletePatient (anular) failed:', err);
-        throw new Error(firestoreErrorMessage(err));
+        throw new Error(firestoreErrorMessage(err), { cause: err });
       }
     },
     [user],

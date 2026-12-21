@@ -75,7 +75,7 @@ export function printLaboratorioResult(opts: PrintLabOptions): boolean {
       ${asField('Muestra biológica', sampleType, undefined, 'row-end')}
     </div>`;
 
-  let resultsContentHtml = '';
+  let resultsContentHtml: string;
   if (items && items.length > 0) {
     const tableRows = items
       .map((item) => {

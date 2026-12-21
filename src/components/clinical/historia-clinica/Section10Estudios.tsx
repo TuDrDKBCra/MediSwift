@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { BaseSectionProps } from './types';
 import { AcheField } from './AcheField';
-import { Clock, FolderOpen } from 'lucide-react';
+import { FolderOpen } from 'lucide-react';
 import { HistorialEstudiosModal } from '../HistorialEstudiosModal';
 
 export const Section10Estudios: React.FC<BaseSectionProps> = ({

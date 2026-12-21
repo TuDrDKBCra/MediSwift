@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
-import type { AttentionHistoryRecord, AttentionPriority } from '../constants/attention';
-import { ATTENTION_DOT_CLASS, ATTENTION_PILL_CLASS } from '../constants/attention';
-import { Bell, Clock, Search, Trash2, X, CheckCheck, ArrowRight, AlertTriangle } from '../constants/icons';
+import type { AttentionHistoryRecord } from '../constants/attention';
+import { ATTENTION_DOT_CLASS } from '../constants/attention';
+import { Bell, Clock, Search, Trash2, X, CheckCheck, ArrowRight } from '../constants/icons';
 
 interface Props {
   open: boolean;
@@ -222,7 +222,7 @@ export function NotificationHistoryModal({
             </div>
           ) : (
             filteredHistory.map((item) => {
-              const isUrgent = item.priority === 'critical' || item.priority === 'high';
+              const _isUrgent = item.priority === 'critical' || item.priority === 'high';
 
               return (
                 <div

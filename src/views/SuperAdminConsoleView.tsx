@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   collection,
   doc,
@@ -7,7 +7,6 @@ import {
   setDoc,
   deleteDoc,
   serverTimestamp,
-  onSnapshot,
 } from 'firebase/firestore';
 import { useAuth } from '../hooks/useAuth';
 import { tenantService } from '../services/tenantService';
@@ -46,15 +45,11 @@ import {
   Database,
   FileText,
   CheckCircle2,
-  AlertTriangle,
   RefreshCw,
   Plus,
   Trash2,
-  ArrowRight,
   ShieldAlert,
   Cpu,
-  Layers,
-  Search,
   Server,
   Copy,
   Pencil,

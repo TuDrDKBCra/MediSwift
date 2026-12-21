@@ -245,7 +245,7 @@ export function buildSoapNarrativeParagraphs(
   const cie = hc?.codigoCie10?.trim() || '';
   const pronostico = hc?.pronostico?.trim() || '';
 
-  let p4 = '';
+  let p4: string;
   if (dx) {
     p4 = `Impresión diagnóstica y problemas clínicos: ${ensurePeriod(dx).replace(/\.$/, '')}`;
     if (cie) {
@@ -280,7 +280,7 @@ export function buildSoapNarrativeParagraphs(
     planItems.push(`Resultados de estudios auxiliares reportados: ${ensurePeriod(estudiosAux)}`);
   }
 
-  let p5 = '';
+  let p5: string;
   if (planItems.length > 0) {
     p5 = `Plan de manejo e indicación médica: ${planItems.join(' ')}`;
   } else {

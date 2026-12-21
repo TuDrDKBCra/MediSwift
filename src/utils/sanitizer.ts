@@ -45,6 +45,7 @@ export function sanitizeClinicalText(raw: unknown): string {
     .replace(/data\s*:\s*text\/html/gi, '')
     .replace(/on\w+\s*=/gi, '')
     // 2. Normaliza caracteres de control invisibles excepto saltos de línea (\n, \r) y tabuladores (\t)
+    // eslint-disable-next-line no-control-regex
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
 }
 

@@ -332,7 +332,7 @@ export async function downloadHistoriaClinicaDocx(
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   });
 
-  const safe = patient.nombre
+  const _safe = patient.nombre
     .replace(/[^\w\sÁÉÍÓÚáéíóúñÑ-]/g, '')
     .replace(/\s+/g, '_')
     .slice(0, 80);

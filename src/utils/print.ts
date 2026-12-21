@@ -13,7 +13,6 @@ import {
   openAsDocWin,
   physicianFromProfile,
   printOfficialByTemplateId,
-  type PrintPhysicianProfile,
 } from './printOfficialClinical';
 
 export { escapeHtml, physicianFromProfile };
@@ -168,7 +167,7 @@ export function printClinicalDocument(
   title: string,
   contentHtml: string,
   logoSrc?: string,
-  physician?: PrintPhysician,
+  _physician?: PrintPhysician,
 ): void {
   void logoSrc;
   openAsDocWin(title, contentHtml);

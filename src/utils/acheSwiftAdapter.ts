@@ -991,7 +991,7 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
   const rawArea = String(asData.area || '').toLowerCase().trim();
   const rawCama = String(asData.cama || '').trim();
 
-  let resolvedEstado = existing?.estado || 'En consulta';
+  let resolvedEstado: Patient['estado'];
   if (existing?.estado === 'Alta') {
     resolvedEstado = 'Alta';
   } else if (rawCama || rawArea.includes('hosp') || rawEstado.includes('hosp')) {
@@ -1028,7 +1028,7 @@ export function acheSwiftToMediSwiftPatient(asData: AcheSwiftFormData, existing?
         const h12 = hours % 12 || 12;
         rawHora = `${h12}:${mins} ${period}`;
       }
-    } catch (e) {}
+    } catch {}
   }
   if (!rawHora) {
     const now = new Date();

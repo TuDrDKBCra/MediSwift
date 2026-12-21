@@ -8,7 +8,6 @@ import {
   resolveSelectInsurerOptions,
   type CanonicalInsurerEntry,
 } from '../constants/catalogs';
-import { BrandLogo } from './BrandLogo';
 import { PatientDocumentPicker } from './PatientDocumentPicker';
 import { PatientScanLinks } from './PatientScanLinks';
 import { ageFromBirthDate, formatBirthDate } from '../utils/datetime';

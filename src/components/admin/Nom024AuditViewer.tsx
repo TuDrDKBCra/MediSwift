@@ -5,16 +5,7 @@ import {
   Download,
   Printer,
   RefreshCw,
-  FileText,
-  Lock,
-  Calendar,
-  User,
-  Activity,
-  AlertCircle,
   CheckCircle2,
-  Filter,
-  Eye,
-  KeyRound,
   FileCheck2,
   X,
 } from 'lucide-react';
@@ -23,7 +14,7 @@ import { tenantService } from '../../services/tenantService';
 import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 import { normalizeInstitutionId } from '../../services/tenantStorage';
 import type { Theme } from '../../types';
-import type { AuditLogEntry, ClinicalAuditAction } from '../../services/clinicalAuditService';
+import type { AuditLogEntry } from '../../services/clinicalAuditService';
 
 interface Props {
   theme: Theme;

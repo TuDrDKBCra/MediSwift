@@ -202,7 +202,7 @@ export function formatPrintDateYYYYMMDD(rawDate?: unknown, fallbackTs?: unknown)
     const s = String(val).trim();
     if (!s || /^[-—]+$/.test(s)) continue;
     if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-    const dmy = s.match(/^(\d{2})[\/\-](\d{2})[\/\-](\d{4})$/);
+    const dmy = s.match(/^(\d{2})[/-](\d{2})[/-](\d{4})$/);
     if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
     const parsed = new Date(s);
     if (!Number.isNaN(parsed.getTime())) {
@@ -247,7 +247,7 @@ export function formatPrintHour24(rawTime?: unknown, isoFallback?: unknown): str
 export function formatPrintVital(rawVal: unknown, unit = ''): string {
   const s = String(rawVal ?? '').trim();
   if (!s || /^[-—]+$/.test(s) || /^n\/?a$/i.test(s)) return '—';
-  if (/^[-—]+\s*[a-z°%²\/]+$/i.test(s)) return '—';
+  if (/^[-—]+\s*[a-z°%²/]+$/i.test(s)) return '—';
   if (!unit) return s;
   const norm = s.toLowerCase();
   const uLow = unit.toLowerCase();
@@ -1036,7 +1036,7 @@ export function openAsDocWin(
   // Extraer nombre de paciente si viene en el título tipo "Documento — Juan Pérez"
   let fallbackPatientName = '';
   if (title && (title.includes('—') || title.includes('-'))) {
-    const parts = title.split(/[—\-]/);
+    const parts = title.split(/[—-]/);
     if (parts.length > 1) {
       fallbackPatientName = parts[parts.length - 1].trim();
     }

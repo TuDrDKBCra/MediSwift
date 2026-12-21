@@ -21,7 +21,6 @@ import type { Patient, Theme } from '../../types';
 import type { LabResultItem, AuxiliaryRequest } from '../../types/auxiliary';
 import {
   LAB_PROFILE_TEMPLATES,
-  type LabProfileTemplate,
 } from '../../constants/labTemplates';
 import {
   parseCopiedLabText,
@@ -304,7 +303,7 @@ export function LaboratorioCaptureModal({
           throw new Error('El archivo adjunto excede el límite de 8 MB permitido.');
         }
 
-        const safeName = file.name.replace(/[^\w.\-]+/g, '_');
+        const safeName = file.name.replace(/[^\w.-]+/g, '_');
         const storagePath = tenantDatabaseBridge.getStoragePatientPath(
           instId,
           patient.id,

@@ -32,7 +32,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
   const [username, setUsername] = useState(() => {
     try {
       return localStorage.getItem('mediswift_remembered_username') || '';
-    } catch (e) {
+    } catch {
       return '';
     }
   });
@@ -41,14 +41,14 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
   const [rememberUser, setRememberUser] = useState(() => {
     try {
       return localStorage.getItem('mediswift_remember_preference') !== 'false';
-    } catch (e) {
+    } catch {
       return true;
     }
   });
   const [capsLockActive, setCapsLockActive] = useState(false);
   const { canInstall, install, isIos, installed } = usePwaInstall();
   const { activeTenant, fleet, switchTenant } = useTenant();
-  const [showClinicPicker, setShowClinicPicker] = useState(false);
+  const [_showClinicPicker, _setShowClinicPicker] = useState(false);
   const usernameInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
@@ -69,7 +69,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
         localStorage.removeItem('mediswift_remembered_username');
         localStorage.setItem('mediswift_remember_preference', 'false');
       }
-    } catch (e) {}
+    } catch {}
   }, [username, rememberUser]);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -82,7 +82,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
     if (rememberUser) {
       try {
         localStorage.setItem('mediswift_remembered_username', username.trim());
-      } catch (e) {}
+      } catch {}
     }
     await onLogin(username.trim(), password);
   };

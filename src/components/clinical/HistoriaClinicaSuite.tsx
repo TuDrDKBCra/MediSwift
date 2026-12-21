@@ -2506,7 +2506,7 @@ export function HistoriaClinicaSuite(props: Props) {
     (completedCount / Math.max(1, activeNavItems.length)) * 100,
   );
 
-  const { text: alergiasTexto, isAlert: tieneAlergias } = allergyAlertText({
+  const { text: _alergiasTexto, isAlert: _tieneAlergias } = allergyAlertText({
     alergias: patient.alergias,
     historiaClinicaNom004: { alergias: nota.alergias },
     acheSwift: patient.acheSwift,

@@ -15,7 +15,7 @@ export function AnalyticsPharmacySupply({
 }: Props) {
   // Categorización y stock
   const stockSummary = useMemo(() => {
-    let totalItems = medStock.length;
+    const totalItems = medStock.length;
     let totalUnits = 0;
     let lowStockCount = 0;
     let controlledCount = 0;

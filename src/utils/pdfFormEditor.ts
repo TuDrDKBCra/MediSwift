@@ -104,7 +104,7 @@ export async function addTextField(
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const form = doc.getForm();
   const page = doc.getPages()[Math.max(0, Math.min(opts.page, doc.getPageCount() - 1))];
-  let name = opts.name.trim() || `campo_${Date.now()}`;
+  const name = opts.name.trim() || `campo_${Date.now()}`;
   const existing = new Set(form.getFields().map((f) => f.getName()));
   let n = name;
   let i = 2;

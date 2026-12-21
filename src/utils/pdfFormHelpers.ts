@@ -310,7 +310,7 @@ function nameTokens(value: string): string[] {
 /** Quita un apellido que repite el nombre (p. ej. «Ficticio Prueba Ficticio»). */
 function dropRepeatedSurname(parts: { nombres: string; apellidoPaterno: string; apellidoMaterno: string }) {
   const given = new Set(nameTokens(parts.nombres).map(foldNameToken));
-  let apellidoPaterno = parts.apellidoPaterno.trim();
+  const apellidoPaterno = parts.apellidoPaterno.trim();
   let apellidoMaterno = parts.apellidoMaterno.trim();
   if (apellidoMaterno && (given.has(foldNameToken(apellidoMaterno)) || foldNameToken(apellidoMaterno) === foldNameToken(apellidoPaterno))) {
     apellidoMaterno = '';

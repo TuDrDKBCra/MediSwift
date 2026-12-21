@@ -70,7 +70,7 @@ export function useClinicalPredictions(medicoId?: string) {
             // Buscar patrones comunes como viñetas "- Paracetamol" o "1. Ketorolaco"
             const lines = plan.split('\n');
             lines.forEach(line => {
-               const cleanLine = line.replace(/^[\-•1-9.\s]+/, '').trim();
+               const cleanLine = line.replace(/^[-•1-9.\s]+/, '').trim();
                if (cleanLine.length > 3 && cleanLine.length < 30 && !cleanLine.includes('reposo') && !cleanLine.includes('dieta')) {
                   const m = cleanLine.split(' ')[0].toLowerCase(); // primer palabra suele ser el med
                   if (m.length > 3) medsCount[m] = (medsCount[m] || 0) + 1;

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import type { BaseSectionProps } from './types';
 import { AcheField } from './AcheField';
 import { SomatometryEngine } from '../../../services/clinicalEngine/somatometry';

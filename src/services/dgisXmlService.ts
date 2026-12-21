@@ -2,7 +2,6 @@ import type { Patient } from '../types';
 import type { NotaMedicaNom004 } from '../types/nom004';
 import { displayFolio } from '../utils/patientFolio';
 import { tenantService } from './tenantService';
-import { computeSha256 } from '../utils/cryptoHash';
 
 function escapeXml(value: unknown): string {
   if (value === null || value === undefined) return '';
@@ -71,7 +70,7 @@ export class DgisXmlService {
     const paSistolica = taParts[0]?.trim() || '';
     const paDiastolica = taParts[1]?.trim() || '';
 
-    let bodyContent = '';
+    let bodyContent: string;
 
     if (packageType === 'NOM024-ECE-FULL') {
       // Expediente Clínico Electrónico Completo NOM-024

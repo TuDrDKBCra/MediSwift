@@ -7,7 +7,7 @@
  * stock numérico y restricciones clínicas.
  */
 
-import { collection, doc, writeBatch, type Firestore } from 'firebase/firestore';
+import { doc, writeBatch, type Firestore } from 'firebase/firestore';
 import type { Med } from '../types';
 import { normalizeInstitutionId } from './tenantStorage';
 import { tenantDatabaseBridge } from './tenantDatabaseBridge';

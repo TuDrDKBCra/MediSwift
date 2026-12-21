@@ -12,7 +12,6 @@ import {
   Activity,
   User,
   Eye,
-  Folder,
 } from '../../constants/icons';
 import { printOfficialByTemplateId } from '../../utils/clinicalPrint';
 import { AcheSwiftDocumentSheet } from './AcheSwiftDocumentSheet';
@@ -244,7 +243,7 @@ export function FormatoEditorModal({
     });
   };
 
-  const handleSaveCustomTemplate = () => {
+  const _handleSaveCustomTemplate = () => {
     try {
       localStorage.setItem(
         `mediswift_formato_custom_${currentDef.id}`,

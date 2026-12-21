@@ -368,9 +368,7 @@ export function PharmacyRequestsPanel({
           await onReject(actionModal.req, notesTrimmed);
         }
       } else if (actionModal.type === 'cancel') {
-        // @ts-ignore
         if (typeof onCancel === 'function') {
-          // @ts-ignore
           await onCancel(actionModal.req, notesTrimmed);
         }
       }

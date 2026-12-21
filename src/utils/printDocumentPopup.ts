@@ -40,7 +40,7 @@ function fmtWhen(iso?: string): string {
 /** Popup de impresión: formato unificado en hoja membretada Ache-Swift. */
 export function openPrintableClinicalPopup(patient: Patient, doc: PrintableClinicalDoc): Window | null {
   const title = doc.title || doc.kindLabel || 'Documento Oficial del Expediente';
-  const when = fmtWhen(doc.createdAt);
+  const _when = fmtWhen(doc.createdAt);
 
   const addendaHtml = (doc.addenda || []).length > 0
     ? `<div class="as-sec">Notas Aclaratorias</div>

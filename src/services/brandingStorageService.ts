@@ -289,7 +289,7 @@ export async function flushPendingUploads(): Promise<{
   let failed = 0;
   let lastError: string | undefined;
   const { cloud } = await fetchBrandingCatalog();
-  let working = { ...cloud, hospitalLogos: [...cloud.hospitalLogos], icons: [...cloud.icons], thumbnails: [...cloud.thumbnails] };
+  const working = { ...cloud, hospitalLogos: [...cloud.hospitalLogos], icons: [...cloud.icons], thumbnails: [...cloud.thumbnails] };
 
   for (const p of pending) {
     try {

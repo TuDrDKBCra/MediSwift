@@ -146,7 +146,7 @@ export function synthesizeExploracionFisica(values: Record<string, unknown>): st
 
 function buildNotaSyncFingerprint(n?: Partial<NotaMedicaNom004> | null): string {
   if (!n) return '';
-  let acheJson = '';
+  let acheJson: string;
   try {
     acheJson = JSON.stringify(n.acheSwiftData || {});
   } catch {

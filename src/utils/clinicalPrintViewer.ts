@@ -77,7 +77,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
   const sectionsHtml = sections
     .filter((sec) => sec.content || sec.customHtml || (sec.items && sec.items.length > 0))
     .map((sec) => {
-      let bodyHtml = '';
+      let bodyHtml: string;
       if (sec.items && sec.items.length > 0) {
         const validItems = sec.items.filter(
           (i) => i.value !== undefined && i.value !== null && String(i.value).trim() !== '',
@@ -114,7 +114,7 @@ export function openClinicalPrintWindow(opts: ClinicalPrintOptions): Window | nu
       : '';
 
   // Bloque de Consentimiento Informado vs Firma Médica Regular
-  let footerSignatureHtml = '';
+  let footerSignatureHtml: string;
   if (isConsent) {
     footerSignatureHtml = `
       <div class="as-sec">Declaración y Otorgamiento del Consentimiento</div>

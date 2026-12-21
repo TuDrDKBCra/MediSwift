@@ -24,7 +24,7 @@ export interface ClinicalDraftEnvelope<T = Record<string, unknown>> {
   isDirty?: boolean;
 }
 
-const idbDebounceTimers = new Map<string, number>();
+const _idbDebounceTimers = new Map<string, number>();
 const cloudDebounceTimers = new Map<string, number>();
 
 function draftDocKey(patientKey: string, formatType: string): string {

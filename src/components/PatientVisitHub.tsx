@@ -103,7 +103,7 @@ export function PatientVisitHub({
 
   // Estados para modales de creación/edición de formatos y signos
   const [isFormatModalOpen, setIsFormatModalOpen] = useState(false);
-  const [selectedFormatId, setSelectedFormatId] = useState<string>('sol_lab');
+  const [selectedFormatId] = useState<string>('sol_lab');
   const [showVitalsModal, setShowVitalsModal] = useState(false);
 
   // Estado local para captura rápida de signos vitales

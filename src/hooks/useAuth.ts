@@ -512,7 +512,7 @@ export function useAuthState() {
         rawMsg.toLowerCase().includes('fetch') ||
         rawMsg.toLowerCase().includes('failed to fetch');
 
-      let message = 'Error al iniciar sesión';
+      let message: string;
       if (isNetworkOrFetch) {
         message = 'Error de conexión con Firebase. Verifique su conexión de red o desactive temporalmente VPN / bloqueador de anuncios.';
       } else if (
@@ -533,7 +533,7 @@ export function useAuthState() {
         message = `No se pudo iniciar sesión${detail}. Verifique sus datos e intente de nuevo.`;
       }
       setError(message);
-      throw new Error(message);
+      throw new Error(message, { cause: err });
     }
   }, []);
 

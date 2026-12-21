@@ -77,7 +77,7 @@ function prepareSharedSession(patient: Patient, profile?: UserProfile | null) {
           syncedFrom: 'medi-swift',
         });
         bridge.close();
-      } catch (e) {}
+      } catch {}
     }
   } catch (e) {
     console.error('Error saving patient payload for Ache-Swift', e);

@@ -28,7 +28,7 @@ import {
 import { DgisXmlService } from '../../services/dgisXmlService';
 import { tenantService } from '../../services/tenantService';
 import { logClinicalEvent } from '../../services/clinicalAuditService';
-import { Download, ShieldCheck } from 'lucide-react';
+import { Download } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;

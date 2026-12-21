@@ -48,7 +48,7 @@ function detectDeviceProfile(): DeviceProfile {
   const isAndroidTablet = /android/.test(ua) && !/mobile/.test(ua);
   const isMobileUa = /iphone|ipod|windows phone|iemobile|blackberry|opera mini/.test(ua) || (/android/.test(ua) && /mobile/.test(ua));
 
-  let deviceType: DeviceType = 'desktop';
+  let deviceType: DeviceType;
 
   if (width < 768 || (isMobileUa && width < 900)) {
     deviceType = 'mobile';

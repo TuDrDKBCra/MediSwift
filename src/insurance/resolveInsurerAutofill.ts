@@ -459,7 +459,7 @@ export async function generateInsurerAutofillPdf(
   }
 
   const finalBytes = await stampSignatureOnPdfBytes(filledBytes, signatureDataUrl);
-  const safeInsurer = insurerLabel.replace(/[^a-zA-Z0-9\u00C0-\u024F_-]+/g, '_').replace(/^_|_$/g, '') || 'Particular';
+  const _safeInsurer = insurerLabel.replace(/[^a-zA-Z0-9\u00C0-\u024F_-]+/g, '_').replace(/^_|_$/g, '') || 'Particular';
   const safePatient = (effectivePatient.nombre || 'Paciente').trim();
   const filename = buildClinicalFileName({
     docType: 'informe',
