@@ -16,6 +16,7 @@ const REGION = process.env.MEDISWIFT_SYNC_REGION || 'us-central1';
 
 const PATIENT_WRITER_ROLES = new Set([
   'administrador',
+  'administradora',
   'admin_a',
   'admin_b',
   'director',
@@ -27,6 +28,7 @@ const PATIENT_WRITER_ROLES = new Set([
   'recepcionista',
   'coordinacion',
   'coord_seguros',
+  'coordinadora_seguros',
   'sistemas',
 ]);
 

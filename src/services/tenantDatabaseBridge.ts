@@ -271,6 +271,7 @@ export class TenantDatabaseBridge {
   public resolveTenantContext(tenant?: TenantProfile | string): ResolvedTenantFirestoreContext {
     const { institutionId, profile } = this.resolveTargetTenant(tenant);
     const cfg = profile?.database?.customConfig;
+    const hasCustomCfgObject = Boolean(cfg && typeof cfg === 'object' && !Array.isArray(cfg));
     const hasCustomCfgFields = Boolean(
       cfg &&
         (String(cfg.projectId ?? '').trim() ||
@@ -280,7 +281,7 @@ export class TenantDatabaseBridge {
           String(cfg.storageBucket ?? '').trim() ||
           String(cfg.messagingSenderId ?? '').trim()),
     );
-    const requiresDedicated = hasCustomCfgFields;
+    const requiresDedicated = hasCustomCfgObject || hasCustomCfgFields;
 
     if (!requiresDedicated) {
       this.clearError(institutionId);

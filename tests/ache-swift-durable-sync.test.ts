@@ -547,4 +547,13 @@ test('9. Guardrails estáticos de Fase 4 (outbox durable, portal backend y cero 
     'utf8',
   );
   assert.equal(/[\u{1F300}-\u{1FAFF}]/u.test(pillSrc), false, 'Prohibido usar emojis en AcheSwiftSyncStatusPill');
+
+  const workerSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'functions/src/acheSwiftSyncWorker.ts'),
+    'utf8',
+  );
+  const rolesMatch = workerSrc.match(/const\s+PATIENT_WRITER_ROLES\s*=\s*new\s+Set\(\[([\s\S]*?)\]\)/);
+  assert.ok(rolesMatch, 'acheSwiftSyncWorker.ts debe definir PATIENT_WRITER_ROLES');
+  assert.equal(rolesMatch[1].includes("'administradora'"), true, "PATIENT_WRITER_ROLES debe incluir 'administradora'");
+  assert.equal(rolesMatch[1].includes("'coordinadora_seguros'"), true, "PATIENT_WRITER_ROLES debe incluir 'coordinadora_seguros'");
 });

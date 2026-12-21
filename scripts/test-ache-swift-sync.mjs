@@ -8,7 +8,9 @@
  *   node scripts/test-ache-swift-sync.mjs
  */
 
+import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -1857,6 +1859,67 @@ async function runAcheSwiftSyncTestSuite() {
     assert(!receptionSrc.includes("useState('Consultas privadas')"), 'ReceptionModal ya no inicializa con Consultas privadas eliminada');
     assert(acheSrc.includes('isPollutedMsAsegDoc'), 'AcheSwift protege su catálogo contra sobrescritura legada de MediSwift');
     assert(acheSrc.includes('setInsurerSelectValue'), 'AcheSwift preserva aseguradoras de pacientes creados en MediSwift');
+  });
+
+  // ============================================================================
+  // M11: PARIDAD ACHESWIFT-FIRST, SCRIPTS DINÁMICOS Y SW LIGERO
+  // ============================================================================
+  setModule('M11', 'Paridad AcheSwift-First, Scripts Dinámicos y SW Ligero');
+  setTier('Tier 2: Structural & Parity Guardrails');
+
+  const sha256File = (filePath) =>
+    crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex');
+
+  const resolveAcheSwiftSourceDir = () => {
+    const candidates = [
+      process.env.ACHE_SWIFT_DIR,
+      path.resolve(PROJECT_ROOT, '..', 'ache-swift'),
+      path.join(os.homedir(), 'OneDrive', 'Desktop', 'ache-swift'),
+      path.join(os.homedir(), 'Desktop', 'ache-swift'),
+    ].filter(Boolean);
+    return candidates.find((dir) => fs.existsSync(dir)) || null;
+  };
+
+  await runTest('TC-PAR01', 'sync-ache-swift-to-public.mjs usa rutas dinámicas sin C:/Users fijo', () => {
+    const syncScript = fs.readFileSync(path.join(PROJECT_ROOT, 'scripts/sync-ache-swift-to-public.mjs'), 'utf8');
+    assert(syncScript.includes('fileURLToPath(import.meta.url)'), 'Debe usar fileURLToPath(import.meta.url)');
+    assert(!/C:\/Users/i.test(syncScript), 'No debe contener ruta fija C:/Users');
+    assert(!/C:\\Users/i.test(syncScript), 'No debe contener ruta fija C:\\Users');
+  });
+
+  await runTest('TC-PAR02', 'Paridad SHA-256 exacta de sw.js, quality-suite.js y swifts-clinical-core.js', () => {
+    const acheDir = resolveAcheSwiftSourceDir();
+    const mirror1 = path.join(PROJECT_ROOT, 'public/ache-swift');
+    const mirror2 = path.join(PROJECT_ROOT, 'public/ache-swift-his');
+    for (const file of ['sw.js', 'quality-suite.js', 'swifts-clinical-core.js']) {
+      const m1Path = path.join(mirror1, file);
+      const m2Path = path.join(mirror2, file);
+      assert(fs.existsSync(m1Path), `Falta ${file} en public/ache-swift`);
+      assert(fs.existsSync(m2Path), `Falta ${file} en public/ache-swift-his`);
+      const h1 = sha256File(m1Path);
+      const h2 = sha256File(m2Path);
+      assertEqual(h1, h2, `SHA-256 de ${file} debe coincidir entre public/ache-swift y public/ache-swift-his`);
+      if (acheDir) {
+        const srcPath = path.join(acheDir, file);
+        assert(fs.existsSync(srcPath), `Falta ${file} en ache-swift origen`);
+        assertEqual(sha256File(srcPath), h1, `SHA-256 de ${file} debe coincidir entre ache-swift origen y espejos`);
+      }
+    }
+  });
+
+  await runTest('TC-PAR03', 'AcheSwift carga quality-suite.js bajo demanda y sw.js mantiene PRECACHE ligero (<= 12)', () => {
+    const acheDir = resolveAcheSwiftSourceDir();
+    const baseDir = acheDir || path.join(PROJECT_ROOT, 'public/ache-swift');
+    const indexHtml = fs.readFileSync(path.join(baseDir, 'index.html'), 'utf8');
+    const swJs = fs.readFileSync(path.join(baseDir, 'sw.js'), 'utf8');
+
+    assert(indexHtml.includes('ensureQualitySuiteLoaded'), 'index.html debe incluir ensureQualitySuiteLoaded');
+    assert(indexHtml.includes('./quality-suite.js'), 'index.html debe cargar ./quality-suite.js bajo demanda');
+
+    const precacheMatch = swJs.match(/const\s+PRECACHE\s*=\s*\[([\s\S]*?)\];/);
+    assert(Boolean(precacheMatch), 'sw.js debe declarar constante PRECACHE');
+    const entries = (precacheMatch[1].match(/['"`][^'"`]+['"`]/g) || []);
+    assert(entries.length > 0 && entries.length <= 12, `PRECACHE debe ser ligero (<= 12), actual: ${entries.length}`);
   });
 
   // ============================================================================

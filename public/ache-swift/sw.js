@@ -1,34 +1,14 @@
 /* Ache-Swift PWA service worker - Lightweight Clinic-Isolated Build + Live OTA */
-const CACHE = 'ache-swift-v224';
+const CACHE = 'ache-swift-v225';
 const PRECACHE = [
   './',
   './index.html',
   './swifts-clinical-core.js',
-  './ache-clinical-format.js',
-  './ache-custom-dialogs.js',
-  './his-system.js',
-  './resumen-engine.js',
-  './consulta-flow.js',
-  './session-profile.js',
-  './hc-ped-rn.js',
-  './medicos-catalog.js',
-  './expediente-hub.js',
-  './instituciones-manager.js',
-  './ache-agent-bridge.js',
-  './farmacia-rx-engine.js',
-  './ipas-engine.js',
-  './clinical-print-suite.js',
-  './boot-idle.js',
   './mobile-portrait.css',
   './manifest.webmanifest',
   './favicon.png',
-  './logo-mediswift.png',
-  './assets/chubb_informe.pdf',
   './icons/icon.svg',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-192-maskable.png',
-  './icons/icon-512-maskable.png'
+  './icons/icon-192.png'
 ];
 
 self.addEventListener('install', (event) => {
