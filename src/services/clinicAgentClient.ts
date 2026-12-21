@@ -252,9 +252,8 @@ class ClinicAgentClientService {
     const token = await getAuthIdToken();
     const wsProto = edgeHost.startsWith('http://') ? 'ws://' : 'wss://';
     const hostNoProto = edgeHost.replace(/^https?:\/\//, '');
-    const wsUrl = `${wsProto}${hostNoProto}/agents/clinic-agent/${encodeURIComponent(cid)}${
-      token ? `?token=${encodeURIComponent(token)}` : ''
-    }`;
+    // Seguridad: enviar el JWT en el primer frame autenticado tras abrir el socket (nunca en ?token= URL).
+    const wsUrl = `${wsProto}${hostNoProto}/agents/clinic-agent/${encodeURIComponent(cid)}`;
 
     try {
       const socket = new WebSocket(wsUrl);
@@ -262,6 +261,11 @@ class ClinicAgentClientService {
 
       socket.onopen = () => {
         this.attempts.set(cid, 0);
+        if (token) {
+          try {
+            socket.send(JSON.stringify({ type: 'AUTH', token, institutionId: cid }));
+          } catch {}
+        }
       };
 
       socket.onmessage = (ev) => {

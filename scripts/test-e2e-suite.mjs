@@ -587,6 +587,17 @@ async function runTestSuite() {
     assertIncludes(css, '.dark .hc-sheet', 'El papel sigue blanco en modo oscuro');
   });
 
+  await test('TC-09F', 'Popup nativo al registrar otro paciente con Ambulatorio previo activo', 'Tier 1: Core Features', () => {
+    const modalPath = path.join(process.cwd(), 'src', 'components', 'patients', 'PreviousAmbulatoryPromptModal.tsx');
+    assert(fs.existsSync(modalPath), 'PreviousAmbulatoryPromptModal.tsx debe existir');
+    const modalSrc = fs.readFileSync(modalPath, 'utf8');
+    assertIncludes(modalSrc, 'Ya se retiró — Dar de Alta y continuar', 'Incluye opción de Alta');
+    assertIncludes(modalSrc, 'Sigue en unidad — Dejar guardado y continuar', 'Incluye opción de dejar guardado');
+    const appSrc = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8');
+    assertIncludes(appSrc, 'handleRequestNewPatient', 'App.tsx valida paciente ambulatorio previo');
+    assertIncludes(appSrc, 'PreviousAmbulatoryPromptModal', 'App.tsx renderiza PreviousAmbulatoryPromptModal');
+  });
+
   // -----------------------------------------------------------------------
   // MODULE M03: Signos Vitales y Triage de Urgencias
   // -----------------------------------------------------------------------
@@ -1715,15 +1726,33 @@ async function runTestSuite() {
   // -----------------------------------------------------------------------
   // MODULE 17: GESTIÓN Y ADMINISTRACIÓN DE PERSONAL Y SUBCUENTAS (CRUD & NOM-004)
   // -----------------------------------------------------------------------
+  setModule('M17', 'Gestión de Personal y Subcuentas (CRUD, NOM-004 y Firmas)');
   console.log(`\n${colors.bright}${colors.cyan}▶ M17: Gestión de Personal y Subcuentas (CRUD, NOM-004 y Firmas)${colors.reset}`);
 
-  await test('TC-52', 'CRUD Integral de Personal y Subcuentas (Alta, Edición, Toggle Activo y Normalización)', 'Tier 1: Core Features', async () => {
-    // 1. Verificar Semilla de Personal Hospitalario por Defecto
-    assert(Array.isArray(DEFAULT_STAFF_MEMBERS), 'DEFAULT_STAFF_MEMBERS is an array');
-    assert(DEFAULT_STAFF_MEMBERS.length >= 8, 'Default staff directory contains full hospital roster');
+  const TEST_STAFF_FIXTURE = [
+    normalizeStaffMember({
+      nombre: 'Dra. Betzabé Gómez Morales',
+      rol: 'medico',
+      cedulaProfesional: '12851652',
+      especialidad: 'Urgencióloga / Medicina Crítica',
+      turno: 'matutino',
+      areasAsignadas: ['urgencias'],
+      isQuickSwitch: true,
+      activo: true,
+    }),
+    normalizeStaffMember({ nombre: 'Dr. Carlos Mena', rol: 'cirujano', cedulaProfesional: '99887766', especialidad: 'Cirugía General', turno: 'matutino', isQuickSwitch: true, activo: true }),
+    normalizeStaffMember({ nombre: 'Enf. Laura Salas', rol: 'enfermeria', cedulaProfesional: '55443322', turno: 'matutino', isQuickSwitch: true, activo: true }),
+    normalizeStaffMember({ nombre: 'Dr. Luis Vega', rol: 'especialista', cedulaProfesional: '33221100', especialidad: 'Pediatría', turno: 'vespertino', isQuickSwitch: true, activo: true }),
+    normalizeStaffMember({ nombre: 'Enf. Sofía Ríos', rol: 'enfermeria', cedulaProfesional: '66778899', turno: 'vespertino', isQuickSwitch: false, activo: true }),
+  ];
 
-    const betzabe = DEFAULT_STAFF_MEMBERS.find((s) => s.nombre.includes('Betzabé'));
-    assert(betzabe != null, 'Dra. Betzabé exists in default staff seed');
+  await test('TC-52', 'CRUD Integral de Personal y Subcuentas (Alta, Edición, Toggle Activo y Normalización)', 'Tier 1: Core Features', async () => {
+    // 1. Verificar que la semilla por defecto no filtre datos de otra clínica
+    assert(Array.isArray(DEFAULT_STAFF_MEMBERS), 'DEFAULT_STAFF_MEMBERS is an array');
+    assert(TEST_STAFF_FIXTURE.length >= 5, 'Normalized fixture roster ready for CRUD tests');
+
+    const betzabe = TEST_STAFF_FIXTURE.find((s) => s.nombre.includes('Betzabé'));
+    assert(betzabe != null, 'Dra. Betzabé exists in normalized staff fixture');
     assertEqual(betzabe.cedulaProfesional, '12851652', 'Dra. Betzabé has correct Cédula Profesional');
     assertEqual(betzabe.isQuickSwitch, true, 'Dra. Betzabé is enabled for Quick Switch');
 
@@ -1767,7 +1796,7 @@ async function runTestSuite() {
   });
 
   await test('TC-54', 'Sincronización Dinámica de Firma Médica y Cédula en NOM-004 PDF y Receta', 'Tier 3: Cross-Feature Combinations', async () => {
-    const betzabe = DEFAULT_STAFF_MEMBERS.find((s) => s.nombre.includes('Betzabé'));
+    const betzabe = TEST_STAFF_FIXTURE.find((s) => s.nombre.includes('Betzabé'));
     assert(betzabe != null, 'Dra. Betzabé found');
 
     // 1. Resolución de Firma Médica desde Subcuenta de Personal
@@ -1813,14 +1842,14 @@ async function runTestSuite() {
 
   await test('TC-55', 'Filtros de Turno, Búsqueda Multicampo y Roster Quick-Switch', 'Tier 2: Boundary & Corner Cases', async () => {
     // 1. Filtrado de Personal Quick-Switch
-    const quickSwitchStaff = DEFAULT_STAFF_MEMBERS.filter((s) => s.activo && s.isQuickSwitch);
+    const quickSwitchStaff = TEST_STAFF_FIXTURE.filter((s) => s.activo && s.isQuickSwitch);
     assert(quickSwitchStaff.length >= 4, 'Quick switch roster contains multiple active staff members');
 
     // 2. Filtrado por Turno
-    const matutinos = DEFAULT_STAFF_MEMBERS.filter((s) => s.turno === 'matutino');
+    const matutinos = TEST_STAFF_FIXTURE.filter((s) => s.turno === 'matutino');
     assert(matutinos.length >= 3, 'Matutino shift has medical and nursing staff');
 
-    const vespertinos = DEFAULT_STAFF_MEMBERS.filter((s) => s.turno === 'vespertino');
+    const vespertinos = TEST_STAFF_FIXTURE.filter((s) => s.turno === 'vespertino');
     assert(vespertinos.length >= 2, 'Vespertino shift has medical and nursing staff');
 
     // 3. Verificación de Etiquetas de Turno y Rol

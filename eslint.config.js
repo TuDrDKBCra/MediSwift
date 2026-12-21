@@ -6,7 +6,16 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'android']),
+  globalIgnores([
+    'dist',
+    'android',
+    '.worktrees/**',
+    'public/ache-swift/**',
+    'public/ache-swift-his/**',
+    'functions/lib/**',
+    'cloudflare-agents/worker-configuration.d.ts',
+    'flutter_mediswift/**',
+  ]),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

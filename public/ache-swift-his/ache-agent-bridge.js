@@ -49,14 +49,11 @@
     return '';
   }
 
-  function buildWsUrl(edgeHost, cid, token) {
+  function buildWsUrl(edgeHost, cid) {
     var wsProto = edgeHost.indexOf('http://') === 0 ? 'ws://' : 'wss://';
     var cleanHost = edgeHost.replace(/^https?:\/\//, '').replace(/\/+$/, '');
-    var url = wsProto + cleanHost + '/agents/clinic-agent/' + encodeURIComponent(cid);
-    if (token) {
-      url += '?token=' + encodeURIComponent(token);
-    }
-    return url;
+    // Seguridad: el JWT se envía en el primer frame AUTH tras abrir el socket (nunca en query string).
+    return wsProto + cleanHost + '/agents/clinic-agent/' + encodeURIComponent(cid);
   }
 
   function handleAgentMessage(rawData) {
@@ -143,12 +140,17 @@
     disconnect();
     connectedCid = cid;
     var token = await resolveFirebaseToken();
-    var wsUrl = buildWsUrl(edgeHost, cid, token);
+    var wsUrl = buildWsUrl(edgeHost, cid);
 
     try {
       ws = new WebSocket(wsUrl);
       ws.onopen = function () {
         reconnectAttempt = 0;
+        if (token) {
+          try {
+            ws.send(JSON.stringify({ type: 'AUTH', token: token, institutionId: cid }));
+          } catch (eAuth) {}
+        }
       };
       ws.onmessage = function (ev) {
         handleAgentMessage(ev.data);
