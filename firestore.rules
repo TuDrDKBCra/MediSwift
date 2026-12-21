@@ -114,14 +114,6 @@ service cloud.firestore {
         && get(superAdminGrantPath(institutionId)).data.auditLogId.size() > 0;
     }
 
-    function isValidPlatformAdmin(uid) {
-      let d = request.resource.data;
-      return d.active is bool
-        && (!('uid' in d) || (d.uid is string && d.uid == uid && d.uid.size() <= 128))
-        && (!('email' in d) || d.email == null || (d.email is string && d.email.size() <= 254))
-        && (!('nombre' in d) || d.nombre == null || (d.nombre is string && d.nombre.size() <= 200));
-    }
-
     function isValidDomainRoute() {
       let d = request.resource.data;
       return d.institutionId is string
