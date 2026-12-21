@@ -399,7 +399,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
 
         <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
           <Input
-            label="Testigo 1 (Nombre completo — NOM-004)"
+            label="Testigo 1 (Nombre completo)"
             name="testigo1"
             value={form.testigo1 || ''}
             onChange={(e) => patch({ testigo1: e.target.value })}
@@ -408,7 +408,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
             placeholder=""
           />
           <Input
-            label="Testigo 2 (Nombre completo — NOM-004)"
+            label="Testigo 2 (Nombre completo)"
             name="testigo2"
             value={form.testigo2 || ''}
             onChange={(e) => patch({ testigo2: e.target.value })}

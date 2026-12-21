@@ -556,4 +556,29 @@ test('9. Guardrails estáticos de Fase 4 (outbox durable, portal backend y cero 
   assert.ok(rolesMatch, 'acheSwiftSyncWorker.ts debe definir PATIENT_WRITER_ROLES');
   assert.equal(rolesMatch[1].includes("'administradora'"), true, "PATIENT_WRITER_ROLES debe incluir 'administradora'");
   assert.equal(rolesMatch[1].includes("'coordinadora_seguros'"), true, "PATIENT_WRITER_ROLES debe incluir 'coordinadora_seguros'");
+  assert.equal(workerSrc.includes("'clinicalDocuments'"), true, 'worker debe replicar subcolección clinicalDocuments');
+  assert.equal(workerSrc.includes("'clinicalNotes'"), true, 'worker debe replicar subcolección clinicalNotes');
+  assert.equal(workerSrc.includes("'consentimientos'"), true, 'worker debe replicar subcolección consentimientos');
+});
+
+test('10. Opción 1A: Firestore canónico compartido sin signInAnonymously en ambos Swifts', () => {
+  const stripComments = (src: string) =>
+    src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const bridgeSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/lib/acheSwiftFirebase.ts'),
+    'utf8',
+  );
+  assert.equal(stripComments(bridgeSrc).includes('signInAnonymously'), false, 'acheSwiftFirebase.ts no debe usar signInAnonymously');
+  assert.equal(bridgeSrc.includes('tenantDatabaseBridge'), true, 'acheSwiftFirebase.ts debe usar tenantDatabaseBridge');
+
+  const acheHtmlPath = fs.existsSync(path.resolve(process.cwd(), '../ache-swift/index.html'))
+    ? path.resolve(process.cwd(), '../ache-swift/index.html')
+    : path.resolve(process.cwd(), 'public/ache-swift/index.html');
+  const acheHtml = fs.readFileSync(acheHtmlPath, 'utf8');
+  const cfgMatch = acheHtml.match(/function ensureAcheSwiftFirebaseConfig\(\)[\s\S]{0,1200}/);
+  assert.ok(cfgMatch, 'AcheSwift debe definir ensureAcheSwiftFirebaseConfig');
+  assert.equal(cfgMatch[0].includes("projectId: 'mediswift-hospital'"), true, 'ensureAcheSwiftFirebaseConfig debe apuntar a mediswift-hospital');
+  const msBridgeMatch = acheHtml.match(/async function ensureMediSwiftBridge\(\)[\s\S]{0,1200}/);
+  assert.ok(msBridgeMatch, 'AcheSwift debe definir ensureMediSwiftBridge');
+  assert.equal(stripComments(msBridgeMatch[0]).includes('signInAnonymously'), false, 'ensureMediSwiftBridge no debe llamar signInAnonymously');
 });

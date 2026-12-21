@@ -55,19 +55,34 @@
     });
   }
 
+  function clinicScopedKey(baseKey) {
+    try {
+      var cid = typeof global.getClinicId === 'function' ? String(global.getClinicId() || '').trim() : '';
+      if (!cid || cid === 'mediswift-flagship' || cid === 'default') return baseKey;
+      return cid + '__' + baseKey;
+    } catch (e) {
+      return baseKey;
+    }
+  }
+
   function lsGet(k, fallback) {
-    if (isCacheableC4Key(k) && Object.prototype.hasOwnProperty.call(_c4Cache, k)) {
-      const cached = _c4Cache[k];
+    var scoped = clinicScopedKey(k);
+    if (isCacheableC4Key(k) && Object.prototype.hasOwnProperty.call(_c4Cache, scoped)) {
+      const cached = _c4Cache[scoped];
       return cached === undefined ? fallback : cached;
     }
     try {
-      const raw = localStorage.getItem(k);
+      let raw = localStorage.getItem(scoped);
+      if ((raw == null || raw === '') && scoped !== k) {
+        // Respaldo de lectura legacy para migración transparente por clínica
+        raw = localStorage.getItem(k);
+      }
       if (raw == null || raw === '') {
-        if (isCacheableC4Key(k)) _c4Cache[k] = undefined;
+        if (isCacheableC4Key(k)) _c4Cache[scoped] = undefined;
         return fallback;
       }
       const parsed = JSON.parse(raw);
-      if (isCacheableC4Key(k)) _c4Cache[k] = parsed;
+      if (isCacheableC4Key(k)) _c4Cache[scoped] = parsed;
       return parsed;
     } catch (e) {
       return fallback;
@@ -75,23 +90,28 @@
   }
 
   function lsSet(k, val) {
+    var scoped = clinicScopedKey(k);
     try {
-      localStorage.setItem(k, JSON.stringify(val));
-      if (isCacheableC4Key(k)) _c4Cache[k] = val;
+      localStorage.setItem(scoped, JSON.stringify(val));
+      if (isCacheableC4Key(k)) _c4Cache[scoped] = val;
       return true;
     } catch (e) {
-      console.warn('[C4] lsSet', k, e);
+      console.warn('[C4] lsSet', scoped, e);
       return false;
     }
   }
 
   function lsGetRaw(k) {
-    if (k === KEYS.legacyMigrated && Object.prototype.hasOwnProperty.call(_c4Cache, k)) {
-      return _c4Cache[k];
+    var scoped = clinicScopedKey(k);
+    if (k === KEYS.legacyMigrated && Object.prototype.hasOwnProperty.call(_c4Cache, scoped)) {
+      return _c4Cache[scoped];
     }
     try {
-      const raw = localStorage.getItem(k);
-      if (k === KEYS.legacyMigrated) _c4Cache[k] = raw;
+      let raw = localStorage.getItem(scoped);
+      if ((raw == null || raw === '') && scoped !== k) {
+        raw = localStorage.getItem(k);
+      }
+      if (k === KEYS.legacyMigrated) _c4Cache[scoped] = raw;
       return raw;
     } catch (e) { return null; }
   }

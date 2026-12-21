@@ -1,5 +1,6 @@
 import { doc, setDoc, serverTimestamp, collection, getDocs } from 'firebase/firestore';
 import { tenantService } from '../../services/tenantService';
+import { createTenantStorage } from '../../services/tenantStorage';
 import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import type { Patient, Theme, RecetaItem } from '../../types';
@@ -970,7 +971,10 @@ export function HistoriaClinicaSuite(props: Props) {
     );
     if (switchingPatient) {
       try {
-        const raw = localStorage.getItem(`mediswift_draft_hc_${patient.id}`);
+        const tenantStorage = createTenantStorage(tenantService.getActiveTenant().id);
+        const raw =
+          tenantStorage.getItem(`draft_hc_${patient.id}`) ||
+          localStorage.getItem(`mediswift_draft_hc_${patient.id}`);
         if (raw) {
           const draft = JSON.parse(raw) as { nota?: NotaMedicaNom004; updatedAt?: number };
           const serverAt = typeof patient.hcAutosavedAt === 'number' ? patient.hcAutosavedAt : 0;
@@ -1622,6 +1626,8 @@ export function HistoriaClinicaSuite(props: Props) {
       });
 
       try {
+        const tenantStorage = createTenantStorage(tenantService.getActiveTenant().id);
+        tenantStorage.removeItem(`draft_hc_${patient.id}`);
         localStorage.removeItem(`mediswift_draft_hc_${patient.id}`);
       } catch {
         /* storage unavailable */
@@ -1791,10 +1797,11 @@ export function HistoriaClinicaSuite(props: Props) {
         console.warn('[HistoriaClinicaSuite] Error al sincronizar documento clínico format-core:', errPersist);
       }
 
-      // Sincronizar copia local del borrador
+      // Sincronizar copia local del borrador particionada por institución
       try {
-        localStorage.setItem(
-          `mediswift_draft_hc_${patient.id}`,
+        const tenantStorage = createTenantStorage(tenantService.getActiveTenant().id);
+        tenantStorage.setItem(
+          `draft_hc_${patient.id}`,
           JSON.stringify({ nota: payload, updatedAt: getNowTimestamp() }),
         );
       } catch {
@@ -2118,8 +2125,9 @@ export function HistoriaClinicaSuite(props: Props) {
     setFormatSwitchError(null);
     if (activeDocumentId === 'hc' || isSpecializedHc) {
       try {
-        localStorage.setItem(
-          `mediswift_draft_hc_${patient.id}`,
+        const tenantStorage = createTenantStorage(tenantService.getActiveTenant().id);
+        tenantStorage.setItem(
+          `draft_hc_${patient.id}`,
           JSON.stringify({
             nota: { ...nota, tipoModalidad: modalidad },
             updatedAt: Date.now(),

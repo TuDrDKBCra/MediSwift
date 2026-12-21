@@ -164,15 +164,6 @@ export const DEFAULT_CLINICAL_INSTITUTIONS: ClinicalInstitution[] = [
     phone: '',
     tagline: 'Plataforma Clínica Hospitalaria',
   },
-  {
-    id: 'medicaciudad',
-    name: 'Médica de la Ciudad',
-    logoUrl: '',
-    templateId: 'hc',
-    address: 'Blvd. Lázaro Cárdenas 2501, Col. Nuevo Mexicali, C.P. 21399, Mexicali, B.C.',
-    phone: '(686) 561-8292',
-    tagline: 'Urgencias 24 horas',
-  },
 ];
 
 function slugifyId(text: string): string {

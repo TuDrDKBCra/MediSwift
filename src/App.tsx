@@ -40,6 +40,7 @@ import { ClinicalErrorBoundary } from './components/layout/ClinicalErrorBoundary
 import { AppModalsContainer } from './components/modals/AppModalsContainer';
 import { AccessibilityModal } from './components/modals/AccessibilityModal';
 import { IdentitySelectModal } from './components/modals/IdentitySelectModal';
+import { PreviousAmbulatoryPromptModal } from './components/patients/PreviousAmbulatoryPromptModal';
 const HospitalBrandingModal = lazy(() =>
   import('./components/modals/HospitalBrandingModal').then((m) => ({ default: m.HospitalBrandingModal })),
 );
@@ -242,6 +243,7 @@ export default function App() {
   const [isAccessibilityModalOpen, setIsAccessibilityModalOpen] = useState(false);
   const [isHospitalBrandingOpen, setIsHospitalBrandingOpen] = useState(false);
   const [isNotificationHistoryOpen, setIsNotificationHistoryOpen] = useState(false);
+  const [showPreviousAmbulatoryPrompt, setShowPreviousAmbulatoryPrompt] = useState(false);
   const [isPlatformStatusOpen, setIsPlatformStatusOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [activeSegurosTab, setActiveSegurosTab] = useState<SegurosSubTab>(() => {
@@ -389,10 +391,24 @@ export default function App() {
     triggerNotification,
   });
 
+  const handleRequestNewPatient = useCallback(() => {
+    const isPrevAmbulatoryActive = Boolean(
+      activePatient &&
+        activePatient.esAmbulatorio !== false &&
+        activePatient.estado !== 'Alta' &&
+        activePatient.estado !== 'Hospitalizado',
+    );
+    if (isPrevAmbulatoryActive) {
+      setShowPreviousAmbulatoryPrompt(true);
+    } else {
+      modals.setShowReceptionModal(true);
+    }
+  }, [activePatient, modals]);
+
   const shortcutHandlers = useMemo(
     () => ({
       openReception: () => {
-        if (permissions.canCreatePatient) modals.setShowReceptionModal(true);
+        if (permissions.canCreatePatient) handleRequestNewPatient();
         else triggerNotification('Su rol no tiene permisos para recepción de pacientes', 'warning');
       },
       searchPatients: () => {
@@ -414,7 +430,7 @@ export default function App() {
       },
       toggleTheme,
     }),
-    [allowedSections, permissions.canCreatePatient, modals, effectiveRole, toggleTheme, triggerNotification, setActiveSection],
+    [allowedSections, permissions.canCreatePatient, handleRequestNewPatient, effectiveRole, toggleTheme, triggerNotification, setActiveSection],
   );
 
   const {
@@ -428,14 +444,14 @@ export default function App() {
   useEffect(() => {
     const onOpenNewPatient = () => {
       if (permissions.canCreatePatient) {
-        modals.setShowReceptionModal(true);
+        handleRequestNewPatient();
       } else {
         triggerNotification('Su rol no tiene permisos para recepción de pacientes', 'warning');
       }
     };
     window.addEventListener('mediswift:open-new-patient', onOpenNewPatient);
     return () => window.removeEventListener('mediswift:open-new-patient', onOpenNewPatient);
-  }, [permissions.canCreatePatient, modals, triggerNotification]);
+  }, [permissions.canCreatePatient, handleRequestNewPatient, triggerNotification]);
 
   const activeTenantId = activeTenant?.id;
   const profileNombre = profile?.nombre;
@@ -866,7 +882,7 @@ export default function App() {
               segurosTabs={segurosSubTabsForRole(effectiveRole, isSuperAdmin)}
               onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
               onOpenMobileNav={() => setIsMobileAppNavOpen(true)}
-              onNewPatient={() => modals.setShowReceptionModal(true)}
+              onNewPatient={handleRequestNewPatient}
               onToggleTheme={toggleTheme}
               onSetThemeMode={handleSetThemeMode}
               onLogout={handleLogout}
@@ -969,7 +985,7 @@ export default function App() {
               await removeAnnouncement(id);
               triggerNotification('Anuncio eliminado', 'success');
             }}
-            onNewPatient={() => modals.setShowReceptionModal(true)}
+            onNewPatient={handleRequestNewPatient}
             onViewClinicalTab={handleViewClinicalTab}
             triggerNotification={triggerNotification}
             onImportAcheSwift={async () => {
@@ -1097,6 +1113,25 @@ export default function App() {
           onClearHistory={attention.clearHistory}
         />
 
+        <PreviousAmbulatoryPromptModal
+          open={showPreviousAmbulatoryPrompt}
+          patient={activePatient ?? null}
+          theme={theme}
+          onCancel={() => setShowPreviousAmbulatoryPrompt(false)}
+          onKeepSavedAndContinue={() => {
+            setShowPreviousAmbulatoryPrompt(false);
+            modals.setShowReceptionModal(true);
+          }}
+          onDischargeAndContinue={() => {
+            const prevId = activePatient?.id;
+            setShowPreviousAmbulatoryPrompt(false);
+            if (prevId) {
+              void handleSavePatient({ id: prevId, estado: 'Alta' });
+            }
+            modals.setShowReceptionModal(true);
+          }}
+        />
+
         <CommandPalette
           isOpen={isCommandPaletteOpen}
           onClose={() => setIsCommandPaletteOpen(false)}
@@ -1121,8 +1156,8 @@ export default function App() {
             setIsCommandPaletteOpen(false);
           }}
           onNewPatient={() => {
-            modals.setShowReceptionModal(true);
             setIsCommandPaletteOpen(false);
+            handleRequestNewPatient();
           }}
           onToggleTheme={toggleTheme}
           onOpenAccessibility={() => {

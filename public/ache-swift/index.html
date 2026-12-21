@@ -12584,7 +12584,14 @@ function _nuevoDocModalKeyHandler(ev) {
   }
 }
 
-function abrirNuevoDocumento() {
+function abrirNuevoDocumento(opts) {
+  opts = opts || {};
+  if (!opts.skipAmbulatoryCheck && typeof window.confirmarCambioPacienteAmbulatorio === 'function') {
+    window.confirmarCambioPacienteAmbulatorio(function () {
+      abrirNuevoDocumento({ skipAmbulatoryCheck: true });
+    });
+    return;
+  }
   _populateNuevoDocModalOptions();
   ['nd_nombres', 'nd_ap', 'nd_am', 'nd_fnac', 'nd_edad_calc', 'nd_folio'].forEach(id => {
     const el = document.getElementById(id);
@@ -23762,8 +23769,8 @@ function getFirebaseConfigStored() {
 }
 function getFirebaseAuthStored() {
   try {
-    return JSON.parse(storageGet(FB_AUTH_KEY) || '{"mode":"anon"}');
-  } catch (e) { return { mode: 'anon' }; }
+    return JSON.parse(storageGet(FB_AUTH_KEY) || '{"mode":"email"}');
+  } catch (e) { return { mode: 'email' }; }
 }
 
 function setCloudStatus(status, detail) {
@@ -27290,63 +27297,54 @@ function applyHistorialBackupData(data, mode) {
 }
 
 function ensureAcheSwiftFirebaseConfig() {
+  // Opción 1A: Firestore canónico compartido con MediSwift (mediswift-hospital)
   const cfg = {
-    apiKey: 'AIzaSyBXgBv9L1nN6nHDmMpIbYrHfqus5YL9Eow',
-    authDomain: 'ache-swift.firebaseapp.com',
-    projectId: 'ache-swift',
-    storageBucket: 'ache-swift.firebasestorage.app',
-    messagingSenderId: '1052390128114',
-    appId: '1:1052390128114:web:8ad1d4ad83cd6807d4936b',
-    measurementId: 'G-DVP22V4EFG'
+    apiKey: 'AIzaSyDXdYJitkWce4HGzw-o0Pw9dZuuyoKTVuA',
+    authDomain: 'mediswift-hospital.firebaseapp.com',
+    projectId: 'mediswift-hospital',
+    storageBucket: 'mediswift-hospital.firebasestorage.app',
+    messagingSenderId: '286501352631',
+    appId: '1:286501352631:web:fc414c9599c0d210b2c932'
   };
   try {
     const existing = getFirebaseConfigStored();
-    if (!existing || existing.projectId !== 'ache-swift') {
+    if (!existing || existing.projectId === 'ache-swift' || existing.projectId !== 'mediswift-hospital') {
       localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg));
-      localStorage.setItem(FB_AUTH_KEY, JSON.stringify({ mode: 'anon' }));
+    }
+    const existingAuth = getFirebaseAuthStored();
+    if (!existingAuth || !existingAuth.mode || existingAuth.mode === 'anon') {
+      localStorage.setItem(FB_AUTH_KEY, JSON.stringify(Object.assign({}, existingAuth || {}, { mode: 'email' })));
     }
     return true;
   } catch (e) { return false; }
 }
 
-let msBridgeReadyPromise = null;
 async function ensureMediSwiftBridge() {
-  if (msBridgeReadyPromise) return msBridgeReadyPromise;
-  msBridgeReadyPromise = (async () => {
-    try {
-      const mods = await loadFirebaseModules();
-      const msCfg = {
-        apiKey: 'AIzaSyDXdYJitkWce4HGzw-o0Pw9dZuuyoKTVuA',
-        authDomain: 'mediswift-hospital.firebaseapp.com',
-        projectId: 'mediswift-hospital',
-        storageBucket: 'mediswift-hospital.firebasestorage.app',
-        messagingSenderId: '286501352631',
-        appId: '1:286501352631:web:fc414c9599c0d210b2c932'
-      };
-      const bridgeName = 'mediswift-hospital-bridge';
-      const apps = mods.getApps ? mods.getApps() : [];
-      const msApp = apps.find(a => a && a.name === bridgeName) || mods.initializeApp(msCfg, bridgeName);
-      const msDb = mods.getFirestore(msApp);
-      const msAuth = mods.getAuth(msApp);
-      if (msAuth && !msAuth.currentUser) {
-        const msAnonKey = 'ache_anon_disabled_' + String(msCfg.projectId || 'mediswift-hospital');
-        if (typeof mods.signInAnonymously === 'function' && !localStorage.getItem(msAnonKey)) {
-          await mods.signInAnonymously(msAuth).catch((authErr) => {
-            const code = String((authErr && authErr.code) || '');
-            if (code === 'auth/admin-restricted-operation' || code === 'auth/operation-not-allowed') {
-              try { localStorage.setItem(msAnonKey, '1'); } catch (eLs) {}
-            }
-          });
-        }
-      }
-      return { app: msApp, db: msDb, auth: msAuth, mods };
-    } catch (err) {
-      console.warn('[Ache-Swift] MediSwift Bridge no disponible:', err);
-      msBridgeReadyPromise = null;
+  try {
+    const mods = await loadFirebaseModules();
+    const msCfg = {
+      apiKey: 'AIzaSyDXdYJitkWce4HGzw-o0Pw9dZuuyoKTVuA',
+      authDomain: 'mediswift-hospital.firebaseapp.com',
+      projectId: 'mediswift-hospital',
+      storageBucket: 'mediswift-hospital.firebasestorage.app',
+      messagingSenderId: '286501352631',
+      appId: '1:286501352631:web:fc414c9599c0d210b2c932'
+    };
+    const apps = mods.getApps ? mods.getApps() : [];
+    const activeApp = (typeof fbApp !== 'undefined' && fbApp && fbApp.options && fbApp.options.projectId === 'mediswift-hospital')
+      ? fbApp
+      : (apps.find(a => a && a.options && a.options.projectId === 'mediswift-hospital') || mods.initializeApp(msCfg, 'mediswift-hospital-bridge'));
+    const msDb = (typeof fbDb !== 'undefined' && fbDb && activeApp === fbApp) ? fbDb : mods.getFirestore(activeApp);
+    const msAuth = (typeof fbAuth !== 'undefined' && fbAuth && activeApp === fbApp) ? fbAuth : mods.getAuth(activeApp);
+    // Reglas zero-trust `isNotAnonymous()`: solo retornar el puente cuando hay sesión nominal activa.
+    if (!msAuth || !msAuth.currentUser || msAuth.currentUser.isAnonymous) {
       return null;
     }
-  })();
-  return msBridgeReadyPromise;
+    return { app: activeApp, db: msDb, auth: msAuth, mods };
+  } catch (err) {
+    console.warn('[Ache-Swift] MediSwift Bridge no disponible:', err);
+    return null;
+  }
 }
 window.ensureMediSwiftBridge = ensureMediSwiftBridge;
 

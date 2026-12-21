@@ -83,6 +83,30 @@ export function buildFirestoreSyncWorkerDeps(
           },
           { merge: true },
         );
+
+      if (sourceDb !== destDb) {
+        const subCollections = ['clinicalDocuments', 'clinicalNotes', 'consentimientos'];
+        for (const subCol of subCollections) {
+          const subSnap = await sourceDb
+            .collection(`institutions/${institutionId}/patients/${patientId}/${subCol}`)
+            .get();
+          if (subSnap.empty) continue;
+          const batch = destDb.batch();
+          for (const subDoc of subSnap.docs) {
+            batch.set(
+              destDb.doc(
+                `institutions/${institutionId}/patients/${patientId}/${subCol}/${subDoc.id}`,
+              ),
+              {
+                ...subDoc.data(),
+                syncedAt: FieldValue.serverTimestamp(),
+              },
+              { merge: true },
+            );
+          }
+          await batch.commit();
+        }
+      }
     },
     async updateOutboxOp(institutionId, opId, patch) {
       await sourceDb

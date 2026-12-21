@@ -435,6 +435,139 @@
     });
   }
 
+  /**
+   * Ventana emergente nativa al registrar un paciente nuevo mientras hay un paciente ambulatorio previo activo.
+   * Pregunta si ya se retiró (Dar de Alta) o si sigue en la unidad (Dejar guardado).
+   */
+  function getActiveAmbulatoryPatient() {
+    try {
+      const data = typeof global.getFormData === 'function' ? global.getFormData() : null;
+      const nombre = data && typeof data.nombre === 'string' ? data.nombre.trim() : '';
+      if (!nombre) return null;
+      const estado = String((data.estado || data.status || '')).trim().toLowerCase();
+      if (estado === 'alta' || estado === 'hospitalizado') return null;
+      const hospFlag = data.hospitalizado === true || data.esAmbulatorio === false;
+      if (hospFlag) return null;
+      return { nombre, data };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function closeAmbulatoryModal() {
+    const existing = document.getElementById('ache_prev_ambulatory_modal');
+    if (existing) existing.remove();
+  }
+
+  function confirmarCambioPacienteAmbulatorio(onProceed) {
+    const proceed = typeof onProceed === 'function' ? onProceed : function () {};
+    const prev = getActiveAmbulatoryPatient();
+    if (!prev) {
+      proceed();
+      return;
+    }
+    closeAmbulatoryModal();
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'ache_prev_ambulatory_modal';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-labelledby', 'ache_prev_amb_title');
+    backdrop.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(2px);';
+
+    const isDark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark') || document.documentElement.getAttribute('data-theme') === 'dark';
+    const cardBg = isDark ? '#111827' : '#ffffff';
+    const cardFg = isDark ? '#f1f5f9' : '#0f172a';
+    const mutedFg = isDark ? '#94a3b8' : '#475569';
+    const borderCol = isDark ? '#334155' : '#cbd5e1';
+
+    const safeName = prev.nombre.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    backdrop.innerHTML =
+      '<div style="width:100%;max-width:460px;background:' + cardBg + ';color:' + cardFg + ';border:1px solid ' + borderCol + ';border-radius:14px;padding:20px;box-shadow:0 20px 45px rgba(0,0,0,0.28);font-family:inherit;">' +
+        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">' +
+          '<span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:rgba(2,132,199,0.12);color:#0284c7;flex-shrink:0;">' +
+            '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' +
+          '</span>' +
+          '<h3 id="ache_prev_amb_title" style="margin:0;font-size:16px;font-weight:700;">Paciente ambulatorio activo</h3>' +
+        '</div>' +
+        '<p style="margin:0 0 16px;font-size:13.5px;line-height:1.45;color:' + mutedFg + ';">Antes de iniciar un nuevo registro, tienes abierto el expediente ambulatorio de <strong style="color:' + cardFg + ';">' + safeName + '</strong>. ¿Ya se retiró o deseas dejarlo guardado?</p>' +
+        '<div style="display:flex;flex-direction:column;gap:8px;">' +
+          '<button type="button" id="ache_amb_alta_btn" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;padding:10px 14px;border-radius:10px;border:none;background:#0284c7;color:#ffffff;font-size:13.5px;font-weight:600;cursor:pointer;">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>' +
+            '<span>Ya se retiró — Dar de Alta y continuar</span>' +
+          '</button>' +
+          '<button type="button" id="ache_amb_keep_btn" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;padding:10px 14px;border-radius:10px;border:1px solid ' + borderCol + ';background:transparent;color:' + cardFg + ';font-size:13.5px;font-weight:600;cursor:pointer;">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>' +
+            '<span>Sigue en unidad — Dejar guardado y continuar</span>' +
+          '</button>' +
+          '<button type="button" id="ache_amb_cancel_btn" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:38px;padding:8px 12px;border-radius:10px;border:none;background:transparent;color:' + mutedFg + ';font-size:13px;font-weight:500;cursor:pointer;">' +
+            '<span>Cancelar</span>' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(backdrop);
+
+    const onKeyDown = function (ev) {
+      if (ev.key === 'Escape') {
+        cleanup();
+      }
+    };
+    const cleanup = function () {
+      document.removeEventListener('keydown', onKeyDown);
+      closeAmbulatoryModal();
+    };
+    document.addEventListener('keydown', onKeyDown);
+
+    backdrop.addEventListener('click', function (ev) {
+      if (ev.target === backdrop) cleanup();
+    });
+
+    const altaBtn = backdrop.querySelector('#ache_amb_alta_btn');
+    const keepBtn = backdrop.querySelector('#ache_amb_keep_btn');
+    const cancelBtn = backdrop.querySelector('#ache_amb_cancel_btn');
+
+    if (altaBtn) {
+      altaBtn.addEventListener('click', async function () {
+        try {
+          if (typeof global.setFormData === 'function') {
+            global.setFormData(Object.assign({}, prev.data || {}, { estado: 'Alta', altaAt: new Date().toISOString() }));
+          }
+          if (typeof global.guardarYSincronizarNube === 'function') {
+            await global.guardarYSincronizarNube({ silent: true, estado: 'Alta' });
+          } else if (typeof global.guardarEnHistorial === 'function') {
+            global.guardarEnHistorial({ silent: true });
+          }
+          toast('Paciente anterior marcado en Alta.');
+        } catch (e) {}
+        cleanup();
+        proceed();
+      });
+    }
+    if (keepBtn) {
+      keepBtn.addEventListener('click', async function () {
+        try {
+          if (typeof global.guardarYSincronizarNube === 'function') {
+            await global.guardarYSincronizarNube({ silent: true });
+          } else if (typeof global.guardarEnHistorial === 'function') {
+            global.guardarEnHistorial({ silent: true });
+          }
+          toast('Paciente anterior guardado en unidad.');
+        } catch (e) {}
+        cleanup();
+        proceed();
+      });
+    }
+    if (cancelBtn) cancelBtn.addEventListener('click', cleanup);
+    if (altaBtn) setTimeout(function () { try { altaBtn.focus(); } catch (e) {} }, 30);
+  }
+
+  global.confirmarCambioPacienteAmbulatorio = confirmarCambioPacienteAmbulatorio;
+  global.AcheConsultaFlow = Object.assign({}, global.AcheConsultaFlow || {}, {
+    confirmarCambioPacienteAmbulatorio: confirmarCambioPacienteAmbulatorio,
+    nuevaAtencionMismoPaciente: nuevaAtencionMismoPaciente,
+    infoPreviaAtencion: infoPreviaAtencion
+  });
   global.nuevaAtencionMismoPaciente = nuevaAtencionMismoPaciente;
   global.infoPreviaAtencion = infoPreviaAtencion;
   global.mejorarRedaccionDiscreta = mejorarRedaccionDiscreta;

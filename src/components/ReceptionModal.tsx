@@ -61,7 +61,7 @@ const generatePatientId = () => {
   const date = now.toISOString().slice(0, 10).replace(/-/g, '');
   const time = now.toTimeString().slice(0, 5).replace(':', '');
   const random = Math.floor(Math.random() * 900 + 100);
-  return `MC-${date}-${time}-${random}`;
+  return `MS-${date}-${time}-${random}`;
 };
 
 export const ReceptionModal: FC<Props> = ({

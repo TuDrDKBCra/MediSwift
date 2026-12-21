@@ -32,6 +32,7 @@ import {
 import { appendAudit, actorFromProfile } from '../../utils/auditLog';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { tenantService } from '../../services/tenantService';
+import { createTenantStorage } from '../../services/tenantStorage';
 import { tenantDatabaseBridge } from '../../services/tenantDatabaseBridge';
 
 export const FORMATOS_CATALOG: ClinicalTemplateDef[] = ALL_CLINICAL_TEMPLATES;
@@ -193,10 +194,12 @@ export function FormatoEditorModal({
       ...loadedData.nota_resumen,
       cuerpoResumen: pick(asStr('rm_texto'), resumenParas.join('\n\n'), loadedData.nota_resumen?.cuerpoResumen),
     };
-    // Cargar borrador no publicado específico de este paciente si existe, o plantilla general
+    // Cargar borrador no publicado específico de este paciente (particionado por institución con respaldo legacy)
+    const tenantStorage = createTenantStorage(tenantService.getActiveTenant().id);
     FORMATOS_CATALOG.forEach((f) => {
       try {
         const patientDraft =
+          tenantStorage.getItem(`wip_formato_${patient.id}_${f.id}`) ||
           localStorage.getItem(`mediswift_wip_formato_${patient.id}_${f.id}`) ||
           localStorage.getItem(`mediswift_patient_formato_${patient.id}_${f.id}`);
         if (patientDraft) {
@@ -225,10 +228,11 @@ export function FormatoEditorModal({
         [key]: value,
       };
 
-      // Conservar texto en edición local temporal SIN crear registro en el expediente hasta confirmar creación
+      // Conservar texto en edición local temporal particionado por institución SIN crear registro en el expediente
       try {
-        localStorage.setItem(
-          `mediswift_wip_formato_${patient.id}_${currentDef.id}`,
+        const tenantStorage = createTenantStorage(tenantService.getActiveTenant().id);
+        tenantStorage.setItem(
+          `wip_formato_${patient.id}_${currentDef.id}`,
           JSON.stringify(nextFormatValues),
         );
       } catch {}

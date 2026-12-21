@@ -548,5 +548,26 @@ test('Task 3 Round 1: resolveDarkAccessiblePrimary guarantees AA button contrast
   }
 });
 
+test('Fase 2.2 guardrails: pureza de marca MediSwift, cero etiquetas NOM-004 en testigos y modal ambulatorio sin emojis', () => {
+  const instService = fs.readFileSync(path.join(REPO_ROOT, 'src', 'services', 'clinicalInstitutionService.ts'), 'utf8');
+  const defaultInstMatch = instService.match(/export const DEFAULT_CLINICAL_INSTITUTIONS[\s\S]*?\];/);
+  assert.ok(defaultInstMatch, 'DEFAULT_CLINICAL_INSTITUTIONS debe existir');
+  assert.ok(
+    !defaultInstMatch[0].includes("name: 'Médica de la Ciudad'"),
+    'DEFAULT_CLINICAL_INSTITUTIONS no debe declarar Médica de la Ciudad por defecto',
+  );
+
+  const consentTab = fs.readFileSync(path.join(REPO_ROOT, 'src', 'components', 'ConsentimientoTab.tsx'), 'utf8');
+  assert.ok(!consentTab.includes('NOM-004'), 'ConsentimientoTab.tsx no debe exponer etiquetas NOM-004 en UI');
+
+  const ambModalPath = path.join(REPO_ROOT, 'src', 'components', 'patients', 'PreviousAmbulatoryPromptModal.tsx');
+  assert.ok(fs.existsSync(ambModalPath), 'PreviousAmbulatoryPromptModal.tsx debe existir');
+  const ambModalSrc = fs.readFileSync(ambModalPath, 'utf8');
+  assert.equal(/[\u{1F300}-\u{1FAFF}]/u.test(ambModalSrc), false, 'PreviousAmbulatoryPromptModal no debe usar emojis');
+
+  const nom004Tab = fs.readFileSync(path.join(REPO_ROOT, 'src', 'components', 'Nom004Tab.tsx'), 'utf8');
+  assert.ok(!nom004Tab.includes('className="as-doc w-full'), 'Nom004Tab.tsx no debe usar utilidades Tailwind dentro de .as-doc');
+});
+
 console.log(`\nAll ${passed} Zero-Flash & Clinic Isolation checks PASSED.\n`);
 process.exit(0);

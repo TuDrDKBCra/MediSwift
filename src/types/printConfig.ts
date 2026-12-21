@@ -152,6 +152,10 @@ export function getHospitalPrintConfig(tenantId?: string): HospitalPrintConfig {
   const key = `${STORAGE_PREFIX}${targetId}`;
   const defaults = getDefaultPrintConfigForTenant(targetId);
 
+  if (typeof localStorage === 'undefined') {
+    return defaults;
+  }
+
   try {
     const raw = localStorage.getItem(key);
     if (raw) {
@@ -183,6 +187,7 @@ export function saveHospitalPrintConfig(tenantId: string, config: Partial<Hospit
   const targetId = tenantId || tenantService.getActiveTenant().id;
   const current = getHospitalPrintConfig(targetId);
   const key = `${STORAGE_PREFIX}${targetId}`;
+  if (typeof localStorage === 'undefined') return;
   try {
     const payload: HospitalPrintConfig = cleanFirestoreData({
       ...current,

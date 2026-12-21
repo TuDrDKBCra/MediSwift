@@ -19,6 +19,8 @@ import {
 } from '../../utils/clinicalEvents';
 import { actorFromProfile, appendAudit } from '../../utils/auditLog';
 import { useAuxiliaryRequests } from '../../hooks/useAuxiliaryRequests';
+import { tenantService } from '../../services/tenantService';
+import { createTenantStorage } from '../../services/tenantStorage';
 import {
   Pill,
   FlaskConical,
@@ -68,7 +70,10 @@ export function OrdenesYRecetasTab({
   const [activeSubTab, setActiveSubTab] = useState<OrdenSubTab>('receta');
   const readStoredValues = (patientId: string): Record<string, Record<string, string>> => {
     try {
-      const stored = localStorage.getItem(`mediswift_ordenes_values_${patientId}`);
+      const tenantStorage = createTenantStorage(tenantService.getActiveTenant().id);
+      const stored =
+        tenantStorage.getItem(`ordenes_values_${patientId}`) ||
+        localStorage.getItem(`mediswift_ordenes_values_${patientId}`);
       return stored ? JSON.parse(stored) : {};
     } catch {
       return {};
@@ -110,7 +115,8 @@ export function OrdenesYRecetasTab({
       const nextDoc = { ...(prev[tplId] || {}), [fieldId]: val };
       const next = { ...prev, [tplId]: nextDoc };
       try {
-        localStorage.setItem(`mediswift_ordenes_values_${patient.id}`, JSON.stringify(next));
+        const tenantStorage = createTenantStorage(tenantService.getActiveTenant().id);
+        tenantStorage.setItem(`ordenes_values_${patient.id}`, JSON.stringify(next));
       } catch {
         // ignore storage quota
       }

@@ -23,9 +23,9 @@ const SheetSection: React.FC<{ title: string; children: React.ReactNode }> = ({
   title,
   children,
 }) => (
-  <div className="mb-4">
+  <div style={{ marginBottom: '12px' }}>
     <div className="as-sec">{title}</div>
-    <div className="whitespace-pre-wrap text-slate-900 bg-white border border-t-0 border-[#1F4E79]/30 p-3 text-xs leading-relaxed">
+    <div style={{ padding: '6px 8px', whiteSpace: 'pre-wrap', border: '1px solid #cbd5e1', borderTop: 'none', background: '#ffffff', color: '#0f172a', fontSize: '10.5px', lineHeight: 1.4 }}>
       {children}
     </div>
   </div>
@@ -35,9 +35,9 @@ const SheetDataPoint: React.FC<{ label: string; value?: string | number | null }
   label,
   value,
 }) => (
-  <div className="flex gap-2 py-0.5">
-    <span className="w-40 shrink-0 text-slate-600 font-semibold">{label}:</span>
-    <span className="font-medium text-slate-900">{value || '—'}</span>
+  <div className="as-field">
+    <span className="as-lbl">{label}:</span>
+    <span className="as-val">{value || '—'}</span>
   </div>
 );
 
@@ -105,22 +105,24 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
           enableInlineEdit={false}
           showMarginControls={true}
         >
-          <div className="as-doc w-full bg-white text-slate-900 font-sans text-xs">
-            <div className="as-header mb-4 pb-2 border-b-2 border-[#1F4E79]">
+          <div className="as-doc" style={{ width: '100%', background: '#ffffff', color: '#0f172a' }}>
+            <div className="as-header">
               <h2>EXPEDIENTE CLÍNICO: {nombre}</h2>
             </div>
 
             <SheetSection title="FICHA DE IDENTIFICACIÓN">
-              <SheetDataPoint label="Nombre" value={nombre} />
-              <SheetDataPoint label="Edad" value={ageLabel(patient)} />
-              <SheetDataPoint label="Fecha de nacimiento" value={formatBirthDate(fechaNacimiento)} />
-              <SheetDataPoint label="Sexo" value={sexo as string} />
-              <SheetDataPoint label="Fecha de Ingreso" value={fechaIngreso} />
-              <SheetDataPoint label="Aseguradora" value={aseguradora} />
-              <SheetDataPoint label="Póliza" value={poliza} />
-              <SheetDataPoint label="Siniestro" value={siniestro} />
-              <div className="mt-3">
-                <p className="text-[10px] font-bold uppercase text-slate-600 mb-1">
+              <div className="as-grid">
+                <SheetDataPoint label="Nombre" value={nombre} />
+                <SheetDataPoint label="Edad" value={ageLabel(patient)} />
+                <SheetDataPoint label="Fecha de nacimiento" value={formatBirthDate(fechaNacimiento)} />
+                <SheetDataPoint label="Sexo" value={sexo as string} />
+                <SheetDataPoint label="Fecha de Ingreso" value={fechaIngreso} />
+                <SheetDataPoint label="Aseguradora" value={aseguradora} />
+                <SheetDataPoint label="Póliza" value={poliza} />
+                <SheetDataPoint label="Siniestro" value={siniestro} />
+              </div>
+              <div style={{ marginTop: '8px' }}>
+                <p style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', color: '#475569', margin: '0 0 4px' }}>
                   Documentos de ingreso
                 </p>
                 <PatientScanLinks patient={patient} />
@@ -128,7 +130,7 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
             </SheetSection>
 
             <SheetSection title="SIGNOS VITALES Y TRIAGE">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+              <div className="as-grid">
                 <SheetDataPoint label="T/A" value={signosVitales?.ta} />
                 <SheetDataPoint
                   label="Frec. Cardiaca"
@@ -152,7 +154,7 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
                 />
               </div>
               {signosVitales?.notasTriage && (
-                <p className="mt-2 text-slate-700">{signosVitales.notasTriage}</p>
+                <p style={{ marginTop: '6px', color: '#334155' }}>{signosVitales.notasTriage}</p>
               )}
             </SheetSection>
 
@@ -162,9 +164,9 @@ export function Nom004Tab({ patient, theme, profile }: Props) {
                 const val = typeof raw === 'string' ? raw.trim() : '';
                 if (!val && s.key !== 'diagnostico') return null;
                 return (
-                  <div key={s.key} className="mb-3">
-                    <p className="text-[10px] font-bold uppercase text-[#1F4E79]">{s.label}</p>
-                    <p className="mt-0.5 text-slate-900">{val || 'Sin registrar.'}</p>
+                  <div key={s.key} style={{ marginBottom: '8px' }}>
+                    <p style={{ fontSize: '9px', fontWeight: 700, textTransform: 'uppercase', color: '#1F4E79', margin: 0 }}>{s.label}</p>
+                    <p style={{ margin: '2px 0 0', color: '#0f172a' }}>{val || 'Sin registrar.'}</p>
                   </div>
                 );
               })}
