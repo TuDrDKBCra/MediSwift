@@ -234,18 +234,18 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
   return (
     <div className="space-y-5 animate-in fade-in duration-200">
       {/* CENSO SUMMARY HEADER */}
-      <div className="rounded-2xl border border-slate-700/60 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4 sm:p-5 text-white shadow-xl">
+      <div className={`rounded-2xl border p-4 sm:p-5 shadow-sm ${theme.panel} ${theme.border} ${theme.text}`}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="p-2 rounded-xl bg-mdc-blue/20 text-teal-400 border border-teal-500/30">
+              <span className="p-2 rounded-xl bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/30">
                 <Bed className="w-5 h-5" />
               </span>
               <div>
-                <h2 className="text-base sm:text-lg font-black tracking-tight text-white flex items-center gap-2">
+                <h2 className={`text-base sm:text-lg font-bold tracking-tight flex items-center gap-2 ${theme.text}`}>
                   <span>Gestión del Censo Hospitalario y Camas</span>
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className={`text-xs ${theme.muted}`}>
                   Monitoreo en tiempo real de ocupación, estancias y disponibilidad clínica
                 </p>
               </div>
@@ -254,19 +254,19 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
 
           <div className="flex items-center gap-3">
             <div className="text-right">
-              <span className="text-xs text-slate-400 block font-bold uppercase tracking-wider">Ocupación Global</span>
-              <span className="text-xl sm:text-2xl font-black text-teal-400">
+              <span className={`text-xs block font-semibold uppercase tracking-wider ${theme.muted}`}>Ocupación Global</span>
+              <span className="text-xl sm:text-2xl font-bold text-teal-700 dark:text-teal-300 tabular-nums">
                 {censusStats.occupancyRate}%
               </span>
             </div>
-            <div className="w-16 sm:w-24 bg-slate-700 h-2.5 rounded-full overflow-hidden">
+            <div className="w-16 sm:w-24 bg-slate-200 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
               <div
                 className={`h-full transition-all duration-500 ${
                   censusStats.occupancyRate > 90
                     ? 'bg-rose-500'
                     : censusStats.occupancyRate > 70
                     ? 'bg-amber-500'
-                    : 'bg-teal-400'
+                    : 'bg-teal-500'
                 }`}
                 style={{ width: `${censusStats.occupancyRate}%` }}
               />
@@ -274,7 +274,7 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
             <button
               type="button"
               onClick={() => handleOpenAddBed('urgencias')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-mdc-teal hover:bg-teal-600 active:bg-teal-700 text-white font-bold text-xs shadow-md transition"
+              className="his-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Nueva Cama</span>
@@ -283,35 +283,35 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
         </div>
 
         {/* Status Count Pills */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-4 pt-3 border-t border-slate-700/60 text-xs">
-          <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50 flex items-center justify-between">
-            <span className="text-slate-400 text-[11px] flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+        <div className={`grid grid-cols-2 sm:grid-cols-5 gap-2 mt-4 pt-3 border-t text-xs ${theme.border}`}>
+          <div className="bg-emerald-50 dark:bg-slate-800/60 p-2 rounded-lg border border-emerald-200 dark:border-slate-700/50 flex items-center justify-between">
+            <span className="text-emerald-800 dark:text-slate-300 text-[11px] flex items-center gap-1.5 font-medium">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
               Libres / Disponibles
             </span>
-            <span className="font-black text-emerald-400">{censusStats.availableBeds}</span>
+            <span className="font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">{censusStats.availableBeds}</span>
           </div>
-          <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50 flex items-center justify-between">
-            <span className="text-slate-400 text-[11px] flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-rose-400 shrink-0" />
+          <div className="bg-rose-50 dark:bg-slate-800/60 p-2 rounded-lg border border-rose-200 dark:border-slate-700/50 flex items-center justify-between">
+            <span className="text-rose-800 dark:text-slate-300 text-[11px] flex items-center gap-1.5 font-medium">
+              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
               Ocupadas
             </span>
-            <span className="font-black text-rose-400">{censusStats.occupiedBeds}</span>
+            <span className="font-bold text-rose-700 dark:text-rose-300 tabular-nums">{censusStats.occupiedBeds}</span>
           </div>
-          <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50 flex items-center justify-between">
-            <span className="text-slate-400 text-[11px] flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+          <div className="bg-amber-50 dark:bg-slate-800/60 p-2 rounded-lg border border-amber-200 dark:border-slate-700/50 flex items-center justify-between">
+            <span className="text-amber-800 dark:text-slate-300 text-[11px] flex items-center gap-1.5 font-medium">
+              <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
               En Limpieza
             </span>
-            <span className="font-black text-amber-400">{censusStats.cleaningBeds}</span>
+            <span className="font-bold text-amber-700 dark:text-amber-300 tabular-nums">{censusStats.cleaningBeds}</span>
           </div>
-          <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50 flex items-center justify-between">
-            <span className="text-slate-400 text-[11px]">Mantenimiento</span>
-            <span className="font-black text-slate-300">{censusStats.maintenanceBeds}</span>
+          <div className="bg-slate-50 dark:bg-slate-800/60 p-2 rounded-lg border border-slate-200 dark:border-slate-700/50 flex items-center justify-between">
+            <span className="text-slate-700 dark:text-slate-300 text-[11px] font-medium">Mantenimiento</span>
+            <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums">{censusStats.maintenanceBeds}</span>
           </div>
-          <div className="bg-slate-800/60 p-2 rounded-lg border border-slate-700/50 flex items-center justify-between">
-            <span className="text-slate-400 text-[11px]">Reservadas</span>
-            <span className="font-black text-purple-400">{censusStats.reservedBeds}</span>
+          <div className="bg-purple-50 dark:bg-slate-800/60 p-2 rounded-lg border border-purple-200 dark:border-slate-700/50 flex items-center justify-between">
+            <span className="text-purple-800 dark:text-slate-300 text-[11px] font-medium">Reservadas</span>
+            <span className="font-bold text-purple-700 dark:text-purple-300 tabular-nums">{censusStats.reservedBeds}</span>
           </div>
         </div>
       </div>
@@ -320,12 +320,13 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
       <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[240px]">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder=""
+              placeholder="Buscar cama, habitación o paciente..."
+              aria-label="Buscar cama, habitación o paciente"
               className={`w-full pl-9 pr-4 py-2 text-xs rounded-xl border ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
             />
             {searchQuery && (

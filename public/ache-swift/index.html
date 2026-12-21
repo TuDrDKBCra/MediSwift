@@ -6692,12 +6692,9 @@
   <div class="lr-mid" id="lr_mid">
     <div class="lr-view-hint" id="lr_view_hint"></div>
 
-    <!-- Solo atajos de navegación por vista · sin duplicar el panel derecho -->
+    <!-- Solo atajos de navegación por vista · sin duplicar la barra superior ni el panel derecho -->
     <div class="lr-menu" id="lr_menu_menu" data-view="menu">
       <div class="lr-menu-group-title">Pacientes</div>
-      <button type="button" class="lr-menu-btn primary" id="btn_nuevo_doc_menu" onclick="abrirNuevoDocumento()">
-        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 12v6"/></svg> Nuevo documento
-      </button>
       <button type="button" class="lr-menu-btn" onclick="abrirPapelera()">
         <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg> Papelera
       </button>
@@ -6705,10 +6702,7 @@
 
     <div class="lr-menu is-active" id="lr_menu_documento" data-view="documento">
       <div class="lr-menu-group-title">Documento</div>
-      <button type="button" class="lr-menu-btn primary" id="btn_nuevo_doc" onclick="abrirNuevoDocumento()">
-        <svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 12v6"/></svg> Nuevo documento
-      </button>
-      <label class="lr-menu-group-title" for="lr_sel_tipo_doc" style="display:block;margin-top:8px;">Vista del documento abierto</label>
+      <label class="lr-menu-group-title" for="lr_sel_tipo_doc" style="display:block;margin-top:4px;">Vista del documento abierto</label>
       <div class="lr-select-confirm-row">
         <select id="lr_sel_tipo_doc" class="lr-tipo-select" aria-label="Tipo de documento" onchange="onLeftRailTipoDocChange(this.value)">
           <option value="hc">Historia clínica</option>
@@ -6757,9 +6751,6 @@
     <div class="lr-foot-status">
       <span id="autosave_status" role="status" aria-live="polite">Modo local</span>
       · <span class="his-sync-badge ok" id="his_sync_badge" title="Sincronización multi-PC" style="display:inline;padding:0;border:none;background:transparent;">sync</span>
-    </div>
-    <div class="lr-foot-row">
-      <button type="button" class="his-btn ghost" style="grid-column:1 / -1;" onclick="abrirCommandPalette()" title="Ctrl+K">Comandos rápidos (Ctrl+K)</button>
     </div>
   </div>
 </aside>
@@ -6824,24 +6815,19 @@
   </div>
 </div>
 
-<section class="recepcion-panel" id="recepcion_panel" role="main" aria-label="Perfil Recepción — documentos publicados" hidden>
-  <div class="rec-hero">
-    <div class="rec-hero-main">
-      <div class="rec-hero-kicker">Perfil de trabajo · Ache-Swift</div>
-      <h2 id="rec_hero_title">Recepción clínica</h2>
-      <p class="rec-hero-sub">Documentos publicados para previsualizar, imprimir o descargar.</p>
+<section class="recepcion-panel" id="recepcion_panel" role="region" aria-label="Perfil Recepción — documentos publicados" hidden>
+  <div class="rec-header-clean" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;margin-bottom:12px;border-radius:12px;border:1px solid var(--as-border,#e2e8f0);background:var(--as-surface,#ffffff);">
+    <div>
+      <h2 id="rec_hero_title" style="margin:0;font-size:17px;font-weight:700;color:var(--as-text,#0f172a);">Recepción clínica</h2>
+      <p style="margin:2px 0 0;font-size:12.5px;color:var(--as-muted,#64748b);">Documentos publicados para previsualizar, imprimir o descargar.</p>
     </div>
-    <div class="rec-hero-actions">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
       <div class="rec-profile-switch" role="group" aria-label="Cambiar perfil de uso">
         <button type="button" class="rec-profile-btn" id="btn_perfil_medico" onclick="activarPerfilMedico()" title="Volver al perfil médico (formulario)">Médico</button>
         <button type="button" class="rec-profile-btn is-active" id="btn_perfil_recepcion" onclick="activarPerfilRecepcion()" title="Perfil recepción (solo cola)">Recepción</button>
       </div>
-      <div class="rec-toolbar" role="toolbar" aria-label="Acciones de cola">
-        <button type="button" class="btn-ui primary" id="btn_volver_medico" onclick="salirModoRecepcion()" title="Salir de cola (si el equipo no está fijado)">Salir</button>
-        <button type="button" class="btn-ui soft-teal" onclick="refrescarColaRecepcion()" title="Actualizar lista">Actualizar</button>
-        <button type="button" class="btn-ui soft-blue" id="btn_nube_rec" onclick="abrirConfigNube()" title="Configurar / ver estado de la nube">Nube</button>
-        <button type="button" class="btn-ui muted" id="btn_fijar_recepcion" onclick="fijarPcRecepcion()" title="Fijar este PC solo en recepción">Fijar PC recepción</button>
-      </div>
+      <button type="button" class="btn-ui soft-blue" id="btn_nube_rec" onclick="abrirConfigNube()" title="Configurar / ver estado de la nube">Nube</button>
+      <button type="button" class="btn-ui muted" id="btn_fijar_recepcion" onclick="fijarPcRecepcion()" title="Fijar este PC solo en recepción">Fijar PC recepción</button>
       <span id="cola_cloud_hint" class="cloud-src-badge local" style="display:none;">local</span>
     </div>
   </div>
@@ -7203,7 +7189,7 @@
 </div>
 
 <!-- Panel Configuración Unificado y Ligero -->
-<section class="config-panel no-print" id="config_panel" role="main" aria-label="Configuración del sistema" hidden>
+<section class="config-panel no-print" id="config_panel" role="region" aria-label="Configuración del sistema" hidden>
   <div class="config-wrap">
     <div class="as-cfg-header">
       <div class="as-cfg-header-left">
@@ -7480,7 +7466,7 @@
 </div>
 
 
-<div class="historial-panel menu-section" id="historial_panel" role="main" aria-label="Lista de pacientes" data-menu-section="pacientes">
+<div class="historial-panel menu-section" id="historial_panel" role="region" aria-label="Lista de pacientes" data-menu-section="pacientes">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
     <button type="button" class="menu-section-head" id="btn_toggle_sec_pacientes" onclick="toggleMenuSection('pacientes')" aria-expanded="true" aria-controls="menu_sec_pacientes_body" style="flex:1 1 280px;">
       <span class="menu-section-chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
@@ -23350,7 +23336,7 @@ function tryCloseOpenUi() {
       }
     } catch (e) {}
     try {
-      const fb = document.querySelector('#btn_nuevo_doc_menu, #btn_rail_toggle, .lr-nav-btn, button, [href], input, select, textarea');
+      const fb = document.querySelector('#btn_topbar_nuevo_doc, #btn_topbar_cmd_palette, #btn_rail_toggle, .lr-nav-btn, button, [href], input, select, textarea');
       if (fb && typeof fb.focus === 'function') fb.focus();
     } catch (e2) {}
   }
@@ -26533,7 +26519,7 @@ function applyRolRecepcionUI() {
   document.body.classList.toggle('rol-recepcion', locked);
   const btnPub = document.getElementById('btn_publicar_rec');
   if (btnPub) btnPub.style.display = locked ? 'none' : '';
-  const btnNuevo = document.getElementById('btn_nuevo_doc');
+  const btnNuevo = document.getElementById('btn_topbar_nuevo_doc');
   if (btnNuevo) btnNuevo.style.display = locked ? 'none' : '';
   const btnNavDoc = document.getElementById('btn_nav_doc');
   if (btnNavDoc) btnNavDoc.style.display = locked ? 'none' : '';
@@ -26568,7 +26554,7 @@ function liberarPcRecepcion() {
   try { localStorage.removeItem(ROL_KEY); } catch (e) {}
   document.body.classList.remove('rol-recepcion');
   // Restaurar botones de navegación del médico
-  ['btn_publicar_rec', 'btn_nuevo_doc', 'btn_nav_doc', 'btn_nav_menu'].forEach(id => {
+  ['btn_publicar_rec', 'btn_topbar_nuevo_doc', 'btn_nav_doc', 'btn_nav_menu'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = '';
   });

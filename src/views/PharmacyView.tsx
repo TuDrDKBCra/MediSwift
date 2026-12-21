@@ -90,7 +90,7 @@ function getExpirationBadge(fecha?: string) {
   }
   return {
     label: `Vigente (${status.daysRemaining}d)`,
-    badge: 'bg-emerald-600/20 text-emerald-400 border border-emerald-500/30',
+    badge: 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30',
     level: 'vigente',
     status,
   };
@@ -892,7 +892,7 @@ export function PharmacyView({
                 className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1 ${
                   activeFilter === 'expired'
                     ? 'bg-red-600 text-white shadow-sm'
-                    : 'bg-red-500/10 text-red-500 hover:bg-red-500/20'
+                    : 'bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/20'
                 }`}
               >
                 Vencidos ({stats.expired})
@@ -903,7 +903,7 @@ export function PharmacyView({
                 className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1 ${
                   activeFilter === 'near'
                     ? 'bg-red-500 text-white shadow-sm'
-                    : 'bg-red-500/10 text-red-400 hover:bg-red-500/20'
+                    : 'bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/20'
                 }`}
               >
                 Próximo a caducar ({stats.nearExpiration})
@@ -914,7 +914,7 @@ export function PharmacyView({
                 className={`px-2.5 py-1 rounded-lg font-bold text-xs transition flex items-center gap-1 ${
                   activeFilter === 'soon'
                     ? 'bg-amber-500 text-slate-950 shadow-sm'
-                    : 'bg-amber-500/10 text-amber-500 hover:bg-amber-500/20'
+                    : 'bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20'
                 }`}
               >
                 Por caducar ({stats.expiringSoon})

@@ -11,8 +11,8 @@ import { isActiveKey } from './canonical.ts';
 
 export const VERTEX_DEFAULTS = {
   provider: 'gemini-vertex',
-  /** Confirmar disponibilidad del modelo en la región antes de activar (ver docs/insurer-engine/IA-MAPEO.md). */
-  model: 'gemini-2.5-flash',
+  /** Modelo Gemini 4 vigente en servidor (sin claves en el navegador). */
+  model: 'gemini-4-hydrogen',
   location: 'us-central1',
   temperature: 0,
   maxOutputTokens: 8192,

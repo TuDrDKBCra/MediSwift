@@ -7,6 +7,9 @@ import {
   BookOpen,
   Layers,
 } from 'lucide-react';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { app } from '../../lib/firebase';
+import { tenantService } from '../../services/tenantService';
 import type { Patient } from '../../types';
 import { OverlayPortal } from '../ui/OverlayPortal';
 import { PacsTopBar } from './PacsTopBar';
@@ -94,8 +97,8 @@ interface AtlasEntry {
   radiopaedia: string;
 }
 
-// URL base con soporte CORS libre (Wikimedia Commons)
-const BASE_OPEN_CXR_URL = 'https://upload.wikimedia.org/wikipedia/commons/c/c8/Chest_Xray_PA_3-8-2010.png';
+// Placas esquemáticas locales ('self') — cero bloqueos CSP en producción
+const BASE_OPEN_CXR_URL = '/atlas/cxr-normal.svg';
 
 // ============================================================================
 // BASE DE DATOS DEL ATLAS DE REFERENCIA (LICENCIA ABIERTA)
@@ -163,7 +166,7 @@ const OPEN_ATLAS_DB: Record<string, AtlasEntry> = {
     title: 'Neumotórax Espontáneo / A Tensión',
     license: 'CC BY-SA 4.0 / Commons',
     author: 'Wikimedia Medical Cases',
-    imgUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/d7/Spontaneous_pneumothorax.jpg/800px-Spontaneous_pneumothorax.jpg',
+    imgUrl: '/atlas/cxr-pneumothorax.svg',
     sourcePage: 'https://commons.wikimedia.org/wiki/Category:Pneumothorax_X-rays',
     criteria: [
       'Línea pleural visceral: Fina banda radiopaca nítida que delimita el muñón pulmonar colapsado.',
@@ -183,7 +186,7 @@ const OPEN_ATLAS_DB: Record<string, AtlasEntry> = {
     title: 'Derrame Pleural (Signo del Menisco)',
     license: 'CC BY-SA / Open-i',
     author: 'Wikimedia Radiology Atlas',
-    imgUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/cf/Pleural_effusion_with_atelectasis.jpg/800px-Pleural_effusion_with_atelectasis.jpg',
+    imgUrl: '/atlas/cxr-effusion.svg',
     sourcePage: 'https://commons.wikimedia.org/wiki/Category:Pleural_effusion',
     criteria: [
       'Borramiento costofrénico: Pérdida del ángulo agudo costofrénico lateral (requiere ≥ 200-300 mL de líquido libre en PA).',
@@ -201,7 +204,7 @@ const OPEN_ATLAS_DB: Record<string, AtlasEntry> = {
     title: 'Consolidación Alveolar / Neumonía Lobar',
     license: 'Dominio Público / CDC',
     author: 'CDC Public Health Image Library',
-    imgUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/94/Pneumonia_x-ray.jpg/800px-Pneumonia_x-ray.jpg',
+    imgUrl: '/atlas/cxr-pneumonia.svg',
     sourcePage: 'https://commons.wikimedia.org/wiki/Category:Pneumonia_X-rays',
     criteria: [
       'Opacidad acinar o lobar densa que respeta los límites anatómicos de las cisuras interlobares.',
@@ -219,7 +222,7 @@ const OPEN_ATLAS_DB: Record<string, AtlasEntry> = {
     title: 'Cardiomegalia y Edema Agudo Pulmonar',
     license: 'CC BY-SA 3.0',
     author: 'Wikimedia Cardiology Cases',
-    imgUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/15/Cardiomegaly_chest_X-ray.jpg/800px-Cardiomegaly_chest_X-ray.jpg',
+    imgUrl: '/atlas/cxr-cardiomegaly.svg',
     sourcePage: 'https://commons.wikimedia.org/wiki/Category:Cardiomegaly',
     criteria: [
       'Índice Cardiotorácico > 0.50: Aumento del diámetro transverso cardíaco en proyección PA.',
@@ -431,16 +434,9 @@ export function DicomViewer({
   const [conclusion, setConclusion] = useState('');
   const [isCopied, setIsCopied] = useState(false);
 
-  // Gemini Vision AI
-  const [apiKey, setApiKey] = useState(() => localStorage.getItem('gemini_api_key') || '');
+  // Gemini 4 server-side (cero API keys en el navegador / localStorage)
   const [isAnalyzingAi, setIsAnalyzingAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-
-  // Guardar API Key localmente
-  const handleApiKeyChange = (val: string) => {
-    setApiKey(val);
-    localStorage.setItem('gemini_api_key', val.trim());
-  };
 
   // ============================================================================
   // RENDERIZADO DE LIENZOS
@@ -1631,12 +1627,6 @@ export function DicomViewer({
     const pCanvas = patientCanvasRef.current;
     if (!pCanvas) return;
 
-    const keyToUse = apiKey.trim() || import.meta.env.VITE_GEMINI_API_KEY || '';
-    if (!keyToUse) {
-      setAiError('Ingresa tu clave de Gemini API en la casilla superior para habilitar el cotejo con IA.');
-      return;
-    }
-
     setIsAnalyzingAi(true);
     setAiError(null);
 
@@ -1652,19 +1642,17 @@ export function DicomViewer({
             ? refImageRef.current
             : await new Promise<HTMLImageElement>((resolve, reject) => {
                 const img = new Image();
-                img.crossOrigin = 'anonymous';
                 img.onload = () => {
                   refImageRef.current = img;
                   resolve(img);
                 };
                 img.onerror = () => {
                   const fallback = new Image();
-                  fallback.crossOrigin = 'anonymous';
                   fallback.onload = () => {
                     refImageRef.current = fallback;
                     resolve(fallback);
                   };
-                  fallback.onerror = () => reject(new Error('No se pudo cargar la imagen de referencia del atlas.'));
+                  fallback.onerror = () => reject(new Error('No se pudo cargar la imagen de referencia del atlas local.'));
                   fallback.src = BASE_OPEN_CXR_URL;
                 };
                 img.src = atlasItem.imgUrl;
@@ -1679,70 +1667,34 @@ export function DicomViewer({
         refB64 = offRef.toDataURL('image/jpeg', 0.9).split(',')[1];
       }
 
-      const prompt = `
-        Eres un médico radiólogo especialista. Te proporciono DOS estudios radiológicos:
-        - IMAGEN 1: Placa radiológica en estudio del paciente.
-        - IMAGEN 2: Placa radiológica de referencia con el patrón estándar: ${OPEN_ATLAS_DB[selectedPattern]?.title || 'Estándar'}.
-
-        Compara de forma metódica y rigurosa la IMAGEN 1 contra la IMAGEN 2 siguiendo la sistemática clínica ABCDE:
-        - viaAerea (A): Tráquea, carina, botón aórtico y mediastino superior.
-        - pulmonesPleura (B): Campos pulmonares, parénquima, trama vascular, ángulos costofrénicos y signos pleurales.
-        - siluetaCardiaca (C): Morfología cardiopericárdica, índice cardiotorácico aparente y grandes vasos.
-        - marcoOseo (D): Costillas, clavículas, columna torácica y partes blandas.
-        - otrosDispositivos (E): Tubos, sondas, catéteres, prótesis o artefactos técnicos.
-        - impresionDiagnostica: Conclusión radiológica concluyente y diagnósticos diferenciales más probables.
-      `;
-
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${keyToUse}`;
-      const payload = {
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: 'image/jpeg', data: patientB64 } },
-              { inline_data: { mime_type: 'image/jpeg', data: refB64 } },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              viaAerea: { type: 'STRING' },
-              pulmonesPleura: { type: 'STRING' },
-              siluetaCardiaca: { type: 'STRING' },
-              marcoOseo: { type: 'STRING' },
-              otrosDispositivos: { type: 'STRING' },
-              impresionDiagnostica: { type: 'STRING' },
-            },
-            required: [
-              'viaAerea',
-              'pulmonesPleura',
-              'siluetaCardiaca',
-              'marcoOseo',
-              'otrosDispositivos',
-              'impresionDiagnostica',
-            ],
-          },
+      const fns = getFunctions(app, 'us-central1');
+      const analyzeFn = httpsCallable<
+        {
+          institutionId: string;
+          selectedPattern: string;
+          patternTitle: string;
+          patientImageB64: string;
+          referenceImageB64: string;
         },
-      };
+        {
+          viaAerea: string;
+          pulmonesPleura: string;
+          siluetaCardiaca: string;
+          marcoOseo: string;
+          otrosDispositivos: string;
+          impresionDiagnostica: string;
+        }
+      >(fns, 'analyzeRadiographAbcde');
 
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+      const response = await analyzeFn({
+        institutionId: tenantService.getActiveTenant().id,
+        selectedPattern,
+        patternTitle: OPEN_ATLAS_DB[selectedPattern]?.title || 'Estándar',
+        patientImageB64: patientB64,
+        referenceImageB64: refB64,
       });
 
-      if (!res.ok) {
-        const errJson = await res.json();
-        throw new Error(errJson.error?.message || 'Error en la consulta a Gemini Vision API.');
-      }
-
-      const resData = await res.json();
-      const parsed = JSON.parse(resData.candidates[0].content.parts[0].text);
-
+      const parsed = response.data;
       setObsA(parsed.viaAerea || '');
       setObsB(parsed.pulmonesPleura || '');
       setObsC(parsed.siluetaCardiaca || '');
@@ -1750,8 +1702,8 @@ export function DicomViewer({
       setObsE(parsed.otrosDispositivos || '');
       setConclusion(parsed.impresionDiagnostica || '');
     } catch (err: unknown) {
-      console.error('Error al cotejar con Gemini Vision:', err);
-      setAiError(err instanceof Error ? err.message : 'Error al conectar con el motor de IA.');
+      console.error('Error al cotejar con Gemini Vision (servidor):', err);
+      setAiError(err instanceof Error ? err.message : 'Error al conectar con el motor de IA en servidor.');
     } finally {
       setIsAnalyzingAi(false);
     }
@@ -2240,8 +2192,6 @@ export function DicomViewer({
                     setViewMode('dual');
                     setActiveTab('visor');
                   }}
-                  apiKey={apiKey}
-                  onChangeApiKey={handleApiKeyChange}
                   aiError={aiError}
                   isAnalyzingAi={isAnalyzingAi}
                   onAnalyzeWithGemini={handleAnalyzeWithGemini}

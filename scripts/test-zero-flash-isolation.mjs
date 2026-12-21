@@ -569,5 +569,20 @@ test('Fase 2.2 guardrails: pureza de marca MediSwift, cero etiquetas NOM-004 en 
   assert.ok(!nom004Tab.includes('className="as-doc w-full'), 'Nom004Tab.tsx no debe usar utilidades Tailwind dentro de .as-doc');
 });
 
+test('Fase 3 y 4.1 guardrails: Atlas local sin CSP, Gemini 4 server-side sin claves cliente y buscador accesible', () => {
+  const dicomSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'components', 'dicom', 'DicomViewer.tsx'), 'utf8');
+  assert.ok(!dicomSrc.includes('upload.wikimedia.org'), 'DicomViewer no debe cargar imágenes de upload.wikimedia.org (CSP)');
+  assert.ok(!dicomSrc.includes('gemini-2.5-flash'), 'DicomViewer no debe usar modelo deprecado gemini-2.5-flash');
+  assert.ok(!dicomSrc.includes('gemini_api_key'), 'DicomViewer no debe guardar API keys en localStorage');
+  assert.ok(dicomSrc.includes('analyzeRadiographAbcde'), 'DicomViewer debe usar callable server-side analyzeRadiographAbcde');
+
+  const vertexSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'engine', 'insurance', 'vertex.ts'), 'utf8');
+  assert.ok(vertexSrc.includes("model: 'gemini-4-hydrogen'"), 'vertex.ts debe usar gemini-4-hydrogen');
+
+  const bedMapSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'components', 'census', 'HospitalBedMap.tsx'), 'utf8');
+  assert.ok(bedMapSrc.includes('aria-label="Buscar cama, habitación o paciente"'), 'HospitalBedMap debe tener aria-label en su buscador');
+  assert.ok(bedMapSrc.includes('placeholder="Buscar cama, habitación o paciente..."'), 'HospitalBedMap debe tener placeholder legible');
+});
+
 console.log(`\nAll ${passed} Zero-Flash & Clinic Isolation checks PASSED.\n`);
 process.exit(0);

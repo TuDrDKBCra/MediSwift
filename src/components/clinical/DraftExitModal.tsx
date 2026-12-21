@@ -77,26 +77,26 @@ export const DraftExitModal: React.FC<DraftExitModalProps> = ({
             type="button"
             onClick={onContinueEditing}
             aria-label="Cerrar aviso y seguir editando"
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+            className="p-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-4 text-sm text-slate-300">
-          Hay cambios sin guardar en <strong className="text-white font-semibold">{formatLabel}</strong>. Se guardará un borrador automático para que no pierdas tu avance si sales ahora.
+        <div className="bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 text-sm text-slate-700 dark:text-slate-300">
+          Hay cambios sin guardar en <strong className="text-slate-900 dark:text-white font-semibold">{formatLabel}</strong>. Se guardará un borrador automático para que no pierdas tu avance si sales ahora.
         </div>
 
-        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-slate-800/80">
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800/80">
           {/* Acción de descarte (esquina inferior izquierda) con protección inline */}
           <div>
             <button
               type="button"
               onClick={handleDiscardClick}
-              className={`px-3 py-2 text-xs font-semibold rounded-lg border transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-2 text-xs font-semibold rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer ${
                 confirmingDiscard
-                  ? 'bg-rose-950/70 text-rose-300 border-rose-500/60 ring-2 ring-rose-500/30 animate-pulse'
-                  : 'bg-transparent text-slate-400 hover:text-slate-200 border-transparent hover:border-slate-700'
+                  ? 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-500/60 ring-2 ring-rose-500/30 animate-pulse'
+                  : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-rose-700 dark:hover:text-rose-300 border-transparent hover:border-rose-300 dark:hover:border-rose-700'
               }`}
               title={confirmingDiscard ? 'Pulsa de nuevo para confirmar eliminación permanente' : 'Descartar cambios y eliminar borrador'}
             >
@@ -110,7 +110,7 @@ export const DraftExitModal: React.FC<DraftExitModalProps> = ({
             <button
               type="button"
               onClick={onContinueEditing}
-              className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+              className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 transition cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5 inline mr-1" />
               Seguir editando

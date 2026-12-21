@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 650 650" width="650" height="650">
+  <defs>
+    <radialGradient id="hila" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e2e8f0" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#94a3b8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="650" height="650" fill="#020617"/>
+  <ellipse cx="325" cy="340" rx="265" ry="280" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+  <rect x="309" y="55" width="32" height="175" rx="8" fill="#0b1120" stroke="#94a3b8" stroke-width="2" opacity="0.8"/>
+  <path d="M120 120 Q230 92 318 112" fill="none" stroke="#cbd5e1" stroke-width="14" stroke-linecap="round" opacity="0.72"/>
+  <path d="M530 120 Q420 92 332 112" fill="none" stroke="#cbd5e1" stroke-width="14" stroke-linecap="round" opacity="0.72"/>
+  <path d="M300 130 C210 135 125 225 115 360 C110 435 128 495 162 490 C215 480 265 445 305 425 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <path d="M350 130 C440 135 525 225 535 360 C540 435 522 495 488 490 C435 480 385 445 345 425 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+  <!-- Congestion perihiliar bilateral -->
+  <ellipse cx="265" cy="295" rx="75" ry="60" fill="url(#hila)"/>
+  <ellipse cx="385" cy="295" rx="75" ry="60" fill="url(#hila)"/>
+  <!-- Cardiomegalia ICT > 0.50 -->
+  <path d="M265 268 C215 325 182 405 218 465 C270 505 425 505 468 445 C488 395 430 315 370 268 Z" fill="#cbd5e1" opacity="0.72"/>
+  <path d="M110 505 Q215 445 325 470 Q435 445 540 505 L540 600 L110 600 Z" fill="#94a3b8" opacity="0.45"/>
+  <text x="18" y="30" fill="#94a3b8" font-family="Consolas,monospace" font-size="13">ATLAS LOCAL · CARDIOMEGALIA / EDEMA</text>
+  <text x="580" y="34" fill="#cbd5e1" font-family="Consolas,monospace" font-size="20" font-weight="bold">L</text>
+</svg>

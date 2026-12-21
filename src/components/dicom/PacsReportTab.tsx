@@ -4,7 +4,6 @@ import {
   Check,
   Copy,
   ExternalLink,
-  Key,
   Loader2,
   Send,
   Sparkles,
@@ -28,8 +27,6 @@ interface PacsReportTabProps {
   patternOptions: { key: string; title: string }[];
   onSelectPattern: (key: string) => void;
   onOpenDualInVisor: () => void;
-  apiKey: string;
-  onChangeApiKey: (val: string) => void;
   aiError: string | null;
   isAnalyzingAi: boolean;
   onAnalyzeWithGemini: () => void;
@@ -62,8 +59,6 @@ export function PacsReportTab({
   patternOptions,
   onSelectPattern,
   onOpenDualInVisor,
-  apiKey,
-  onChangeApiKey,
   aiError,
   isAnalyzingAi,
   onAnalyzeWithGemini,
@@ -219,20 +214,12 @@ export function PacsReportTab({
                 <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>2. Cotejo con Gemini Vision</span>
               </h2>
-              <span className="text-xs text-slate-400">gemini-2.5-flash</span>
+              <span className="text-xs text-slate-400">gemini-4-hydrogen · Servidor</span>
             </div>
 
-            <div className="flex items-center gap-2 bg-[#090D16] px-3 py-1.5 rounded-xl border border-white/15 min-h-[44px]">
-              <Key className="w-4 h-4 text-slate-400 shrink-0" />
-              <input
-                type="password"
-                aria-label="Clave API de Gemini"
-                value={apiKey}
-                onChange={(e) => onChangeApiKey(e.target.value)}
-                placeholder="Clave API de Gemini (opcional)"
-                className="w-full bg-transparent border-none text-slate-100 text-sm outline-none placeholder:text-slate-500 font-mono"
-              />
-            </div>
+            <p className="text-xs text-slate-300 bg-[#090D16] px-3 py-2.5 rounded-xl border border-white/10">
+              El análisis se ejecuta de forma segura en el servidor con la sesión del hospital. No se almacenan claves API en el navegador.
+            </p>
 
             {aiError && (
               <div

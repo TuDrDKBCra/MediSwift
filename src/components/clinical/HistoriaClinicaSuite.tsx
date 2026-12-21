@@ -2837,16 +2837,6 @@ export function HistoriaClinicaSuite(props: Props) {
               )}
             </div>
 
-            {tieneAlergias && (
-              <span
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-700 dark:text-red-200 bg-red-500/15 dark:bg-red-500/20 border border-red-500/35 px-2 py-0.5 rounded-md truncate max-w-[155px] sm:max-w-[200px]"
-                role="status"
-                title={`Alergias: ${alergiasTexto}`}
-              >
-                <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden />
-                <span className="truncate">{alergiasTexto}</span>
-              </span>
-            )}
           </div>
 
           {/* Bloque derecho: Confirmar/Editar (único), Toggle panel apoyo, CTA Imprimir / PDF y Más ▾ */}
