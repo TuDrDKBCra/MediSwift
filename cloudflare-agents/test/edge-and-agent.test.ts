@@ -525,3 +525,38 @@ test('Fase 1: HTMLRewriter injection simulation (institutional vs admin hub)', (
   assert.ok(!adminHtml.includes('ms-locked-tenant'));
   assert.ok(adminHtml.includes('window.__MS_AGENTS_HOST__="https://edge.mediswift.app"'));
 });
+
+test('Fase 5: onBeforeConnect permite handshake WebSocket sin ?token= con X-Auth-Pending y rechaza HTTP sin token', async () => {
+  let capturedPending: string | null = null;
+  let capturedResult: Response | undefined;
+  let capturedHttpResult: Response | undefined;
+
+  const env = {
+    BASE_DOMAIN: 'mediswift.workers.dev',
+    FIREBASE_PROJECT_IDS: 'mediswift-hospital',
+  } as unknown as Parameters<typeof handleEdgeRequest>[1];
+
+  const wsReq = new Request('https://mediswift-agents-edge.mediswift.workers.dev/agents/clinic-agent/medicaciudad', {
+    headers: { Upgrade: 'websocket' },
+  });
+  await handleEdgeRequest(wsReq, env, {
+    routeAgentRequest: async (req, _env, options) => {
+      capturedResult = await options.onBeforeConnect(req, { name: 'medicaciudad' });
+      capturedPending = req.headers.get('X-Auth-Pending');
+      return new Response('ws-ok', { status: 200 });
+    },
+  });
+
+  assert.equal(capturedResult, undefined);
+  assert.equal(capturedPending, 'true');
+
+  const httpReq = new Request('https://mediswift-agents-edge.mediswift.workers.dev/agents/clinic-agent/medicaciudad');
+  await handleEdgeRequest(httpReq, env, {
+    routeAgentRequest: async (req, _env, options) => {
+      capturedHttpResult = await options.onBeforeConnect(req, { name: 'medicaciudad' });
+      return new Response('should-not-hit', { status: 200 });
+    },
+  });
+
+  assert.equal(capturedHttpResult?.status, 401);
+});

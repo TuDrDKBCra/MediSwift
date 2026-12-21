@@ -1,5 +1,6 @@
 import { Agent, callable } from 'agents';
 import type { Connection, ConnectionContext } from 'agents';
+import { verifyFirebaseIdToken } from '../auth/verifyFirebaseJwt.ts';
 import type {
   ClinicalNoteRecord,
   ClinicState,
@@ -10,6 +11,8 @@ import type {
 import { normalizeTenantSlug } from '../types';
 
 export class ClinicAgent extends Agent<Env, ClinicState> {
+  private authenticatedConnections = new Set<string>();
+
   initialState: ClinicState = {
     institutionId: '',
     design: {},
@@ -140,6 +143,11 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
   }
 
   override async onConnect(connection: Connection, ctx: ConnectionContext): Promise<void> {
+    if (ctx.request.headers.get('X-Auth-Pending') === 'true') {
+      // Esperar autenticación explícita en el primer frame `{ type: 'AUTH', token, institutionId }`
+      return;
+    }
+
     const isSuperAdmin = ctx.request.headers.get('X-Verified-SuperAdmin') === 'true';
     const tenantClaim = ctx.request.headers.get('X-Verified-TenantId');
     const instId = normalizeTenantSlug(this.state.institutionId || this.name || '');
@@ -147,6 +155,49 @@ export class ClinicAgent extends Agent<Env, ClinicState> {
     // Doble canal de autorización: requiere o SuperAdmin o institución coincidente
     if (!isSuperAdmin && (!tenantClaim || normalizeTenantSlug(tenantClaim) !== instId)) {
       connection.close(4403, 'Aislamiento institucional: acceso denegado');
+      return;
+    }
+
+    this.authenticatedConnections.add(connection.id);
+  }
+
+  override async onClose(connection: Connection): Promise<void> {
+    this.authenticatedConnections.delete(connection.id);
+  }
+
+  override async onMessage(
+    connection: Connection,
+    message: string | ArrayBuffer | ArrayBufferView,
+  ): Promise<void> {
+    const instId = normalizeTenantSlug(this.state.institutionId || this.name || '');
+    if (typeof message === 'string') {
+      let parsed: { type?: string; token?: string; institutionId?: string } | null = null;
+      try {
+        parsed = JSON.parse(message) as { type?: string; token?: string; institutionId?: string };
+      } catch {
+        parsed = null;
+      }
+
+      if (parsed?.type === 'AUTH') {
+        const token = String(parsed.token || '').trim();
+        const claims = await verifyFirebaseIdToken(token, this.env.FIREBASE_PROJECT_IDS);
+        if (!claims) {
+          connection.close(4403, 'Token inválido');
+          return;
+        }
+        const claimInst = claims.institutionId ? normalizeTenantSlug(claims.institutionId) : '';
+        if (!claims.isSuperAdmin && claimInst && claimInst !== instId) {
+          connection.close(4403, 'Aislamiento institucional: acceso denegado');
+          return;
+        }
+        this.authenticatedConnections.add(connection.id);
+        connection.send(JSON.stringify({ type: 'AUTH_OK', institutionId: instId }));
+        return;
+      }
+    }
+
+    if (!this.authenticatedConnections.has(connection.id)) {
+      connection.close(4401, 'Autenticación requerida');
       return;
     }
   }

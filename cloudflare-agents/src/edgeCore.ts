@@ -388,6 +388,12 @@ export async function handleEdgeRequest(
           const targetCid = normalizeTenantSlug(name);
           const token = extractBearerOrQueryToken(req);
           if (!token) {
+            // Permitir handshake WebSocket para recibir autenticación en el primer frame `{ type: 'AUTH', token, institutionId }`
+            const isWsUpgrade = (req.headers.get('Upgrade') || '').toLowerCase() === 'websocket';
+            if (isWsUpgrade) {
+              req.headers.set('X-Auth-Pending', 'true');
+              return undefined;
+            }
             return new Response('Sesión no autorizada o token ausente', { status: 401 });
           }
           const claims = await verifyFirebaseIdToken(token, env.FIREBASE_PROJECT_IDS);
