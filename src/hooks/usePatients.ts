@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { collection, doc, setDoc, onSnapshot, writeBatch, serverTimestamp, deleteField, type Firestore } from 'firebase/firestore';
+import { collection, doc, setDoc, onSnapshot, writeBatch, serverTimestamp, deleteField, query, limit, type Firestore } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import type { Patient } from '../types';
 import type { SessionIdentity } from '../types/comms';
@@ -100,6 +100,8 @@ interface ScopedPatientState {
   items: Patient[];
 }
 
+const INITIAL_PATIENTS_LIMIT = 300;
+
 export function usePatients(user: User | null) {
   const [scopedState, setScopedState] = useState<ScopedPatientState>({
     uid: '',
@@ -108,6 +110,7 @@ export function usePatients(user: User | null) {
   });
   const [loading, setLoading] = useState(true);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [patientsLimit, setPatientsLimit] = useState<number>(INITIAL_PATIENTS_LIMIT);
   const [activeTenantId, setActiveTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
   const patientMapRef = useRef<Map<string, Patient>>(new Map());
   const didReconcileRef = useRef<string>('');
@@ -230,9 +233,10 @@ export function usePatients(user: User | null) {
       }, 900);
     };
 
-    // 1. Escuchar la colección correspondiente a la institución activa: /institutions/{institutionId}/patients
+    // 1. Escuchar la colección correspondiente a la institución activa: /institutions/{institutionId}/patients (con límite seguro)
+    const patientsQuery = query(collection(targetDb, targetCollection), limit(patientsLimit));
     const unsubPatients = onSnapshot(
-      collection(targetDb, targetCollection),
+      patientsQuery,
       (snapshot) => {
         if (cancelled) return;
         const isFromCache = Boolean(snapshot.metadata?.fromCache);
@@ -411,7 +415,7 @@ export function usePatients(user: User | null) {
       unsubAcheCloud();
       unsubGlobalSync();
     };
-  }, [user, activeTenantId]);
+  }, [user, activeTenantId, patientsLimit]);
 
   const savePatient = useCallback(
     async (
@@ -918,10 +922,16 @@ export function usePatients(user: User | null) {
     user && (loading || scopedState.uid !== user.uid || scopedState.tenantId !== activeTenantId),
   );
 
+  const loadAllPatients = useCallback(() => {
+    setPatientsLimit(2000);
+  }, []);
+
   return {
     patients: isolatedPatients,
     loading: isolatedLoading,
     syncError,
+    hasMorePatients: isolatedPatients.length >= patientsLimit,
+    loadAllPatients,
     savePatient,
     deletePatient,
     deletePatientsBulk,

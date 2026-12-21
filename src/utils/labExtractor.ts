@@ -1,5 +1,4 @@
 import type { LabResultItem } from '../types/auxiliary';
-import { PDFDocument } from 'pdf-lib';
 
 /**
  * Normaliza y analiza un valor numérico frente a un rango de referencia clínico.
@@ -214,7 +213,8 @@ export async function extractTextFromPdfFile(file: File): Promise<string> {
     console.warn('[labExtractor] pdfjsLib fallback a pdf-lib:', err);
   }
 
-  // 2. Fallback: descomposición directa con pdf-lib (para PDFs sin compresión de flujo)
+  // 2. Fallback: descomposición directa con pdf-lib (carga dinámica bajo demanda)
+  const { PDFDocument } = await import('pdf-lib');
   const pdfDoc = await PDFDocument.load(arrayBuffer, { ignoreEncryption: true });
   const textSegments: string[] = [];
 

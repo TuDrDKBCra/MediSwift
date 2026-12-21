@@ -17,7 +17,7 @@ import { tenantService } from '../services/tenantService';
 import { tenantDatabaseBridge } from '../services/tenantDatabaseBridge';
 import { normalizeInstitutionId } from '../services/tenantStorage';
 
-export function useChat(user: User | null, senderName: string) {
+export function useChat(user: User | null, senderName: string, enabled = true) {
   const [scopedMessages, setScopedMessages] = useState<{
     tenantId: string;
     items: ChatMessage[];
@@ -36,7 +36,7 @@ export function useChat(user: User | null, senderName: string) {
   }, []);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || !enabled) {
       setScopedMessages({ tenantId: activeTenantId, items: [] });
       setLoading(false);
       return;
@@ -94,7 +94,7 @@ export function useChat(user: User | null, senderName: string) {
       },
     );
     return unsub;
-  }, [user, activeTenantId]);
+  }, [user, activeTenantId, enabled]);
 
   const messages =
     normalizeInstitutionId(scopedMessages.tenantId) === normalizeInstitutionId(activeTenantId)

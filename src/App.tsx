@@ -216,6 +216,7 @@ export default function App() {
 
   const { staff, loading: staffLoading, addStaff, updateStaff, toggleActive, deleteStaff } = useStaffDirectory(!!verifiedUser);
   const { presenceList } = usePresence(verifiedUser, profile, null);
+  const chatHookEnabled = activeSection === 'comunicacion';
   const {
     messages: chatMessages,
     threadWith,
@@ -223,7 +224,7 @@ export default function App() {
     markThreadAsRead,
     unreadCount,
     unreadByPeer,
-  } = useChat(verifiedUser, senderName);
+  } = useChat(verifiedUser, senderName, chatHookEnabled);
   const { announcements, latest: latestAnnouncement, broadcast, removeAnnouncement } = useAnnouncements(!!verifiedUser);
   const { control, scheduleSuspension, cancelSuspension, isNoticePeriod, isSuspended } = useSystemControl(!!verifiedUser);
 
