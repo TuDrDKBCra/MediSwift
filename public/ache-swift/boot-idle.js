@@ -21,7 +21,7 @@
     }
   }
 
-  function loadScriptOnce(src) {
+  function loadScriptOnce(src, integrity) {
     return new Promise(function (resolve, reject) {
       var file = src.split('?')[0];
       var existing = document.querySelector('script[src="' + src + '"]');
@@ -40,6 +40,10 @@
       var s = document.createElement('script');
       s.src = src;
       s.async = true;
+      if (integrity) {
+        s.integrity = integrity;
+        s.crossOrigin = 'anonymous';
+      }
       s.onload = function () { resolve(); };
       s.onerror = function () { reject(new Error('script fail ' + src)); };
       document.head.appendChild(s);
@@ -49,8 +53,14 @@
   window.ensurePdfLibs = function ensurePdfLibs() {
     if (window._pdfLibsReady) return window._pdfLibsReady;
     window._pdfLibsReady = Promise.all([
-      loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'),
-      loadScriptOnce('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js')
+      loadScriptOnce(
+        'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js',
+        'sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc'
+      ),
+      loadScriptOnce(
+        'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js',
+        'sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI'
+      )
     ]);
     return window._pdfLibsReady;
   };
@@ -73,7 +83,10 @@
 
   function loadLucideIdle() {
     if (!document.querySelector('[data-lucide]')) return;
-    loadScriptOnce('https://unpkg.com/lucide@0.469.0').then(function () {
+    loadScriptOnce(
+      'https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js',
+      'sha384-hJnF5AwidE18GSWTAGHv3ByzzvfNZ1Tcx5y1UUV3WkauuMCEzBJBMSwSt/PUPXnM'
+    ).then(function () {
       try {
         if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
       } catch (e) {}
