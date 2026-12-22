@@ -320,11 +320,11 @@ export function CommandPalette({
       onClick={onClose}
     >
       <div
-        className={`w-full max-w-2xl max-h-[min(88vh,calc(100dvh-3rem))] rounded-2xl border shadow-2xl overflow-hidden flex flex-col min-h-0 ${theme.panel} ${theme.border} animate-in zoom-in-95 duration-150`}
+        className={`w-full max-w-2xl max-h-[min(88vh,calc(100dvh-3rem))] rounded-2xl border shadow-2xl overflow-hidden flex flex-col min-h-0 ${theme.panel} ${theme.border} animate-in zoom-in-95 duration-150 motion-reduce:animate-none`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Barra de Búsqueda Protagonista */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 focus-within:ring-2 focus-within:ring-inset focus-within:ring-blue-500">
           <Search className="w-5 h-5 text-blue-600 dark:text-cyan-400 shrink-0" />
           <input
             ref={inputRef}
@@ -332,7 +332,8 @@ export function CommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder=""
-            className="flex-1 bg-transparent border-none outline-hidden text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+            aria-label="Buscar paciente, folio, módulo o acción rápida"
+            className="flex-1 bg-transparent border-none focus-visible:outline-none text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
           />
           {query && (
             <button

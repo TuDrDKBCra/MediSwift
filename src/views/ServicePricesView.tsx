@@ -254,7 +254,7 @@ export function ServicePricesView({ theme, onNotify }: Props) {
 
             {/* Panel de Convenio Activo / Herramientas en Bloque */}
             {selectedInsurerKey !== 'particular' && (
-              <div className="p-3.5 rounded-2xl bg-gradient-to-r from-blue-500/10 via-teal-500/10 to-purple-500/10 border border-blue-500/30 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="p-3.5 rounded-2xl bg-blue-500/10 dark:bg-blue-950/30 border border-blue-500/30 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
                   <span className={`px-2.5 py-1 rounded-lg font-black border ${activeInsurerObj.badgeClass}`}>
                     {activeInsurerObj.label}

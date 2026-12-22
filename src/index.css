@@ -351,6 +351,15 @@
     outline-color: var(--ms-primary-ink, #7dd3fc);
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
   /* Contraste legible en labels secundarios */
   .field-label {
     color: var(--his-text-muted);
@@ -610,17 +619,18 @@
   .skip-link {
     position: absolute;
     left: 0.75rem;
-    top: -3rem;
+    top: 0.75rem;
+    transform: translateY(-4rem);
     z-index: 100;
     padding: 0.5rem 1rem;
     background: var(--mdc-blue, #1F4E79);
     color: #ffffff;
     font-weight: 700;
     border-radius: 0.5rem;
-    transition: top 0.15s ease;
+    transition: transform 0.15s ease;
   }
   .skip-link:focus {
-    top: 0.75rem;
+    transform: translateY(0);
     outline: 3px solid #fff;
     outline-offset: 2px;
   }
@@ -818,11 +828,10 @@
     justify-content: center;
     gap: 0.5rem;
     box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
   }
   .m3-btn-filled:hover {
     opacity: 0.92;
-    transform: translateY(-1px);
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
   }
 
@@ -836,7 +845,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, color 0.2s ease, filter 0.2s ease;
   }
   .m3-btn-tonal:hover {
     filter: brightness(0.95);
@@ -853,7 +862,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
   }
   .m3-btn-outlined:hover {
     background-color: var(--ms-surface-alt);
@@ -868,10 +877,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background-color 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
   }
   .m3-fab:hover {
-    transform: scale(1.05);
+    filter: brightness(1.06);
+    box-shadow: 0 12px 20px -4px rgba(0, 0, 0, 0.25);
   }
 
   .m3-chip {
@@ -893,7 +903,7 @@
     padding: 0.5rem 1.25rem;
     font-size: 0.875rem;
     box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-    transition: all 0.2s ease;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
   }
   .m3-search-bar:focus-within {
     border-color: var(--mdc-blue, #1F4E79);

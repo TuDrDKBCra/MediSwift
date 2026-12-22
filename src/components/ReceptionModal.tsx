@@ -40,7 +40,7 @@ import {
   generateCompleteCurp,
   ESTADOS_MEXICO_OPTIONS,
 } from '../utils/curpValidator';
-import { Sparkles, Globe } from 'lucide-react';
+import { CheckCircle2, Calculator, Globe } from 'lucide-react';
 
 export interface ReceptionSubmitPayload {
   patient: Patient;
@@ -513,7 +513,7 @@ export const ReceptionModal: FC<Props> = ({
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
           </div>
           <div>
-            <h2 id="reception-title" className={`text-xl font-black ${theme.text}`}>Recepción — Nuevo Ingreso</h2>
+            <h2 id="reception-title" className={`text-xl font-bold ${theme.text}`}>Recepción: Nuevo ingreso</h2>
             <p className={`text-sm ${theme.muted}`}>Registro de paciente en urgencias</p>
           </div>
         </div>
@@ -545,7 +545,7 @@ export const ReceptionModal: FC<Props> = ({
 
             {ocrNotice && (
               <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-700 dark:text-teal-300 text-xs font-bold flex items-start gap-2">
-                <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                 <span>{ocrNotice}</span>
               </div>
             )}
@@ -743,7 +743,7 @@ export const ReceptionModal: FC<Props> = ({
                   className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:underline flex items-center gap-1"
                   title="Calcular CURP estimada a partir de nombres, apellidos, fecha de nacimiento y sexo"
                 >
-                  <Sparkles className="w-3 h-3" />
+                  <Calculator className="w-3 h-3" aria-hidden="true" />
                   Calcular
                 </button>
                 <span className="text-slate-300 dark:text-slate-600">|</span>
@@ -885,9 +885,9 @@ export const ReceptionModal: FC<Props> = ({
               onChange={(e) => setPrioridad(e.target.value as Patient['prioridad'])}
               className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 ${theme.input}`}
             >
-              <option value="Rojo">Rojo — Urgente</option>
-              <option value="Amarillo">Amarillo — Moderado</option>
-              <option value="Verde">Verde — Leve</option>
+              <option value="Rojo">Rojo (Urgente)</option>
+              <option value="Amarillo">Amarillo (Moderado)</option>
+              <option value="Verde">Verde (Leve)</option>
             </select>
           </div>
 

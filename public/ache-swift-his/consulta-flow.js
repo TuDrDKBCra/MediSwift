@@ -494,11 +494,11 @@
         '<div style="display:flex;flex-direction:column;gap:8px;">' +
           '<button type="button" id="ache_amb_alta_btn" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;padding:10px 14px;border-radius:10px;border:none;background:#0284c7;color:#ffffff;font-size:13.5px;font-weight:600;cursor:pointer;">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>' +
-            '<span>Ya se retiró — Dar de Alta y continuar</span>' +
+            '<span>Ya se retiró: dar de alta y continuar</span>' +
           '</button>' +
           '<button type="button" id="ache_amb_keep_btn" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;padding:10px 14px;border-radius:10px;border:1px solid ' + borderCol + ';background:transparent;color:' + cardFg + ';font-size:13.5px;font-weight:600;cursor:pointer;">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>' +
-            '<span>Sigue en unidad — Dejar guardado y continuar</span>' +
+            '<span>Sigue en unidad: dejar guardado y continuar</span>' +
           '</button>' +
           '<button type="button" id="ache_amb_cancel_btn" style="display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:38px;padding:8px 12px;border-radius:10px;border:none;background:transparent;color:' + mutedFg + ';font-size:13px;font-weight:500;cursor:pointer;">' +
             '<span>Cancelar</span>' +

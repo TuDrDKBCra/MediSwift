@@ -60,6 +60,13 @@ export function SplashScreen() {
           from { transform: scaleX(0); }
           to { transform: scaleX(1); }
         }
+        @media (prefers-reduced-motion: reduce) {
+          .splash-enter,
+          .splash-breathe,
+          .splash-bar {
+            animation: none !important;
+          }
+        }
       `}</style>
     </div>
   );

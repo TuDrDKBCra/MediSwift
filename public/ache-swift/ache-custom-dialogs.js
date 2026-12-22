@@ -15,7 +15,7 @@
       '.ache-dlg-body{padding:18px;font-size:13px;line-height:1.5;color:#334155;white-space:pre-wrap;}',
       '.ache-dlg-input{width:100%;margin-top:12px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;color:#0f172a;box-sizing:border-box;}',
       '.ache-dlg-foot{padding:12px 18px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;gap:8px;}',
-      '.ache-dlg-btn{padding:8px 16px;border-radius:8px;font-size:12.5px;font-weight:700;cursor:pointer;border:1px solid transparent;transition:all .15s ease;}',
+      '.ache-dlg-btn{padding:8px 16px;border-radius:8px;font-size:12.5px;font-weight:700;cursor:pointer;border:1px solid transparent;transition:background-color .15s ease,border-color .15s ease,color .15s ease;}',
       '.ache-dlg-btn.cancel{background:#ffffff;color:#475569;border-color:#cbd5e1;}',
       '.ache-dlg-btn.cancel:hover{background:#f1f5f9;}',
       '.ache-dlg-btn.confirm{background:#1F4E79;color:#ffffff;}',

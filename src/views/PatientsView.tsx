@@ -611,18 +611,20 @@ export function PatientsView({
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start gap-2 min-w-0 flex-1">
                       {canDelete && (
-                        <div
-                          onClick={(e) => handleToggleSelectPatient(p.id, e)}
+                        <label
+                          onClick={(e) => e.stopPropagation()}
                           className="min-h-[44px] min-w-[44px] -ml-2 -mt-2 flex items-center justify-center cursor-pointer shrink-0"
                         >
                           <input
                             type="checkbox"
                             checked={isSelected}
-                            onChange={() => {}}
+                            onChange={(e) =>
+                              handleToggleSelectPatient(p.id, e as unknown as React.MouseEvent)
+                            }
                             aria-label={`Seleccionar a ${p.nombre}`}
                             className="w-4 h-4 rounded cursor-pointer"
                           />
-                        </div>
+                        </label>
                       )}
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -899,7 +901,16 @@ export function PatientsView({
                         className="py-1.5 px-2 text-xs font-semibold text-[var(--ms-text)] cursor-pointer leading-tight"
                       >
                         <div className="flex items-center gap-1.5 flex-nowrap min-w-0">
-                          <span className="truncate max-w-[240px]">{p.nombre}</span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openFromList(p.id);
+                            }}
+                            className="truncate max-w-[240px] text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ms-accent,#0284c7)] rounded cursor-pointer"
+                          >
+                            {p.nombre}
+                          </button>
                           {allergyText && (
                             <span
                               className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30"

@@ -90,7 +90,7 @@ export function LoginScreen({ onLogin, onDemoLogin, error, loading }: Props) {
   return (
     <div className="min-h-screen min-h-[100dvh] bg-gradient-to-br from-[#0a1829] via-[#0f2847] to-[#081524] flex flex-col justify-between items-center p-4 sm:p-6 text-slate-100 selection:bg-blue-600 selection:text-white">
       {/* Top Banner / Brand Header con Identidad Sanitaria */}
-      <header className="w-full max-w-md pt-4 text-center animate-in fade-in slide-in-from-top-4 duration-300">
+      <header className="w-full max-w-md pt-4 text-center animate-in fade-in slide-in-from-top-4 duration-300 motion-reduce:animate-none">
         <BrandLogo className="h-28 sm:h-36 lg:h-40 mx-auto mb-1 drop-shadow-md" onDark />
         <div className="mt-1 flex flex-col items-center justify-center">
           {fleet.length > 1 && !isOriginLockedToSingleTenant() ? (

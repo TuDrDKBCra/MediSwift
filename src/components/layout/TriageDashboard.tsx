@@ -62,7 +62,7 @@ export function TriageDashboard({ theme: _theme, patients, onSelectPatient, onCo
         {/* Header Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
+            <h1 className="text-2xl font-bold text-slate-800 dark:text-white tracking-tight flex items-center gap-2">
               <Stethoscope className="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
               Sala de Espera y Triage
             </h1>
@@ -152,7 +152,7 @@ export function TriageDashboard({ theme: _theme, patients, onSelectPatient, onCo
                     
                     <div className="flex items-center gap-6">
                       <div className="text-right">
-                        <div className={`flex items-center gap-1.5 font-mono text-sm ${isOverdue ? 'text-red-600 font-bold animate-pulse' : 'text-slate-600 dark:text-slate-300'}`}>
+                        <div className={`flex items-center gap-1.5 font-mono text-sm ${isOverdue ? 'text-red-600 font-bold animate-pulse motion-reduce:animate-none' : 'text-slate-600 dark:text-slate-300'}`}>
                           <Clock className="w-4 h-4" />
                           {formatWaitDuration(waitMins)}
                         </div>

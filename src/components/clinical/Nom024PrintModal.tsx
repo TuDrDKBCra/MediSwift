@@ -218,9 +218,9 @@ export function Nom024PrintModal({
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition" aria-label="Cerrar ventana"><X className="w-5 h-5" /></button>
         </div>
 
-        <div className="px-6 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex items-center gap-2">
+        <div className="px-6 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex items-center gap-2 focus-within:ring-2 focus-within:ring-inset focus-within:ring-blue-500">
           <Search className="w-4 h-4 text-slate-400" />
-          <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="" className="w-full text-xs bg-transparent border-none outline-hidden text-slate-800 dark:text-slate-200 placeholder-slate-400" />
+          <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="" aria-label="Filtrar documentos clínicos para impresión" className="w-full text-xs bg-transparent border-none focus-visible:outline-none text-slate-800 dark:text-slate-200 placeholder-slate-400" />
           {searchTerm && (<button type="button" onClick={() => setSearchTerm('')} className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 px-1">Limpiar</button>)}
         </div>
 
@@ -229,7 +229,7 @@ export function Nom024PrintModal({
             {filteredDocs.map((doc) => {
               const Icon = doc.icon;
               return (
-                <div key={doc.id} className={`p-4 rounded-xl border transition-all flex flex-col justify-between ${theme.panelAlt} ${theme.border} hover:border-[#1F4E79] dark:hover:border-blue-500 shadow-xs`}>
+                <div key={doc.id} className={`p-4 rounded-xl border transition-colors flex flex-col justify-between ${theme.panelAlt} ${theme.border} hover:border-[#1F4E79] dark:hover:border-blue-500 shadow-xs`}>
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">

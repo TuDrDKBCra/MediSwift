@@ -1486,7 +1486,7 @@
       var st = document.createElement('style');
       st.id = 'ache_hub_validation_css';
       st.textContent =
-        '#ache_hub_custom_domain:user-invalid{border-color:#dc2626 !important;background:#fef2f2 !important;outline:none;}' +
+        '#ache_hub_custom_domain:user-invalid{border-color:#dc2626 !important;background:#fef2f2 !important;}' +
         '#ache_hub_custom_domain:user-valid{border-color:#059669 !important;}' +
         '#ache_hub_custom_domain:user-invalid + .ache-domain-err{display:block !important;}' +
         '.ache-domain-err{display:none;color:#b91c1c;font-size:10.5px;margin-top:3px;font-weight:600;}';

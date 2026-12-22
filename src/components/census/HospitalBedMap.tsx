@@ -416,7 +416,7 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
 
       {/* BARRA FLOTANTE DE ACCIONES MASIVAS PARA CAMAS */}
       {selectedBedIds.size > 0 && (
-        <div className="p-3.5 rounded-2xl bg-gradient-to-r from-teal-600/15 via-blue-500/10 to-purple-500/15 border border-teal-500/40 flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="p-3.5 rounded-2xl bg-teal-500/10 dark:bg-teal-950/40 border border-teal-500/40 flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-150 motion-reduce:animate-none">
           <div className="flex items-center gap-2.5">
             <span className="p-1.5 rounded-lg bg-teal-600 text-white font-black text-xs flex items-center justify-center min-w-[26px]">
               {selectedBedIds.size}

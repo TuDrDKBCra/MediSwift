@@ -497,6 +497,12 @@
           from { transform: scaleX(0); }
           to { transform: scaleX(1); }
         }
+        @media (prefers-reduced-motion: reduce) {
+          #boot-splash .boot-inner,
+          #boot-splash .boot-bar {
+            animation: none !important;
+          }
+        }
       </style>
       <div class="boot-inner">
         <div class="boot-mark">

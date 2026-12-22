@@ -78,7 +78,7 @@ export const Cie11WhoModal: React.FC<Cie11WhoModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Cabecera */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-sky-50 to-indigo-50 dark:from-slate-800 dark:to-slate-900">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-sky-600 text-white shadow-sm">
               <Globe className="w-5 h-5" />

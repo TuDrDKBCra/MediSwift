@@ -489,7 +489,7 @@ export function SplitInsuranceLiveViewer({
           <select
             value={activeItem?.value || ''}
             onChange={(e) => handleTemplateChange(e.target.value)}
-            className="bg-blue-950/90 text-cyan-200 border border-cyan-700/60 rounded px-2 py-1 text-xs font-bold focus:outline-none cursor-pointer max-w-[14rem]"
+            className="bg-blue-950/90 text-cyan-200 border border-cyan-700/60 rounded px-2 py-1 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-pointer max-w-[14rem]"
             aria-label="Seleccionar formato de aseguradora"
           >
             {selectableItems.map((it) => (
@@ -756,7 +756,8 @@ export function SplitInsuranceLiveViewer({
                   type="text"
                   readOnly
                   value={nReporte}
-                  className="w-full font-mono font-bold text-purple-950 bg-transparent outline-none truncate"
+                  aria-label="Número de reporte"
+                  className="w-full font-mono font-bold text-purple-950 bg-transparent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-600 rounded-xs truncate"
                   placeholder=""
                 />
               </div>
@@ -766,7 +767,8 @@ export function SplitInsuranceLiveViewer({
                   type="text"
                   readOnly
                   value={nSiniestro}
-                  className="w-full font-mono font-bold text-purple-950 bg-transparent outline-none truncate"
+                  aria-label="Número de siniestro"
+                  className="w-full font-mono font-bold text-purple-950 bg-transparent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-600 rounded-xs truncate"
                   placeholder=""
                 />
               </div>
@@ -776,7 +778,8 @@ export function SplitInsuranceLiveViewer({
                   type="text"
                   readOnly
                   value={nPoliza}
-                  className="w-full font-mono font-bold text-purple-950 bg-transparent outline-none truncate"
+                  aria-label="Número de póliza"
+                  className="w-full font-mono font-bold text-purple-950 bg-transparent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-600 rounded-xs truncate"
                   placeholder=""
                 />
               </div>
@@ -786,7 +789,8 @@ export function SplitInsuranceLiveViewer({
                   type="text"
                   readOnly
                   value={nInciso}
-                  className="w-full font-mono font-bold text-purple-950 bg-transparent outline-none truncate"
+                  aria-label="Número de inciso"
+                  className="w-full font-mono font-bold text-purple-950 bg-transparent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-600 rounded-xs truncate"
                   placeholder=""
                 />
               </div>

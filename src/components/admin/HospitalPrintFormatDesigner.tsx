@@ -359,7 +359,8 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
               <select
                 value={activeTenantId}
                 onChange={(e) => setActiveTenantId(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-800 dark:text-slate-200 outline-none cursor-pointer pr-2"
+                aria-label="Seleccionar institución o sede para formato de impresión"
+                className="bg-transparent text-xs font-bold text-slate-800 dark:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded cursor-pointer pr-2"
               >
                 {tenants.map((t) => (
                   <option key={t.id} value={t.id} className="dark:bg-slate-800">

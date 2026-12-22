@@ -399,7 +399,7 @@ export function PatientVisitHub({
       {/* Alerta de Historia Clínica Inicial Faltante */}
       {missingHc && (
         <div
-          className="px-4 py-3 bg-amber-500 text-slate-950 text-sm font-semibold flex flex-wrap items-center justify-between gap-2 rounded-2xl shadow-sm animate-in fade-in"
+          className="px-4 py-3 bg-amber-500 text-slate-950 text-sm font-semibold flex flex-wrap items-center justify-between gap-2 rounded-2xl shadow-sm animate-in fade-in motion-reduce:animate-none"
           role="alert"
         >
           <span className="flex items-center gap-2">
@@ -409,7 +409,7 @@ export function PatientVisitHub({
           <button
             type="button"
             onClick={() => onOpenTab('nota')}
-            className="px-3 py-1.5 rounded-xl bg-slate-950 text-white text-xs font-black hover:bg-slate-800 transition"
+            className="px-3 py-1.5 rounded-xl bg-slate-950 text-white text-xs font-bold hover:bg-slate-800 transition"
           >
             Llenar Historia Clínica
           </button>
@@ -446,7 +446,7 @@ export function PatientVisitHub({
       {/* Menú de Solicitudes y Formatos */}
       <div className={`p-4 md:p-5 rounded-3xl border shadow-sm ${theme.panelAlt}`}>
         <div className="mb-3">
-          <span className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-cyan-400 flex items-center gap-1.5">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#0B2F64] dark:text-cyan-400 flex items-center gap-1.5">
             <Plus className="w-4 h-4" />
             Nueva Solicitud
           </span>
@@ -458,7 +458,7 @@ export function PatientVisitHub({
             onClick={() =>
               handleOpenFormatModal('sol_lab', buildStudyPrefillFromPatient(patient, hcNota, 'sol_lab'))
             }
-            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
+            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-colors duration-150 cursor-pointer text-center min-h-[58px]"
           >
             <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-950/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400 transition-colors">
               <FlaskConical className="w-4 h-4" />
@@ -471,7 +471,7 @@ export function PatientVisitHub({
             onClick={() =>
               handleOpenFormatModal('sol_imagen', buildStudyPrefillFromPatient(patient, hcNota, 'sol_imagen'))
             }
-            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
+            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-colors duration-150 cursor-pointer text-center min-h-[58px]"
           >
             <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-sky-50 dark:group-hover:bg-sky-950/60 flex items-center justify-center text-sky-600 dark:text-sky-400 transition-colors">
               <Activity className="w-4 h-4" />
@@ -482,7 +482,7 @@ export function PatientVisitHub({
           <button
             type="button"
             onClick={() => handleOpenFormatModal('nota_receta')}
-            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
+            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-colors duration-150 cursor-pointer text-center min-h-[58px]"
           >
             <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-cyan-50 dark:group-hover:bg-cyan-950/60 flex items-center justify-center text-cyan-600 dark:text-cyan-300 transition-colors">
               <Pill className="w-4 h-4" />
@@ -505,7 +505,7 @@ export function PatientVisitHub({
                 );
               }, 60);
             }}
-            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
+            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-colors duration-150 cursor-pointer text-center min-h-[58px]"
             title="Abrir visor en vivo del Informe Médico de Aseguradora"
           >
             <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-blue-50 dark:group-hover:bg-blue-950/60 flex items-center justify-center text-blue-600 dark:text-blue-400 transition-colors">
@@ -517,7 +517,7 @@ export function PatientVisitHub({
           <button
             type="button"
             onClick={() => handleOpenFormatModal('nota_evolucion')}
-            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
+            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-colors duration-150 cursor-pointer text-center min-h-[58px]"
           >
             <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-indigo-50 dark:group-hover:bg-indigo-950/60 flex items-center justify-center text-indigo-600 dark:text-indigo-400 transition-colors">
               <FileText className="w-4 h-4" />
@@ -528,7 +528,7 @@ export function PatientVisitHub({
           <button
             type="button"
             onClick={() => setShowOtherFormatsPicker(true)}
-            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-all hover:scale-[1.02] cursor-pointer text-center min-h-[58px]"
+            className="group p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-sky-500 text-slate-800 dark:text-slate-100 flex flex-col items-center justify-center gap-1.5 shadow-xs hover:shadow-md transition-colors duration-150 cursor-pointer text-center min-h-[58px]"
           >
             <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 group-hover:bg-slate-200 dark:group-hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors">
               <Folder className="w-4 h-4" />
@@ -551,10 +551,10 @@ export function PatientVisitHub({
               });
               setShowVitalsModal(true);
             }}
-            className="p-3 rounded-2xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-all hover:scale-[1.02] cursor-pointer text-center"
+            className="p-3 rounded-2xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-colors duration-150 cursor-pointer text-center"
           >
             <Heart className="w-5 h-5 text-teal-200" />
-            <span className="text-xs font-black">Signos Vitales</span>
+            <span className="text-xs font-bold">Signos Vitales</span>
           </button>
         </div>
       </div>
@@ -564,7 +564,7 @@ export function PatientVisitHub({
         {/* Tarjeta 1: Signos Vitales */}
         <div className={`p-4 rounded-2xl border ${theme.panelAlt} flex flex-col justify-between gap-3 shadow-xs`}>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-black uppercase tracking-wider text-teal-700 dark:text-teal-400 flex items-center gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400 flex items-center gap-1.5">
               <Activity className="w-4 h-4" />
               Signos Vitales Actuales
             </span>
@@ -635,7 +635,7 @@ export function PatientVisitHub({
         {/* Tarjeta 2: Alergias */}
         <div className={`p-4 rounded-2xl border ${tieneAlergias ? 'bg-red-50/80 border-red-200 dark:bg-red-950/20 dark:border-red-800/50' : theme.panelAlt} flex flex-col justify-between gap-3 shadow-xs`}>
           <div className="flex items-center gap-2">
-            <span className={`text-xs font-black uppercase tracking-wider flex items-center gap-1.5 ${tieneAlergias ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
+            <span className={`text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${tieneAlergias ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}`}>
               <AlertTriangle className="w-4 h-4" />
               Alergias y Contraindicaciones
             </span>
@@ -651,7 +651,7 @@ export function PatientVisitHub({
         {/* Tarjeta 3: Ubicación y Estado */}
         <div className={`p-4 rounded-2xl border ${theme.panelAlt} flex flex-col justify-between gap-3 shadow-xs`}>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-black uppercase tracking-wider text-[#0B2F64] dark:text-cyan-400 flex items-center gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#0B2F64] dark:text-cyan-400 flex items-center gap-1.5">
               <ClipboardList className="w-4 h-4" />
               Ubicación y Estado Clínico
             </span>
