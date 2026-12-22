@@ -100,11 +100,11 @@ export function AnalyticsRevenueCycle({
     <div className="space-y-6">
       {/* 1. Tarjetas de Resumen Financiero */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-emerald-500`}>
-          <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
+          <span className={`text-[11px] font-semibold ${theme.muted} block`}>
             Total Facturado Hospital
           </span>
-          <div className="text-2xl font-black mt-1 text-emerald-600 dark:text-emerald-400">
+          <div className="text-2xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">
             ${revenueData.grandTotalCargos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
           </div>
           <span className={`text-[11px] font-semibold ${theme.muted} mt-1 block`}>
@@ -112,11 +112,11 @@ export function AnalyticsRevenueCycle({
           </span>
         </div>
 
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-blue-500`}>
-          <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
+          <span className={`text-[11px] font-semibold ${theme.muted} block`}>
             Cobranza / Abonos Efectivos
           </span>
-          <div className="text-2xl font-black mt-1 text-blue-600 dark:text-blue-400">
+          <div className="text-2xl font-bold mt-1 text-blue-600 dark:text-blue-400">
             ${revenueData.grandTotalAbonos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
           </div>
           <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 block">
@@ -124,11 +124,11 @@ export function AnalyticsRevenueCycle({
           </span>
         </div>
 
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-amber-500`}>
-          <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
+          <span className={`text-[11px] font-semibold ${theme.muted} block`}>
             Cuentas por Cobrar (Saldos)
           </span>
-          <div className="text-2xl font-black mt-1 text-amber-500">
+          <div className="text-2xl font-bold mt-1 text-amber-500">
             ${revenueData.saldoPendiente.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
           </div>
           <span className={`text-[11px] font-semibold ${theme.muted} mt-1 block`}>
@@ -136,11 +136,11 @@ export function AnalyticsRevenueCycle({
           </span>
         </div>
 
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-purple-500`}>
-          <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
+          <span className={`text-[11px] font-semibold ${theme.muted} block`}>
             Trámites en Aseguradora
           </span>
-          <div className="text-2xl font-black mt-1 text-purple-600 dark:text-purple-400">
+          <div className="text-2xl font-bold mt-1 text-purple-600 dark:text-purple-400">
             ${revenueData.totalEnRevision.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
           </div>
           <span className={`text-[11px] font-semibold ${theme.muted} mt-1 block`}>
@@ -153,7 +153,7 @@ export function AnalyticsRevenueCycle({
       <div className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm space-y-4`}>
         <div className="flex justify-between items-center">
           <div>
-            <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Shield className="w-4 h-4 text-purple-500" />
               Matriz Financiera por Compañía Aseguradora y Convenios
             </h3>
@@ -191,7 +191,7 @@ export function AnalyticsRevenueCycle({
                   <td className="py-3 pr-4 text-center font-bold text-slate-700 dark:text-slate-300">
                     {aseg.count}
                   </td>
-                  <td className="py-3 pr-4 text-right font-black text-emerald-600 dark:text-emerald-400">
+                  <td className="py-3 pr-4 text-right font-bold text-emerald-600 dark:text-emerald-400">
                     ${aseg.totalCargos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
                   </td>
                   <td className="py-3 pr-4 text-right font-bold text-blue-600 dark:text-blue-400">

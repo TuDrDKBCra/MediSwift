@@ -19,7 +19,7 @@ export function RoleAccessMap({ theme, currentRole }: Props) {
       aria-labelledby="mapa-roles-title"
     >
       <h2 id="mapa-roles-title" className={`text-sm font-bold uppercase tracking-wide mb-2 ${theme.text}`}>
-        Mapa de acceso — {ROLE_LABELS[currentRole]}
+        Mapa de acceso: {ROLE_LABELS[currentRole]}
       </h2>
       <p className={`text-xs mb-3 ${theme.muted}`}>
         Qué puede hacer su perfil en este HIS (referencia rápida para el personal).

@@ -261,7 +261,7 @@ export function HospitalBedMap({ patients, theme, canDelete = false, onSelectPat
             </div>
             <div className="w-16 sm:w-24 bg-slate-200 dark:bg-slate-700 h-2.5 rounded-full overflow-hidden">
               <div
-                className={`h-full transition-all duration-500 ${
+                className={`h-full transition-[width] duration-500 ${
                   censusStats.occupancyRate > 90
                     ? 'bg-rose-500'
                     : censusStats.occupancyRate > 70

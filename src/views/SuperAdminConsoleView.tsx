@@ -1007,7 +1007,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
         <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-sky-100 dark:bg-sky-950/60 flex items-center justify-center text-sky-600">
           <ShieldCheck className="w-8 h-8" />
         </div>
-        <h2 className="text-xl font-black text-slate-900 dark:text-white">URL Exclusiva de Institución</h2>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white">URL Exclusiva de Institución</h2>
         <p className={`text-sm mt-2 ${theme.muted}`}>
           Esta página pertenece de forma exclusiva a una única institución. Para administrar el directorio global de hospitales en tiempo real, ingresa desde el Hub Central de MediSwift.
         </p>
@@ -1022,7 +1022,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
         <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-100 dark:bg-red-950/60 flex items-center justify-center text-red-600">
           <ShieldAlert className="w-8 h-8" />
         </div>
-        <h2 className="text-xl font-black text-slate-900 dark:text-white">Acceso Restringido</h2>
+        <h2 className="text-xl font-bold text-slate-900 dark:text-white">Acceso Restringido</h2>
         <p className={`text-sm mt-2 ${theme.muted}`}>
           Esta consola está reservada exclusivamente para Super Administradores de la Plataforma
           (Custom Claim <code className="font-mono font-bold">superadmin: true</code> o registro maestro en <code className="font-mono font-bold">/platform_admins</code>).
@@ -1041,12 +1041,12 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
       {/* Encabezado Maestro */}
       <div className={`p-6 rounded-2xl border shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 ${theme.panel}`}>
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-sky-600 flex items-center justify-center text-white shadow-lg shadow-sky-600/30">
+          <div className="w-12 h-12 rounded-2xl bg-sky-600 flex items-center justify-center text-white shadow-sm">
             <Cpu className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-xl font-black text-slate-900 dark:text-white">
+              <h1 className="text-xl font-bold text-slate-900 dark:text-white">
                 Consola Central de Super Administrador
               </h1>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-300 dark:border-sky-800 flex items-center gap-1">
@@ -1148,7 +1148,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
 
             <form onSubmit={handleCreateInstitution} className="space-y-3.5">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                   Identificador único de sede (minúsculas y guiones)
                 </label>
                 <input
@@ -1161,7 +1161,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                   Nombre Oficial
                 </label>
                 <input
@@ -1174,7 +1174,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                   Lema o Subtítulo
                 </label>
                 <input
@@ -1187,7 +1187,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                  <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                     Primario
                   </label>
                   <div className="flex items-center gap-2">
@@ -1202,7 +1202,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                  <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                     Acento
                   </label>
                   <div className="flex items-center gap-2">
@@ -1294,7 +1294,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                   return (
                     <div className="space-y-2 pt-1">
                       <div className="p-2.5 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 text-[11px] font-mono text-slate-700 dark:text-slate-200 space-y-1">
-                        <div className="font-sans font-bold text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                        <div className="font-sans font-bold text-[11px] text-emerald-700 dark:text-emerald-400">
                           Se activan en 0 segundos al registrar (exclusivos de este hospital)
                         </div>
                         <div className="break-all">MediSwift: {previewUrls.mediSwiftUrl}</div>
@@ -1525,7 +1525,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                   URL del Worker Cloudflare Agents SDK (opcional)
                 </label>
                 <input
@@ -1537,7 +1537,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                   Dominio Base Wildcard en Cloudflare (opcional)
                 </label>
                 <input
@@ -1612,7 +1612,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
 
             <form onSubmit={handleSaveDomainRoute} className="space-y-3.5">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                   Hostname Normalizado
                 </label>
                 <span className="ms-field-hint">Formato: portal.mihospital.com (sin https://)</span>
@@ -1630,7 +1630,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                   Institución de Destino
                 </label>
                 <select
@@ -1792,7 +1792,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                 <Database className="w-6 h-6" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
                   Migrador Soberano 1:1 No Destructivo
                 </h3>
                 <p className={`text-xs ${theme.muted}`}>
@@ -1808,7 +1808,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
 
             <div className="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
               <div className="flex-1">
-                <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                   Institución Destino de la Migración
                 </label>
                 <select
@@ -1850,7 +1850,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
           {/* Resumen de Migración */}
           {migrationSummary && (
             <div className={`p-6 rounded-2xl border shadow-sm ${theme.panel} space-y-4`}>
-              <div className="flex items-center gap-2 text-emerald-600 font-bold text-xs uppercase tracking-wider">
+              <div className="flex items-center gap-2 text-emerald-600 font-bold text-xs">
                 <CheckCircle2 className="w-4 h-4" />
                 Resumen de Verificación de Copia
               </div>
@@ -1858,28 +1858,28 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
                   <span className="text-[11px] text-slate-400">Pacientes Copiados</span>
-                  <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
+                  <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
                     {migrationSummary.patientsCount}
                   </div>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
                   <span className="text-[11px] text-slate-400">Personal Médico</span>
-                  <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
+                  <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
                     {migrationSummary.staffCount}
                   </div>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
                   <span className="text-[11px] text-slate-400">Empleados / Usuarios</span>
-                  <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
+                  <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
                     {migrationSummary.employeesCount}
                   </div>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
                   <span className="text-[11px] text-slate-400">Medicamentos</span>
-                  <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
+                  <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
                     {migrationSummary.medsCount}
                   </div>
                 </div>
@@ -1915,7 +1915,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
           <div className={`w-full max-w-2xl rounded-2xl border shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto ${theme.panel}`}>
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
-                <h3 id="superadmin-edit-identity-title" className="text-sm font-black text-slate-900 dark:text-white">
+                <h3 id="superadmin-edit-identity-title" className="text-sm font-bold text-slate-900 dark:text-white">
                   Control Remoto en Tiempo Real · {editingTenant.name || editingTenant.id}
                 </h3>
                 <p className={`text-[11px] font-mono ${theme.muted}`}>
@@ -1958,7 +1958,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
               {editModalTab === 'identidad' && (
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                    <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                       Nombre Oficial del Hospital
                     </label>
                     <input
@@ -1971,7 +1971,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         Nombre Corto
                       </label>
                       <input
@@ -1981,7 +1981,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         Lema / Subtítulo
                       </label>
                       <input
@@ -2056,7 +2056,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         Color Primario
                       </label>
                       <div className="flex items-center gap-2">
@@ -2070,7 +2070,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                       </div>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         Color Acento
                       </label>
                       <div className="flex items-center gap-2">
@@ -2084,7 +2084,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                       </div>
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         Modo Visual por Defecto
                       </label>
                       <select
@@ -2104,7 +2104,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
               {editModalTab === 'operacion' && (
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                    <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                       Domicilio Oficial (Membrete e Impresión)
                     </label>
                     <input
@@ -2115,7 +2115,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         Teléfono Principal
                       </label>
                       <input
@@ -2125,7 +2125,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         Teléfono Urgencias
                       </label>
                       <input
@@ -2135,7 +2135,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         Prefijo de Folio
                       </label>
                       <input
@@ -2147,7 +2147,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         CLUES
                       </label>
                       <input
@@ -2157,7 +2157,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         Licencia Sanitaria
                       </label>
                       <input
@@ -2169,7 +2169,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         Responsable Sanitario
                       </label>
                       <input
@@ -2179,7 +2179,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         Cédula Responsable
                       </label>
                       <input
@@ -2191,7 +2191,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         Razón Social
                       </label>
                       <input
@@ -2201,7 +2201,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                      <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                         RFC
                       </label>
                       <input
@@ -2283,7 +2283,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
           <div className={`w-full max-w-2xl rounded-2xl border shadow-2xl p-6 space-y-4 max-h-[92vh] overflow-y-auto ${theme.panel}`}>
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
-                <h3 id="superadmin-hosting-title" className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <h3 id="superadmin-hosting-title" className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <Globe className="w-4 h-4 text-sky-600" />
                   <span>Página Independiente · {hostingTenant.name}</span>
                 </h3>
@@ -2351,7 +2351,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                  <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                     Site ID MediSwift (Firebase Multi-Site)
                   </label>
                   <input
@@ -2362,7 +2362,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                  <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                     Site ID Ache-Swift (Firebase Multi-Site)
                   </label>
                   <input
@@ -2376,7 +2376,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                  <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                     Dominio Propio MediSwift (opcional)
                   </label>
                   <span className="ms-field-hint">Formato: portal.mihospital.com</span>
@@ -2392,7 +2392,7 @@ export function SuperAdminConsoleView({ theme, isSuperAdmin: propIsSuperAdmin, o
                   <span className="ms-field-error">Hostname inválido</span>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider mb-1 text-slate-600 dark:text-slate-400">
+                  <label className="block text-[11px] font-bold mb-1 text-slate-600 dark:text-slate-400">
                     Dominio Propio Ache-Swift (opcional)
                   </label>
                   <span className="ms-field-hint">Formato: expediente.mihospital.com</span>

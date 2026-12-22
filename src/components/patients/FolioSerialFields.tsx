@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Theme } from '../../types';
-import { Sparkles, Hash } from 'lucide-react';
+import { Hash, RefreshCw } from 'lucide-react';
 import {
   PREDEFINED_FOLIO_PREFIXES,
   composeFolio,
@@ -90,7 +90,7 @@ export function FolioSerialFields({
             <div className="flex items-center gap-1.5">
               <Hash className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
               <span className="text-xs font-semibold text-slate-500">Folio actual:</span>
-              <span className="font-mono font-black text-sm text-sky-600 dark:text-sky-400">
+              <span className="font-mono font-bold text-sm text-sky-600 dark:text-sky-400">
                 {composed || '—'}
               </span>
               <span className={`text-[11px] ${theme.muted}`}>({kind})</span>
@@ -103,7 +103,7 @@ export function FolioSerialFields({
                 className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-600 hover:text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
                 title="Generar el siguiente número de serie consecutivo"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5" />
                 Autoserializar siguiente
               </button>
             )}

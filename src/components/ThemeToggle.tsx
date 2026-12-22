@@ -25,7 +25,7 @@ export function ThemeToggle({ mode, onChange, compact = false, className = '' }:
       <button
         type="button"
         onClick={() => onChange(next)}
-        className={`p-2 rounded-xl hover:bg-[var(--ms-surface-alt)] focus-visible:ring-2 focus-visible:ring-[var(--ms-primary-ink)] min-h-[44px] min-w-[44px] flex items-center justify-center text-[var(--ms-text)] border border-[var(--ms-border)] transition-all duration-150 ${className}`}
+        className={`p-2 rounded-xl hover:bg-[var(--ms-surface-alt)] focus-visible:ring-2 focus-visible:ring-[var(--ms-primary-ink)] min-h-[44px] min-w-[44px] flex items-center justify-center text-[var(--ms-text)] border border-[var(--ms-border)] transition-colors duration-150 ${className}`}
         title={`Tema: ${current.label}. Clic para ${nextLabel}.`}
         aria-label={`Tema actual: ${current.label}. Cambiar a ${nextLabel}.`}
       >
@@ -53,7 +53,7 @@ export function ThemeToggle({ mode, onChange, compact = false, className = '' }:
             role="radio"
             aria-checked={active}
             onClick={() => onChange(id)}
-            className={`flex items-center justify-center gap-2 p-3 rounded-xl border-2 font-bold text-sm transition-all duration-150 min-h-[48px] ${
+            className={`flex items-center justify-center gap-2 p-3 rounded-xl border-2 font-bold text-sm transition-colors duration-150 min-h-[48px] ${
               active
                 ? 'border-[var(--ms-primary-ink)] bg-[var(--ms-brand-soft)] text-[var(--ms-primary-ink)] shadow-sm ring-2 ring-[var(--ms-primary-ink)]/20'
                 : 'border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] hover:border-[var(--ms-border-strong)]'

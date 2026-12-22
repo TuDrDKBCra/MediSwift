@@ -476,7 +476,7 @@ export function SplitInsuranceLiveViewer({
         <div className="flex items-center gap-2 min-w-0">
           <Shield className="w-4 h-4 text-cyan-400 shrink-0" />
           <div className="min-w-0">
-            <h3 className="text-xs font-black uppercase tracking-wider truncate flex items-center gap-1.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider truncate flex items-center gap-1.5">
               <span>Formato Oficial de Aseguradora</span>
               <span className="text-[10px] bg-cyan-400/20 text-cyan-300 font-bold px-1.5 py-0.2 rounded border border-cyan-400/30 animate-pulse">
                 Auto-Fill Live
@@ -559,7 +559,7 @@ export function SplitInsuranceLiveViewer({
           <button
             type="button"
             onClick={handleExportPdf}
-            className="px-2.5 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs flex items-center gap-1 transition shadow-xs"
+            className="px-2.5 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs flex items-center gap-1 transition shadow-xs"
             title={useDynamicSheet ? 'Imprimir hoja hospitalaria' : 'Generar y descargar el PDF oficial'}
           >
             <Printer className="w-3.5 h-3.5" />
@@ -717,7 +717,7 @@ export function SplitInsuranceLiveViewer({
               {!pdfGenerationError && (
                 <div
                   ref={pdfCanvasContainerRef}
-                  className="w-full flex flex-col items-center gap-4 transition-all"
+                  className="w-full flex flex-col items-center gap-4 transition-colors"
                 />
               )}
             </div>
@@ -739,7 +739,7 @@ export function SplitInsuranceLiveViewer({
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-xs font-black uppercase text-[#691B6B]">
+                <div className="text-xs font-bold uppercase text-[#691B6B]">
                   INFORME MÉDICO PACIENTE
                 </div>
                 <div className="text-[8px] text-slate-500 font-bold">
@@ -904,7 +904,7 @@ export function SplitInsuranceLiveViewer({
 
             {/* Fila 7: Resumen Médico */}
             <div className="border-2 border-teal-700 rounded-xs overflow-hidden">
-              <div className="bg-[#008080] text-white font-black text-center text-[10px] py-0.5 uppercase tracking-wider">
+              <div className="bg-[#008080] text-white font-bold text-center text-[10px] py-0.5 uppercase tracking-wider">
                 RESUMEN MÉDICO
               </div>
               <div className="p-2 bg-slate-50/60 min-h-[90px] text-[9.5px] text-slate-900 whitespace-pre-wrap leading-normal font-sans">
@@ -1035,11 +1035,11 @@ export function SplitInsuranceLiveViewer({
                 {/* Header Chubb 2026 */}
                 <div className="flex items-center justify-between border-b-2 border-[#0B2F64] pb-2">
                   <div>
-                    <div className="text-xl font-black tracking-widest text-[#0B2F64] font-sans">CHUBB</div>
+                    <div className="text-xl font-bold tracking-widest text-[#0B2F64] font-sans">CHUBB</div>
                     <div className="text-[8.5px] text-slate-500">Chubb Seguros México, S.A. · Autos / Accidentes Personales</div>
                   </div>
                   <div className="text-right">
-                    <div className="text-sm font-black uppercase text-slate-900">Informe Médico (2026)</div>
+                    <div className="text-sm font-bold uppercase text-slate-900">Informe Médico (2026)</div>
                     <div className="text-[8.5px] text-slate-500">
                       {nPoliza ? `Póliza: ${nPoliza}` : ''}{nPoliza && nSiniestro ? ' · ' : ''}{nSiniestro ? `Siniestro: ${nSiniestro}` : ''}
                     </div>
@@ -1250,11 +1250,11 @@ export function SplitInsuranceLiveViewer({
           <div className="max-w-[760px] mx-auto bg-white text-slate-900 shadow-2xl rounded-sm border-2 border-slate-400 p-4 sm:p-6 text-[10.5px] leading-tight space-y-3 font-sans">
             <div className="flex items-center justify-between border-b-2 border-[#0B2F64] pb-2">
               <div>
-                <div className="text-base font-black uppercase text-[#0B2F64]">{activeInsurerLabel}</div>
+                <div className="text-base font-bold uppercase text-[#0B2F64]">{activeInsurerLabel}</div>
                 <div className="text-[8.5px] text-slate-500 font-semibold">{BRAND_NAME}</div>
               </div>
               <div className="text-right">
-                <div className="text-xs font-black uppercase text-slate-900">Informe Médico de Aseguradora</div>
+                <div className="text-xs font-bold uppercase text-slate-900">Informe Médico de Aseguradora</div>
                 <div className="text-[8.5px] text-slate-500">
                   {today.dd} / {today.mm} / {today.yyyy}
                 </div>

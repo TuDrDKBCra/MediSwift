@@ -154,7 +154,7 @@ export function UsersAdminView({
           <div className="sm:col-span-2 border-b border-slate-200 dark:border-slate-700 pb-3 flex items-center justify-between">
             <h3 className="text-sm font-bold text-mdc-blue dark:text-mdc-teal flex items-center gap-2">
               <User className="w-4 h-4" />
-              Alta de Personal — Asignación de Usuario y Contraseña
+              Alta de personal: asignación de usuario y contraseña
             </h3>
             <span className="text-xs text-slate-500">Acceso simplificado sin correos</span>
           </div>
@@ -517,7 +517,7 @@ export function UsersAdminView({
             </div>
 
             <div className="space-y-1">
-              <h3 id="delete-modal-title" className="text-base font-black text-slate-900 dark:text-white">
+              <h3 id="delete-modal-title" className="text-base font-bold text-slate-900 dark:text-white">
                 ¿Eliminar usuario del sistema?
               </h3>
               <p className={`text-xs ${theme.muted}`}>

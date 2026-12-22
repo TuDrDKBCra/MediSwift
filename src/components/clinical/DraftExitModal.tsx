@@ -93,7 +93,7 @@ export const DraftExitModal: React.FC<DraftExitModalProps> = ({
             <button
               type="button"
               onClick={handleDiscardClick}
-              className={`px-3 py-2 text-xs font-semibold rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`px-3 py-2 text-xs font-semibold rounded-lg border transition-colors flex items-center gap-1.5 cursor-pointer ${
                 confirmingDiscard
                   ? 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-500/60 ring-2 ring-rose-500/30 animate-pulse'
                   : 'bg-transparent text-slate-600 dark:text-slate-400 hover:text-rose-700 dark:hover:text-rose-300 border-transparent hover:border-rose-300 dark:hover:border-rose-700'

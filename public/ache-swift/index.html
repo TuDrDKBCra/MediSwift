@@ -1233,7 +1233,6 @@
     box-shadow: 0 1px 2px rgba(0,0,0,0.12);
   }
   .tb-btn:hover {
-    transform: translateY(-1px);
     box-shadow: 0 3px 6px rgba(0,0,0,0.2);
   }
   .tb-btn:active {
@@ -1316,7 +1315,7 @@
   .tb-tab:hover { background: rgba(255,255,255,.16); color: #fff; transform: none; }
   .tb-tab.tb-nav-active {
     background: #fff; color: #1e3a8a; border-color: #fff;
-    box-shadow: 0 2px 8px rgba(0,0,0,.14); outline: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,.14);
   }
   .tb-tab .tb-tab-ico { font-size: 12px; line-height: 1; }
   .tb-context {
@@ -1380,7 +1379,7 @@
   }
   .config-stat {
     background: #f8fafc; border-radius: 12px; padding: 12px 14px; border: 1px solid #e2e8f0;
-    transition: all .15s ease;
+    transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
   }
   .config-stat:hover {
     border-color: #cbd5e1; background: #f1f5f9;
@@ -1395,8 +1394,8 @@
   }
   .as-cfg-tab-btn {
     border: none; background: transparent; color: #475569; padding: 9px 18px;
-    border-radius: 9px; font-size: 12.5px; font-weight: 800; cursor: pointer;
-    transition: all .15s ease; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px;
+    border-radius: 9px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    transition: background-color .15s ease, color .15s ease, box-shadow .15s ease; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px;
   }
   .as-cfg-tab-btn:hover {
     background: rgba(255,255,255,0.75); color: #0B2F64;
@@ -1431,7 +1430,7 @@
   .as-cfg-btn {
     padding: 8px 14px; font-size: 12px; font-weight: 700; border-radius: 8px;
     border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b;
-    cursor: pointer; transition: all .15s ease; text-align: center;
+    cursor: pointer; transition: background-color .15s ease, border-color .15s ease, color .15s ease; text-align: center;
   }
   .as-cfg-btn:hover {
     background: #eff6ff; border-color: #93c5fd; color: #0B2F64;
@@ -1465,7 +1464,7 @@
   }
   .cmd-palette input {
     width: 100%; border: none; border-bottom: 1px solid #e2e8f0;
-    padding: 14px 16px; font-size: 15px; outline: none; font-family: inherit;
+    padding: 14px 16px; font-size: 15px; font-family: inherit;
   }
   .cmd-palette-list { max-height: 360px; overflow-y: auto; padding: 6px 0; }
   .cmd-item {
@@ -1584,7 +1583,7 @@
   }
   .fab-quick .fab-save { background: #059669; }
   .fab-quick .fab-pub { background: #1e3a8a; }
-  .fab-quick button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .fab-quick button:hover { filter: brightness(1.08); }
 
   .recent-patients {
     display: block;
@@ -2102,7 +2101,7 @@
   .his-search-backdrop { display: none; position: fixed; inset: 0; z-index: 1350; background: rgba(15,23,42,.5); align-items: flex-start; justify-content: center; padding: 10vh 16px; }
   .his-search-backdrop.show { display: flex; }
   .his-search-box { width: min(640px, 100%); background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.35); border: 1px solid #cbd5e1; }
-  .his-search-box input { width: 100%; border: none; border-bottom: 1px solid #e2e8f0; padding: 14px 16px; font-size: 15px; outline: none; font-family: inherit; box-sizing: border-box; }
+  .his-search-box input { width: 100%; border: none; border-bottom: 1px solid #e2e8f0; padding: 14px 16px; font-size: 15px; font-family: inherit; box-sizing: border-box; }
   .his-search-list { max-height: 400px; overflow-y: auto; }
   body.his-role-lectura .fab-quick, body.his-role-lectura #btn_nuevo_doc, body.his-role-lectura #his_btn_firmar { display: none !important; }
   .hc-progress-wrap { display: none !important; }
@@ -2649,7 +2648,7 @@
     color: #334155;
     cursor: pointer;
     white-space: nowrap;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     text-decoration: none;
     user-select: none;
   }
@@ -2657,7 +2656,6 @@
     background: #e0f2fe;
     color: #0369a1;
     border-color: #7dd3fc;
-    transform: translateY(-1px);
   }
   .as-quick-nav-pill kbd {
     font-size: 9px;
@@ -2690,7 +2688,7 @@
     background: #f0fdf4;
     color: #166534;
     border: 1px solid #bbf7d0;
-    transition: all 0.25s ease;
+    transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
     white-space: nowrap;
   }
   .as-autosave-pill .dot {
@@ -2717,8 +2715,8 @@
     animation: asPulse 1s infinite;
   }
   @keyframes asPulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.4; transform: scale(1.3); }
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.45; }
   }
 
   /* —— Popup flotante de Snippets Médicos —— */
@@ -3428,7 +3426,7 @@
     background: var(--ms-surface-alt);
     color: var(--text);
     cursor: pointer;
-    transition: all .15s ease;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
     min-height: 32px;
     text-align: center;
     line-height: 1.2;
@@ -3818,7 +3816,7 @@
     background: transparent !important;
   }
   /* Interrogatorio por Aparatos y Sistemas (IPAS) */
-  .sec-ipas-container { transition: all 0.2s ease-in-out; }
+  .sec-ipas-container { transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
   .row-sys { display: grid; grid-template-columns: 160px 1fr; border: 1px solid var(--blue); border-top: none; transition: background 0.2s ease, box-shadow 0.2s ease; }
   .row-sys.subfocus-active { background: #edf5fb !important; box-shadow: inset 3px 0 0 var(--blue); }
   .row-sys.subfocus-active .lab { font-weight: 800; color: var(--blue); }
@@ -4670,7 +4668,7 @@
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.12s ease;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   }
   .hist-quick-chip:hover { border-color: var(--blue); color: var(--text); }
   .hist-quick-chip.is-active {
@@ -4981,11 +4979,10 @@
     gap: 6px; min-height: 44px; padding: 8px 14px;
     border: 1px solid transparent; border-radius: 6px; font-weight: 700; font-size: 12.5px;
     cursor: pointer; font-family: inherit; line-height: 1;
-    transition: all .18s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
     box-shadow: 0 1px 2px rgba(0,0,0,0.05);
   }
   .btn-ui:hover {
-    transform: translateY(-1px);
     box-shadow: 0 4px 10px rgba(0,0,0,0.1);
   }
   .btn-ui:active {
@@ -5219,7 +5216,7 @@
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     min-height: 44px;
     white-space: nowrap;
   }
@@ -7046,7 +7043,7 @@
   <div class="cloud-modal" style="width:min(1380px, 98vw);height:94vh;display:flex;flex-direction:column;padding:16px;background:#ffffff;border-radius:14px;box-sizing:border-box;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px;border-bottom:2px solid #0B2F64;padding-bottom:10px;flex-wrap:wrap;">
       <div style="min-width:240px;">
-        <h3 style="margin:0;color:#0B2F64;font-size:16.5px;font-weight:900;" id="informe_preview_title">Cotejo Clínico · Informe de Aseguradora y HC</h3>
+        <h3 style="margin:0;color:#0B2F64;font-size:16.5px;font-weight:700;" id="informe_preview_title">Cotejo Clínico · Informe de Aseguradora y HC</h3>
         <div style="font-size:11.5px;color:#64748b;margin-top:2px;" id="informe_preview_hint">Compare y edite el informe de aseguradora junto a la historia clínica.</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -10017,7 +10014,7 @@ function renderPatientSubTabResumen(patientKey) {
     <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;box-shadow:0 1px 3px rgba(0,0,0,0.04);margin-bottom:16px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;border-bottom:1px solid #f1f5f9;padding-bottom:14px;margin-bottom:14px;">
         <div>
-          <div style="font-size:20px;font-weight:900;color:#0f172a;letter-spacing:-0.3px;">${escapeHtml(nombre)}</div>
+          <div style="font-size:20px;font-weight:700;color:#0f172a;letter-spacing:-0.3px;">${escapeHtml(nombre)}</div>
           <div style="display:flex;align-items:center;gap:12px;margin-top:4px;font-size:12px;color:#64748b;flex-wrap:wrap;">
             <span><b>Edad:</b> ${escapeHtml(edad)}</span>
             <span>·</span>
@@ -10059,35 +10056,35 @@ function renderPatientSubTabResumen(patientKey) {
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(110px, 1fr));gap:8px;font-size:12px;">
           <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;">
             <div style="color:#64748b;font-size:10px;font-weight:700;">T/A</div>
-            <div style="font-weight:900;color:#0f172a;font-size:13px;">${pas && pad ? pas + '/' + pad : (paRawStr || '—')}</div>
+            <div style="font-weight:700;color:#0f172a;font-size:13px;">${pas && pad ? pas + '/' + pad : (paRawStr || '—')}</div>
           </div>
           <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;">
             <div style="color:#64748b;font-size:10px;font-weight:700;">FC / Pulso</div>
-            <div style="font-weight:900;color:#0f172a;font-size:13px;">${fc ? fc + ' bpm' : '—'}</div>
+            <div style="font-weight:700;color:#0f172a;font-size:13px;">${fc ? fc + ' bpm' : '—'}</div>
           </div>
           <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;">
             <div style="color:#64748b;font-size:10px;font-weight:700;">FR</div>
-            <div style="font-weight:900;color:#0f172a;font-size:13px;">${fr ? fr + ' rpm' : '—'}</div>
+            <div style="font-weight:700;color:#0f172a;font-size:13px;">${fr ? fr + ' rpm' : '—'}</div>
           </div>
           <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;">
             <div style="color:#64748b;font-size:10px;font-weight:700;">Temperatura</div>
-            <div style="font-weight:900;color:#0f172a;font-size:13px;">${temp ? temp + ' °C' : '—'}</div>
+            <div style="font-weight:700;color:#0f172a;font-size:13px;">${temp ? temp + ' °C' : '—'}</div>
           </div>
           <div style="background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:6px 10px;">
             <div style="color:#64748b;font-size:10px;font-weight:700;">SpO₂</div>
-            <div style="font-weight:900;color:#0f172a;font-size:13px;">${sat ? sat + ' %' : '—'}</div>
+            <div style="font-weight:700;color:#0f172a;font-size:13px;">${sat ? sat + ' %' : '—'}</div>
           </div>
           <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:6px 10px;">
             <div style="color:#1e40af;font-size:10px;font-weight:800;">PAM (Calculada)</div>
-            <div style="font-weight:900;color:#1e3a8a;font-size:13px;">${pamStr}</div>
+            <div style="font-weight:700;color:#1e3a8a;font-size:13px;">${pamStr}</div>
           </div>
           <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:6px 10px;">
             <div style="color:#1e40af;font-size:10px;font-weight:800;">IMC (Calculado)</div>
-            <div style="font-weight:900;color:#1e3a8a;font-size:13px;">${imcStr}</div>
+            <div style="font-weight:700;color:#1e3a8a;font-size:13px;">${imcStr}</div>
           </div>
           <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:6px 10px;">
             <div style="color:#1e40af;font-size:10px;font-weight:800;">Índice Choque</div>
-            <div style="font-weight:900;color:#1e3a8a;font-size:13px;">${choqueStr}</div>
+            <div style="font-weight:700;color:#1e3a8a;font-size:13px;">${choqueStr}</div>
           </div>
         </div>
       </div>
@@ -10292,7 +10289,7 @@ function renderPatientSubTabSeguros(patientKey) {
     ? `<div style="margin-top:16px;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;background:#f8fafc;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
           <span style="font-size:12px;font-weight:800;color:#0f172a;">Cargos y Servicios Registrados</span>
-          <span style="font-size:12px;font-weight:900;color:#047857;">Total: $${totalCargos.toFixed(2)} MXN</span>
+          <span style="font-size:12px;font-weight:700;color:#047857;">Total: $${totalCargos.toFixed(2)} MXN</span>
         </div>
         ${cargos.map(c => `<div style="display:flex;justify-content:space-between;font-size:11.5px;padding:4px 0;border-top:1px solid #e2e8f0;color:#334155;"><span>${escapeHtml(c.descripcion || 'Servicio')}</span><b>$${(Number(c.precio) || 0).toFixed(2)}</b></div>`).join('')}
       </div>`

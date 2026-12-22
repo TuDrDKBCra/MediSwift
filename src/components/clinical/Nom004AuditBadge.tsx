@@ -54,13 +54,13 @@ export function Nom004AuditBadge({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-bold transition-all shadow-xs hover:opacity-90 ${badgeColor}`}
+        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-bold transition-colors shadow-xs hover:opacity-90 ${badgeColor}`}
         title="Auditoría de Calidad Clínica"
       >
         <ShieldCheck className="w-3.5 h-3.5" />
         <span>Calidad: {audit.score}%</span>
         {audit.faltantesCriticos.length > 0 && (
-          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
         )}
         {isOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
       </button>

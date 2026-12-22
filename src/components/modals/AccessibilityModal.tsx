@@ -9,7 +9,6 @@ import {
   Maximize,
   CheckCircle,
   Sun,
-  Sparkles,
   SlidersHorizontal,
   RotateCcw,
 } from '../../constants/icons';
@@ -173,7 +172,7 @@ export function AccessibilityModal({
                     onClick={() => handleChange({ textSize: opt.id })}
                     className={`flex flex-col items-center justify-center p-3 rounded-xl border-2 text-center transition min-h-[72px] ${
                       isSelected
-                        ? 'border-mdc-blue bg-blue-50 dark:bg-blue-950/50 text-mdc-navy dark:text-blue-200 font-black shadow-sm ring-2 ring-mdc-blue/30'
+                        ? 'border-mdc-blue bg-blue-50 dark:bg-blue-950/50 text-mdc-navy dark:text-blue-200 font-bold shadow-sm ring-2 ring-mdc-blue/30'
                         : 'border-slate-300 dark:border-slate-700 hover:border-slate-400 text-slate-800 dark:text-slate-200'
                     }`}
                   >
@@ -279,7 +278,7 @@ export function AccessibilityModal({
           {/* 5. Tipografía de Alta Legibilidad */}
           <section className="space-y-2">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-500" />
+              <Type className="w-4 h-4 text-amber-500" />
               Tipografía Recomendada para Pantallas Médicas
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -310,7 +309,7 @@ export function AccessibilityModal({
 
           {/* 6. Caja de Vista Previa en Vivo */}
           <div
-            className="p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/80 space-y-2 transition-all"
+            className="p-4 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/80 space-y-2 transition-colors"
             style={{ fontFamily: ACCESSIBILITY_FONT_OPTIONS.find((f) => f.id === localSettings.fontFamily)?.css || 'var(--app-font)' }}
           >
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-400">

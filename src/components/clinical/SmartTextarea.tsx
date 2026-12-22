@@ -153,9 +153,9 @@ export function SmartTextarea({ value, onChange, className, enableVoice = true, 
         <button
           type="button"
           onClick={toggleListening}
-          className={`absolute right-2 top-2 p-1.5 rounded-md transition-all shadow-xs z-10 ${
+          className={`absolute right-2 top-2 p-1.5 rounded-md transition-colors shadow-xs z-10 ${
             isListening
-              ? 'bg-red-500 text-white animate-pulse shadow-red-500/50'
+              ? 'bg-red-600 text-white animate-pulse motion-reduce:animate-none'
               : 'bg-slate-200/70 hover:bg-slate-300 dark:bg-slate-800/70 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 opacity-60 group-hover:opacity-100'
           }`}
           title={isListening ? 'Detener dictado por voz' : 'Dictar por voz (Español)'}

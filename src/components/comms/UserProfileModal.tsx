@@ -35,18 +35,18 @@ export function UserProfileModal({ peer, theme, onClose }: Props) {
 
         <div className="text-center pt-2">
           <div className="relative inline-block mx-auto mb-3">
-            <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-mdc-blue to-teal-500 text-white flex items-center justify-center text-2xl font-black shadow-lg">
+            <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-mdc-blue to-teal-500 text-white flex items-center justify-center text-2xl font-bold shadow-lg">
               {name.charAt(0).toUpperCase()}
             </div>
             <span
               className={`absolute bottom-0 right-0 w-5 h-5 rounded-full border-2 border-slate-900 ${
-                isOnline ? 'bg-emerald-500 shadow-sm shadow-emerald-500/50' : 'bg-slate-500'
+                isOnline ? 'bg-emerald-500 shadow-sm' : 'bg-slate-500'
               }`}
               title={isOnline ? 'En línea' : 'Desconectado'}
             />
           </div>
 
-          <h2 id="peer-profile-title" className={`text-lg font-black ${theme.text}`}>
+          <h2 id="peer-profile-title" className={`text-lg font-bold ${theme.text}`}>
             {name}
           </h2>
           <p className="text-xs font-semibold text-mdc-blue dark:text-mdc-teal mt-0.5">

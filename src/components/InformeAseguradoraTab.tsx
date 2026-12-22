@@ -249,7 +249,7 @@ export function InformeAseguradoraTab({
               <Zap className="w-5 h-5 text-amber-500 fill-amber-500" />
             </div>
             <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
                 Sincronización Inteligente AcheSwift - Aseguradora
               </h4>
               <p className={`text-[11px] ${theme.muted}`}>
@@ -262,7 +262,7 @@ export function InformeAseguradoraTab({
             type="button"
             disabled={readOnly}
             onClick={handleSyncAcheSwiftToInsurer}
-            className={`min-h-[44px] w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-blue-700 via-sky-600 to-teal-600 hover:from-blue-600 hover:to-teal-500 text-white shadow-md transition active:scale-95 flex items-center justify-center gap-2 text-left disabled:opacity-50 ${FOCUS_RING}`}
+            className={`min-h-[44px] w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-blue-700 via-sky-600 to-teal-600 hover:from-blue-600 hover:to-teal-500 text-white shadow-md transition active:scale-95 flex items-center justify-center gap-2 text-left disabled:opacity-50 ${FOCUS_RING}`}
           >
             <Zap className="w-4 h-4 text-amber-300 fill-amber-300 shrink-0" />
             <span>Sincronizar y Precargar datos desde Historia Clínica (Técnica AcheSwift)</span>
@@ -275,7 +275,7 @@ export function InformeAseguradoraTab({
             <div className="flex items-center gap-2">
               <Shield className="w-5 h-5 text-mdc-blue" />
               <div>
-                <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
                   Verificación de Requisitos para Siniestro
                 </h4>
                 <p className={`text-[11px] ${theme.muted}`}>
@@ -284,7 +284,7 @@ export function InformeAseguradoraTab({
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className={`text-xs font-black px-3 py-1 rounded-full border ${validation.isValidForExport ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white'}`}>
+              <span className={`text-xs font-bold px-3 py-1 rounded-full border ${validation.isValidForExport ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white'}`}>
                 {validation.score}% Completo
               </span>
             </div>
@@ -509,7 +509,7 @@ export function InformeAseguradoraTab({
             )}
 
             <h3 className={`font-bold mb-2 ${theme.text}`}>
-              Plantillas en blanco — {insurer?.nombre ?? patient.aseguradora}
+              Plantillas en blanco: {insurer?.nombre ?? patient.aseguradora}
             </h3>
             <ul className="space-y-3 mb-5">
               {insurer?.formatos.map((f) => (

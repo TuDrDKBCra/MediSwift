@@ -227,7 +227,7 @@ export function AgendaCalendar({
         />
       )}
       <section
-        className={`rounded-2xl border overflow-hidden transition-all ${theme.panel} ${
+        className={`rounded-2xl border overflow-hidden transition-colors ${theme.panel} ${
           isFullscreen
             ? 'fixed inset-2 md:inset-4 z-50 shadow-2xl flex flex-col'
             : fill

@@ -293,7 +293,7 @@ export function StaffEditModal({
                     key={area.id}
                     type="button"
                     onClick={() => handleToggleArea(area.id)}
-                    className={`flex items-center gap-2 p-2 rounded-xl border text-xs font-semibold text-left transition-all ${
+                    className={`flex items-center gap-2 p-2 rounded-xl border text-xs font-semibold text-left transition-colors ${
                       selected
                         ? 'bg-mdc-blue/10 border-mdc-blue text-mdc-blue dark:bg-sky-950/40 dark:border-sky-500 dark:text-sky-300'
                         : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-600 dark:text-slate-400'
@@ -360,7 +360,7 @@ export function StaffEditModal({
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-mdc-blue hover:bg-mdc-blue/90 text-white text-sm font-bold shadow-md transition-all disabled:opacity-50"
+              className="px-5 py-2.5 rounded-xl bg-mdc-blue hover:bg-mdc-blue/90 text-white text-sm font-bold shadow-md transition-colors disabled:opacity-50"
             >
               {saving ? 'Guardando…' : isEditing ? 'Guardar Cambios' : 'Dar de Alta'}
             </button>
@@ -443,7 +443,7 @@ export function StaffDeleteModal({
             type="button"
             disabled={deleting}
             onClick={handleConfirm}
-            className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-md transition-all disabled:opacity-50"
+            className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-md transition-colors disabled:opacity-50"
           >
             {deleting ? 'Eliminando…' : 'Eliminar Definitivamente'}
           </button>

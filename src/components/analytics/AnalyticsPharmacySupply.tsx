@@ -92,11 +92,11 @@ export function AnalyticsPharmacySupply({
     <div className="space-y-6">
       {/* 1. Métricas Clave de Inventario y Farmacia */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-indigo-500`}>
-          <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
+          <span className={`text-[11px] font-semibold ${theme.muted} block`}>
             Total Insumos / Fármacos
           </span>
-          <div className="text-2xl font-black mt-1 text-indigo-600 dark:text-indigo-400">
+          <div className="text-2xl font-bold mt-1 text-indigo-600 dark:text-indigo-400">
             {stockSummary.totalUnits.toLocaleString('es-MX')} unid.
           </div>
           <span className={`text-[11px] font-semibold ${theme.muted} mt-1 block`}>
@@ -104,11 +104,11 @@ export function AnalyticsPharmacySupply({
           </span>
         </div>
 
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 ${stockSummary.lowStockCount > 0 ? 'border-l-amber-500' : 'border-l-emerald-500'}`}>
-          <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
+          <span className={`text-[11px] font-semibold ${theme.muted} block`}>
             Alertas de Stock Mínimo
           </span>
-          <div className={`text-2xl font-black mt-1 ${stockSummary.lowStockCount > 0 ? 'text-amber-500' : 'text-emerald-500'}`}>
+          <div className={`text-2xl font-bold mt-1 ${stockSummary.lowStockCount > 0 ? 'text-amber-500' : 'text-emerald-500'}`}>
             {stockSummary.lowStockCount} artículos
           </div>
           <span className={`text-[11px] font-semibold ${theme.muted} mt-1 block`}>
@@ -116,11 +116,11 @@ export function AnalyticsPharmacySupply({
           </span>
         </div>
 
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 ${stockSummary.expiredCount > 0 || stockSummary.atRiskCount > 0 ? 'border-l-rose-500' : 'border-l-emerald-500'}`}>
-          <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
+          <span className={`text-[11px] font-semibold ${theme.muted} block`}>
             Control de Caducidad (FIFO)
           </span>
-          <div className="text-2xl font-black mt-1 text-rose-600 dark:text-rose-400">
+          <div className="text-2xl font-bold mt-1 text-rose-600 dark:text-rose-400">
             {stockSummary.atRiskCount} por vencer
           </div>
           <span className={`text-[11px] font-semibold ${theme.muted} mt-1 block`}>
@@ -128,11 +128,11 @@ export function AnalyticsPharmacySupply({
           </span>
         </div>
 
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-purple-500`}>
-          <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
+          <span className={`text-[11px] font-semibold ${theme.muted} block`}>
             Prescripciones Emitidas
           </span>
-          <div className="text-2xl font-black mt-1 text-purple-600 dark:text-purple-400">
+          <div className="text-2xl font-bold mt-1 text-purple-600 dark:text-purple-400">
             {prescriptionsCount} recetas
           </div>
           <span className={`text-[11px] font-semibold ${theme.muted} mt-1 block`}>
@@ -145,7 +145,7 @@ export function AnalyticsPharmacySupply({
       <div className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm space-y-4`}>
         <div className="flex justify-between items-center">
           <div>
-            <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Package className="w-4 h-4 text-indigo-500" />
               Existencias por Categoría de Farmacia e Insumos Hospitalarios
             </h3>
@@ -172,7 +172,7 @@ export function AnalyticsPharmacySupply({
                 </div>
                 <div className="w-full h-3 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                   <div
-                    className={`h-full ${catData.color} rounded-full transition-all duration-500`}
+                    className={`h-full ${catData.color} rounded-full transition-[width] duration-500`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>

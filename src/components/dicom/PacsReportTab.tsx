@@ -5,9 +5,7 @@ import {
   Copy,
   ExternalLink,
   Loader2,
-  Send,
-  Sparkles,
-} from 'lucide-react';
+  Send, ScanEye } from 'lucide-react';
 
 export interface PacsAtlasInfo {
   key: string;
@@ -211,7 +209,7 @@ export function PacsReportTab({
           <section className="rounded-2xl bg-[#111827] border border-white/10 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-white flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+                <ScanEye className="w-4 h-4 text-amber-400 shrink-0" />
                 <span>2. Cotejo con Gemini Vision</span>
               </h2>
               <span className="text-xs text-slate-400">gemini-4-hydrogen · Servidor</span>
@@ -243,7 +241,7 @@ export function PacsReportTab({
                 </>
               ) : (
                 <>
-                  <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+                  <ScanEye className="w-4 h-4 text-amber-300 shrink-0" />
                   <span>Cotejar con Placa de Referencia</span>
                 </>
               )}

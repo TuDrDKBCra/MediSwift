@@ -1,10 +1,11 @@
+import { Lightbulb } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Theme } from '../../types';
 import type { InsuranceTemplate, InsuranceTemplateField } from '../../types/insuranceTemplate';
 import { hcCatalogGrouped, findHcCatalogField } from '../../constants/hcFieldCatalog';
 import { suggestHcField } from '../../utils/hcFieldSuggest';
 import { newTemplateField } from '../../services/insuranceTemplatesService';
-import { Plus, Sparkles, Trash2 } from '../../constants/icons';
+import { Plus, Trash2 } from '../../constants/icons';
 
 interface Props {
   theme: Theme;
@@ -144,7 +145,7 @@ export function InsuranceMappingEditor({ theme, template, onChange }: Props) {
             onClick={() => addField(draftLabel || suggestion.field.label, suggestion.field.key)}
             className="w-full text-left px-3 py-2 rounded-lg bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-xs flex items-center gap-2"
           >
-            <Sparkles className="w-4 h-4 text-teal-600 shrink-0" />
+            <Lightbulb className="w-4 h-4 text-teal-600 shrink-0" />
             <span>
               ¿Quizá <strong>{suggestion.field.label}</strong>
               <span className="font-mono text-slate-500"> ({suggestion.field.key})</span>?

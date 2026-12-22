@@ -1616,7 +1616,7 @@
       '#paciente_expedientes_modal .cloud-modal{width:min(1100px,96vw);max-height:92vh;border-radius:14px;background:#f8fafc;}' +
       '.exp-id-card{background:linear-gradient(135deg,#eff6ff,#f0fdfa);border:1px solid #bfdbfe;border-radius:12px;padding:14px 16px;margin-bottom:12px;}' +
       '.exp-id-topbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;}' +
-      '.exp-id-name{font-size:20px;font-weight:900;color:#0f172a;letter-spacing:-.3px;}' +
+      '.exp-id-name{font-size:20px;font-weight:700;color:#0f172a;letter-spacing:-.3px;}' +
       '.exp-id-badges{display:flex;gap:6px;align-items:center;}' +
       '.exp-modalidad-badge{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;}' +
       '.exp-cama-badge{font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;border:1px solid #fde68a;}' +

@@ -307,7 +307,7 @@ export function AccountSettingsModal({
               role="tab"
               aria-selected={activeTab === 'perfil'}
               onClick={() => setActiveTab('perfil')}
-              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all min-h-[44px] ${
+              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors min-h-[44px] ${
                 activeTab === 'perfil'
                   ? 'border-mdc-blue text-mdc-blue dark:border-sky-400 dark:text-sky-400'
                   : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
@@ -323,7 +323,7 @@ export function AccountSettingsModal({
                 role="tab"
                 aria-selected={activeTab === 'personal'}
                 onClick={() => setActiveTab('personal')}
-                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all min-h-[44px] ${
+                className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors min-h-[44px] ${
                   activeTab === 'personal'
                     ? 'border-mdc-blue text-mdc-blue dark:border-sky-400 dark:text-sky-400'
                     : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
@@ -339,7 +339,7 @@ export function AccountSettingsModal({
               role="tab"
               aria-selected={activeTab === 'seguridad'}
               onClick={() => setActiveTab('seguridad')}
-              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all min-h-[44px] ${
+              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors min-h-[44px] ${
                 activeTab === 'seguridad'
                   ? 'border-mdc-blue text-mdc-blue dark:border-sky-400 dark:text-sky-400'
                   : 'border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
@@ -433,7 +433,7 @@ export function AccountSettingsModal({
                       <button
                         type="button"
                         onClick={handleOpenAddStaff}
-                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-mdc-blue hover:bg-mdc-blue/90 text-white text-xs font-bold shadow-sm transition-all"
+                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-mdc-blue hover:bg-mdc-blue/90 text-white text-xs font-bold shadow-sm transition-colors"
                       >
                         <Plus className="w-4 h-4" />
                         <span>Alta de Personal</span>
@@ -560,7 +560,7 @@ export function AccountSettingsModal({
                                   type="button"
                                   disabled={!canManageStaff}
                                   onClick={() => handleToggleActive(member)}
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-all ${
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors ${
                                     member.activo
                                       ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300'
                                       : 'bg-slate-200 text-slate-600 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-400'
@@ -718,7 +718,7 @@ export function AccountSettingsModal({
                   <button
                     type="submit"
                     disabled={savingProfile}
-                    className="px-5 py-2.5 rounded-xl bg-mdc-blue hover:bg-mdc-blue/90 text-white text-sm font-bold shadow-md transition-all disabled:opacity-50"
+                    className="px-5 py-2.5 rounded-xl bg-mdc-blue hover:bg-mdc-blue/90 text-white text-sm font-bold shadow-md transition-colors disabled:opacity-50"
                   >
                     {savingProfile ? 'Guardando…' : 'Guardar Perfil'}
                   </button>

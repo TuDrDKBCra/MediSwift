@@ -287,7 +287,7 @@ export function PatientSidebar({
         ref={overlayActive ? panelRef : undefined}
         className={`${
           hideDesktopStrip ? '' : 'md:hidden'
-        } fixed inset-y-0 left-0 top-[var(--app-header-offset,3.5rem)] h-[calc(100dvh-var(--app-header-offset,3.5rem))] z-[45] border-r border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] flex flex-col shadow-2xl transition-all duration-200 ease-out w-[min(100vw-2.5rem,17.5rem)] sm:w-[230px] ${
+        } fixed inset-y-0 left-0 top-[var(--app-header-offset,3.5rem)] h-[calc(100dvh-var(--app-header-offset,3.5rem))] z-[45] border-r border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] flex flex-col shadow-2xl transition-colors duration-200 ease-out w-[min(100vw-2.5rem,17.5rem)] sm:w-[230px] ${
           isDrawerOpen
             ? 'translate-x-0 pointer-events-auto visible'
             : '-translate-x-full pointer-events-none invisible'
@@ -337,7 +337,7 @@ export function PatientSidebar({
                 isOpen
                   ? 'relative h-full w-[200px]'
                   : 'absolute inset-y-0 left-0 h-full w-[200px] shadow-xl'
-              } border-r border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] flex flex-col min-h-0 min-w-0 transition-all duration-200`}
+              } border-r border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-text)] flex flex-col min-h-0 min-w-0 transition-colors duration-200`}
               role="navigation"
               aria-label="Cola de pacientes"
             >

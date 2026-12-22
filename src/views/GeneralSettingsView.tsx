@@ -1081,7 +1081,7 @@ export function GeneralSettingsView({
         <button
           type="button"
           onClick={() => setCurrentTab('identidad')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
             currentTab === 'identidad'
               ? 'bg-mdc-teal text-white shadow-sm'
               : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
@@ -1094,7 +1094,7 @@ export function GeneralSettingsView({
         <button
           type="button"
           onClick={() => setCurrentTab('medico')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
             currentTab === 'medico'
               ? 'bg-mdc-teal text-white shadow-sm'
               : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
@@ -1107,7 +1107,7 @@ export function GeneralSettingsView({
         <button
           type="button"
           onClick={() => setCurrentTab('formatos')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
             currentTab === 'formatos'
               ? 'bg-mdc-teal text-white shadow-sm'
               : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
@@ -1120,7 +1120,7 @@ export function GeneralSettingsView({
         <button
           type="button"
           onClick={() => setCurrentTab('camas')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
             currentTab === 'camas'
               ? 'bg-mdc-teal text-white shadow-sm'
               : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
@@ -1133,7 +1133,7 @@ export function GeneralSettingsView({
         <button
           type="button"
           onClick={() => setCurrentTab('apariencia')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
             currentTab === 'apariencia'
               ? 'bg-mdc-teal text-white shadow-sm'
               : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
@@ -1146,7 +1146,7 @@ export function GeneralSettingsView({
         <button
           type="button"
           onClick={() => setCurrentTab('auditoria')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
             currentTab === 'auditoria'
               ? 'bg-mdc-teal text-white shadow-sm'
               : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
@@ -1159,7 +1159,7 @@ export function GeneralSettingsView({
         <button
           type="button"
           onClick={() => setCurrentTab('nube')}
-          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+          className={`flex-1 min-w-[130px] py-2 px-3 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
             currentTab === 'nube'
               ? 'bg-mdc-teal text-white shadow-sm'
               : `${theme.muted} hover:${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`
@@ -1774,7 +1774,7 @@ export function GeneralSettingsView({
                       key={opt.id}
                       type="button"
                       onClick={() => patch({ defaultLanding: opt.id })}
-                      className={`px-3.5 py-2 rounded-lg border text-xs font-bold transition-all ${
+                      className={`px-3.5 py-2 rounded-lg border text-xs font-bold transition-colors ${
                         local.defaultLanding === opt.id
                           ? 'bg-mdc-teal text-white border-mdc-teal shadow-xs'
                           : `${theme.border} ${theme.text} hover:bg-slate-50 dark:hover:bg-slate-800`
@@ -2128,7 +2128,7 @@ export function GeneralSettingsView({
                               {m.nombre}
                             </span>
                             {isCurrent && (
-                              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                                 Activo
                               </span>
                             )}
@@ -2236,19 +2236,19 @@ export function GeneralSettingsView({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/60">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total de Camas</span>
-                <p className="text-xl font-black text-slate-900 dark:text-white mt-1">{bedStats.total}</p>
+                <p className="text-xl font-bold text-slate-900 dark:text-white mt-1">{bedStats.total}</p>
               </div>
               <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/50 dark:bg-emerald-950/20">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Disponibles</span>
-                <p className="text-xl font-black text-emerald-600 dark:text-emerald-300 mt-1">{bedStats.disponibles}</p>
+                <p className="text-xl font-bold text-emerald-600 dark:text-emerald-300 mt-1">{bedStats.disponibles}</p>
               </div>
               <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700 dark:text-rose-400">Ocupadas</span>
-                <p className="text-xl font-black text-rose-600 dark:text-rose-300 mt-1">{bedStats.ocupadas}</p>
+                <p className="text-xl font-bold text-rose-600 dark:text-rose-300 mt-1">{bedStats.ocupadas}</p>
               </div>
               <div className="p-3 rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/50 dark:bg-blue-950/20">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">Tasa Ocupación</span>
-                <p className="text-xl font-black text-blue-600 dark:text-blue-300 mt-1">{bedStats.porcentaje}%</p>
+                <p className="text-xl font-bold text-blue-600 dark:text-blue-300 mt-1">{bedStats.porcentaje}%</p>
               </div>
             </div>
 
@@ -2256,7 +2256,7 @@ export function GeneralSettingsView({
             <div>
               <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
                 <div
-                  className={`h-full transition-all ${
+                  className={`h-full transition-colors ${
                     bedStats.porcentaje > 85 ? 'bg-rose-500' : bedStats.porcentaje > 65 ? 'bg-amber-500' : 'bg-emerald-500'
                   }`}
                   style={{ width: `${Math.min(100, bedStats.porcentaje)}%` }}
@@ -2364,7 +2364,7 @@ export function GeneralSettingsView({
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 inline-flex items-center gap-1.5">
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500" /> En Línea y Conectado
               </span>
             </div>
@@ -2477,7 +2477,7 @@ export function GeneralSettingsView({
                   </p>
                 </div>
               </div>
-              <span className="text-xs font-black px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 inline-flex items-center gap-1.5">
+              <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 inline-flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-emerald-500" /> Puente Activo
               </span>
             </div>
@@ -2564,7 +2564,7 @@ export function GeneralSettingsView({
               <div className="space-y-4">
                 {(Object.keys(ROLE_LABELS) as UserRole[]).map((role) => (
                   <fieldset key={role} className="border border-slate-200 dark:border-slate-700 rounded-xl p-3">
-                    <legend className={`px-1 text-xs font-black uppercase ${theme.text}`}>{ROLE_LABELS[role]}</legend>
+                    <legend className={`px-1 text-xs font-bold uppercase ${theme.text}`}>{ROLE_LABELS[role]}</legend>
                     <div className="flex flex-wrap gap-2">
                       {CONFIGURABLE_SECTIONS.map((section) => {
                         const label = APP_SECTIONS.find((item) => item.id === section)?.shortLabel || section;

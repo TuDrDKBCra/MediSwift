@@ -24,7 +24,7 @@ export function InicioDashboard({ theme, allowedSections }: Props) {
                 href={`#${section.id}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`flex flex-col items-center justify-center p-8 rounded-2xl border transition-all duration-300 ${theme.panel} ${theme.border} hover:-translate-y-1 hover:shadow-lg hover:border-mdc-blue group`}
+                className={`flex flex-col items-center justify-center p-8 rounded-2xl border transition-colors duration-150 ${theme.panel} ${theme.border} hover:shadow-md hover:border-mdc-blue group`}
               >
                 <div className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 transition-colors bg-slate-100 dark:bg-slate-800 text-slate-500 group-hover:bg-mdc-blue/10 group-hover:text-mdc-blue`}>
                   <Icon className="w-8 h-8" strokeWidth={1.5} />

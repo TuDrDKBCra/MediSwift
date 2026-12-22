@@ -66,7 +66,7 @@ function getExpirationBadge(fecha?: string) {
   if (status.isExpired) {
     return {
       label: `Vencido (${Math.abs(status.daysRemaining)}d)`,
-      badge: 'bg-red-700 text-white font-bold animate-pulse',
+      badge: 'bg-red-700 text-white font-bold',
       level: 'vencido',
       status,
     };
@@ -670,23 +670,23 @@ export function PharmacyView({
         <div className="his-panel p-4 flex items-center gap-3">
           <Package className="w-8 h-8 text-mdc-blue" strokeWidth={1.5} />
           <div>
-            <div className="text-2xl font-black text-mdc-blue">{stats.total}</div>
+            <div className="text-2xl font-bold text-mdc-blue">{stats.total}</div>
             <div className={`text-xs uppercase font-bold ${theme.muted}`}>Productos</div>
           </div>
         </div>
 
         <div className={`his-panel p-4 flex items-center gap-3 ${stats.expired > 0 ? 'ring-2 ring-red-500 bg-red-500/5' : ''}`}>
-          <AlertTriangle className={`w-8 h-8 ${stats.expired > 0 ? 'text-red-600 animate-bounce' : 'text-slate-400'}`} strokeWidth={1.5} />
+          <AlertTriangle className={`w-8 h-8 ${stats.expired > 0 ? 'text-red-600' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
-            <div className={`text-2xl font-black ${stats.expired > 0 ? 'text-red-600' : 'text-slate-400'}`}>{stats.expired}</div>
+            <div className={`text-2xl font-bold ${stats.expired > 0 ? 'text-red-600' : 'text-slate-400'}`}>{stats.expired}</div>
             <div className={`text-xs uppercase font-bold ${stats.expired > 0 ? 'text-red-600' : theme.muted}`}>Lotes Vencidos</div>
           </div>
         </div>
 
         <div className={`his-panel p-4 flex items-center gap-3 ${stats.nearExpiration > 0 ? 'ring-2 ring-red-400 bg-red-400/5' : ''}`}>
-          <AlertTriangle className={`w-8 h-8 ${stats.nearExpiration > 0 ? 'text-red-500 animate-pulse' : 'text-slate-400'}`} strokeWidth={1.5} />
+          <AlertTriangle className={`w-8 h-8 ${stats.nearExpiration > 0 ? 'text-red-500' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
-            <div className={`text-2xl font-black ${stats.nearExpiration > 0 ? 'text-red-500' : 'text-slate-400'}`}>{stats.nearExpiration}</div>
+            <div className={`text-2xl font-bold ${stats.nearExpiration > 0 ? 'text-red-500' : 'text-slate-400'}`}>{stats.nearExpiration}</div>
             <div className={`text-xs uppercase font-bold ${stats.nearExpiration > 0 ? 'text-red-500' : theme.muted}`}>Próximo a caducar (≤15d)</div>
           </div>
         </div>
@@ -694,7 +694,7 @@ export function PharmacyView({
         <div className={`his-panel p-4 flex items-center gap-3 ${stats.expiringSoon > 0 ? 'ring-1 ring-amber-500 bg-amber-500/5' : ''}`}>
           <AlertTriangle className={`w-8 h-8 ${stats.expiringSoon > 0 ? 'text-amber-500' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
-            <div className={`text-2xl font-black ${stats.expiringSoon > 0 ? 'text-amber-500' : 'text-slate-400'}`}>{stats.expiringSoon}</div>
+            <div className={`text-2xl font-bold ${stats.expiringSoon > 0 ? 'text-amber-500' : 'text-slate-400'}`}>{stats.expiringSoon}</div>
             <div className={`text-xs uppercase font-bold ${stats.expiringSoon > 0 ? 'text-amber-500' : theme.muted}`}>Por caducar (≤90d)</div>
           </div>
         </div>
@@ -702,7 +702,7 @@ export function PharmacyView({
         <div className={`his-panel p-4 flex items-center gap-3 ${stats.bajo > 0 ? 'ring-1 ring-orange-400 bg-orange-400/5' : ''}`}>
           <Package className={`w-8 h-8 ${stats.bajo > 0 ? 'text-orange-500' : 'text-purple-600'}`} strokeWidth={1.5} />
           <div>
-            <div className={`text-2xl font-black ${stats.bajo > 0 ? 'text-orange-500' : 'text-purple-600'}`}>{stats.bajo > 0 ? stats.bajo : stats.controlados}</div>
+            <div className={`text-2xl font-bold ${stats.bajo > 0 ? 'text-orange-500' : 'text-purple-600'}`}>{stats.bajo > 0 ? stats.bajo : stats.controlados}</div>
             <div className={`text-xs uppercase font-bold ${theme.muted}`}>{stats.bajo > 0 ? 'Stock Bajo' : 'Controlados'}</div>
           </div>
         </div>
@@ -1110,7 +1110,7 @@ export function PharmacyView({
                   <div
                     key={med.id}
                     id={`med-card-${med.id}`}
-                    className={`p-3 rounded-xl border ${theme.border} ${theme.panelAlt} space-y-2 shadow-2xs transition-all ${
+                    className={`p-3 rounded-xl border ${theme.border} ${theme.panelAlt} space-y-2 shadow-2xs transition-colors ${
                       isHighlighted ? 'ring-2 ring-emerald-500 bg-emerald-500/10' : ''
                     }`}
                   >
@@ -1221,7 +1221,7 @@ export function PharmacyView({
                       title="Ordenar por Código ATC / int."
                     >
                       <div className="flex items-center gap-1">
-                        <span className={sortField === 'codigo' ? 'text-mdc-blue dark:text-mdc-teal font-black' : ''}>
+                        <span className={sortField === 'codigo' ? 'text-mdc-blue dark:text-mdc-teal font-bold' : ''}>
                           Código ATC / int.
                         </span>
                         {sortField === 'codigo' ? (
@@ -1237,7 +1237,7 @@ export function PharmacyView({
                       title="Ordenar por Medicamento"
                     >
                       <div className="flex items-center gap-1">
-                        <span className={sortField === 'nombre' ? 'text-mdc-blue dark:text-mdc-teal font-black' : ''}>
+                        <span className={sortField === 'nombre' ? 'text-mdc-blue dark:text-mdc-teal font-bold' : ''}>
                           Medicamento
                         </span>
                         {sortField === 'nombre' ? (
@@ -1253,7 +1253,7 @@ export function PharmacyView({
                       title="Ordenar por Presentación"
                     >
                       <div className="flex items-center gap-1">
-                        <span className={sortField === 'presentacion' ? 'text-mdc-blue dark:text-mdc-teal font-black' : ''}>
+                        <span className={sortField === 'presentacion' ? 'text-mdc-blue dark:text-mdc-teal font-bold' : ''}>
                           Presentación
                         </span>
                         {sortField === 'presentacion' ? (
@@ -1269,7 +1269,7 @@ export function PharmacyView({
                       title="Ordenar por Lote / Caducidad"
                     >
                       <div className="flex items-center gap-1">
-                        <span className={sortField === 'lote' ? 'text-mdc-blue dark:text-mdc-teal font-black' : ''}>
+                        <span className={sortField === 'lote' ? 'text-mdc-blue dark:text-mdc-teal font-bold' : ''}>
                           Lote / Caducidad
                         </span>
                         {sortField === 'lote' ? (
@@ -1285,7 +1285,7 @@ export function PharmacyView({
                       title="Ordenar por Estado de Caducidad"
                     >
                       <div className="flex items-center justify-center gap-1">
-                        <span className={sortField === 'caducidad' ? 'text-mdc-blue dark:text-mdc-teal font-black' : ''}>
+                        <span className={sortField === 'caducidad' ? 'text-mdc-blue dark:text-mdc-teal font-bold' : ''}>
                           Estado Caducidad
                         </span>
                         {sortField === 'caducidad' ? (
@@ -1301,7 +1301,7 @@ export function PharmacyView({
                       title="Ordenar por Existencia"
                     >
                       <div className="flex items-center justify-center gap-1">
-                        <span className={sortField === 'stock' ? 'text-mdc-blue dark:text-mdc-teal font-black' : ''}>
+                        <span className={sortField === 'stock' ? 'text-mdc-blue dark:text-mdc-teal font-bold' : ''}>
                           Existencia
                         </span>
                         {sortField === 'stock' ? (
@@ -1317,7 +1317,7 @@ export function PharmacyView({
                       title="Ordenar por Ubicación"
                     >
                       <div className="flex items-center gap-1">
-                        <span className={sortField === 'ubicacion' ? 'text-mdc-blue dark:text-mdc-teal font-black' : ''}>
+                        <span className={sortField === 'ubicacion' ? 'text-mdc-blue dark:text-mdc-teal font-bold' : ''}>
                           Ubicación
                         </span>
                         {sortField === 'ubicacion' ? (

@@ -5,10 +5,8 @@ import {
   FileText,
   Image as ImageIcon,
   RefreshCw,
-  Sparkles,
   Upload,
-  X,
-} from 'lucide-react';
+  X, Loader2, ScanLine } from 'lucide-react';
 import type { Theme } from '../types';
 import { SCAN_ACCEPT, validateScanFile } from '../utils/patientDocuments';
 import { extractTextFromScan, type ScanProgress } from '../utils/imageOcr';
@@ -191,14 +189,14 @@ export function PatientDocumentPicker({
                 <div className="mt-1.5 space-y-1">
                   <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-teal-600 dark:text-teal-400">
                     <span className="flex items-center gap-1 truncate">
-                      <Sparkles className="w-3.5 h-3.5 shrink-0 animate-spin" />
+                      <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
                       {scanProgress.stage || 'Leyendo identificación…'}
                     </span>
                     <span className="font-mono shrink-0">{scanProgress.pct}%</span>
                   </div>
                   <div className="w-full h-1 rounded-full bg-slate-300/40 dark:bg-slate-700 overflow-hidden">
                     <div
-                      className="h-full bg-teal-500 transition-all duration-200"
+                      className="h-full bg-teal-500 transition-[width] duration-200"
                       style={{ width: `${Math.max(10, scanProgress.pct)}%` }}
                     />
                   </div>
@@ -247,7 +245,7 @@ export function PatientDocumentPicker({
               }}
               className={`flex items-center justify-center gap-1.5 py-2.5 px-2 border-2 border-dashed rounded-lg text-xs sm:text-sm font-semibold min-h-[44px] hover:border-teal-500 hover:bg-teal-500/5 ${theme.border} ${theme.text}`}
             >
-              <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" strokeWidth={1.75} />
+              <ScanLine className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" strokeWidth={1.75} />
               <span>Visor cámara</span>
             </button>
           )}

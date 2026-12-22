@@ -102,17 +102,17 @@ export function AnalyticsExecutiveCockpit({
         {/* 1. Admisiones Totales */}
         <div
           onClick={() => onQuickFilter?.('status', 'all')}
-          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 ${theme.panel} ${theme.border} relative overflow-hidden`}
+          className={`p-4 rounded-2xl border transition-colors duration-150 cursor-pointer hover:shadow-md ${theme.panel} ${theme.border} relative overflow-hidden`}
         >
           <div className="flex justify-between items-start">
-            <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
+            <span className={`text-[11px] font-semibold ${theme.muted}`}>
               Total Pacientes
             </span>
             <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500">
               <Users className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black mt-2 text-slate-900 dark:text-white">
+          <div className="text-2xl font-bold mt-2 text-slate-900 dark:text-white">
             {safePatients.length}
           </div>
           <div className="flex items-center gap-1.5 mt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
@@ -123,17 +123,17 @@ export function AnalyticsExecutiveCockpit({
         {/* 2. Triage Crítico */}
         <div
           onClick={() => onQuickFilter?.('triage', 'Rojo')}
-          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 ${theme.panel} ${theme.border} border-l-4 border-l-red-500`}
+          className={`p-4 rounded-2xl border transition-colors duration-150 cursor-pointer hover:shadow-md ${theme.panel} ${theme.border}`}
         >
           <div className="flex justify-between items-start">
-            <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
+            <span className={`text-[11px] font-semibold ${theme.muted}`}>
               Triage Rojo (Crítico)
             </span>
-            <div className="p-2 rounded-xl bg-red-500/10 text-red-500 animate-pulse">
+            <div className="p-2 rounded-xl bg-red-500/10 text-red-500">
               <Activity className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black mt-2 text-red-600 dark:text-red-400">
+          <div className="text-2xl font-bold mt-2 text-red-600 dark:text-red-400">
             {triageRed}
           </div>
           <div className="text-[11px] font-bold text-amber-500 mt-1">
@@ -142,37 +142,37 @@ export function AnalyticsExecutiveCockpit({
         </div>
 
         {/* 3. Tasa de Ocupación */}
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 ${tasaOcupacion > 80 ? 'border-l-amber-500' : 'border-l-mdc-teal'}`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
           <div className="flex justify-between items-start">
-            <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
+            <span className={`text-[11px] font-semibold ${theme.muted}`}>
               Ocupación de camas
             </span>
-            <div className="text-xs font-black text-mdc-teal">
+            <div className="text-xs font-bold text-mdc-teal">
               {camasOcupadas}/{camasTotal} camas · {waiting} en espera · {inConsult} en consulta
             </div>
           </div>
-          <div className="text-2xl font-black mt-2 text-slate-900 dark:text-white">
+          <div className="text-2xl font-bold mt-2 text-slate-900 dark:text-white">
             {tasaOcupacion}%
           </div>
           <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full mt-2 overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all duration-500 ${tasaOcupacion > 80 ? 'bg-amber-500' : 'bg-mdc-teal'}`}
+              className={`h-full rounded-full transition-[width] duration-500 ${tasaOcupacion > 80 ? 'bg-amber-500' : 'bg-mdc-teal'}`}
               style={{ width: `${tasaOcupacion}%` }}
             />
           </div>
         </div>
 
         {/* 4. Ingresos Totales */}
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-emerald-500`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
           <div className="flex justify-between items-start">
-            <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
+            <span className={`text-[11px] font-semibold ${theme.muted}`}>
               Ingresos Brutos
             </span>
             <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500">
               <DollarSign className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black mt-2 text-emerald-600 dark:text-emerald-400">
+          <div className="text-2xl font-bold mt-2 text-emerald-600 dark:text-emerald-400">
             ${(safeMetrics.totalIngresos / 1000).toFixed(1)}k
           </div>
           <div className={`text-[11px] font-semibold ${theme.muted} mt-1`}>
@@ -181,16 +181,16 @@ export function AnalyticsExecutiveCockpit({
         </div>
 
         {/* 5. Calidad de Expediente Clínico */}
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-blue-600`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
           <div className="flex justify-between items-start">
-            <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
+            <span className={`text-[11px] font-semibold ${theme.muted}`}>
               Auditoría Clínica
             </span>
             <div className="p-2 rounded-xl bg-blue-600/10 text-blue-600">
               <ShieldCheck className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black mt-2 text-blue-600 dark:text-blue-400">
+          <div className="text-2xl font-bold mt-2 text-blue-600 dark:text-blue-400">
             {safeMetrics.nom004ScorePromedio}%
           </div>
           <div className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
@@ -199,16 +199,16 @@ export function AnalyticsExecutiveCockpit({
         </div>
 
         {/* 6. Inventario y Farmacia */}
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 ${itemsCriticos > 0 ? 'border-l-amber-500' : 'border-l-indigo-500'}`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
           <div className="flex justify-between items-start">
-            <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
+            <span className={`text-[11px] font-semibold ${theme.muted}`}>
               Stock Farmacia
             </span>
             <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500">
               <Package className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black mt-2 text-slate-900 dark:text-white">
+          <div className="text-2xl font-bold mt-2 text-slate-900 dark:text-white">
             {safeMedStock.length}
           </div>
           <div className={`text-[11px] font-bold ${itemsCriticos > 0 ? 'text-amber-500' : 'text-emerald-500'} mt-1`}>
@@ -223,14 +223,14 @@ export function AnalyticsExecutiveCockpit({
         <div className={`lg:col-span-2 p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm space-y-4`}>
           <div className="flex justify-between items-center">
             <div>
-              <h3 className="text-base font-black text-slate-900 dark:text-white">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 Estructura de Ingresos vs. Costos Operativos
               </h3>
               <p className={`text-xs ${theme.muted}`}>
                 Relación entre facturación hospitalaria, costo de insumos y margen neto estimado
               </p>
             </div>
-            <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
               Margen: {safeMetrics.margenPorcentaje}%
             </span>
           </div>
@@ -238,19 +238,19 @@ export function AnalyticsExecutiveCockpit({
           <div className="grid grid-cols-3 gap-4 pt-2">
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
               <span className="text-[10px] uppercase font-bold text-slate-500 block">Facturación Bruta</span>
-              <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">
+              <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
                 ${safeMetrics.totalIngresos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
               </span>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
               <span className="text-[10px] uppercase font-bold text-slate-500 block">Costo Insumos (28%)</span>
-              <span className="text-lg font-black text-red-500">
+              <span className="text-lg font-bold text-red-500">
                 ${safeMetrics.costoInsumos.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
               </span>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
               <span className="text-[10px] uppercase font-bold text-slate-500 block">Margen Neto Hospital</span>
-              <span className="text-lg font-black text-mdc-blue">
+              <span className="text-lg font-bold text-mdc-blue">
                 ${safeMetrics.balanceNeto.toLocaleString('es-MX', { minimumFractionDigits: 2 })}
               </span>
             </div>
@@ -289,7 +289,7 @@ export function AnalyticsExecutiveCockpit({
 
         {/* Resumen de Triage & Distribución Rápida */}
         <div className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm space-y-4`}>
-          <h3 className="text-base font-black text-slate-900 dark:text-white">
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
             Distribución Triage Manchester
           </h3>
           <div className="space-y-2.5">
@@ -298,10 +298,10 @@ export function AnalyticsExecutiveCockpit({
               className="flex justify-between items-center p-3 rounded-xl bg-red-500/10 border border-red-500/30 cursor-pointer hover:bg-red-500/20 transition"
             >
               <div className="flex items-center gap-2.5">
-                <span className="w-3 h-3 rounded-full bg-red-600 animate-ping" />
+                <span className="w-3 h-3 rounded-full bg-red-600" />
                 <span className="text-xs font-bold text-red-700 dark:text-red-300">Rojo · Reanimación</span>
               </div>
-              <span className="font-black text-sm text-red-600">{triageRed} pac.</span>
+              <span className="font-bold text-sm text-red-600">{triageRed} pac.</span>
             </div>
 
             <div
@@ -312,7 +312,7 @@ export function AnalyticsExecutiveCockpit({
                 <span className="w-3 h-3 rounded-full bg-amber-400" />
                 <span className="text-xs font-bold text-amber-700 dark:text-amber-300">Amarillo · Urgencia</span>
               </div>
-              <span className="font-black text-sm text-amber-600">{triageYellow} pac.</span>
+              <span className="font-bold text-sm text-amber-600">{triageYellow} pac.</span>
             </div>
 
             <div
@@ -323,7 +323,7 @@ export function AnalyticsExecutiveCockpit({
                 <span className="w-3 h-3 rounded-full bg-emerald-500" />
                 <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">Verde · No Urgente</span>
               </div>
-              <span className="font-black text-sm text-emerald-600">{triageGreen} pac.</span>
+              <span className="font-bold text-sm text-emerald-600">{triageGreen} pac.</span>
             </div>
           </div>
         </div>

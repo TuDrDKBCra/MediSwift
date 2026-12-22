@@ -53,7 +53,6 @@ import {
   ShieldCheck,
   Maximize,
   Minimize,
-  Sparkles,
   Info,
   Check,
   X,
@@ -66,8 +65,7 @@ import {
   Activity,
   Building2,
   ClipboardList,
-  SlidersHorizontal,
-} from 'lucide-react';
+  SlidersHorizontal, CheckCheck, Command } from 'lucide-react';
 const FormatoEditorModal = lazy(() =>
   import('./FormatoEditorModal').then((m) => ({ default: m.FormatoEditorModal })),
 );
@@ -2586,7 +2584,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden />
+            <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden />
             <span className="truncate">Asistente</span>
           </button>
         </div>
@@ -2975,7 +2973,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   }}
                   className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center gap-2 min-h-[44px] lg:min-h-[36px] disabled:opacity-50 cursor-pointer"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--ms-primary)] dark:text-sky-300 shrink-0" aria-hidden />
+                  <CheckCheck className="w-3.5 h-3.5 text-[var(--ms-primary)] dark:text-sky-300 shrink-0" aria-hidden />
                   <span>Autorellenar NEG</span>
                 </button>
               )}
@@ -3088,7 +3086,7 @@ export function HistoriaClinicaSuite(props: Props) {
                 }}
                 className="w-full text-left px-2.5 py-2 rounded-lg text-xs font-medium hover:bg-[var(--ms-surface-alt)] flex items-center gap-2 min-h-[44px] lg:min-h-[36px] cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden />
+                <Command className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden />
                 <span>Macros clínicas (.efnormal…)</span>
               </button>
               <button
@@ -4060,7 +4058,7 @@ export function HistoriaClinicaSuite(props: Props) {
         {toastNotification && (
           <div
             role="alert"
-            className={`fixed top-4 right-4 z-[145] max-w-md p-3.5 rounded-lg shadow-xl border flex items-start gap-3 transition-all animate-in fade-in slide-in-from-top-2 ${
+            className={`fixed top-4 right-4 z-[145] max-w-md p-3.5 rounded-lg shadow-xl border flex items-start gap-3 transition-colors animate-in fade-in slide-in-from-top-2 ${
               toastNotification.type === 'error'
                 ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
                 : toastNotification.type === 'warning'

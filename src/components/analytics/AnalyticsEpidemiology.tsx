@@ -88,7 +88,7 @@ export function AnalyticsEpidemiology({
       <div className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm space-y-4`}>
         <div className="flex justify-between items-center">
           <div>
-            <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Stethoscope className="w-4 h-4 text-mdc-blue" />
               Morbilidad Hospitalaria por Capítulos CIE-10
             </h3>
@@ -119,7 +119,7 @@ export function AnalyticsEpidemiology({
                 </div>
                 <div className="w-full h-3 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                   <div
-                    className={`h-full ${catData.color} rounded-full transition-all duration-500`}
+                    className={`h-full ${catData.color} rounded-full transition-[width] duration-500`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -132,7 +132,7 @@ export function AnalyticsEpidemiology({
       {/* 2. Top 8 Diagnósticos Frecuentes y Aseguradoras Relacionadas */}
       <div className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm space-y-4`}>
         <div className="flex justify-between items-center">
-          <h3 className="text-base font-black text-slate-900 dark:text-white">
+          <h3 className="text-base font-bold text-slate-900 dark:text-white">
             Top Diagnósticos Frecuentes & Cruce con Aseguradoras
           </h3>
           <span className="text-xs text-slate-500 font-semibold">CIE-10 estructurado</span>
@@ -149,7 +149,7 @@ export function AnalyticsEpidemiology({
               >
                 <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-mdc-blue/10 text-mdc-blue font-black text-[10px] flex items-center justify-center shrink-0">
+                    <span className="w-5 h-5 rounded-full bg-mdc-blue/10 text-mdc-blue font-bold text-[10px] flex items-center justify-center shrink-0">
                       {idx + 1}
                     </span>
                     <h4 className="font-bold text-xs text-slate-900 dark:text-white truncate">
@@ -171,7 +171,7 @@ export function AnalyticsEpidemiology({
                 </div>
 
                 <div className="text-right shrink-0">
-                  <span className="text-lg font-black text-slate-900 dark:text-white">
+                  <span className="text-lg font-bold text-slate-900 dark:text-white">
                     {dx.count}
                   </span>
                   <span className="text-[10px] text-slate-500 block font-bold">casos</span>

@@ -1,6 +1,7 @@
+import { ListFilter } from 'lucide-react';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import type { Theme } from '../types';
-import { Search, X, Loader2, Sparkles, Check, ArrowRight } from '../constants/icons';
+import { Search, X, Loader2, Check, ArrowRight } from '../constants/icons';
 import { formatDiagnosticoCie10 } from '../utils/cie10Search';
 import { matchesCie10StrictAnd, mergeCie10Results, searchCie10ApiStrict } from '../utils/cie10Api';
 import { useCie10Catalog, preloadCie10Catalog } from '../hooks/useCie10Catalog';
@@ -122,7 +123,7 @@ export function Cie10Search({ theme, readOnly, codigoActual, onSelect }: Props) 
             <Search className="w-4 h-4 shrink-0" strokeWidth={2} />
           </div>
           <div>
-            <p className={`text-xs font-black uppercase tracking-wider ${theme.text}`}>
+            <p className={`text-xs font-bold uppercase tracking-wider ${theme.text}`}>
               Buscador Inteligente CIE-10
             </p>
             <p className={`text-[10px] ${theme.muted}`}>
@@ -133,7 +134,7 @@ export function Cie10Search({ theme, readOnly, codigoActual, onSelect }: Props) 
         <div className="flex items-center gap-2">
           {loading && <Loader2 className="w-4 h-4 animate-spin text-mdc-teal" strokeWidth={2.5} />}
           {codigoActual && (
-            <span className="text-xs font-mono font-black text-mdc-blue bg-mdc-blue/15 px-2.5 py-1 rounded-lg border border-mdc-blue/20">
+            <span className="text-xs font-mono font-bold text-mdc-blue bg-mdc-blue/15 px-2.5 py-1 rounded-lg border border-mdc-blue/20">
               {codigoActual}
             </span>
           )}
@@ -206,7 +207,7 @@ export function Cie10Search({ theme, readOnly, codigoActual, onSelect }: Props) 
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-black text-mdc-blue dark:text-mdc-teal text-sm">
+                        <span className="font-mono font-bold text-mdc-blue dark:text-mdc-teal text-sm">
                           {item.code}
                         </span>
                         <span className="text-xs font-semibold line-clamp-1">{item.desc}</span>
@@ -225,7 +226,7 @@ export function Cie10Search({ theme, readOnly, codigoActual, onSelect }: Props) 
       {!readOnly && (
         <div className="mt-3.5 pt-3 border-t border-slate-200/80 dark:border-slate-800/80">
           <div className="flex items-center gap-1.5 mb-2">
-            <Sparkles className="w-3.5 h-3.5 text-mdc-teal" />
+            <ListFilter className="w-3.5 h-3.5 text-mdc-teal" />
             <span className={`text-[11px] font-bold uppercase tracking-wider ${theme.muted}`}>
               Diagnósticos Frecuentes de Urgencias:
             </span>
@@ -245,7 +246,7 @@ export function Cie10Search({ theme, readOnly, codigoActual, onSelect }: Props) 
                   }`}
                   title={`${chip.code} - ${chip.full}`}
                 >
-                  <span className="font-mono font-black text-[11px]">{chip.code}</span>
+                  <span className="font-mono font-bold text-[11px]">{chip.code}</span>
                   <span>{chip.label}</span>
                   {isCurrent && <Check className="w-3.5 h-3.5" />}
                 </button>

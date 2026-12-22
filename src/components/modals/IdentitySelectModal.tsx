@@ -116,7 +116,7 @@ export function IdentitySelectModal({
                       key={s.id}
                       type="button"
                       onClick={() => handleSelectAndConfirm(s)}
-                      className={`flex flex-col p-2.5 rounded-xl border text-left transition-all hover:scale-[1.01] ${
+                      className={`flex flex-col p-2.5 rounded-xl border text-left transition-colors ${
                         selectedStaffId === s.id
                           ? 'border-mdc-blue bg-mdc-blue/10 dark:border-sky-500 dark:bg-sky-950/40'
                           : 'border-slate-200 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-500 bg-slate-50 dark:bg-slate-800/50'
@@ -220,7 +220,7 @@ export function IdentitySelectModal({
                 type="button"
                 disabled={!selectedMember}
                 onClick={() => selectedMember && handleSelectAndConfirm(selectedMember)}
-                className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-mdc-blue hover:bg-mdc-blue/90 text-white text-xs font-bold shadow-md transition-all disabled:opacity-50"
+                className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-mdc-blue hover:bg-mdc-blue/90 text-white text-xs font-bold shadow-md transition-colors disabled:opacity-50"
               >
                 Confirmar Identidad de Turno
               </button>

@@ -978,7 +978,7 @@ export const FinanzasTab = ({
                   )}
                 </div>
 
-                <span className="font-mono font-black text-sm text-mdc-blue">
+                <span className="font-mono font-bold text-sm text-mdc-blue">
                   Subtotal: ${totals.subtotalBruto.toFixed(2)}
                 </span>
               </div>
@@ -1089,7 +1089,7 @@ export const FinanzasTab = ({
                             : `Tarifa Estándar Hospitalaria`}
                         </span>
                       </div>
-                      <span className="font-mono font-black text-teal-700 dark:text-teal-300">
+                      <span className="font-mono font-bold text-teal-700 dark:text-teal-300">
                         ${appliedTariffInfo.precio.toFixed(2)} MXN
                       </span>
                     </div>
@@ -1174,7 +1174,7 @@ export const FinanzasTab = ({
                     return (
                       <div
                         key={cargo.id || i}
-                        className={`flex items-center justify-between p-2.5 rounded-lg border transition-all ${
+                        className={`flex items-center justify-between p-2.5 rounded-lg border transition-colors ${
                           isChecked
                             ? 'border-rose-400 bg-rose-50/50 dark:bg-rose-950/20 shadow-xs'
                             : `${theme.surface} ${theme.border} hover:border-slate-400`
@@ -1275,7 +1275,7 @@ export const FinanzasTab = ({
 
                   <div className="flex justify-between font-bold text-sm pt-2 border-t border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100">
                     <span>Total de la Cuenta:</span>
-                    <span className="font-mono font-black text-mdc-blue dark:text-blue-300">
+                    <span className="font-mono font-bold text-mdc-blue dark:text-blue-300">
                       ${totals.totalNeto.toFixed(2)} MXN
                     </span>
                   </div>
@@ -1295,14 +1295,14 @@ export const FinanzasTab = ({
 
                   <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-bold text-xs pt-1">
                     <span>Abonos / Pagos Recibidos:</span>
-                    <span className="font-mono font-black">-${totals.totalAbonos.toFixed(2)}</span>
+                    <span className="font-mono font-bold">-${totals.totalAbonos.toFixed(2)}</span>
                   </div>
 
                   <div className="pt-3 border-t-2 border-slate-300 dark:border-slate-600 flex justify-between items-center">
-                    <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
                       Saldo Pendiente Paciente:
                     </span>
-                    <span className={`text-xl font-mono font-black ${totals.saldoPendientePaciente <= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                    <span className={`text-xl font-mono font-bold ${totals.saldoPendientePaciente <= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                       ${totals.saldoPendientePaciente.toFixed(2)}
                     </span>
                   </div>
@@ -1319,7 +1319,7 @@ export const FinanzasTab = ({
                 {!fieldsLocked && (
                   <div className="space-y-2.5 p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
                     <div>
-                      <span className="text-[10px] font-black uppercase text-slate-500 dark:text-slate-400 block mb-1">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-1">
                         Forma de Pago
                       </span>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1519,19 +1519,19 @@ export const FinanzasTab = ({
                 <span className="block text-[10px] uppercase text-cyan-800 dark:text-cyan-300">
                   Cargo Cubierto Aseguradora:
                 </span>
-                <span className="font-mono text-base font-black">${totals.cargoAseguradora.toFixed(2)}</span>
+                <span className="font-mono text-base font-bold">${totals.cargoAseguradora.toFixed(2)}</span>
               </div>
               <div>
                 <span className="block text-[10px] uppercase text-cyan-800 dark:text-cyan-300">
                   Total Coaseguro Paciente:
                 </span>
-                <span className="font-mono text-base font-black">${totals.coaseguro.toFixed(2)}</span>
+                <span className="font-mono text-base font-bold">${totals.coaseguro.toFixed(2)}</span>
               </div>
               <div>
                 <span className="block text-[10px] uppercase text-cyan-800 dark:text-cyan-300">
                   Responsabilidad Neta Paciente:
                 </span>
-                <span className="font-mono text-base font-black">${totals.cargoPaciente.toFixed(2)}</span>
+                <span className="font-mono text-base font-bold">${totals.cargoPaciente.toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -1890,7 +1890,7 @@ export const FinanzasTab = ({
 
               {/* Tarjetas de Desglose por Método de Pago */}
               <div>
-                <h4 className={`text-xs font-black uppercase tracking-wider mb-2.5 ${theme.text}`}>
+                <h4 className={`text-xs font-bold uppercase tracking-wider mb-2.5 ${theme.text}`}>
                   Desglose de Cobranza por Método de Pago
                 </h4>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1898,7 +1898,7 @@ export const FinanzasTab = ({
                     <span className="text-[10px] font-extrabold uppercase text-emerald-600 dark:text-emerald-400 block">
                       Efectivo en Caja
                     </span>
-                    <span className="text-lg font-mono font-black text-emerald-700 dark:text-emerald-300">
+                    <span className="text-lg font-mono font-bold text-emerald-700 dark:text-emerald-300">
                       ${paymentsByMethod.efectivo.toFixed(2)}
                     </span>
                     <span className="text-[10px] text-slate-500 block mt-0.5">En cajón físico</span>
@@ -1908,7 +1908,7 @@ export const FinanzasTab = ({
                     <span className="text-[10px] font-extrabold uppercase text-blue-600 dark:text-blue-400 block">
                       Tarjetas Déb/Créd
                     </span>
-                    <span className="text-lg font-mono font-black text-blue-700 dark:text-blue-300">
+                    <span className="text-lg font-mono font-bold text-blue-700 dark:text-blue-300">
                       ${paymentsByMethod.tarjeta.toFixed(2)}
                     </span>
                     <span className="text-[10px] text-slate-500 block mt-0.5">Vouchers terminal</span>
@@ -1918,7 +1918,7 @@ export const FinanzasTab = ({
                     <span className="text-[10px] font-extrabold uppercase text-purple-600 dark:text-purple-400 block">
                       Transferencias SPEI
                     </span>
-                    <span className="text-lg font-mono font-black text-purple-700 dark:text-purple-300">
+                    <span className="text-lg font-mono font-bold text-purple-700 dark:text-purple-300">
                       ${paymentsByMethod.transferencia.toFixed(2)}
                     </span>
                     <span className="text-[10px] text-slate-500 block mt-0.5">Bancos confirmados</span>
@@ -1928,7 +1928,7 @@ export const FinanzasTab = ({
                     <span className="text-[10px] font-extrabold uppercase text-amber-600 dark:text-amber-400 block">
                       Aseguradora
                     </span>
-                    <span className="text-lg font-mono font-black text-amber-700 dark:text-amber-300">
+                    <span className="text-lg font-mono font-bold text-amber-700 dark:text-amber-300">
                       ${paymentsByMethod.aseguradora.toFixed(2)}
                     </span>
                     <span className="text-[10px] text-slate-500 block mt-0.5">Crédito/Convenio</span>
@@ -1942,7 +1942,7 @@ export const FinanzasTab = ({
                   <span className="text-[10px] uppercase tracking-wider text-slate-400 block font-bold">
                     Total Recaudado en el Turno
                   </span>
-                  <span className="text-xl font-mono font-black text-emerald-400">
+                  <span className="text-xl font-mono font-bold text-emerald-400">
                     ${paymentsByMethod.totalAbonado.toFixed(2)}
                   </span>
                 </div>
@@ -1957,7 +1957,7 @@ export const FinanzasTab = ({
               <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-850 space-y-3">
                 <div className="flex items-center gap-2">
                   <Wallet className="w-4 h-4 text-emerald-500" />
-                  <h4 className={`text-xs font-black uppercase tracking-wider ${theme.text}`}>
+                  <h4 className={`text-xs font-bold uppercase tracking-wider ${theme.text}`}>
                     Arqueo de Cajón Físico (Efectivo)
                   </h4>
                 </div>
@@ -1980,7 +1980,7 @@ export const FinanzasTab = ({
                     <label className="text-[10px] font-bold text-slate-500 block mb-1">
                       Efectivo Teórico Esperado ($)
                     </label>
-                    <div className={`p-2 rounded-lg border text-xs font-mono font-black ${theme.panelAlt} text-slate-900 dark:text-white`}>
+                    <div className={`p-2 rounded-lg border text-xs font-mono font-bold ${theme.panelAlt} text-slate-900 dark:text-white`}>
                       ${(Number(fondoFijo || 0) + paymentsByMethod.efectivo).toFixed(2)}
                     </div>
                   </div>
@@ -1995,7 +1995,7 @@ export const FinanzasTab = ({
                       placeholder=""
                       value={efectivoContado}
                       onChange={(e) => setEfectivoContado(e.target.value)}
-                      className={`w-full p-2 rounded-lg border text-xs font-mono font-black ${theme.input} focus:ring-2 focus:ring-emerald-500`}
+                      className={`w-full p-2 rounded-lg border text-xs font-mono font-bold ${theme.input} focus:ring-2 focus:ring-emerald-500`}
                     />
                   </div>
                 </div>
@@ -2012,20 +2012,20 @@ export const FinanzasTab = ({
                       const diff = contado - esperado;
                       if (Math.abs(diff) < 0.01) {
                         return (
-                          <span className="px-3 py-1 rounded-full text-xs font-black bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
+                          <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
                             CAJA CUADRADA ($0.00)
                           </span>
                         );
                       }
                       if (diff > 0) {
                         return (
-                          <span className="px-3 py-1 rounded-full text-xs font-black bg-blue-500/15 text-blue-600 border border-blue-500/30">
+                          <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/15 text-blue-600 border border-blue-500/30">
                             SOBRANTE: +${diff.toFixed(2)}
                           </span>
                         );
                       }
                       return (
-                        <span className="px-3 py-1 rounded-full text-xs font-black bg-rose-500/15 text-rose-600 border border-rose-500/30">
+                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 text-rose-600 border border-rose-500/30">
                           FALTANTE: -${Math.abs(diff).toFixed(2)}
                         </span>
                       );

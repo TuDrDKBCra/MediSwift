@@ -110,7 +110,7 @@ export const PurchasesView: React.FC = () => {
       {/* Navbar/Header */}
       <div className="flex-none bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-6 py-4 flex flex-wrap items-center justify-between gap-4 z-10">
         <div>
-          <h1 className="text-xl font-black text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-2">
+          <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100 tracking-tight flex items-center gap-2">
             <ShoppingCart className="w-6 h-6 text-emerald-600" />
             Compras y Proveedores
           </h1>

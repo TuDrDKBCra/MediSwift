@@ -8,12 +8,10 @@ import {
   RotateCcw,
   RotateCw,
   SlidersHorizontal,
-  Sparkles,
   SwitchCamera,
   X,
   ZoomIn,
-  ZoomOut,
-} from 'lucide-react';
+  ZoomOut, ScanLine, Loader2 } from 'lucide-react';
 import type { Theme } from '../types';
 import {
   extractTextFromScan,
@@ -380,7 +378,7 @@ export function IdDocumentScannerModal({
         <div className={`flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b ${theme.border}`}>
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-teal-500/15 border border-teal-500/30 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
-              {mode === 'camera' ? <Camera className="w-5 h-5" /> : <Sparkles className="w-5 h-5" />}
+              {mode === 'camera' ? <Camera className="w-5 h-5" /> : <ScanLine className="w-5 h-5" />}
             </div>
             <div className="min-w-0">
               <h3 id="id-scanner-title" className={`text-base sm:text-lg font-bold truncate ${theme.text}`}>
@@ -654,14 +652,14 @@ export function IdDocumentScannerModal({
                   <div className="absolute bottom-3 left-1/2 -translate-x-1/2 w-[90%] max-w-sm rounded-xl bg-slate-950/90 border border-teal-500/40 px-4 py-2.5 text-white shadow-xl">
                     <div className="flex items-center justify-between text-xs font-bold mb-1.5">
                       <span className="flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-teal-400 animate-spin" />
+                        <Loader2 className="w-3.5 h-3.5 text-teal-400 animate-spin" />
                         {progress.stage || 'Leyendo texto…'}
                       </span>
                       <span className="font-mono text-teal-300">{progress.pct}%</span>
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
                       <div
-                        className="h-full bg-teal-500 transition-all duration-200"
+                        className="h-full bg-teal-500 transition-[width] duration-200"
                         style={{ width: `${Math.max(8, progress.pct)}%` }}
                       />
                     </div>

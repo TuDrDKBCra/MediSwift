@@ -1,3 +1,4 @@
+import { ListFilter } from 'lucide-react';
 import React, { useCallback, useMemo } from 'react';
 import type { Patient } from '../../types';
 import type { UserProfile } from '../../types/auth';
@@ -11,7 +12,6 @@ import {
   FileText,
   FlaskConical,
   Activity,
-  Sparkles,
   Clock,
 } from '../../constants/icons';
 
@@ -106,7 +106,7 @@ export function ClinicalFormatFormView({
       {isLab && !readOnly && (
         <div className="print:hidden p-3 rounded-xl bg-blue-50/70 dark:bg-slate-800/80 border border-blue-200/80 dark:border-slate-700 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B2F64] dark:text-cyan-400">
-            <Sparkles className="w-3.5 h-3.5" />
+            <ListFilter className="w-3.5 h-3.5" />
             <span>Estudios frecuentes de Laboratorio Clínico:</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -127,7 +127,7 @@ export function ClinicalFormatFormView({
       {isImaging && !readOnly && (
         <div className="print:hidden p-3 rounded-xl bg-blue-50/70 dark:bg-slate-800/80 border border-blue-200/80 dark:border-slate-700 space-y-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B2F64] dark:text-cyan-400">
-            <Sparkles className="w-3.5 h-3.5" />
+            <ListFilter className="w-3.5 h-3.5" />
             <span>Estudios frecuentes de Imagenología y Rayos X:</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -171,7 +171,7 @@ export function ClinicalFormatFormView({
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#E8F0F7] text-[#0B2F64] border border-[#bcd]">
                     {template.category === 'solicitudes' ? 'Solicitud Médica' : 'Nota Clínica'}
                   </span>
-                  <h2 className="!m-0 !text-base sm:!text-lg !font-black !text-[#0B2F64] truncate">
+                  <h2 className="!m-0 !text-base sm:!text-lg !font-bold !text-[#0B2F64] truncate">
                     {template.title}
                   </h2>
                 </div>
@@ -321,7 +321,7 @@ export function ClinicalFormatFormView({
             type="button"
             onClick={onSave}
             disabled={readOnly || isSaving}
-            className="px-6 py-2 rounded-xl bg-[#0B2F64] hover:bg-blue-800 active:bg-blue-900 text-white text-sm font-black shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            className="px-6 py-2 rounded-xl bg-[#0B2F64] hover:bg-blue-800 active:bg-blue-900 text-white text-sm font-bold shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <Check className="w-4 h-4 text-cyan-300" />
             <span>{isSaving ? 'Guardando…' : `Guardar ${template.title}`}</span>

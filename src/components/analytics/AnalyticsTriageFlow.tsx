@@ -85,7 +85,7 @@ export function AnalyticsTriageFlow({
       <div className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm space-y-4`}>
         <div className="flex justify-between items-center">
           <div>
-            <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Clock className="w-4 h-4 text-mdc-blue" />
               Embudo y Estado de Flujo de Atención en Urgencias
             </h3>
@@ -115,12 +115,12 @@ export function AnalyticsTriageFlow({
               <div
                 key={step.key}
                 onClick={() => onQuickFilter('status', step.key)}
-                className={`p-3 rounded-xl border ${step.border} bg-slate-50 dark:bg-slate-800/60 cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition`}
+                className={`p-3 rounded-xl border ${step.border} bg-slate-50 dark:bg-slate-800/60 cursor-pointer hover:shadow-md transition-colors`}
               >
                 <span className="text-[10px] uppercase font-extrabold text-slate-500 block truncate" title={step.label}>
                   {step.label}
                 </span>
-                <div className="text-xl font-black mt-1 text-slate-900 dark:text-white">
+                <div className="text-xl font-bold mt-1 text-slate-900 dark:text-white">
                   {count}
                 </div>
                 <div className="flex items-center gap-1.5 mt-2">
@@ -140,7 +140,7 @@ export function AnalyticsTriageFlow({
         {/* Grupos Etarios y Género */}
         <div className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm space-y-4`}>
           <div className="flex justify-between items-center">
-            <h3 className="text-base font-black text-slate-900 dark:text-white">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
               Pirámide Demográfica por Grupo Etario
             </h3>
             <div className="flex items-center gap-3 text-xs font-bold">
@@ -169,7 +169,7 @@ export function AnalyticsTriageFlow({
                   </div>
                   <div className="w-full h-3 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
                     <div
-                      className={`h-full ${g.color} rounded-full transition-all duration-500`}
+                      className={`h-full ${g.color} rounded-full transition-[width] duration-500`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -182,7 +182,7 @@ export function AnalyticsTriageFlow({
         {/* Triage Manchester con Severidad */}
         <div className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm space-y-4`}>
           <div className="flex justify-between items-center">
-            <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Activity className="w-4 h-4 text-red-500" />
               Severidad Triage Manchester & Protocolo de Espera
             </h3>
@@ -213,7 +213,7 @@ export function AnalyticsTriageFlow({
                     </div>
                   </div>
                   <div className="text-right">
-                    <span className="text-base font-black text-slate-900 dark:text-white">
+                    <span className="text-base font-bold text-slate-900 dark:text-white">
                       {count}
                     </span>
                     <span className="text-[10px] text-slate-500 block">({pct}%)</span>

@@ -7,7 +7,6 @@ import {
   X,
   Check,
   Printer,
-  Sparkles,
   FileText,
 } from '../../constants/icons';
 import { UserCheck, Layers, AlertCircle } from 'lucide-react';
@@ -265,7 +264,7 @@ export function InterpretacionImagenModal({
                   className="text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5"
                   style={{ color: 'var(--ms-muted)' }}
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <FileText className="w-3.5 h-3.5 text-amber-500" />
                   Plantillas Radiológicas Rápidas
                 </span>
                 <button

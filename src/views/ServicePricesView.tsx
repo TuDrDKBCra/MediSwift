@@ -256,7 +256,7 @@ export function ServicePricesView({ theme, onNotify }: Props) {
             {selectedInsurerKey !== 'particular' && (
               <div className="p-3.5 rounded-2xl bg-blue-500/10 dark:bg-blue-950/30 border border-blue-500/30 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-1 rounded-lg font-black border ${activeInsurerObj.badgeClass}`}>
+                  <span className={`px-2.5 py-1 rounded-lg font-bold border ${activeInsurerObj.badgeClass}`}>
                     {activeInsurerObj.label}
                   </span>
                   <span className="text-slate-600 dark:text-slate-300">
@@ -320,7 +320,7 @@ export function ServicePricesView({ theme, onNotify }: Props) {
               <div className="space-y-6">
                 {grouped.map(({ cat, items }) => (
                   <div key={cat} className="space-y-2">
-                    <h3 className={`text-xs font-black uppercase tracking-wider mb-2 flex items-center gap-2 ${theme.text}`}>
+                    <h3 className={`text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-2 ${theme.text}`}>
                       <DollarSign className="w-4 h-4 text-mdc-teal" strokeWidth={2} />
                       {SERVICE_CATEGORY_LABELS[cat]} ({items.length})
                     </h3>
@@ -477,13 +477,13 @@ export function ServicePricesView({ theme, onNotify }: Props) {
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="bg-slate-100 dark:bg-slate-900 text-left uppercase text-[10px] tracking-wider text-slate-500 border-b border-slate-200 dark:border-slate-800">
-                      <th className="py-2.5 px-3 font-black">Servicio</th>
-                      <th className="py-2.5 px-3 font-black">Categoría</th>
-                      <th className="py-2.5 px-3 font-black">Base (MXN)</th>
+                      <th className="py-2.5 px-3 font-bold">Servicio</th>
+                      <th className="py-2.5 px-3 font-bold">Categoría</th>
+                      <th className="py-2.5 px-3 font-bold">Base (MXN)</th>
                       {availableInsurers
                         .filter((i) => i.key !== 'particular')
                         .map((ins) => (
-                          <th key={ins.key} className="py-2.5 px-3 font-black whitespace-nowrap">
+                          <th key={ins.key} className="py-2.5 px-3 font-bold whitespace-nowrap">
                             {ins.label}
                           </th>
                         ))}
@@ -501,7 +501,7 @@ export function ServicePricesView({ theme, onNotify }: Props) {
                             const res = resolveServicePrice(item, ins.label);
                             return (
                               <td key={ins.key} className="py-2 px-3 font-mono text-[11px] whitespace-nowrap">
-                                <span className={res.isCustom ? 'font-black text-teal-600 dark:text-teal-400' : 'text-slate-400'}>
+                                <span className={res.isCustom ? 'font-bold text-teal-600 dark:text-teal-400' : 'text-slate-400'}>
                                   ${res.precio.toFixed(2)}
                                 </span>
                               </td>

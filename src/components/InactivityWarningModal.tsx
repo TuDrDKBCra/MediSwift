@@ -24,7 +24,7 @@ export function InactivityWarningModal({
           <div>
             <h2 className={`text-lg font-bold ${theme.text}`}>Sesión por expirar</h2>
             <p className={`text-sm ${theme.muted}`}>
-              Sin actividad durante {timeoutMinutes} minutos — se cerrará la sesión completa
+              Sin actividad durante {timeoutMinutes} minutos: se cerrará la sesión completa
             </p>
           </div>
         </div>

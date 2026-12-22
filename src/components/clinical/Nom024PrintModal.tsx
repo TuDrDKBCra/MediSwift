@@ -6,7 +6,6 @@ import {
   FileText,
   Printer,
   X,
-  Sparkles,
   ClipboardList,
   Activity,
   User,
@@ -28,7 +27,7 @@ import {
 import { DgisXmlService } from '../../services/dgisXmlService';
 import { tenantService } from '../../services/tenantService';
 import { logClinicalEvent } from '../../services/clinicalAuditService';
-import { Download } from 'lucide-react';
+import { Download, FileCheck2 } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;
@@ -207,7 +206,7 @@ export function Nom024PrintModal({
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-white/10 text-white shadow-inner"><Printer className="w-5 h-5" /></div>
             <div>
-              <h2 id="formatos-clinicos-modal-title" className="text-base font-black uppercase tracking-wide">
+              <h2 id="formatos-clinicos-modal-title" className="text-base font-bold uppercase tracking-wide">
                 Documentos Clínicos y Formatos Médicos
               </h2>
               <p className="text-xs text-blue-100/90 font-medium">
@@ -234,7 +233,7 @@ export function Nom024PrintModal({
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <div className="p-1.5 rounded-lg bg-[#0B2F64]/10 dark:bg-blue-900/30 text-[#0B2F64] dark:text-blue-400"><Icon className="w-4 h-4" /></div>
-                        <h3 className={`text-sm font-black ${theme.text}`}>{doc.title}</h3>
+                        <h3 className={`text-sm font-bold ${theme.text}`}>{doc.title}</h3>
                       </div>
                       <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-[#0B2F64] dark:text-blue-300 border border-blue-200 dark:border-blue-800 shrink-0">{doc.badge}</span>
                     </div>
@@ -243,7 +242,7 @@ export function Nom024PrintModal({
                   </div>
                   <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-2">
                     <button type="button" onClick={() => { doc.onPrintPreFilled(); onClose(); }} className="py-2 px-2.5 rounded-lg bg-[#0B2F64] hover:bg-[#1F4E79] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs transition active:scale-98 cursor-pointer" title={doc.id === 'interoperabilidad' ? 'Descarga el XML oficial estandarizado Registro Oficial' : 'Muestra la ventana del documento generado con los datos actuales del paciente'}>
-                      {doc.id === 'interoperabilidad' ? <Download className="w-3.5 h-3.5 text-blue-200" /> : <Sparkles className="w-3.5 h-3.5 text-blue-200" />}
+                      {doc.id === 'interoperabilidad' ? <Download className="w-3.5 h-3.5 text-blue-200" /> : <FileCheck2 className="w-3.5 h-3.5 text-blue-200" />}
                       <span>{doc.id === 'interoperabilidad' ? 'Descargar XML' : 'Ver Prellenado'}</span>
                     </button>
                     <button type="button" onClick={() => { doc.onPrintBlank(); onClose(); }} className={`py-2 px-2.5 rounded-lg border text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-98 cursor-pointer ${theme.border} ${theme.text} hover:bg-slate-100 dark:hover:bg-slate-800`} title={doc.id === 'interoperabilidad' ? 'Descarga el paquete de interoperabilidad en formato JSON' : 'Muestra la ventana del formato oficial en blanco para llenado manual'}>

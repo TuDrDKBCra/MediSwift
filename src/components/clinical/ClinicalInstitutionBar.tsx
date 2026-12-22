@@ -805,7 +805,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                           })
                         );
                       }}
-                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-sky-900/20 text-left space-y-1 transition-all cursor-pointer group"
+                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-sky-900/20 text-left space-y-1 transition-colors cursor-pointer group"
                     >
                       <strong className="text-slate-800 dark:text-slate-200 group-hover:text-sky-700 dark:group-hover:text-sky-300 flex items-center justify-between gap-1.5 text-xs">
                         <span className="inline-flex items-center gap-1.5">
@@ -831,7 +831,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                           })
                         );
                       }}
-                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-sky-900/20 text-left space-y-1 transition-all cursor-pointer group"
+                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-sky-900/20 text-left space-y-1 transition-colors cursor-pointer group"
                     >
                       <strong className="text-slate-800 dark:text-slate-200 group-hover:text-sky-700 dark:group-hover:text-sky-300 flex items-center justify-between gap-1.5 text-xs">
                         <span className="inline-flex items-center gap-1.5">
@@ -857,7 +857,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                           })
                         );
                       }}
-                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-sky-900/20 text-left space-y-1 transition-all cursor-pointer group"
+                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-sky-900/20 text-left space-y-1 transition-colors cursor-pointer group"
                     >
                       <strong className="text-slate-800 dark:text-slate-200 group-hover:text-sky-700 dark:group-hover:text-sky-300 flex items-center justify-between gap-1.5 text-xs">
                         <span className="inline-flex items-center gap-1.5">
@@ -883,7 +883,7 @@ export const ClinicalInstitutionBar: React.FC<Props> = ({
                           })
                         );
                       }}
-                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-sky-900/20 text-left space-y-1 transition-all cursor-pointer group"
+                      className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-sky-500 hover:bg-sky-50/60 dark:hover:bg-sky-900/20 text-left space-y-1 transition-colors cursor-pointer group"
                     >
                       <strong className="text-slate-800 dark:text-slate-200 group-hover:text-sky-700 dark:group-hover:text-sky-300 flex items-center justify-between gap-1.5 text-xs">
                         <span className="inline-flex items-center gap-1.5">

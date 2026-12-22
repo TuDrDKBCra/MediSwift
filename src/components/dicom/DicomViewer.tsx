@@ -1852,7 +1852,7 @@ export function DicomViewer({
             <div className="flex-1 flex flex-col w-full h-full bg-[#090D16] relative">
               <div className="bg-[#111827] border-b border-white/10 px-4 py-2 flex items-center justify-between text-xs text-slate-300 flex-wrap gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
                   <span className="font-semibold text-white">Stone Web Viewer PACS (Orthanc)</span>
                 </div>
                 <div className="flex items-center gap-3 text-xs">
@@ -1974,7 +1974,7 @@ export function DicomViewer({
 
                     {isDraggingFile && (
                       <div className="absolute inset-0 z-30 bg-sky-950/80 border-2 border-dashed border-sky-400 flex flex-col items-center justify-center pointer-events-none">
-                        <FileUp className="w-12 h-12 text-sky-400 animate-bounce mb-2" />
+                        <FileUp className="w-12 h-12 text-sky-400 mb-2" />
                         <p className="text-white font-semibold text-sm">Suelta aquí las imágenes DICOM o la tomografía</p>
                         <p className="text-sky-300 text-xs">Se cargarán automáticamente todos los cortes</p>
                       </div>

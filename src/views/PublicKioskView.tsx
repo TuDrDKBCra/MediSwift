@@ -20,9 +20,7 @@ import {
   RefreshCw,
   Bed,
   Users,
-  LogOut,
-  Sparkles,
-} from 'lucide-react';
+  LogOut, Info } from 'lucide-react';
 import type { PublicKioskTracingData, KioskPriority } from '../types/kiosk';
 import { sanitizeForPublicKiosk } from '../utils/kioskSanitizer';
 import { BRAND_NAME, BRAND_SHORT, BRAND_LOCATION } from '../constants/brandMeta';
@@ -351,7 +349,7 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
             {/* Live Clock Display */}
             <div className="text-right hidden sm:block">
               <div className="text-xl font-mono font-bold tracking-wider text-blue-400 flex items-center justify-end gap-1.5">
-                <Clock className="w-4 h-4 text-blue-400 animate-pulse" />
+                <Clock className="w-4 h-4 text-blue-400" />
                 {currentTime || '00:00:00'}
               </div>
               <div className="text-xs text-slate-400 capitalize flex items-center justify-end gap-2">
@@ -374,7 +372,7 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
             {/* Staff Access Portal */}
             <button
               onClick={handleReturnToLogin}
-              className="flex items-center gap-2 text-xs font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white transition-all border border-slate-700 hover:border-blue-500 shadow-sm"
+              className="flex items-center gap-2 text-xs font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white transition-colors border border-slate-700 hover:border-blue-500 shadow-sm"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Personal Médico</span>
@@ -401,7 +399,7 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
             </div>
           </div>
           <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-mono text-emerald-400 bg-emerald-950/50 border border-emerald-800/50 px-2.5 py-1 rounded-full">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
             En vivo
           </span>
         </div>
@@ -417,7 +415,7 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Buscar por nombre, servicio o consultorio..."
                 aria-label="Buscar por nombre, servicio o consultorio"
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-11 pr-4 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-11 pr-4 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-colors"
               />
             </div>
             <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -520,7 +518,7 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
                   return (
                     <div
                       key={stepItem.step}
-                      className={`relative p-4 rounded-xl border transition-all flex flex-col justify-between ${
+                      className={`relative p-4 rounded-xl border transition-colors flex flex-col justify-between ${
                         isCurrent
                           ? 'bg-blue-950/60 border-blue-500 ring-2 ring-blue-500/30 shadow-lg'
                           : isCompleted
@@ -571,7 +569,7 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
             <div className="bg-slate-950 border border-slate-800 rounded-xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3.5">
                 <div className="bg-blue-500/10 p-2.5 rounded-xl border border-blue-500/20 text-blue-400 mt-0.5">
-                  <Sparkles className="w-5 h-5" />
+                  <Info className="w-5 h-5" />
                 </div>
                 <div>
                   <h4 className="text-base font-bold text-white">
@@ -663,7 +661,7 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
                     <button
                       key={filter}
                       onClick={() => setFilterPriority(filter)}
-                      className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-all ${
+                      className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition-colors ${
                         filterPriority === filter
                           ? 'bg-blue-600 text-white shadow-md'
                           : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
@@ -745,7 +743,7 @@ export const PublicKioskView: React.FC<PublicKioskViewProps> = ({ kioskId, onExi
                                   e.stopPropagation();
                                   setSelectedPatientId(patient.id);
                                 }}
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 bg-blue-950/40 hover:bg-blue-900/40 border border-blue-800/40 px-3 py-1.5 rounded-lg transition-all"
+                                className="inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 bg-blue-950/40 hover:bg-blue-900/40 border border-blue-800/40 px-3 py-1.5 rounded-lg transition-colors"
                               >
                                 <span>Ver Turno</span>
                                 <ChevronRight className="w-3.5 h-3.5" />

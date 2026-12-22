@@ -253,7 +253,7 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
                   key={tpl.id}
                   type="button"
                   onClick={() => applyTemplate(tpl)}
-                  className={`p-2.5 rounded-xl border text-left flex flex-col justify-between transition-all duration-150 ${
+                  className={`p-2.5 rounded-xl border text-left flex flex-col justify-between transition-colors duration-150 ${
                     isSelected
                       ? 'bg-blue-50/80 border-blue-600 text-blue-950 dark:bg-blue-950/40 dark:border-blue-500 dark:text-blue-200 shadow-sm ring-1 ring-blue-500'
                       : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60'
@@ -493,8 +493,8 @@ export function ConsentimientoTab({ patient, theme, readOnly, profile, onSave }:
                     <span
                       className={
                         c.status === 'cerrada'
-                          ? 'text-[10px] font-black uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                          : 'text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          ? 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300'
                       }
                     >
                       {c.status === 'cerrada' ? 'CERRADO Y FIRMADO' : 'BORRADOR'}

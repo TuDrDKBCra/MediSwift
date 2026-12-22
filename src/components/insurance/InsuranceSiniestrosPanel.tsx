@@ -82,7 +82,7 @@ export function InsuranceSiniestrosPanel({ patient, theme }: Props) {
           </div>
           <div className="w-full bg-slate-200 dark:bg-slate-700 h-3 rounded-full overflow-hidden">
             <div
-              className={`h-full transition-all duration-500 ${
+              className={`h-full transition-[width] duration-500 ${
                 isOverLimit ? 'bg-red-600' : isNearLimit ? 'bg-amber-500' : 'bg-emerald-500'
               }`}
               style={{ width: `${Math.min(100, percentUsed)}%` }}

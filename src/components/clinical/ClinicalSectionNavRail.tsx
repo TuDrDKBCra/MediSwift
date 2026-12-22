@@ -197,7 +197,7 @@ export function ClinicalSectionNavRail({
 
         <div className="w-full bg-[var(--ms-surface-alt)] h-2 rounded-full overflow-hidden border border-[var(--ms-border)]">
           <div
-            className={`h-full transition-all duration-300 rounded-full ${
+            className={`h-full transition-[width] duration-300 rounded-full ${
               is100Percent ? 'bg-emerald-600' : 'bg-[var(--ms-primary)] dark:bg-[var(--ms-primary-dark)]'
             }`}
             style={{ width: `${Math.min(100, Math.max(0, completionPercentage))}%` }}

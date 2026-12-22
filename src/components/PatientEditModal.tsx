@@ -293,7 +293,7 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
             <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </div>
           <div>
-            <h2 id="patient-edit-title" className={`text-xl font-black ${theme.text}`}>Editar paciente</h2>
+            <h2 id="patient-edit-title" className={`text-xl font-bold ${theme.text}`}>Editar paciente</h2>
             <p className={`text-sm ${theme.muted}`}>Folio {displayFolio(patient)}</p>
           </div>
         </div>
@@ -530,9 +530,9 @@ export function PatientEditModal({ patient, patients = [], theme, onClose, onSav
                 onChange={(e) => setPrioridad(e.target.value as Patient['prioridad'])}
                 className={`mt-1.5 block w-full rounded-lg border min-h-[44px] px-3 ${theme.input}`}
               >
-                <option value="Rojo">Rojo — Urgente</option>
-                <option value="Amarillo">Amarillo — Moderado</option>
-                <option value="Verde">Verde — Leve</option>
+                <option value="Rojo">Rojo (Urgente)</option>
+                <option value="Amarillo">Amarillo (Moderado)</option>
+                <option value="Verde">Verde (Leve)</option>
               </select>
             </div>
             <div>

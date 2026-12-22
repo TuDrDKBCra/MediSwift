@@ -378,7 +378,7 @@
         font-size: 11px;
         cursor: pointer;
         font-weight: 600;
-        transition: all 0.15s;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
       }
       .subbar-btn:hover {
         background: #334155;
@@ -401,7 +401,7 @@
         cursor: text !important;
         min-height: 18px;
         padding: 2px 5px !important;
-        transition: all 0.15s ease;
+        transition: background-color 0.15s ease, box-shadow 0.15s ease;
       }
       .editing-active [data-fk]:focus,
       .editing-active .editable-clinical-data:focus {

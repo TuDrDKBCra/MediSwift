@@ -73,7 +73,7 @@ export function HomeClock({ theme, variant = 'dashboard' }: Props) {
         className="shrink-0 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-right leading-none flex items-center gap-1.5 transition select-none"
         title={`${dateLabel} · Hora del sistema`}
       >
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" aria-hidden />
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden />
         <div className="flex flex-col items-end">
           <span className="font-mono text-xs sm:text-sm font-bold tabular-nums tracking-tight text-white">
             <span className="sm:hidden">{timeShort}</span>

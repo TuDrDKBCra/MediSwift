@@ -1,8 +1,9 @@
+import { ListFilter } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Med, Theme } from '../../types';
 import { getStockLevel } from '../../utils/stockLevel';
 import { PosologyCombobox } from './PosologyCombobox';
-import { Plus, Search, X, Shield, Pill, Sparkles, AlertTriangle, CheckCircle, Baby } from '../../constants/icons';
+import { Plus, Search, X, Shield, Pill, AlertTriangle, CheckCircle, Baby } from '../../constants/icons';
 
 function rankMed(med: Med, query: string): number {
   const q = query.toLowerCase().trim();
@@ -409,7 +410,7 @@ export function MedPickerSection({ medStock, theme, readOnly, onAdd, patient }: 
           {/* Atajos de posología rápida para el medicamento seleccionado */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={`text-[11px] font-bold ${theme.muted} flex items-center gap-1`}>
-              <Sparkles className="w-3 h-3 text-mdc-teal" /> Opciones rápidas:
+              <ListFilter className="w-3 h-3 text-mdc-teal" /> Opciones rápidas:
             </span>
             {[
               '1 tableta c/8h x 5 días',

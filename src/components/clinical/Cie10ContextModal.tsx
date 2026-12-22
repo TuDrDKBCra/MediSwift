@@ -1,6 +1,7 @@
+import { ListFilter } from 'lucide-react';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import type { Theme } from '../../types';
-import { Search, X, Loader2, Sparkles, ChevronRight } from '../../constants/icons';
+import { Search, X, Loader2, ChevronRight } from '../../constants/icons';
 import { formatDiagnosticoCie10 } from '../../utils/cie10Search';
 import { useCie10Catalog, preloadCie10Catalog } from '../../hooks/useCie10Catalog';
 import { searchCie10UrgenciasFallback } from '../../data/cie10Urgencias';
@@ -165,7 +166,7 @@ export function Cie10ContextModal({
               <Search className="w-4 h-4 text-white" />
             </div>
             <div>
-              <h2 className="text-sm font-black tracking-wide flex items-center gap-2">
+              <h2 className="text-sm font-bold tracking-wide flex items-center gap-2">
                 <span>Selector Contextual {catalogVersion === 'cie11' ? 'CIE-11' : 'CIE-10'}</span>
                 {targetFieldLabel && (
                   <span className="text-[11px] font-normal text-blue-200 bg-white/10 px-2 py-0.5 rounded">
@@ -283,7 +284,7 @@ export function Cie10ContextModal({
                       }`}
                     >
                       <span
-                        className={`font-mono font-black text-xs px-2 py-0.5 rounded shrink-0 ${
+                        className={`font-mono font-bold text-xs px-2 py-0.5 rounded shrink-0 ${
                           isHighlighted
                             ? 'bg-white/20 text-white'
                             : 'bg-blue-50 dark:bg-blue-950/60 text-[#1F4E79] dark:text-blue-300 border border-blue-200 dark:border-blue-800'
@@ -315,7 +316,7 @@ export function Cie10ContextModal({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                <ListFilter className="w-3.5 h-3.5 text-amber-500" />
                 <span>12 Atajos Rápidos de Urgencias</span>
               </span>
               <span className="text-[10px] text-slate-400">Clic para insertar diagnóstico</span>
@@ -332,7 +333,7 @@ export function Cie10ContextModal({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-black text-[#1F4E79] dark:text-blue-300 group-hover:underline">
+                      <span className="font-mono text-xs font-bold text-[#1F4E79] dark:text-blue-300 group-hover:underline">
                         {chip.code}
                       </span>
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">

@@ -319,7 +319,7 @@ export function AseguradorasAdminView({ theme, onNotify }: Props) {
                     </div>
                   ) : (
                     <div className="flex items-center gap-2">
-                      <h3 className={`font-bold ${theme.text}`}>Formatos — {selected.nombre}</h3>
+                      <h3 className={`font-bold ${theme.text}`}>Formatos: {selected.nombre}</h3>
                       <button
                         type="button"
                         onClick={() => {

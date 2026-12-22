@@ -133,7 +133,7 @@ function RequestCard({
                   </span>
                 )}
                 {lotStatus?.isExpired && (
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white animate-pulse">
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white">
                     LOTE VENCIDO ({Math.abs(lotStatus.daysRemaining)}d)
                   </span>
                 )}
@@ -416,7 +416,7 @@ export function PharmacyRequestsPanel({
 
   return (
     <>
-      <div className={`rounded-xl border ${theme.border} overflow-hidden shadow-2xs transition-all`}>
+      <div className={`rounded-xl border ${theme.border} overflow-hidden shadow-2xs transition-colors`}>
         {/* Cabecera del Panel (colapsable para optimizar espacio) */}
         <div
           className={`px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 ${theme.panelAlt} ${
@@ -434,7 +434,7 @@ export function PharmacyRequestsPanel({
             {/* Badges de conteo rápido */}
             <div className="flex items-center gap-1.5 flex-wrap">
               {pending.length > 0 && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500 text-white animate-pulse">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500 text-white">
                   {pending.length} por aceptar
                 </span>
               )}

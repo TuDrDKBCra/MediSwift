@@ -7,7 +7,6 @@ import {
   Trash2,
   Lock,
   Unlock,
-  Sparkles,
   Printer,
   Save,
   FileText,
@@ -15,8 +14,7 @@ import {
   Upload,
   CheckCircle2,
   Building,
-  Loader2,
-} from 'lucide-react';
+  Loader2, ClipboardPaste } from 'lucide-react';
 import type { Patient, Theme } from '../../types';
 import type { LabResultItem, AuxiliaryRequest } from '../../types/auxiliary';
 import {
@@ -592,7 +590,7 @@ export function LaboratorioCaptureModal({
                 onClick={() => setShowAutoParser((prev) => !prev)}
                 className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-100 hover:bg-indigo-200 text-indigo-900 dark:bg-indigo-950 dark:hover:bg-indigo-900 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-700 transition flex items-center gap-1.5 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                <ClipboardPaste className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                 <span>{showAutoParser ? 'Cerrar Captura Automática' : 'Pegar Reporte / Captura Automática'}</span>
               </button>
 
@@ -669,7 +667,7 @@ export function LaboratorioCaptureModal({
             <div className="p-4 bg-indigo-50/90 dark:bg-[#0f1d33] border-2 border-dashed border-indigo-300 dark:border-indigo-700 rounded-xl space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-indigo-950 dark:text-indigo-200 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <ClipboardPaste className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                   Pegue el texto extraído o copiado de un portal o reporte de laboratorio:
                 </span>
                 <div className="flex items-center gap-1.5">

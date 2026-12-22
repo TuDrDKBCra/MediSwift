@@ -1,9 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
-import { Edit3, ArrowUp, ArrowDown, Undo2, Redo2 } from 'lucide-react';
+import { Edit3, ArrowUp, ArrowDown, Undo2, Redo2, CheckCheck } from 'lucide-react';
 import type { Theme } from '../../types';
 import type { MarkdownFormat } from '../../utils/clinicalEditor';
 import {
-  Sparkles,
   ChevronDown,
   ChevronUp,
   Check,
@@ -144,7 +143,7 @@ export function ClinicalEditorToolbar({
         aria-label="Barra de herramientas de edición médica (Colapsada)"
         className={`clinical-editor-toolbar ${
           dockPosition === 'bottom' ? 'sticky bottom-0 z-50 w-full rounded-none border-x-0 border-b-0 border-t' : 'sticky top-0 z-50 w-full rounded-none border-x-0 border-t-0 border-b'
-        } bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-md rounded-xl px-3 py-1.5 transition-all flex items-center justify-between gap-2 ${
+        } bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-md rounded-xl px-3 py-1.5 transition-colors flex items-center justify-between gap-2 ${
           theme?.border ? theme.border : ''
         } ${className}`}
       >
@@ -206,7 +205,7 @@ export function ClinicalEditorToolbar({
       aria-label="Barra de herramientas de edición médica"
       className={`clinical-editor-toolbar ${
         dockPosition === 'bottom' ? 'sticky bottom-0 z-50 w-full rounded-none border-x-0 border-b-0 border-t' : 'sticky top-0 z-50 w-full rounded-none border-x-0 border-t-0 border-b'
-      } bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-md rounded-lg p-1 transition-all ${
+      } bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-md rounded-lg p-1 transition-colors ${
         theme?.border ? theme.border : ''
       } ${className}`}
     >
@@ -218,7 +217,7 @@ export function ClinicalEditorToolbar({
           {/* Indicador Contextual de Campo Activo */}
           {activeFieldLabel && (
             <div className="hidden sm:flex items-center gap-1 px-2 py-1 rounded bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-[11px] font-bold text-[#1F4E79] dark:text-blue-300 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#1F4E79] dark:bg-blue-400 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#1F4E79] dark:bg-blue-400" />
               <span className="truncate max-w-[140px]">{activeFieldLabel}</span>
             </div>
           )}
@@ -426,7 +425,7 @@ export function ClinicalEditorToolbar({
                 className="px-2.5 py-1.5 min-h-[36px] rounded-md font-bold text-xs bg-gradient-to-r from-[#0B2F64] to-[#1F4E79] hover:from-[#1F4E79] hover:to-[#2E75B6] text-white transition flex items-center gap-1 shadow-xs disabled:opacity-50"
                 title="Autocompletar antecedentes negativos estándar"
               >
-                <Sparkles className="w-3 h-3 text-amber-300" />
+                <CheckCheck className="w-3 h-3 text-amber-300" />
                 <span>NEG</span>
               </button>
             )}

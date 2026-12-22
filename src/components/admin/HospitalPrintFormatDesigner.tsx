@@ -16,7 +16,6 @@ import {
 } from '../../types/printConfig';
 import {
   Printer,
-  Sparkles,
   Building2,
   Palette,
   Upload,
@@ -26,7 +25,7 @@ import {
   FileText,
   Shield,
 } from '../../constants/icons';
-import { Clipboard } from 'lucide-react';
+import { Clipboard, SlidersHorizontal } from 'lucide-react';
 import { cleanImageSource, pasteImageOrUrlFromClipboard } from '../../utils/imageInputHelper';
 import { openAsDocWin } from '../../utils/printOfficialClinical';
 
@@ -338,7 +337,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
             <Printer className="w-6 h-6 text-cyan-300" />
           </div>
           <div>
-            <h2 className={`text-lg font-black tracking-tight ${theme.text}`}>
+            <h2 className={`text-lg font-bold tracking-tight ${theme.text}`}>
               Diseñador de Formatos de Impresión
             </h2>
             <p className={`text-xs ${theme.muted}`}>
@@ -383,7 +382,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
           <button
             type="button"
             onClick={handleSave}
-            className="px-4 py-2 rounded-xl bg-[#0B2F64] dark:bg-sky-600 hover:bg-blue-800 dark:hover:bg-sky-500 text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-[#0B2F64] dark:bg-sky-600 hover:bg-blue-800 dark:hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition active:scale-95 cursor-pointer"
           >
             <Check className="w-4 h-4" />
             <span>Guardar Formato</span>
@@ -419,7 +418,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                   : `${theme.muted} hover:${theme.text} hover:bg-slate-200 dark:hover:bg-slate-700`
               }`}
             >
-              <Sparkles className="w-4 h-4 text-amber-500 dark:text-amber-300" />
+              <SlidersHorizontal className="w-4 h-4 text-amber-500 dark:text-amber-300" />
               <span>Digitalizador de Clientes</span>
             </button>
 
@@ -440,7 +439,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
           {/* TAB 1: MEMBRETE Y ESTILO */}
           {designerTab === 'membrete' && (
             <div className={`p-5 rounded-3xl border shadow-sm space-y-4 ${theme.panel}`}>
-              <h3 className={`text-sm font-black uppercase text-[#0B2F64] dark:text-cyan-400 flex items-center gap-2`}>
+              <h3 className={`text-sm font-bold uppercase text-[#0B2F64] dark:text-cyan-400 flex items-center gap-2`}>
                 <Palette className="w-4 h-4" />
                 Estilo Visual del Membrete
               </h3>
@@ -462,7 +461,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                       onClick={() => patch({ headerLayout: item.id as PrintHeaderLayout })}
                       className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
                         config.headerLayout === item.id
-                          ? 'border-[#0B2F64] dark:border-cyan-400 bg-blue-50/60 dark:bg-blue-950/40 text-blue-950 dark:text-blue-100 font-black ring-2 ring-[#0B2F64]/20'
+                          ? 'border-[#0B2F64] dark:border-cyan-400 bg-blue-50/60 dark:bg-blue-950/40 text-blue-950 dark:text-blue-100 font-bold ring-2 ring-[#0B2F64]/20'
                           : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700/70'
                       }`}
                     >
@@ -487,7 +486,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                       className={`w-8 h-8 rounded-xl border flex items-center justify-center transition cursor-pointer shadow-xs ${
                         config.accentColor.toLowerCase() === col.hex.toLowerCase()
                           ? 'ring-2 ring-offset-2 ring-[#0B2F64] scale-110'
-                          : 'border-slate-300 dark:border-slate-700 hover:scale-105'
+                          : 'border-slate-300 dark:border-slate-700 hover:border-slate-500'
                       }`}
                       style={{ backgroundColor: col.hex }}
                       title={col.name}
@@ -635,7 +634,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                       Tamaño del logotipo en documentos al imprimir
                     </span>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-black text-blue-700 dark:text-cyan-400 bg-blue-100 dark:bg-blue-950 px-2 py-0.5 rounded">
+                      <span className="font-mono font-bold text-blue-700 dark:text-cyan-400 bg-blue-100 dark:bg-blue-950 px-2 py-0.5 rounded">
                         {config.logoHeightPx || 64} px
                       </span>
                       <button
@@ -670,9 +669,9 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
           {designerTab === 'digitalizador' && (
             <div className={`p-5 rounded-3xl border shadow-sm space-y-5 ${theme.panel}`}>
               <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-amber-500" />
+                <SlidersHorizontal className="w-5 h-5 text-amber-500" />
                 <div>
-                  <h3 className={`text-sm font-black uppercase ${theme.text}`}>
+                  <h3 className={`text-sm font-bold uppercase ${theme.text}`}>
                     Papelería preimpresa y respaldo de plantilla
                   </h3>
                   <p className={`text-xs ${theme.muted}`}>
@@ -720,7 +719,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                       <span className="font-bold text-slate-700 dark:text-slate-300">
                         Margen superior reservado para el membrete físico:
                       </span>
-                      <span className="font-mono font-black text-blue-700 dark:text-cyan-400 bg-blue-100 dark:bg-blue-950 px-2 py-0.5 rounded">
+                      <span className="font-mono font-bold text-blue-700 dark:text-cyan-400 bg-blue-100 dark:bg-blue-950 px-2 py-0.5 rounded">
                         {config.topMarginMm} mm
                       </span>
                     </div>
@@ -793,7 +792,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
           {/* TAB 3: NORMATIVA Y PIE DE PÁGINA */}
           {designerTab === 'avanzado' && (
             <div className={`p-5 rounded-3xl border shadow-sm space-y-4 ${theme.panel}`}>
-              <h3 className={`text-sm font-black uppercase text-[#0B2F64] dark:text-cyan-400 flex items-center gap-2`}>
+              <h3 className={`text-sm font-bold uppercase text-[#0B2F64] dark:text-cyan-400 flex items-center gap-2`}>
                 <Shield className="w-4 h-4" />
                 Pie de Página y Firmas
               </h3>
@@ -883,7 +882,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
         {/* COLUMNA DERECHA: Simulador de Hoja Blanca en Vivo (5 cols) */}
         <div className="lg:col-span-5 space-y-3 sticky top-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+            <span className="text-xs font-bold uppercase text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
               <Printer className="w-4 h-4 text-[#0B2F64] dark:text-cyan-400" />
               Vista Previa en Vivo (Hoja de Impresión)
             </span>
@@ -937,7 +936,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
           <div className="w-full bg-white text-slate-900 rounded-2xl shadow-xl border border-slate-300 p-5 font-sans min-h-[520px] text-xs flex flex-col justify-between select-none relative overflow-hidden">
             {/* Marca de agua si está activa */}
             {config.showWatermark && (
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-5 rotate-[-30deg] font-black text-4xl text-slate-900 uppercase">
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-5 rotate-[-30deg] font-bold text-4xl text-slate-900 uppercase">
                 {config.watermarkText || config.institutionName}
               </div>
             )}
@@ -968,7 +967,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                         className="w-auto mx-auto object-contain mb-1"
                       />
                     )}
-                    <div className="font-black text-sm uppercase leading-tight" style={{ color: config.accentColor }}>
+                    <div className="font-bold text-sm uppercase leading-tight" style={{ color: config.accentColor }}>
                       {config.institutionName}
                     </div>
                     <div className="text-[10px] text-slate-500 font-semibold">{config.subtitle}</div>
@@ -988,7 +987,7 @@ export function HospitalPrintFormatDesigner({ theme, onNotify }: Props) {
                         />
                       )}
                       <div>
-                        <div className="font-black text-sm uppercase leading-tight" style={{ color: config.accentColor }}>
+                        <div className="font-bold text-sm uppercase leading-tight" style={{ color: config.accentColor }}>
                           {config.institutionName}
                         </div>
                         <div className="text-[10px] text-slate-500 font-semibold">{config.subtitle}</div>

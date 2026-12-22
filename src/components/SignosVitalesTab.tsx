@@ -1,3 +1,4 @@
+import { PlusCircle } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import type { FC } from 'react';
 import type { Patient, Theme, SignosVitales } from '../types';
@@ -9,7 +10,7 @@ import { useSectionLock } from '../hooks/useSectionLock';
 import { hasSignosData } from '../utils/sectionData';
 import { printTriageSheet, physicianFromProfile } from '../utils/clinicalPrint';
 import { logoUrl } from '../assets/brand';
-import { Printer, Activity, Heart, Sparkles } from '../constants/icons';
+import { Printer, Activity, Heart } from '../constants/icons';
 import {
   mergePatientSignos,
   acheSwiftVitalsFromSignos,
@@ -234,14 +235,14 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
       {/* Cronómetro Visual Triage Manchester */}
       <div className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl border text-xs ${isTriageOverdue ? 'border-red-500/60 bg-red-500/10' : `${theme.border} ${theme.panelAlt}`}`}>
         <div className="flex items-center gap-2">
-          <span className={`px-2.5 py-0.5 rounded-full font-black uppercase text-[10px] ${triageMeta.badge}`}>
+          <span className={`px-2.5 py-0.5 rounded-full font-bold uppercase text-[10px] ${triageMeta.badge}`}>
             Triage {triageColorLabel}
           </span>
           <span className={`font-semibold ${theme.text}`}>{triageMeta.label}</span>
         </div>
         <div className="flex items-center gap-2 font-mono text-[11px]">
           <span className={theme.muted}>Tiempo desde ingreso:</span>
-          <span className={`font-black px-2 py-0.5 rounded ${isTriageOverdue ? 'bg-red-600 text-white animate-pulse' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}`}>
+          <span className={`font-bold px-2 py-0.5 rounded ${isTriageOverdue ? 'bg-red-600 text-white animate-pulse' : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200'}`}>
             {elapsedMinutes} min / meta ≤{triageMeta.targetMin} min
           </span>
         </div>
@@ -417,7 +418,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
                   <Activity className="w-3.5 h-3.5" />
                   Escala de Coma de Glasgow (GCS)
                 </span>
-                <span className="text-xs font-black px-2 py-0.5 rounded bg-mdc-blue text-white">
+                <span className="text-xs font-bold px-2 py-0.5 rounded bg-mdc-blue text-white">
                   {gcsTotal}/15
                 </span>
               </div>
@@ -472,7 +473,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
                 onClick={applyGcsToNotes}
                 className="mt-3 w-full his-btn-secondary min-h-[44px] text-xs py-2 flex items-center justify-center gap-1.5 font-bold"
               >
-                <Sparkles className="w-4 h-4 text-mdc-teal" />
+                <PlusCircle className="w-4 h-4 text-mdc-teal" />
                 <span>Insertar Glasgow ({gcsTotal}/15) en Notas</span>
               </button>
             </div>
@@ -484,7 +485,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
                   <Heart className="w-3.5 h-3.5" />
                   Escala de Dolor (EVA 0-10)
                 </span>
-                <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 shadow-xs">
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 shadow-xs">
                   {evaDolor}/10
                 </span>
               </div>
@@ -509,7 +510,7 @@ export const SignosVitalesTab: FC<Props> = ({ patient, onSave, theme, readOnly, 
                       key={num}
                       type="button"
                       onClick={() => applyEvaToNotes(num)}
-                      className={`min-h-[44px] h-11 rounded-xl text-xs font-black transition flex items-center justify-center ${
+                      className={`min-h-[44px] h-11 rounded-xl text-xs font-bold transition flex items-center justify-center ${
                         isSelected ? `${bg} ring-2 ring-white dark:ring-slate-900 shadow-md scale-105` : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700'
                       }`}
                       aria-label={`Nivel de dolor ${num} de 10`}

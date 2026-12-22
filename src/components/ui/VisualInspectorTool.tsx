@@ -5,10 +5,8 @@ import {
   Copy, 
   Check, 
   MapPin, 
-  Sparkles, 
   ChevronRight,
-  Trash2,
-} from 'lucide-react';
+  Trash2, Lightbulb } from 'lucide-react';
 
 interface MarkedPin {
   id: string;
@@ -234,8 +232,8 @@ export function VisualInspectorTool() {
             borderRadius: '6px',
             pointerEvents: 'none',
             zIndex: 99990,
-            boxShadow: '0 0 16px rgba(0, 212, 178, 0.4)',
-            transition: 'all 0.08s ease-out',
+            boxShadow: '0 4px 12px rgba(15, 23, 42, 0.25)',
+            transition: 'opacity 0.08s ease-out',
           }}
         >
           <div
@@ -272,7 +270,7 @@ export function VisualInspectorTool() {
           }}
           className="group"
         >
-          <div className="w-6 h-6 rounded-full bg-rose-600 text-white font-black text-xs flex items-center justify-center shadow-lg border-2 border-white animate-bounce cursor-pointer">
+          <div className="w-6 h-6 rounded-full bg-rose-600 text-white font-bold text-xs flex items-center justify-center shadow-lg border-2 border-white animate-bounce cursor-pointer">
             {pin.num}
           </div>
           <div className="hidden group-hover:block absolute bottom-7 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[11px] p-2 rounded-lg shadow-xl border border-slate-700 whitespace-nowrap z-50">
@@ -388,8 +386,8 @@ export function VisualInspectorTool() {
           <div className="bg-gradient-to-r from-slate-950 to-[#0A2540] border-2 border-teal-400 text-white p-3 rounded-2xl shadow-2xl max-w-sm animate-in slide-in-from-bottom duration-200 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-teal-400 animate-ping" />
-                <span className="text-xs font-black text-teal-300 uppercase tracking-wider">
+                <span className="w-2.5 h-2.5 rounded-full bg-teal-400" />
+                <span className="text-xs font-bold text-teal-300 uppercase tracking-wider">
                   Modo Señalador Activo
                 </span>
               </div>
@@ -419,7 +417,7 @@ export function VisualInspectorTool() {
           <div className="w-80 bg-slate-900 border border-slate-700 rounded-2xl p-4 shadow-2xl text-white space-y-3 animate-in slide-in-from-bottom duration-150">
             <div className="flex items-center justify-between border-b border-slate-800 pb-2">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400" />
+                <Lightbulb className="w-4 h-4 text-amber-400" />
                 <h4 className="text-xs font-bold text-white">Sugerencias en Vivo</h4>
               </div>
               <button
@@ -471,14 +469,14 @@ export function VisualInspectorTool() {
             className="px-3 py-2 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-400 text-xs font-bold shadow-xl flex items-center gap-1.5 transition"
             title="Ver sugerencias visuales del Asistente"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Lightbulb className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Sugerencias</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsActive(false)}
-            className="px-4 py-2.5 rounded-full text-xs font-black shadow-2xl flex items-center gap-2 transition cursor-pointer border bg-teal-400 text-slate-950 border-teal-300 ring-4 ring-teal-400/30"
+            className="px-4 py-2.5 rounded-full text-xs font-bold shadow-2xl flex items-center gap-2 transition cursor-pointer border bg-teal-400 text-slate-950 border-teal-300 ring-4 ring-teal-400/30"
             title="Desactivar señalador (Alt + S)"
           >
             <Crosshair className="w-4 h-4 animate-spin" />

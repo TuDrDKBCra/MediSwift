@@ -1,3 +1,4 @@
+import { FilePlus2, FileText } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
 import type { Patient, Med, Theme, RecetaItem } from '../types';
 import { TextArea } from './forms';
@@ -12,7 +13,6 @@ import {
   AlertTriangle,
   Trash2,
   CheckCircle,
-  Sparkles,
   Pill,
   BookOpen,
   Send,
@@ -296,7 +296,7 @@ export const RecetaTab = ({
     <div className="space-y-4 max-w-7xl mx-auto w-full">
       {/* Alerta de Alergias destacada */}
       {allergyWarnings.length > 0 && (
-        <div className="p-4 rounded-2xl bg-red-600/10 border-2 border-red-500 text-red-600 dark:text-red-400 flex items-start gap-3.5 shadow-md animate-pulse">
+        <div className="p-4 rounded-2xl bg-red-600/10 border-2 border-red-500 text-red-600 dark:text-red-400 flex items-start gap-3.5 shadow-md animate-pulse motion-reduce:animate-none">
           <AlertTriangle className="w-6 h-6 shrink-0 text-red-500 mt-0.5" />
           <div className="text-xs sm:text-sm">
             <p className="font-extrabold uppercase tracking-wide flex items-center gap-1.5">
@@ -315,7 +315,7 @@ export const RecetaTab = ({
       {!fieldsLocked && (
         <div className={`p-3.5 rounded-2xl border ${theme.panelAlt} ${theme.border} shadow-xs`}>
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
               <Pill className="w-4 h-4 text-teal-500" />
               Esquemas Terapéuticos Frecuentes (Prescripción Rápida)
             </span>
@@ -329,8 +329,8 @@ export const RecetaTab = ({
                 onClick={() => handleApplyTemplate(tmpl)}
                 className="p-2.5 min-h-[44px] rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-teal-500 hover:shadow-xs text-left transition flex items-center gap-2 group"
               >
-                <div className="p-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 group-hover:scale-110 transition shrink-0">
-                  <Sparkles className="w-3.5 h-3.5" />
+                <div className="p-1.5 rounded-lg bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 transition-colors shrink-0">
+                  <FilePlus2 className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate group-hover:text-teal-600 transition">
@@ -352,7 +352,7 @@ export const RecetaTab = ({
         {!fieldsLocked && (
           <div className="xl:col-span-6 space-y-4">
             {medStockLoading && (
-              <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/20 text-xs text-mdc-teal font-semibold animate-pulse">
+              <div className="p-3 rounded-xl bg-teal-500/10 border border-teal-500/20 text-xs text-mdc-teal font-semibold animate-pulse motion-reduce:animate-none">
                 Sincronizando inventario de farmacia en vivo…
               </div>
             )}
@@ -499,7 +499,7 @@ export const RecetaTab = ({
             {!fieldsLocked && (
               <div className="mb-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-1.5">
                 <div className="flex items-center gap-1 text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                  <Sparkles className="w-3 h-3 text-mdc-teal" />
+                  <FileText className="w-3 h-3 text-mdc-teal" />
                   <span>Insertar texto rápido al final de la receta:</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -558,7 +558,7 @@ export const RecetaTab = ({
 
       {pharmacyRequests.length > 0 && onCancelPharmacyRequest && (
         <div className="mt-6">
-          <h3 className={`text-sm font-black uppercase mb-3 ${theme.text}`}>Solicitudes de Farmacia</h3>
+          <h3 className={`text-sm font-bold uppercase mb-3 ${theme.text}`}>Solicitudes de Farmacia</h3>
           <PharmacyRequestsPanel
             theme={theme}
             requests={pharmacyRequests}

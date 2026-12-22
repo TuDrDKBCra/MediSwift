@@ -372,7 +372,7 @@ export const Section08AparatosSistemas: React.FC<BaseSectionProps> = ({
 
   return (
     <div
-      className={`as-section-group transition-all duration-200 ${
+      className={`as-section-group transition-colors duration-200 ${
         isSectionFocused ? 'ring-1 ring-[#1F4E79]/40' : ''
       }`}
       id="sec-ipas"
@@ -405,7 +405,7 @@ export const Section08AparatosSistemas: React.FC<BaseSectionProps> = ({
               key={sys.id}
               data-sys-id={sys.id}
               onClick={() => handleRowClick(sys.id)}
-              className={`as-row-sys transition-all duration-200 ${
+              className={`as-row-sys transition-colors duration-200 ${
                 isSubfocused ? 'bg-sky-50/30' : ''
               }`}
             >

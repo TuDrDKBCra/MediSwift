@@ -64,7 +64,7 @@ export function PreviousAmbulatoryPromptModal({
               className="his-btn-primary w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold cursor-pointer"
             >
               <UserCheck className="w-4 h-4 shrink-0" />
-              <span>Ya se retiró — Dar de Alta y continuar</span>
+              <span>Ya se retiró: dar de alta y continuar</span>
             </button>
 
             <button
@@ -73,7 +73,7 @@ export function PreviousAmbulatoryPromptModal({
               className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer ${theme.border} ${theme.text}`}
             >
               <BookmarkCheck className="w-4 h-4 shrink-0" />
-              <span>Sigue en unidad — Dejar guardado y continuar</span>
+              <span>Sigue en unidad: dejar guardado y continuar</span>
             </button>
 
             <button

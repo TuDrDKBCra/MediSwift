@@ -78,11 +78,11 @@ export function AnalyticsQualityAudit({
     <div className="space-y-6">
       {/* 1. Score Global de Expediente Clínico y Resumen */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-blue-600`}>
-          <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
+          <span className={`text-[11px] font-semibold ${theme.muted} block`}>
             Cumplimiento de Expediente Clínico
           </span>
-          <div className="text-2xl font-black mt-1 text-blue-600 dark:text-blue-400">
+          <div className="text-2xl font-bold mt-1 text-blue-600 dark:text-blue-400">
             {auditSummary.promedioScore}%
           </div>
           <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 block">
@@ -90,11 +90,11 @@ export function AnalyticsQualityAudit({
           </span>
         </div>
 
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-emerald-500`}>
-          <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
+          <span className={`text-[11px] font-semibold ${theme.muted} block`}>
             Aptos para Firma Legal
           </span>
-          <div className="text-2xl font-black mt-1 text-emerald-600 dark:text-emerald-400">
+          <div className="text-2xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">
             {auditSummary.aptosFirma} pac.
           </div>
           <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 block">
@@ -102,11 +102,11 @@ export function AnalyticsQualityAudit({
           </span>
         </div>
 
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-amber-500`}>
-          <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
+          <span className={`text-[11px] font-semibold ${theme.muted} block`}>
             Expedientes Parciales
           </span>
-          <div className="text-2xl font-black mt-1 text-amber-500">
+          <div className="text-2xl font-bold mt-1 text-amber-500">
             {auditSummary.parciales + auditSummary.incompletos}
           </div>
           <span className={`text-[11px] font-semibold ${theme.muted} mt-1 block`}>
@@ -114,11 +114,11 @@ export function AnalyticsQualityAudit({
           </span>
         </div>
 
-        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border} border-l-4 border-l-rose-500`}>
-          <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted} block`}>
+        <div className={`p-4 rounded-2xl border ${theme.panel} ${theme.border}`}>
+          <span className={`text-[11px] font-semibold ${theme.muted} block`}>
             Pendientes de Código CIE-10
           </span>
-          <div className="text-2xl font-black mt-1 text-rose-600 dark:text-rose-400">
+          <div className="text-2xl font-bold mt-1 text-rose-600 dark:text-rose-400">
             {auditSummary.missingCie10.length}
           </div>
           <span className={`text-[11px] font-semibold ${theme.muted} mt-1 block`}>
@@ -131,7 +131,7 @@ export function AnalyticsQualityAudit({
       <div className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm space-y-4`}>
         <div className="flex justify-between items-center">
           <div>
-            <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-blue-600" />
               Distribución de Niveles de Calidad de Expediente Clínico
             </h3>
@@ -159,7 +159,7 @@ export function AnalyticsQualityAudit({
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{lvl.label}</span>
                 </div>
                 <div className="flex justify-between items-baseline">
-                  <span className={`text-2xl font-black ${lvl.text}`}>{lvl.count}</span>
+                  <span className={`text-2xl font-bold ${lvl.text}`}>{lvl.count}</span>
                   <span className="text-xs font-bold text-slate-400">{pct}%</span>
                 </div>
               </div>

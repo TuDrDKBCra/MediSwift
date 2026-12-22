@@ -290,7 +290,7 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
             <BarChart3 className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
               Tablero Ejecutivo de Analítica y Rendimiento Hospitalario
               <span className="text-[10px] uppercase px-2.5 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 font-extrabold border border-blue-500/20">
                 Analítica HIS
@@ -336,17 +336,17 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
         {/* KPI 1: Tiempo Promedio Urgencias */}
         <div
           onClick={() => onQuickFilter?.('status', 'urgencias')}
-          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 ${theme.panel} ${theme.border} border-l-4 border-l-amber-500`}
+          className={`p-4 rounded-2xl border transition-colors duration-150 cursor-pointer hover:shadow-md ${theme.panel} ${theme.border}`}
         >
           <div className="flex justify-between items-start">
-            <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
+            <span className={`text-[11px] font-semibold ${theme.muted}`}>
               Espera Urgencias
             </span>
             <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500">
               <Clock className="w-4 h-4" />
             </div>
           </div>
-          <div className={`text-2xl font-black mt-2 ${theme.text}`}>
+          <div className={`text-2xl font-bold mt-2 ${theme.text}`}>
             {summary.averageWaitTimeMinutes.toFixed(1)} <span className="text-xs font-semibold text-slate-500">min</span>
           </div>
           <div className="flex items-center gap-1 mt-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
@@ -357,17 +357,17 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
         {/* KPI 2: Tasa de Admisión Hospitalaria */}
         <div
           onClick={() => onQuickFilter?.('status', 'Hospitalizado')}
-          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 ${theme.panel} ${theme.border} border-l-4 border-l-blue-600`}
+          className={`p-4 rounded-2xl border transition-colors duration-150 cursor-pointer hover:shadow-md ${theme.panel} ${theme.border}`}
         >
           <div className="flex justify-between items-start">
-            <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
+            <span className={`text-[11px] font-semibold ${theme.muted}`}>
               Tasa de Admisión
             </span>
             <div className="p-2 rounded-xl bg-blue-600/10 text-blue-600">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black mt-2 text-blue-600 dark:text-blue-400">
+          <div className="text-2xl font-bold mt-2 text-blue-600 dark:text-blue-400">
             {summary.admissionRatePercentage.toFixed(1)}%
           </div>
           <div className="flex items-center gap-1 mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
@@ -378,17 +378,17 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
         {/* KPI 3: Unidades de Medicamentos Consumidas */}
         <div
           onClick={() => onQuickFilter?.('service', 'farmacia')}
-          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 ${theme.panel} ${theme.border} border-l-4 border-l-indigo-500`}
+          className={`p-4 rounded-2xl border transition-colors duration-150 cursor-pointer hover:shadow-md ${theme.panel} ${theme.border}`}
         >
           <div className="flex justify-between items-start">
-            <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
+            <span className={`text-[11px] font-semibold ${theme.muted}`}>
               Consumo Farmacia
             </span>
             <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500">
               <Pill className="w-4 h-4" />
             </div>
           </div>
-          <div className={`text-2xl font-black mt-2 ${theme.text}`}>
+          <div className={`text-2xl font-bold mt-2 ${theme.text}`}>
             {summary.totalMedicationsConsumed} <span className="text-xs font-semibold text-slate-500">uds</span>
           </div>
           <div className="flex items-center gap-1 mt-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
@@ -399,17 +399,17 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
         {/* KPI 4: Pacientes Activos en Cohorte */}
         <div
           onClick={() => onQuickFilter?.('status', 'all')}
-          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 ${theme.panel} ${theme.border} border-l-4 border-l-emerald-500`}
+          className={`p-4 rounded-2xl border transition-colors duration-150 cursor-pointer hover:shadow-md ${theme.panel} ${theme.border}`}
         >
           <div className="flex justify-between items-start">
-            <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
+            <span className={`text-[11px] font-semibold ${theme.muted}`}>
               Censo Total
             </span>
             <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500">
               <Users className="w-4 h-4" />
             </div>
           </div>
-          <div className={`text-2xl font-black mt-2 ${theme.text}`}>
+          <div className={`text-2xl font-bold mt-2 ${theme.text}`}>
             {summary.totalPatients}
           </div>
           <div className="flex items-center gap-1 mt-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -420,17 +420,17 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
         {/* KPI 5: Triage Rojo Crítico */}
         <div
           onClick={() => onQuickFilter?.('triage', 'Rojo')}
-          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 ${theme.panel} ${theme.border} border-l-4 border-l-red-500`}
+          className={`p-4 rounded-2xl border transition-colors duration-150 cursor-pointer hover:shadow-md ${theme.panel} ${theme.border}`}
         >
           <div className="flex justify-between items-start">
-            <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
+            <span className={`text-[11px] font-semibold ${theme.muted}`}>
               Triage Rojo
             </span>
             <div className="p-2 rounded-xl bg-red-500/10 text-red-500">
               <Activity className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-black mt-2 text-red-600 dark:text-red-400">
+          <div className="text-2xl font-bold mt-2 text-red-600 dark:text-red-400">
             {summary.triageDistribution.rojo}
           </div>
           <div className="flex items-center gap-1 mt-1 text-[11px] font-bold text-amber-500">
@@ -441,19 +441,17 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
         {/* KPI 6: Stock Crítico de Farmacia */}
         <div
           onClick={() => onQuickFilter?.('stock', 'critical')}
-          className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer hover:shadow-lg hover:-translate-y-0.5 ${theme.panel} ${theme.border} border-l-4 ${
-            summary.criticalStockCount > 0 ? 'border-l-rose-500' : 'border-l-emerald-500'
-          }`}
+          className={`p-4 rounded-2xl border transition-colors duration-150 cursor-pointer hover:shadow-md ${theme.panel} ${theme.border}`}
         >
           <div className="flex justify-between items-start">
-            <span className={`text-[10px] uppercase tracking-wider font-extrabold ${theme.muted}`}>
+            <span className={`text-[11px] font-semibold ${theme.muted}`}>
               Alerta Inventario
             </span>
             <div className={`p-2 rounded-xl ${summary.criticalStockCount > 0 ? 'bg-rose-500/10 text-rose-500' : 'bg-emerald-500/10 text-emerald-500'}`}>
               <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
-          <div className={`text-2xl font-black mt-2 ${theme.text}`}>
+          <div className={`text-2xl font-bold mt-2 ${theme.text}`}>
             {summary.criticalStockCount}
           </div>
           <div className="flex items-center gap-1 mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
@@ -468,7 +466,7 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
         <div className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm flex flex-col justify-between`}>
           <div className="mb-4">
             <div className="flex justify-between items-center">
-              <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Clock className="w-4 h-4 text-amber-500" />
                 Distribución de Tiempo de Espera
               </h3>
@@ -508,7 +506,7 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
         <div className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm flex flex-col justify-between`}>
           <div className="mb-4">
             <div className="flex justify-between items-center">
-              <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <PieChart className="w-4 h-4 text-blue-600" />
                 Tasa de Admisión vs Egreso
               </h3>
@@ -543,7 +541,7 @@ export const ExecutiveAnalyticsDashboard: React.FC<ExecutiveAnalyticsDashboardPr
         <div className={`p-6 rounded-2xl border ${theme.panel} ${theme.border} shadow-sm flex flex-col justify-between`}>
           <div className="mb-4">
             <div className="flex justify-between items-center">
-              <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Pill className="w-4 h-4 text-indigo-500" />
                 Volumen de Consumo Farmacéutico
               </h3>
