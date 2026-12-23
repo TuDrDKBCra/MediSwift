@@ -86,9 +86,9 @@ function stagePillStyle(active: boolean, isDark: boolean): CSSProperties | undef
   if (!active) return undefined;
   if (isDark) {
     return {
-      backgroundColor: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 22%, transparent)',
-      color: 'var(--ms-primary-ink, #E0F2FE)',
-      borderColor: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 45%, transparent)',
+      backgroundColor: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 28%, #1e293b)',
+      color: 'var(--ms-text, #F8FAFC)',
+      borderColor: 'color-mix(in srgb, var(--ms-primary-dark, var(--ms-accent, #38BDF8)) 60%, #94a3b8)',
     };
   }
   return {

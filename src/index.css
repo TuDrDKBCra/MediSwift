@@ -2235,9 +2235,12 @@ dialog.ms-native-dialog::backdrop {
 }
 
 /* FullCalendar: contraste AA en días adyacentes, target >= 24px y título de 1 línea */
+.agenda-calendar .fc .fc-day-other .fc-daygrid-day-top {
+  opacity: 1 !important;
+}
 .agenda-calendar .fc .fc-day-other .fc-daygrid-day-number {
   color: var(--ms-muted) !important;
-  opacity: 0.9 !important;
+  opacity: 1 !important;
 }
 .agenda-calendar .fc .fc-daygrid-day-number {
   min-width: 24px;
