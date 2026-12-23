@@ -24,7 +24,7 @@ export const BRAND = {
 
 export const lightTheme: Theme = {
   bg: 'bg-his-content',
-  panel: 'bg-his-surface border-slate-200 text-slate-900 rounded-[2px] shadow-xs',
+  panel: 'bg-his-surface border-slate-200 border-t-2 border-t-[var(--ms-primary)] text-slate-900 rounded-[2px]',
   panelAlt: 'bg-his-panel-header border-slate-200 text-slate-900 rounded-[2px]',
   input: 'bg-his-surface border-slate-300 text-slate-900 placeholder:text-slate-500 focus:border-mdc-blue focus:ring-1 focus:ring-mdc-blue font-normal rounded-[2px] transition duration-150',
   text: 'text-slate-900',
@@ -40,7 +40,7 @@ export const lightTheme: Theme = {
 
 export const darkTheme: Theme = {
   bg: 'bg-his-content',
-  panel: 'bg-his-surface border-white/[0.15] text-slate-50 rounded-[2px] shadow-sm',
+  panel: 'bg-his-surface border-white/[0.15] border-t-2 border-t-[var(--ms-primary-dark,#38BDF8)] text-slate-50 rounded-[2px]',
   panelAlt: 'bg-his-panel-header border-white/[0.15] text-slate-50 rounded-[2px]',
   input: 'bg-his-panel-header border-white/[0.15] text-slate-50 placeholder:text-slate-400 focus:border-mdc-teal focus:ring-1 focus:ring-mdc-teal font-normal rounded-[2px] transition duration-150',
   text: 'text-slate-50',

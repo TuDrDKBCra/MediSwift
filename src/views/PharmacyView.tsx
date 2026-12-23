@@ -862,7 +862,7 @@ export function PharmacyView({
                     onClick={() => handleThresholdChange(days)}
                     className={`px-2.5 py-1 min-h-[28px] rounded-[2px] text-xs font-bold transition cursor-pointer ${
                       alertDaysThreshold === days
-                        ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark,#0D1F1B)] shadow-xs'
+                        ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark,#38BDF8)] dark:text-[var(--ms-on-primary-dark,#082F49)]'
                         : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
                     }`}
                   >

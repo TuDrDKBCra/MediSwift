@@ -551,7 +551,7 @@ export function PatientVisitHub({
               });
               setShowVitalsModal(true);
             }}
-            className="p-3 rounded-[2px] bg-[var(--ms-primary)] hover:opacity-90 text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark,#0D1F1B)] flex flex-col items-center justify-center gap-1.5 shadow-sm transition-opacity duration-150 cursor-pointer text-center min-h-[58px]"
+            className="p-3 rounded-[2px] bg-[var(--ms-primary)] hover:opacity-90 text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark,#38BDF8)] dark:text-[var(--ms-on-primary-dark,#082F49)] flex flex-col items-center justify-center gap-1.5 transition-opacity duration-150 cursor-pointer text-center min-h-[58px]"
           >
             <Heart className="w-5 h-5" aria-hidden="true" />
             <span className="text-xs font-bold">Signos Vitales</span>

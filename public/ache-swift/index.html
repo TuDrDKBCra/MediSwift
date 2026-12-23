@@ -19,7 +19,7 @@
 <title>Ache-Swift · Historia Clínica</title>
 <!-- ACHE-SWIFT PWA -->
 <meta name="application-name" content="Ache-Swift">
-<meta name="theme-color" content="#F4F3EF">
+<meta name="theme-color" content="#F8FAFC">
 <meta name="color-scheme" content="light dark">
 <meta name="description" content="Ache-Swift — Expediente clínico electrónico y formatos médicos sincronizados con MediSwift.">
 <meta name="mobile-web-app-capable" content="yes">
@@ -6472,56 +6472,59 @@
 <link rel="stylesheet" href="./mobile-portrait.css" media="(max-width: 1024px)">
 
 
-<style id="as-theme-archivo-suizo">
+<style id="as-theme-monocromo-personalizado">
 @media screen {
   :root {
-    --ms-bg-light: #F4F3EF;
-    --ms-surface-light: #FCFCFA;
-    --ms-bg-canvas: #F4F3EF;
-    --ms-surface: #FCFCFA;
-    --ms-surface-alt: #EAE8E1;
-    --ms-border: #D5D2C7;
-    --ms-border-strong: #B3AEA0;
-    --ms-text: #181A18;
-    --ms-muted: #525651;
-    --bg: #F4F3EF;
-    --surface: #FCFCFA;
-    --text: #181A18;
-    --muted: #525651;
-    --border: #D5D2C7;
-    --ms-primary: #1D3D35;
+    --ms-bg-light: #F8FAFC;
+    --ms-surface-light: #FFFFFF;
+    --ms-bg-canvas: #F8FAFC;
+    --ms-surface: #FFFFFF;
+    --ms-surface-alt: #F1F5F9;
+    --ms-border: #CBD5E1;
+    --ms-border-strong: #94A3B8;
+    --ms-text: #0F172A;
+    --ms-muted: #475569;
+    --bg: #F8FAFC;
+    --surface: #FFFFFF;
+    --text: #0F172A;
+    --muted: #475569;
+    --border: #CBD5E1;
+    --ms-primary: #0B1F3A;
     --ms-on-primary: #FFFFFF;
-    --ms-brand-soft: #E1ECE8;
-    --blue: #1D3D35;
+    --ms-accent: #0284C7;
+    --ms-accent-ink: #0369A1;
+    --ms-brand-soft: rgba(11, 31, 58, 0.10);
+    --blue: #0369A1;
     --as-ui-radius: 2px;
-    --as-ui-shadow: 0 1px 3px rgba(24, 26, 24, 0.08);
+    --as-ui-shadow: none;
     --as-font-tech: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
   }
   html[data-theme="dark"],
   body.dark {
     color-scheme: dark;
-    --ms-bg-dark: #131513;
-    --ms-surface-dark: #1B1E1B;
-    --ms-bg-canvas: #131513;
-    --ms-surface: #1B1E1B;
-    --ms-surface-alt: #242824;
-    --ms-border: #303530;
-    --ms-border-strong: #464D46;
-    --ms-text: #EAE9E4;
-    --ms-muted: #A4A9A1;
-    --bg: #131513;
-    --surface: #1B1E1B;
-    --text: #EAE9E4;
-    --muted: #A4A9A1;
-    --border: #303530;
-    --ms-primary-dark: #6FB8A5;
-    --ms-on-primary-dark: #0D1F1B;
-    --ms-brand-soft: #1B302B;
-    --blue: #6FB8A5;
-    --as-ui-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
+    --ms-bg-dark: #090D16;
+    --ms-surface-dark: #111827;
+    --ms-bg-canvas: #090D16;
+    --ms-surface: #111827;
+    --ms-surface-alt: #182234;
+    --ms-border: rgba(255, 255, 255, 0.14);
+    --ms-border-strong: rgba(255, 255, 255, 0.24);
+    --ms-text: #F8FAFC;
+    --ms-muted: #A5B4C6;
+    --bg: #090D16;
+    --surface: #111827;
+    --text: #F8FAFC;
+    --muted: #A5B4C6;
+    --border: rgba(255, 255, 255, 0.14);
+    --ms-primary-dark: #38BDF8;
+    --ms-on-primary-dark: #082F49;
+    --ms-accent-ink: #7DD3FC;
+    --ms-brand-soft: rgba(56, 189, 248, 0.16);
+    --blue: #7DD3FC;
+    --as-ui-shadow: none;
   }
 
-  /* Tipografía técnica, radios de 2px y sombras sutiles en el marco de la app */
+  /* Tipografía técnica, radios de 2px y superficies planas con filete superior de 2px */
   body {
     font-family: var(--as-font-tech);
     background: var(--ms-bg-canvas);
@@ -6551,7 +6554,22 @@
   .historial-panel,
   .cloud-modal,
   .his-search-box {
-    box-shadow: var(--as-ui-shadow);
+    box-shadow: none;
+    border-top: 2px solid var(--ms-primary);
+  }
+  html[data-theme="dark"] :is(.config-wrap, .as-cfg-card, .rec-card, .rec-filter-bar, .historial-panel, .cloud-modal, .his-search-box),
+  body.dark :is(.config-wrap, .as-cfg-card, .rec-card, .rec-filter-bar, .historial-panel, .cloud-modal, .his-search-box) {
+    border-top-color: var(--ms-primary-dark);
+  }
+  .as-topbar,
+  #as_topbar,
+  .toolbar {
+    box-shadow: none;
+    border-bottom: 2px solid var(--ms-primary);
+  }
+  html[data-theme="dark"] :is(.as-topbar, #as_topbar, .toolbar),
+  body.dark :is(.as-topbar, #as_topbar, .toolbar) {
+    border-bottom-color: var(--ms-primary-dark);
   }
 
   /* Etiquetas uppercase compactas y números tabulares */

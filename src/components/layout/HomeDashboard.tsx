@@ -331,7 +331,7 @@ export function HomeDashboard({
           return (
             <div
               key={kpi.id}
-              className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-4 flex flex-col justify-between gap-1.5"
+              className="ms-kpi-card rounded-[2px] border border-[var(--ms-border)] bg-[var(--ms-surface)] p-4 flex flex-col justify-between gap-1.5"
             >
               <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[var(--ms-muted)]">
                 <Icon className={`w-3.5 h-3.5 shrink-0 ${kpi.iconClass}`} aria-hidden />

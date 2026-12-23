@@ -282,7 +282,7 @@ export function Header({
 
   return (
     <header
-      className="h-app-header bg-[var(--ms-surface)] text-[var(--ms-text)] border-b border-[var(--ms-border)] flex flex-col shrink-0 pt-[env(safe-area-inset-top,0px)] select-none overflow-visible relative z-[100] shadow-xs"
+      className="h-app-header bg-[var(--ms-surface)] text-[var(--ms-text)] border-b-2 border-b-[var(--ms-primary)] dark:border-b-[var(--ms-primary-dark,#38BDF8)] flex flex-col shrink-0 pt-[env(safe-area-inset-top,0px)] select-none overflow-visible relative z-[100]"
       role="banner"
     >
       <div className="min-h-[48px] flex items-center justify-between gap-2 px-2 sm:px-3 lg:px-4">
@@ -567,7 +567,7 @@ export function Header({
                 aria-current={isActive ? 'page' : undefined}
                 className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[28px] rounded-[2px] text-[11px] uppercase tracking-wider font-semibold whitespace-nowrap transition cursor-pointer shrink-0 ${FOCUS_RING} ${
                   isActive
-                    ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark,#6FB8A5)] dark:text-[var(--ms-on-primary-dark,#0D1F1B)]'
+                    ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark,#38BDF8)] dark:text-[var(--ms-on-primary-dark,#082F49)]'
                     : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
                 }`}
               >
@@ -597,7 +597,7 @@ export function Header({
                 aria-haspopup="menu"
                 className={`inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] rounded-[2px] text-[11px] uppercase tracking-wider font-semibold whitespace-nowrap transition cursor-pointer ${FOCUS_RING} ${
                   mgmtActive
-                    ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark,#6FB8A5)] dark:text-[var(--ms-on-primary-dark,#0D1F1B)]'
+                    ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark,#38BDF8)] dark:text-[var(--ms-on-primary-dark,#082F49)]'
                     : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
                 }`}
               >
