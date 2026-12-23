@@ -18,6 +18,7 @@ import {
   ArrowRight,
   MoreHorizontal,
 } from '../constants/icons';
+import { CheckSquare, Square } from 'lucide-react';
 import { insurerDisplayName, insurerBadgeCssVars } from '../utils/insurerDisplay';
 import { HospitalBedMap } from '../components/census/HospitalBedMap';
 import { PatientSearchFilters } from '../components/patients/PatientSearchFilters';
@@ -523,19 +524,19 @@ export function PatientsView({
                   <button
                     type="button"
                     onClick={handleToggleSelectAll}
-                    className={`inline-flex items-center gap-2 px-3 py-1.5 min-h-[44px] lg:min-h-[34px] rounded-xl text-xs font-medium border transition cursor-pointer ${
+                    aria-pressed={allFilteredSelected}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 min-h-[34px] lg:min-h-[28px] rounded-[2px] text-xs font-medium border transition cursor-pointer ${
                       allFilteredSelected
-                        ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] border-[var(--ms-primary)] dark:bg-sky-500/15 dark:text-sky-200 dark:border-sky-400/40'
+                        ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary-ink)] border-[var(--ms-primary)]'
                         : 'border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
                     }`}
                     title={allFilteredSelected ? 'Deseleccionar todos' : 'Seleccionar todos los visibles'}
                   >
-                    <input
-                      type="checkbox"
-                      checked={allFilteredSelected}
-                      onChange={() => {}}
-                      className="w-3.5 h-3.5 rounded pointer-events-none"
-                    />
+                    {allFilteredSelected ? (
+                      <CheckSquare className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Square className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    )}
                     <span>{allFilteredSelected ? 'Deseleccionar' : 'Seleccionar todo'}</span>
                   </button>
                 )}
@@ -785,7 +786,7 @@ export function PatientsView({
           </div>
           ) : (
           /* Vista de Tabla Limpia para Escritorio y Tablets (>= 768px) */
-          <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] overflow-x-auto">
+          <div className="ms-table-container max-h-[calc(100dvh-260px)] rounded-[2px] border border-[var(--ms-border)] bg-[var(--ms-surface)]" tabIndex={0} role="region" aria-label="Tabla de pacientes y expedientes">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-[11px] font-semibold text-[var(--ms-muted)]">

@@ -322,7 +322,7 @@ export function PatientBanner({
             onClick={onClosePatient}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ms-muted)] hover:text-[var(--ms-text)] px-2.5 py-1 rounded-xl bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] shrink-0 min-h-[44px] lg:min-h-[34px] transition cursor-pointer"
             title="Salir del expediente y volver a la lista"
-            aria-label="Cerrar expediente"
+            aria-label="Salir del expediente"
           >
             <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden />
             <span className="hidden sm:inline">Salir</span>

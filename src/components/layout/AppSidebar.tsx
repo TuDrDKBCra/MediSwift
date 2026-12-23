@@ -805,8 +805,8 @@ export function AppSidebar({
 
   return (
     <>
-      {/* Escritorio y Tablet (>= 768px): zona izquierda del shell global */}
-      <aside className="hidden md:flex shrink-0 h-full min-h-0 relative" aria-label="Barra lateral de navegación">
+      {/* Tablet (768–1023px): barra lateral compacta; en escritorio >= 1024px la navegación es horizontal en Header */}
+      <aside className="hidden md:flex lg:hidden shrink-0 h-full min-h-0 relative" aria-label="Barra lateral de navegación">
         {renderSidebarBody(isExpandedDesktop, false)}
         {isExpandedDesktop && (
           <div

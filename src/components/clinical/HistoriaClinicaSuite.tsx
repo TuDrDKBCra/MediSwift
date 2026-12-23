@@ -3271,7 +3271,7 @@ export function HistoriaClinicaSuite(props: Props) {
                   onClick={toggleSectionRail}
                   className="w-11 py-3 px-1.5 rounded-xl bg-[var(--ms-surface)] border border-[var(--ms-border)] shadow-xs hover:border-[var(--ms-primary)] text-[var(--ms-primary)] dark:text-sky-300 flex flex-col items-center gap-2 transition cursor-pointer"
                   title="Secciones, signos y asistente · pasa el cursor o clic para fijar"
-                  aria-label="Desplegar panel de secciones, signos y asistente"
+                  aria-label={`${completionPercentage}% Asistente: secciones y signos`}
                 >
                   <ListTree className="w-4 h-4 shrink-0" aria-hidden />
                   <span className="text-[10px] font-semibold font-mono px-1 py-0.5 rounded bg-[var(--ms-brand-soft)] text-[var(--ms-primary)] dark:text-sky-200 leading-none tabular-nums">

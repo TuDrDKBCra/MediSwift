@@ -678,31 +678,31 @@ export function PharmacyView({
         <div className={`his-panel p-4 flex items-center gap-3 ${stats.expired > 0 ? 'ring-2 ring-red-500 bg-red-500/5' : ''}`}>
           <AlertTriangle className={`w-8 h-8 ${stats.expired > 0 ? 'text-red-600' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
-            <div className={`text-2xl font-bold ${stats.expired > 0 ? 'text-red-600' : 'text-slate-400'}`}>{stats.expired}</div>
-            <div className={`text-xs uppercase font-bold ${stats.expired > 0 ? 'text-red-600' : theme.muted}`}>Lotes Vencidos</div>
+            <div className={`text-2xl font-bold tabular-nums ${stats.expired > 0 ? 'text-red-700 dark:text-red-300' : 'text-[var(--ms-muted)]'}`}>{stats.expired}</div>
+            <div className={`text-xs uppercase font-bold ${stats.expired > 0 ? 'text-red-700 dark:text-red-300' : theme.muted}`}>Lotes Vencidos</div>
           </div>
         </div>
 
         <div className={`his-panel p-4 flex items-center gap-3 ${stats.nearExpiration > 0 ? 'ring-2 ring-red-400 bg-red-400/5' : ''}`}>
           <AlertTriangle className={`w-8 h-8 ${stats.nearExpiration > 0 ? 'text-red-500' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
-            <div className={`text-2xl font-bold ${stats.nearExpiration > 0 ? 'text-red-500' : 'text-slate-400'}`}>{stats.nearExpiration}</div>
-            <div className={`text-xs uppercase font-bold ${stats.nearExpiration > 0 ? 'text-red-500' : theme.muted}`}>Próximo a caducar (≤15d)</div>
+            <div className={`text-2xl font-bold tabular-nums ${stats.nearExpiration > 0 ? 'text-red-700 dark:text-red-300' : 'text-[var(--ms-muted)]'}`}>{stats.nearExpiration}</div>
+            <div className={`text-xs uppercase font-bold ${stats.nearExpiration > 0 ? 'text-red-700 dark:text-red-300' : theme.muted}`}>Próximo a caducar (≤15d)</div>
           </div>
         </div>
 
         <div className={`his-panel p-4 flex items-center gap-3 ${stats.expiringSoon > 0 ? 'ring-1 ring-amber-500 bg-amber-500/5' : ''}`}>
           <AlertTriangle className={`w-8 h-8 ${stats.expiringSoon > 0 ? 'text-amber-500' : 'text-slate-400'}`} strokeWidth={1.5} />
           <div>
-            <div className={`text-2xl font-bold ${stats.expiringSoon > 0 ? 'text-amber-500' : 'text-slate-400'}`}>{stats.expiringSoon}</div>
-            <div className={`text-xs uppercase font-bold ${stats.expiringSoon > 0 ? 'text-amber-500' : theme.muted}`}>Por caducar (≤90d)</div>
+            <div className={`text-2xl font-bold tabular-nums ${stats.expiringSoon > 0 ? 'text-amber-800 dark:text-amber-300' : 'text-[var(--ms-muted)]'}`}>{stats.expiringSoon}</div>
+            <div className={`text-xs uppercase font-bold ${stats.expiringSoon > 0 ? 'text-amber-800 dark:text-amber-300' : theme.muted}`}>Por caducar (≤90d)</div>
           </div>
         </div>
 
         <div className={`his-panel p-4 flex items-center gap-3 ${stats.bajo > 0 ? 'ring-1 ring-orange-400 bg-orange-400/5' : ''}`}>
           <Package className={`w-8 h-8 ${stats.bajo > 0 ? 'text-orange-500' : 'text-purple-600'}`} strokeWidth={1.5} />
           <div>
-            <div className={`text-2xl font-bold ${stats.bajo > 0 ? 'text-orange-500' : 'text-purple-600'}`}>{stats.bajo > 0 ? stats.bajo : stats.controlados}</div>
+            <div className={`text-2xl font-bold tabular-nums ${stats.bajo > 0 ? 'text-orange-800 dark:text-orange-300' : 'text-purple-800 dark:text-purple-300'}`}>{stats.bajo > 0 ? stats.bajo : stats.controlados}</div>
             <div className={`text-xs uppercase font-bold ${theme.muted}`}>{stats.bajo > 0 ? 'Stock Bajo' : 'Controlados'}</div>
           </div>
         </div>
@@ -860,10 +860,10 @@ export function PharmacyView({
                     key={days}
                     type="button"
                     onClick={() => handleThresholdChange(days)}
-                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition ${
+                    className={`px-2.5 py-1 min-h-[28px] rounded-[2px] text-xs font-bold transition cursor-pointer ${
                       alertDaysThreshold === days
-                        ? 'bg-mdc-teal text-slate-950 shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark,#0D1F1B)] shadow-xs'
+                        : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
                     }`}
                   >
                     {days}d
@@ -921,10 +921,10 @@ export function PharmacyView({
               <button
                 type="button"
                 onClick={() => setActiveFilter('low')}
-                className={`px-2.5 py-1 rounded-lg font-bold text-xs transition ${
+                className={`px-2.5 py-1 min-h-[28px] rounded-[2px] font-bold text-xs transition cursor-pointer ${
                   activeFilter === 'low'
-                    ? 'bg-orange-500 text-white shadow-sm'
-                    : 'bg-orange-500/10 text-orange-500 hover:bg-orange-500/20'
+                    ? 'bg-orange-700 text-white shadow-xs'
+                    : 'bg-orange-500/10 text-orange-800 dark:text-orange-300 hover:bg-orange-500/20'
                 }`}
               >
                 Stock bajo ({stats.bajo + stats.agotado})
@@ -932,10 +932,10 @@ export function PharmacyView({
               <button
                 type="button"
                 onClick={() => setActiveFilter('controlled')}
-                className={`px-2.5 py-1 rounded-lg font-bold text-xs transition ${
+                className={`px-2.5 py-1 min-h-[28px] rounded-[2px] font-bold text-xs transition cursor-pointer ${
                   activeFilter === 'controlled'
-                    ? 'bg-purple-600 text-white shadow-sm'
-                    : 'bg-purple-500/10 text-purple-500 hover:bg-purple-500/20'
+                    ? 'bg-purple-700 text-white shadow-xs'
+                    : 'bg-purple-500/10 text-purple-800 dark:text-purple-300 hover:bg-purple-500/20'
                 }`}
               >
                 Controlados ({stats.controlados})
@@ -1050,8 +1050,9 @@ export function PharmacyView({
                     handleBarcodeScan(search.trim());
                   }
                 }}
-                placeholder=""
-                className={`w-full pl-10 pr-10 py-2.5 text-sm border rounded-lg ${theme.input}`}
+                placeholder="Buscar medicamento, código ATC o lote…"
+                aria-label="Buscar medicamento en farmacia"
+                className={`w-full pl-10 pr-10 py-2 text-sm border rounded-[2px] min-h-[36px] ${theme.input}`}
               />
               {search && (
                 <button
@@ -1211,8 +1212,8 @@ export function PharmacyView({
             </div>
             ) : (
             /* Vista Tablet/Escritorio: Tabla Completa con Ordenación por Encabezado (≥ md) */
-            <div className="his-table-wrap">
-              <table className="w-full text-sm min-w-[640px]">
+            <div className="his-table-wrap ms-table-container max-h-[calc(100dvh-320px)]" tabIndex={0} role="region" aria-label="Inventario de farmacia">
+              <table className="w-full text-sm min-w-[640px] tabular-nums">
                 <thead>
                   <tr className={`text-left text-[10px] uppercase tracking-wide ${theme.muted} border-b ${theme.border}`}>
                     <th

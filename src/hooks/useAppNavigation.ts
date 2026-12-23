@@ -21,7 +21,9 @@ const PATIENT_SCOPED_SECTIONS = new Set<AppSection>(['urgencias', 'pacientes', '
 function readModuloParam(): AppSection | null {
   try {
     const value = new URLSearchParams(window.location.search).get('modulo');
-    return isAppSection(value) ? value : null;
+    if (isAppSection(value)) return value;
+    const rawHash = window.location.hash.replace(/^#\/?/, '').split('?')[0].trim();
+    return isAppSection(rawHash) ? rawHash : null;
   } catch {
     return null;
   }
@@ -107,6 +109,14 @@ export function useAppNavigation({
   const setActiveSection = useCallback((section: AppSection) => {
     const safeSection = resolvePermittedSection(section);
     setActiveSectionState(safeSection);
+    try {
+      const targetHash = `#/${safeSection}`;
+      if (window.location.hash !== targetHash) {
+        window.history.replaceState(null, '', targetHash);
+      }
+    } catch {
+      /* history unavailable */
+    }
     pushHistory({ section: safeSection, tab: activeTab, patientId: selectedPatientId });
   }, [activeTab, pushHistory, resolvePermittedSection, selectedPatientId]);
 

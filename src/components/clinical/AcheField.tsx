@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback } from 'react';
+import React, { useMemo, useCallback, useId } from 'react';
 import { AutoExpandTextarea } from '../common/AutoExpandTextarea';
 import type {
   FieldProvenanceSource,
@@ -77,6 +77,8 @@ export const AcheField: React.FC<AcheFieldProps> = ({
 }) => {
   // Clave canónica del campo (fk)
   const effKey = fieldKey || name || id || '';
+  const reactAutoId = useId();
+  const controlId = id ? `${id}-ctrl` : `as-${String(effKey || 'field').replace(/[^a-zA-Z0-9_-]/g, '_')}-${reactAutoId}`;
 
   // Búsqueda en el esquema resuelto de format-core si no se suministró fieldDef directo
   const resolvedFieldDef = useMemo(() => {
@@ -191,11 +193,12 @@ export const AcheField: React.FC<AcheFieldProps> = ({
       data-fk={effKey || undefined}
       data-block={sectionId || undefined}
     >
-      {effLabel && <label>{effLabel}</label>}
+      {effLabel && <label htmlFor={controlId}>{effLabel}</label>}
       {children ? (
         children
       ) : type === 'textarea' ? (
         <AutoExpandTextarea
+          id={controlId}
           name={name || effKey}
           value={displayVal}
           onChange={(e) => handleInputChange(e.target.value)}
@@ -205,6 +208,7 @@ export const AcheField: React.FC<AcheFieldProps> = ({
           placeholder={effPlaceholder}
           readOnly={effReadOnly}
           title={title}
+          aria-label={!effLabel ? (title || effPlaceholder || effKey || undefined) : undefined}
           enableMedicalSuggestions={enableMedicalSuggestions}
           className="as-val"
           data-fk={effKey || undefined}
@@ -212,12 +216,14 @@ export const AcheField: React.FC<AcheFieldProps> = ({
       ) : type === 'select' ? (
         <>
           <select
+            id={controlId}
             name={name || effKey}
             value={displayVal}
             onChange={(e) => handleInputChange(e.target.value)}
             onBlur={handleBlur}
             disabled={effReadOnly}
             title={title}
+            aria-label={!effLabel ? (title || effPlaceholder || effKey || undefined) : undefined}
             className="as-val as-select-screen"
             data-fk={effKey || undefined}
           >
@@ -234,6 +240,7 @@ export const AcheField: React.FC<AcheFieldProps> = ({
       ) : effSuffix ? (
         <div className="as-sv-wrap">
           <input
+            id={controlId}
             type={type}
             inputMode={inputMode}
             name={name || effKey}
@@ -243,6 +250,7 @@ export const AcheField: React.FC<AcheFieldProps> = ({
             placeholder={effPlaceholder}
             readOnly={effReadOnly}
             title={title}
+            aria-label={!effLabel ? (title || effPlaceholder || effKey || undefined) : undefined}
             autoComplete={autoComplete}
             className="as-val"
             data-fk={effKey || undefined}
@@ -251,6 +259,7 @@ export const AcheField: React.FC<AcheFieldProps> = ({
         </div>
       ) : (
         <input
+          id={controlId}
           type={type}
           inputMode={inputMode}
           name={name || effKey}
@@ -260,6 +269,7 @@ export const AcheField: React.FC<AcheFieldProps> = ({
           placeholder={effPlaceholder}
           readOnly={effReadOnly}
           title={title}
+          aria-label={!effLabel ? (title || effPlaceholder || effKey || undefined) : undefined}
           autoComplete={autoComplete}
           className="as-val"
           data-fk={effKey || undefined}

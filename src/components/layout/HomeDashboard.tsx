@@ -315,9 +315,9 @@ export function HomeDashboard({
             <button
               type="button"
               onClick={handlePrimaryIntake}
-              className="his-btn-primary !min-h-[44px] lg:!min-h-[40px] !px-4 !py-2 !text-xs !rounded-xl flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="min-h-[36px] px-3 py-1.5 rounded-[2px] border border-[var(--ms-border-strong)] bg-[var(--ms-surface)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 transition"
             >
-              <Plus className="w-4 h-4 shrink-0" aria-hidden />
+              <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden />
               <span>Nuevo Ingreso</span>
             </button>
           )}

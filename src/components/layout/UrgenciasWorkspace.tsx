@@ -366,7 +366,7 @@ export function UrgenciasWorkspace({
                       tabAlerts={clinicalTabAlertsForPatient(activePatient, allowedTabs)}
                     />
                   </div>
-                  <main
+                  <div
                     id={`panel-${activeTab}`}
                     role="tabpanel"
                     aria-labelledby={`tab-${activeTab}`}
@@ -477,7 +477,7 @@ export function UrgenciasWorkspace({
                         <Nom004Tab patient={activePatient} theme={theme} profile={uiProfile} />
                       </Suspense>
                     )}
-                  </main>
+                  </div>
                 </div>
 
                 {/* Cajón / panel de herramientas clínicas bajo demanda */}

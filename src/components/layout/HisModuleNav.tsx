@@ -91,7 +91,7 @@ export function HisModuleNav({
       }}
     >
       <div className="flex items-center justify-between px-2.5 sm:px-3 lg:px-4 py-1 gap-2 min-w-0">
-        <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] overflow-x-auto no-scrollbar max-w-full touch-pan-x">
+        <div className="inline-flex items-center gap-1 p-0.5 rounded-[2px] bg-[var(--ms-surface-alt)] border border-[var(--ms-border)] overflow-x-auto no-scrollbar max-w-full touch-pan-x">
           {tabs.map((mod) => {
             const active = activeTab === mod.id;
             const Icon = MODULE_ICONS[mod.iconKey];
@@ -110,7 +110,7 @@ export function HisModuleNav({
                 aria-controls={`panel-${mod.id}`}
                 tabIndex={active ? 0 : -1}
                 onClick={() => onTabChange(mod.id)}
-                className={`relative flex items-center gap-1.5 px-3 py-1 rounded-full text-xs whitespace-nowrap transition min-h-[44px] lg:min-h-[30px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ms-primary)] dark:focus-visible:outline-sky-300 ${
+                className={`relative flex items-center gap-1.5 px-3 py-1 rounded-[2px] text-xs whitespace-nowrap transition min-h-[36px] lg:min-h-[28px] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ms-primary)] dark:focus-visible:outline-sky-300 ${
                   active
                     ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] font-semibold shadow-xs'
                     : warn
@@ -118,7 +118,6 @@ export function HisModuleNav({
                       : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface)] font-medium'
                 }`}
                 title={warn ? 'Falta nota médica inicial / historia clínica' : `${name}${shortcutHint}`}
-                aria-label={warn ? `${name}, pendiente de completar` : `${name}${shortcutHint}`}
               >
                 {Icon && (
                   <Icon
@@ -131,7 +130,8 @@ export function HisModuleNav({
 
                 {mod.shortcut && (
                   <kbd
-                    className={`hidden xl:inline-flex items-center justify-center font-mono text-[10px] px-1.5 py-0.2 rounded border ${
+                    aria-hidden="true"
+                    className={`hidden xl:inline-flex items-center justify-center font-mono text-[10px] px-1.5 py-0.2 rounded-[2px] border ${
                       active
                         ? 'bg-black/15 border-white/25 text-current'
                         : 'bg-[var(--ms-surface)] border-[var(--ms-border)] text-[var(--ms-muted)]'

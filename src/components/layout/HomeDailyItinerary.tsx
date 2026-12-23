@@ -570,7 +570,7 @@ export function HomeDailyItinerary({
                     : 'border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
                 }`}
               >
-                {KIND_CHIP[k]} <span className="tabular-nums opacity-80">({counts[k]})</span>
+                {KIND_CHIP[k]} <span className="tabular-nums">({counts[k]})</span>
               </button>
             );
           })}

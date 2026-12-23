@@ -17,8 +17,20 @@ export function allergyAlertText(source: {
     source?.alergias,
     source?.acheSwift?.data?.alergias_lista,
   );
-  const lower = text.toLowerCase();
+  const lower = text.toLowerCase().trim();
   const isDenied =
-    lower.includes('negad') || lower.includes('ningun') || lower.includes('sin alergias');
+    lower === 'no' ||
+    lower === 'n/a' ||
+    lower === 'na' ||
+    lower === 'nkda' ||
+    lower === 'ninguna' ||
+    lower === 'ninguno' ||
+    lower === '-' ||
+    lower === '—' ||
+    lower.includes('niega') ||
+    lower.includes('negad') ||
+    lower.includes('ningun') ||
+    lower.includes('no refiere') ||
+    lower.includes('sin alergias');
   return { text, isAlert: Boolean(text) && !isDenied };
 }

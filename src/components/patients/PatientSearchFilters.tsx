@@ -36,11 +36,11 @@ export function PatientSearchFilters({ theme, filters, insurers, onChange, compa
         <input
           ref={searchInputRef}
           type="search"
-          placeholder=""
+          placeholder="Buscar por nombre, folio, CURP o aseguradora…"
           title="Soporta búsqueda de varias palabras (ej. gomez chubb), folio, CURP, CIE-10 o alergia · Atajo: tecla /"
           value={filters.query}
           onChange={(e) => patch({ query: e.target.value })}
-          className={`w-full text-xs rounded-xl pl-9 pr-9 py-2.5 border min-h-[44px] ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
+          className={`w-full text-xs rounded-[2px] pl-9 pr-9 py-2 border min-h-[36px] ${theme.input} focus:ring-2 focus:ring-mdc-teal`}
           aria-label="Buscar pacientes"
         />
         {filters.query && (

@@ -51,14 +51,17 @@ export const Section14Firma: React.FC<BaseSectionProps> = ({
       <div className="as-firma-box">
         {/* Columna 1: DATOS DEL MÉDICO */}
         <div className="as-firma-col">
-          <h4>DATOS DEL MÉDICO</h4>
+          <div className="flex items-center gap-1.5 mb-2.5">
+            <h3 style={{ fontSize: '11px', fontWeight: 800, margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>DATOS DEL MÉDICO</h3>
+          </div>
 
           {!printPreviewMode && (
             <div className="med-firmante-wrap no-print mb-2.5">
-              <label style={{ fontSize: '10px', fontWeight: 800, color: '#1e3a8a', display: 'block', marginBottom: '4px' }}>
+              <label htmlFor="med_firmante_select" style={{ fontSize: '10px', fontWeight: 800, color: '#1e3a8a', display: 'block', marginBottom: '4px' }}>
                 Médico / Médica que firma
               </label>
               <select
+                id="med_firmante_select"
                 name="med_firmante_id"
                 className="med-firmante-select"
                 style={{

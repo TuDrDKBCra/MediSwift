@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useExclusiveOverlay } from '../hooks/useExclusiveOverlay';
-import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { Patient, Theme } from '../types';
 import type { AppSection } from '../constants/navigation';
 import { APP_SECTIONS, ACCOUNT_SECTIONS } from '../constants/navigation';
@@ -81,7 +80,8 @@ export function CommandPalette({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const paletteRef = useRef<HTMLDivElement>(null);
+  const paletteRef = useRef<HTMLDialogElement>(null);
+  const pressedOutsideRef = useRef(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -306,34 +306,67 @@ export function CommandPalette({
 
   const closePalette = useCallback(() => onClose(), [onClose]);
   useExclusiveOverlay('command-palette', isOpen, closePalette);
-  useFocusTrap(isOpen, paletteRef, { onEscape: closePalette, initialFocusRef: inputRef });
+
+  useEffect(() => {
+    const dlg = paletteRef.current;
+    if (!dlg) return;
+    if (isOpen) {
+      if (!dlg.open) {
+        try {
+          dlg.showModal();
+        } catch {
+          dlg.setAttribute('open', '');
+        }
+      }
+      inputRef.current?.focus();
+    } else if (dlg.open) {
+      dlg.close();
+    }
+  }, [isOpen]);
+
+  const isPointerOutsideDialog = (e: React.PointerEvent<HTMLDialogElement>, dlg: HTMLDialogElement) => {
+    const r = dlg.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
 
   if (!isOpen) return null;
 
   return (
-    <div
+    <dialog
       ref={paletteRef}
-      className="fixed inset-0 z-[90] flex items-start justify-center pt-12 sm:pt-20 p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150"
-      role="dialog"
-      aria-modal="true"
+      className="ms-native-dialog animate-in fade-in duration-150 motion-reduce:animate-none"
       aria-label="Comando global de búsqueda MediSwift"
-      onClick={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        closePalette();
+      }}
+      onPointerDown={(e) => {
+        if (paletteRef.current) {
+          pressedOutsideRef.current = isPointerOutsideDialog(e, paletteRef.current);
+        }
+      }}
+      onPointerUp={(e) => {
+        if (pressedOutsideRef.current && paletteRef.current && isPointerOutsideDialog(e, paletteRef.current)) {
+          closePalette();
+        }
+        pressedOutsideRef.current = false;
+      }}
     >
       <div
-        className={`w-full max-w-2xl max-h-[min(88vh,calc(100dvh-3rem))] rounded-2xl border shadow-2xl overflow-hidden flex flex-col min-h-0 ${theme.panel} ${theme.border} animate-in zoom-in-95 duration-150 motion-reduce:animate-none`}
-        onClick={(e) => e.stopPropagation()}
+        className={`w-full max-w-2xl max-h-[min(88vh,calc(100dvh-5rem))] rounded-[2px] border shadow-2xl overflow-hidden flex flex-col min-h-0 ${theme.panel} ${theme.border}`}
       >
         {/* Barra de Búsqueda Protagonista */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 focus-within:ring-2 focus-within:ring-inset focus-within:ring-blue-500">
-          <Search className="w-5 h-5 text-blue-600 dark:text-cyan-400 shrink-0" />
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-[var(--ms-border)] bg-[var(--ms-surface-alt)] focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--ms-primary)]">
+          <Search className="w-5 h-5 text-[var(--ms-primary)] dark:text-[var(--ms-primary-dark)] shrink-0" />
           <input
             ref={inputRef}
             type="text"
+            autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder=""
+            placeholder="Buscar paciente, folio, módulo o acción rápida…"
             aria-label="Buscar paciente, folio, módulo o acción rápida"
-            className="flex-1 bg-transparent border-none focus-visible:outline-none text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+            className="flex-1 bg-transparent border-none focus-visible:outline-none text-sm sm:text-base font-medium text-[var(--ms-text)] placeholder:text-[var(--ms-muted)]"
           />
           {query && (
             <button
@@ -533,6 +566,6 @@ export function CommandPalette({
           </span>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

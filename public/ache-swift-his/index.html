@@ -19,8 +19,9 @@
 <title>Ache-Swift HIS · Expediente Clínico</title>
 <!-- ACHE-SWIFT PWA -->
 <meta name="application-name" content="Ache-Swift">
-<meta name="theme-color" content="#F8FAFC">
-<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#F4F3EF">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Ache-Swift — Expediente clínico electrónico y formatos médicos sincronizados con MediSwift.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -6471,6 +6472,206 @@
 <link rel="stylesheet" href="./mobile-portrait.css" media="(max-width: 1024px)">
 
 
+<style id="as-theme-archivo-suizo">
+@media screen {
+  :root {
+    --ms-bg-light: #F4F3EF;
+    --ms-surface-light: #FCFCFA;
+    --ms-bg-canvas: #F4F3EF;
+    --ms-surface: #FCFCFA;
+    --ms-surface-alt: #EAE8E1;
+    --ms-border: #D5D2C7;
+    --ms-border-strong: #B3AEA0;
+    --ms-text: #181A18;
+    --ms-muted: #525651;
+    --bg: #F4F3EF;
+    --surface: #FCFCFA;
+    --text: #181A18;
+    --muted: #525651;
+    --border: #D5D2C7;
+    --ms-primary: #1D3D35;
+    --ms-on-primary: #FFFFFF;
+    --ms-brand-soft: #E1ECE8;
+    --blue: #1D3D35;
+    --as-ui-radius: 2px;
+    --as-ui-shadow: 0 1px 3px rgba(24, 26, 24, 0.08);
+    --as-font-tech: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+  }
+  html[data-theme="dark"],
+  body.dark {
+    color-scheme: dark;
+    --ms-bg-dark: #131513;
+    --ms-surface-dark: #1B1E1B;
+    --ms-bg-canvas: #131513;
+    --ms-surface: #1B1E1B;
+    --ms-surface-alt: #242824;
+    --ms-border: #303530;
+    --ms-border-strong: #464D46;
+    --ms-text: #EAE9E4;
+    --ms-muted: #A4A9A1;
+    --bg: #131513;
+    --surface: #1B1E1B;
+    --text: #EAE9E4;
+    --muted: #A4A9A1;
+    --border: #303530;
+    --ms-primary-dark: #6FB8A5;
+    --ms-on-primary-dark: #0D1F1B;
+    --ms-brand-soft: #1B302B;
+    --blue: #6FB8A5;
+    --as-ui-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
+  }
+
+  /* Tipografía técnica, radios de 2px y sombras sutiles en el marco de la app */
+  body {
+    font-family: var(--as-font-tech);
+    background: var(--ms-bg-canvas);
+    color: var(--ms-text);
+  }
+  .config-wrap,
+  .config-stat,
+  .as-cfg-card,
+  .cmd-palette,
+  .cloud-modal,
+  .his-search-box,
+  .rec-card,
+  .rec-filter-bar,
+  .rec-header-clean,
+  .historial-panel,
+  .menu-section,
+  .btn-ui,
+  .his-btn,
+  .rec-profile-btn,
+  .his-macro-chip {
+    border-radius: 2px;
+  }
+  .config-wrap,
+  .as-cfg-card,
+  .rec-card,
+  .rec-filter-bar,
+  .historial-panel,
+  .cloud-modal,
+  .his-search-box {
+    box-shadow: var(--as-ui-shadow);
+  }
+
+  /* Etiquetas uppercase compactas y números tabulares */
+  table,
+  td,
+  th,
+  .config-stat,
+  .menu-section-badge,
+  .his-sync-badge {
+    font-variant-numeric: tabular-nums;
+  }
+  thead th,
+  .config-stat-label {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  /* Densidad compacta + targets >= 28px */
+  table th,
+  table td {
+    padding: 5px 8px;
+  }
+  button,
+  .btn-ui,
+  .his-btn,
+  .rec-profile-btn,
+  .his-macro-chip,
+  .afd-cat-pill {
+    min-height: 28px;
+  }
+
+  /* Container query + sticky th */
+  .as-table-wrap,
+  .his-table-wrap,
+  #historial_panel .table-wrap,
+  #historial_panel .hist-table-wrap {
+    container-type: inline-size;
+    overflow: auto;
+  }
+  .as-table-wrap thead th,
+  .his-table-wrap thead th,
+  #historial_panel thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--ms-surface-alt);
+  }
+
+  /* Hoja clínica siempre blanca con color-scheme: light */
+  #print-area,
+  .as-doc,
+  .sheet,
+  .paper {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    color-scheme: light !important;
+  }
+
+  /* Scrollbars modernas */
+  html,
+  body,
+  .historial-panel,
+  .afd-list,
+  .his-pend-list,
+  .his-search-list {
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ms-border-strong) transparent;
+  }
+  @supports not (scrollbar-color: auto) {
+    html,
+    body,
+    .historial-panel,
+    .afd-list,
+    .his-pend-list,
+    .his-search-list {
+      scrollbar-width: auto;
+    }
+    .historial-panel::-webkit-scrollbar,
+    .afd-list::-webkit-scrollbar,
+    .his-pend-list::-webkit-scrollbar,
+    .his-search-list::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .historial-panel::-webkit-scrollbar-thumb,
+    .afd-list::-webkit-scrollbar-thumb,
+    .his-pend-list::-webkit-scrollbar-thumb,
+    .his-search-list::-webkit-scrollbar-thumb {
+      background: var(--ms-border-strong);
+      border-radius: 2px;
+    }
+  }
+
+  /* Foco visible accesible + contención de diálogo nativo */
+  :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--ms-primary);
+    outline-offset: 2px;
+  }
+  html[data-theme="dark"] :is(button, a, input, select, textarea, [tabindex]):focus-visible,
+  body.dark :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline-color: var(--ms-primary-dark);
+  }
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  /* Rendimiento en listas largas */
+  .rec-card,
+  .his-pend-list li,
+  #historial_lista tr {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 56px;
+  }
+}
+</style>
   <script src="./his-bridge.js"></script>
 </head>
 <body>
@@ -7478,7 +7679,7 @@
     <button type="button" class="menu-section-head" id="btn_toggle_sec_pacientes" onclick="toggleMenuSection('pacientes')" aria-expanded="true" aria-controls="menu_sec_pacientes_body" style="flex:1 1 280px;">
       <span class="menu-section-chevron" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></span>
       <span class="menu-section-title-block">
-        <span class="menu-section-h2">Lista de pacientes</span>
+        <h1 class="menu-section-h2" style="margin:0;">Lista de pacientes</h1>
         <span class="menu-section-sub">Registro cronológico</span>
       </span>
       <span class="menu-section-badge" id="menu_pac_badge">—</span>
@@ -8192,7 +8393,7 @@
         <select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px 10px;border:1.5px solid #93c5fd;border-radius:8px;font-size:12.5px;font-weight:700;background:#f0f9ff;margin-bottom:4px;box-sizing:border-box;" onchange="if(this.value&&window.AcheMedicos)AcheMedicos.applyMedicoById(this.value)">
           <option value="">— Seleccione médico firmante —</option>
         </select>
-        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. <a href="javascript:void(0)" onclick="abrirGestorMedicos&&abrirGestorMedicos()" style="color:var(--blue);font-weight:700;text-decoration:none;">＋ Editar catálogo de médicos</a></div>
+        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. <button type="button" onclick="abrirGestorMedicos&&abrirGestorMedicos()" style="background:none;border:0;padding:2px 4px;min-height:28px;color:var(--blue);font-weight:700;cursor:pointer;font:inherit;">+ Editar catálogo de médicos</button></div>
       </div>
       <label style="font-size:10px;font-weight:700;">Nombre completo</label>
       <input name="med_nombre" type="text" placeholder="">
@@ -8318,7 +8519,7 @@
         <select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px 10px;border:1.5px solid #93c5fd;border-radius:8px;font-size:12.5px;font-weight:700;background:#f0f9ff;margin-bottom:4px;box-sizing:border-box;" onchange="if(this.value&&window.AcheMedicos)AcheMedicos.applyMedicoById(this.value)">
           <option value="">— Seleccione médico firmante —</option>
         </select>
-        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. <a href="javascript:void(0)" onclick="abrirGestorMedicos&&abrirGestorMedicos()" style="color:var(--blue);font-weight:700;text-decoration:none;">＋ Editar catálogo de médicos</a></div>
+        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. <button type="button" onclick="abrirGestorMedicos&&abrirGestorMedicos()" style="background:none;border:0;padding:2px 4px;min-height:28px;color:var(--blue);font-weight:700;cursor:pointer;font:inherit;">+ Editar catálogo de médicos</button></div>
       </div>
       <label>Nombre completo</label>
       <input name="med_nombre" type="text" placeholder="">
@@ -8456,7 +8657,7 @@
         <select name="med_firmante_id" class="med-firmante-select" style="width:100%;padding:8px 10px;border:1.5px solid #93c5fd;border-radius:8px;font-size:12.5px;font-weight:700;background:#f0f9ff;margin-bottom:4px;box-sizing:border-box;" onchange="if(this.value&&window.AcheMedicos)AcheMedicos.applyMedicoById(this.value)">
           <option value="">— Seleccione médico firmante —</option>
         </select>
-        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. <a href="javascript:void(0)" onclick="abrirGestorMedicos&&abrirGestorMedicos()" style="color:var(--blue);font-weight:700;text-decoration:none;">＋ Editar catálogo de médicos</a></div>
+        <div style="font-size:10px;color:#64748b;margin-bottom:8px;line-height:1.35;">Por defecto: médico en sesión. <button type="button" onclick="abrirGestorMedicos&&abrirGestorMedicos()" style="background:none;border:0;padding:2px 4px;min-height:28px;color:var(--blue);font-weight:700;cursor:pointer;font:inherit;">+ Editar catálogo de médicos</button></div>
       </div>
       <label>Nombre completo</label>
       <input name="med_nombre" type="text" placeholder="">
@@ -29955,6 +30156,52 @@ function guardarYEmitirSolicitudImagen() {
     document.addEventListener('change', scheduleMobileDocTitle, { passive: true });
     updateMobileDocTitle();
   });
+</script>
+<script id="as-a11y-enhancer">
+  (function () {
+    'use strict';
+    var autoSeq = 0;
+    function labelize(root) {
+      if (!root || !root.querySelectorAll) return;
+      var controls = root.querySelectorAll('input:not([type="hidden"]), select, textarea');
+      for (var i = 0; i < controls.length; i++) {
+        var el = controls[i];
+        if (el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')) continue;
+        if (el.id && document.querySelector('label[for="' + el.id.replace(/"/g, '\\"') + '"]')) continue;
+        if (el.closest('label')) continue;
+        var fieldWrap = el.closest('.as-field, .field, .form-group');
+        var lbl = fieldWrap ? fieldWrap.querySelector('label') : null;
+        if (lbl) {
+          if (!el.id) {
+            autoSeq += 1;
+            el.id = 'as_a11y_' + (el.getAttribute('data-fk') || el.name || 'f').replace(/[^a-zA-Z0-9_-]/g, '_') + '_' + autoSeq;
+          }
+          if (!lbl.getAttribute('for')) lbl.setAttribute('for', el.id);
+          continue;
+        }
+        var fallback = (el.getAttribute('placeholder') || el.getAttribute('title') || el.getAttribute('data-fk') || el.getAttribute('name') || '').trim();
+        if (fallback) {
+          el.setAttribute('aria-label', fallback.replace(/_/g, ' '));
+        }
+      }
+    }
+    var timer = null;
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(function () { labelize(document); }, 120);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () { labelize(document); });
+    } else {
+      labelize(document);
+    }
+    if ('MutationObserver' in window) {
+      var obs = new MutationObserver(schedule);
+      document.addEventListener('DOMContentLoaded', function () {
+        if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+      });
+    }
+  })();
 </script>
 </body>
 </html>

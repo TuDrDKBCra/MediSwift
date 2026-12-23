@@ -1225,8 +1225,8 @@
       '.arb-btn-drawer:hover { background: #163857; }' +
 
       '/* Drawer Lateral */' +
-      '.ache-farmacia-drawer { position: fixed; inset: 0; z-index: 620; pointer-events: none; opacity: 0; transition: opacity 0.25s ease; }' +
-      '.ache-farmacia-drawer.open { pointer-events: auto; opacity: 1; }' +
+      '.ache-farmacia-drawer { position: fixed; inset: 0; z-index: 620; pointer-events: none; opacity: 0; visibility: hidden; overflow: hidden; transition: opacity 0.25s ease, visibility 0.25s ease; }' +
+      '.ache-farmacia-drawer.open { pointer-events: auto; opacity: 1; visibility: visible; }' +
       '.afd-backdrop { position: absolute; inset: 0; background: rgba(15,23,42,0.45); backdrop-filter: blur(2px); }' +
       '.afd-content { position: absolute; top: 0; right: 0; width: 440px; max-width: 90vw; height: 100%; background: #ffffff; box-shadow: -10px 0 25px rgba(0,0,0,0.15); display: flex; flex-direction: column; transform: translateX(100%); transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); }' +
       '.ache-farmacia-drawer.open .afd-content { transform: translateX(0); }' +

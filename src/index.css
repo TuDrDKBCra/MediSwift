@@ -16,51 +16,52 @@
   [data-theme-preset] {
     color-scheme: light;
     --ms-bottom-chrome: calc(3.75rem + env(safe-area-inset-bottom, 0px));
-    --ms-bg-light: #F8FAFC;
-    --ms-bg-dark: #090D16;
-    --ms-surface-light: #FFFFFF;
-    --ms-surface-dark: #111827;
-    --ms-bg-canvas: var(--ms-bg-light, #F8FAFC);
-    --ms-surface: var(--ms-surface-light, #FFFFFF);
-    --ms-surface-alt: #F1F5F9;
-    --ms-border: #E2E8F0;
-    --ms-border-strong: #CBD5E1;
-    --ms-text: #0F172A;
-    --ms-muted: #475569;
-    --ms-primary: #0B1F3A;
-    --ms-primary-ink: #0B1F3A;
-    --ms-accent: #0284c7;
-    --ms-accent-ink: #0369a1;
-    --ms-brand-soft: color-mix(in srgb, var(--ms-primary, #0B1F3A) 11%, transparent);
+    --ms-bg-light: #F4F3EF;
+    --ms-bg-dark: #131513;
+    --ms-surface-light: #FCFCFA;
+    --ms-surface-dark: #1B1E1B;
+    --ms-bg-canvas: var(--ms-bg-light, #F4F3EF);
+    --ms-surface: var(--ms-surface-light, #FCFCFA);
+    --ms-surface-alt: #EAE8E1;
+    --ms-border: #D5D2C7;
+    --ms-border-strong: #B3AEA0;
+    --ms-text: #181A18;
+    --ms-muted: #525651;
+    --ms-primary: #1D3D35;
+    --ms-primary-ink: #1D3D35;
+    --ms-on-primary: #FFFFFF;
+    --ms-accent: #1D3D35;
+    --ms-accent-ink: #1D3D35;
+    --ms-brand-soft: color-mix(in srgb, var(--ms-primary, #1D3D35) 12%, transparent);
     --as-blue: var(--ms-primary, #1F4E79);
-    --mdc-navy: #0B1F3A;
-    --mdc-teal: #0284c7;
+    --mdc-navy: #1D3D35;
+    --mdc-teal: #1D3D35;
     --mdc-gold: #f59e0b;
-    --mdc-blue: #0369a1;
-    --mdc-blue-dark: #075985;
-    --mdc-light: #F8FAFC;
-    --app-font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --mdc-blue: #1D3D35;
+    --mdc-blue-dark: #152D27;
+    --mdc-light: #F4F3EF;
+    --app-font: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
     --his-content: var(--ms-bg-canvas);
     --his-surface: var(--ms-surface);
     --his-panel-header: var(--ms-surface-alt);
     --his-text: var(--ms-text);
-    --his-text-muted: #334155;
+    --his-text-muted: #3A3F3A;
     --his-text-subtle: var(--ms-muted);
     --his-border: var(--ms-border);
-    --md-sys-color-primary: #0B1F3A;
+    --md-sys-color-primary: #1D3D35;
     --md-sys-color-on-primary: #ffffff;
-    --md-sys-color-primary-container: #e0f2fe;
-    --md-sys-color-on-primary-container: #0369a1;
-    --md-sys-color-secondary: #0369a1;
+    --md-sys-color-primary-container: #E1ECE8;
+    --md-sys-color-on-primary-container: #1D3D35;
+    --md-sys-color-secondary: #1D3D35;
     --md-sys-color-surface: var(--his-surface);
     --md-sys-color-on-surface: var(--ms-text);
     --md-sys-color-surface-container: var(--his-content);
     --md-sys-color-outline: var(--ms-border);
-    --md-sys-shape-corner-medium: 10px;
-    --md-sys-shape-corner-large: 14px;
+    --md-sys-shape-corner-medium: 2px;
+    --md-sys-shape-corner-large: 2px;
     --swift-primary: var(--mdc-navy);
     --swift-accent: var(--mdc-teal);
-    --swift-navy: #071527;
+    --swift-navy: #152D27;
   }
 
   /* MEDISWIFT FLAGSHIP NEUTRAL BRAND THEME (base defaults, overridable via inline CSS vars) */
@@ -130,24 +131,26 @@
   [data-theme='dark'],
   html.dark {
     color-scheme: dark;
-    --ms-bg-canvas: var(--ms-bg-dark, #090D16);
-    --ms-surface: var(--ms-surface-dark, #111827);
-    --ms-surface-alt: #182234;
-    --ms-border: rgba(255, 255, 255, 0.14);
-    --ms-border-strong: rgba(255, 255, 255, 0.24);
-    --ms-text: #F8FAFC;
-    --ms-muted: #A5B4C6;
-    --ms-primary-ink: #7dd3fc;
-    --ms-accent-ink: #38bdf8;
-    --ms-brand-soft: color-mix(in srgb, var(--ms-primary-dark, #38BDF8) 22%, transparent);
+    --ms-bg-canvas: var(--ms-bg-dark, #131513);
+    --ms-surface: var(--ms-surface-dark, #1B1E1B);
+    --ms-surface-alt: #242824;
+    --ms-border: #303530;
+    --ms-border-strong: #464D46;
+    --ms-text: #EAE9E4;
+    --ms-muted: #A4A9A1;
+    --ms-primary-dark: #6FB8A5;
+    --ms-on-primary-dark: #0D1F1B;
+    --ms-primary-ink: #6FB8A5;
+    --ms-accent-ink: #6FB8A5;
+    --ms-brand-soft: #1B302B;
     --his-content: var(--ms-bg-canvas);
     --his-surface: var(--ms-surface);
     --his-panel-header: var(--ms-surface-alt);
     --his-text: var(--ms-text);
-    --his-text-muted: #E2E8F0;
+    --his-text-muted: #E2E4DF;
     --his-text-subtle: var(--ms-muted);
     --his-border: var(--ms-border);
-    --his-accent-sky: #7dd3fc;
+    --his-accent-sky: #6FB8A5;
   }
 
   /* Contraste reforzado WCAG AAA/AA en modo claro */
@@ -2098,10 +2101,10 @@ html.dark .ms-chrome-panel,
   font-weight: 600;
   font-size: 11px;
   line-height: 1.3;
-  padding: 2px 8px;
-  border-radius: 9999px;
+  padding: 2px 7px;
+  border-radius: 2px;
   background: var(--aseg-bg, var(--ms-surface-alt));
-  color: var(--aseg-fg, var(--ms-text));
+  color: color-mix(in srgb, var(--aseg-fg, var(--ms-text)) 70%, #0f172a);
   border: 1px solid var(--aseg-bd, var(--ms-border));
   white-space: nowrap;
 }
@@ -2118,4 +2121,133 @@ html.dark .ms-chrome-panel,
   background: var(--aseg-dot, #64748b);
   flex-shrink: 0;
   display: inline-block;
+}
+
+/* ═══ ARCHIVO PERSONALIZADO (Paleta Suizo · 2px · Sombras · Compacta · Sans-Técnica · Uppercase) ═══ */
+html[data-ui-preset='archivo-personalizado'] :is(.rounded-2xl, .rounded-3xl, .rounded-xl, .rounded-lg):not(.as-doc):not(.as-doc *) {
+  border-radius: 2px;
+}
+html[data-ui-preset='archivo-personalizado'] .his-panel {
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(24, 26, 24, 0.08);
+}
+html[data-ui-preset='archivo-personalizado'].dark .his-panel,
+html[data-ui-preset='archivo-personalizado'][data-theme='dark'] .his-panel {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.38);
+}
+html[data-ui-preset='archivo-personalizado'] :is(table, td, th, .his-kpi-val) {
+  font-variant-numeric: tabular-nums;
+}
+html[data-ui-preset='archivo-personalizado'] thead th {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+html[data-ui-preset='archivo-personalizado'] :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ms-primary);
+  outline-offset: 2px;
+}
+html[data-ui-preset='archivo-personalizado'].dark :is(button, a, input, select, textarea, [tabindex]):focus-visible,
+html[data-ui-preset='archivo-personalizado'][data-theme='dark'] :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline-color: var(--ms-primary-dark);
+}
+
+/* Tablas con @container y encabezado sticky */
+.ms-table-container {
+  container-type: inline-size;
+  overflow: auto;
+}
+.ms-table-container thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--ms-surface-alt);
+}
+
+/* Scrollbars modernas (scrollbar-gutter + thin + fallback WebKit) */
+main,
+.ms-table-container,
+.overflow-y-auto,
+.overflow-auto {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ms-border-strong) transparent;
+}
+@supports not (scrollbar-color: auto) {
+  main,
+  .ms-table-container,
+  .overflow-y-auto,
+  .overflow-auto {
+    scrollbar-width: auto;
+  }
+  main::-webkit-scrollbar,
+  .ms-table-container::-webkit-scrollbar,
+  .overflow-y-auto::-webkit-scrollbar,
+  .overflow-auto::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  main::-webkit-scrollbar-thumb,
+  .ms-table-container::-webkit-scrollbar-thumb,
+  .overflow-y-auto::-webkit-scrollbar-thumb,
+  .overflow-auto::-webkit-scrollbar-thumb {
+    background: var(--ms-border-strong);
+    border-radius: 2px;
+  }
+}
+
+/* Hoja clínica siempre blanca con color-scheme: light */
+.as-doc,
+.letter-sheet-canvas {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  color-scheme: light !important;
+}
+
+/* Diálogo nativo <dialog>: contención de scroll sin bloquear html/body */
+dialog.ms-native-dialog {
+  padding: 0;
+  border: none;
+  background: transparent;
+  max-width: min(42rem, calc(100vw - 1.5rem));
+  width: 100%;
+  max-height: min(88vh, calc(100dvh - 3rem));
+  margin: 4rem auto auto;
+  overflow: visible;
+}
+dialog.ms-native-dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog.ms-native-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+/* FullCalendar: contraste AA en días adyacentes, target >= 24px y título de 1 línea */
+.agenda-calendar .fc .fc-day-other .fc-daygrid-day-number {
+  color: var(--ms-muted) !important;
+  opacity: 0.9 !important;
+}
+.agenda-calendar .fc .fc-daygrid-day-number {
+  min-width: 24px;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.agenda-calendar .fc .fc-toolbar-title {
+  white-space: nowrap;
+  font-size: 1rem !important;
+}
+.agenda-calendar .fc .fc-toolbar-chunk {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* Rendimiento en listas largas */
+.ms-list-item-cv {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
 }

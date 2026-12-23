@@ -19,6 +19,7 @@ import {
   type ClinicalFormatSettings,
 } from '../../services/clinicalInstitutionService';
 import { tenantService } from '../../services/tenantService';
+import { useTenant } from '../../hooks/useTenant';
 import {
   isCustomHospitalLogoUrl,
   normalizeSwiftTenantId,
@@ -87,6 +88,7 @@ export function AcheSwiftHistoriaClinicaSheet({
   wrapWithCanvas = true,
   institution,
 }: AcheSwiftHistoriaClinicaSheetProps) {
+  const { activeTenant } = useTenant();
   const [localInst, setLocalInst] = useState<ClinicalInstitution>(() =>
     institution || clinicalInstitutionService.getActiveInstitution(),
   );
@@ -187,7 +189,9 @@ export function AcheSwiftHistoriaClinicaSheet({
     : activeTenantId === 'mediswift-flagship'
       ? '/logo-mediswift.png'
       : '';
-  const activeName = localInst?.name || HOSPITAL_NAME;
+  const activeName = (!activeTenant.isNeutral && activeTenant.name)
+    ? activeTenant.name
+    : (localInst?.name || HOSPITAL_NAME);
   const activeTagline = localInst?.tagline || HOSPITAL_TAGLINE.split('—')[0].trim();
   const currentLogoH = formatSettings.logoHeight || 98;
 

@@ -186,9 +186,9 @@ export function SegurosHub({
                   <Users className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-semibold tracking-tight" style={{ color: 'var(--ms-text)' }}>
+                  <h2 className="text-base font-semibold tracking-tight" style={{ color: 'var(--ms-text)' }}>
                     Cuentas Hospitalarias y Cobranza
-                  </h3>
+                  </h2>
                   <p className="text-xs tabular-nums" style={{ color: 'var(--ms-muted)' }}>
                     {pendingCount} paciente(s) con saldo pendiente · {filtered.length} visibles
                   </p>
@@ -278,7 +278,7 @@ export function SegurosHub({
                           <span>{insurerDisplayName(p.aseguradora)}</span>
                         </span>
                       </div>
-                      <span className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${snap.pending ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                      <span className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${snap.pending ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-400'}`}>
                         {snap.hasAccount ? formatMoneyMx(snap.saldoPorPagar) : 'Sin cuenta'}
                       </span>
                     </button>

@@ -320,7 +320,7 @@ export function PatientSidebar({
               onClick={() => onTogglePin?.()}
               className="w-9 h-full border-r border-[var(--ms-border)] bg-[var(--ms-surface)] text-[var(--ms-muted)] hover:bg-[var(--ms-surface-alt)] hover:text-[var(--ms-text)] flex flex-col items-center justify-center gap-3 py-4 transition cursor-pointer"
               title={`Cola de pacientes (${patients.length}) · Pasa el cursor o haz clic`}
-              aria-label={`Desplegar cola de pacientes (${patients.length})`}
+              aria-label={`${patients.length} Cola de pacientes`}
             >
               <Users className="w-4 h-4 shrink-0" aria-hidden />
               <span className="px-1.5 py-0.5 rounded-full bg-[var(--ms-primary)] text-[var(--ms-on-primary)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark)] text-[10px] font-semibold leading-none tabular-nums">

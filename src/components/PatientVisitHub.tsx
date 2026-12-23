@@ -452,7 +452,7 @@ export function PatientVisitHub({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2.5">
           <button
             type="button"
             onClick={() =>
@@ -551,9 +551,9 @@ export function PatientVisitHub({
               });
               setShowVitalsModal(true);
             }}
-            className="p-3 rounded-2xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white flex flex-col items-center justify-center gap-1.5 shadow-sm transition-colors duration-150 cursor-pointer text-center"
+            className="p-3 rounded-[2px] bg-[var(--ms-primary)] hover:opacity-90 text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark)] dark:text-[var(--ms-on-primary-dark,#0D1F1B)] flex flex-col items-center justify-center gap-1.5 shadow-sm transition-opacity duration-150 cursor-pointer text-center min-h-[58px]"
           >
-            <Heart className="w-5 h-5 text-teal-200" />
+            <Heart className="w-5 h-5" aria-hidden="true" />
             <span className="text-xs font-bold">Signos Vitales</span>
           </button>
         </div>
@@ -589,7 +589,7 @@ export function PatientVisitHub({
             </button>
           </div>
           {patient.signosVitales ? (
-            <div className={`text-xs font-bold ${theme.text} grid grid-cols-3 gap-2`}>
+            <div className={`text-xs font-bold tabular-nums ${theme.text} grid grid-cols-3 gap-2`}>
               <div className="p-1.5 rounded-lg bg-white/60 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-center">
                 <span className={`block text-[10px] ${theme.muted}`}>T/A</span>
                 <span>{patient.signosVitales.ta || '--'}</span>

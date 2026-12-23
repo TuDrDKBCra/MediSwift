@@ -27,10 +27,28 @@ import {
   Menu,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   SlidersHorizontal,
   Sun,
   Moon,
+  Home,
+  Activity,
+  Calendar,
+  Users,
+  FlaskConical,
+  ImageIcon,
+  Pill,
+  ShieldCheck,
+  ShoppingCart,
+  BarChart3,
+  MessageSquare,
+  Crown,
+  Palette,
+  Settings2,
+  Building2,
 } from 'lucide-react';
+import { isOriginLockedToSingleTenant } from '../../utils/bootBrandingSync';
+import { ATTENTION_DOT_CLASS } from '../../constants/attention';
 
 interface Props {
   connectionStatus: ConnectionStatus;
@@ -119,6 +137,7 @@ export function Header({
   onClearIdentity,
   onChangeIdentity,
   unreadMessages = 0,
+  pharmacyPending = 0,
   isAdminAccount = false,
   canCreatePatient,
   canGoBack = false,
@@ -148,8 +167,60 @@ export function Header({
   sectionAlerts = {},
 }: Props) {
   const { config: appConfig } = useAppConfig();
-  const { activeTenant } = useTenant();
+  const { activeTenant, fleet, switchTenant } = useTenant();
   const { isDark } = useTheme();
+  const originLocked = isOriginLockedToSingleTenant();
+  const canSwitchTenant = !originLocked && fleet.length > 1;
+  const [gestionOpen, setGestionOpen] = useState(false);
+  const [tenantOpen, setTenantOpen] = useState(false);
+  const gestionRef = useRef<HTMLDivElement>(null);
+  const tenantRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!gestionOpen && !tenantOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (gestionOpen && gestionRef.current && !gestionRef.current.contains(e.target as Node)) {
+        setGestionOpen(false);
+      }
+      if (tenantOpen && tenantRef.current && !tenantRef.current.contains(e.target as Node)) {
+        setTenantOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setGestionOpen(false);
+        setTenantOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [gestionOpen, tenantOpen]);
+
+  const opNavItems = [
+    { id: 'inicio' as AppSection, label: 'Inicio', icon: Home, badge: 0 },
+    { id: 'urgencias' as AppSection, label: 'Admisión', icon: Activity, badge: 0 },
+    { id: 'agenda' as AppSection, label: 'Agenda', icon: Calendar, badge: 0 },
+    { id: 'pacientes' as AppSection, label: 'Pacientes', icon: Users, badge: 0 },
+    { id: 'laboratorio' as AppSection, label: 'Laboratorio', icon: FlaskConical, badge: 0 },
+    { id: 'imagenologia' as AppSection, label: 'Imagenología', icon: ImageIcon, badge: 0 },
+    { id: 'farmacia' as AppSection, label: 'Farmacia', icon: Pill, badge: pharmacyPending },
+    { id: 'aseguradoras' as AppSection, label: 'Seguros y Caja', icon: ShieldCheck, badge: 0 },
+  ].filter((it) => allowedSections.includes(it.id));
+
+  const mgmtNavItems = [
+    { id: 'compras' as AppSection, label: 'Compras', icon: ShoppingCart, badge: 0 },
+    { id: 'reportes' as AppSection, label: 'Reportes', icon: BarChart3, badge: 0 },
+    { id: 'comunicacion' as AppSection, label: 'Comunicación', icon: MessageSquare, badge: unreadMessages },
+    { id: 'usuarios' as AppSection, label: 'Usuarios', icon: Users, badge: 0 },
+    { id: 'ceo_console' as AppSection, label: 'Consola CEO', icon: Crown, badge: 0 },
+    { id: 'apariencia' as AppSection, label: 'Apariencia', icon: Palette, badge: 0 },
+    { id: 'configuracion' as AppSection, label: 'Configuración', icon: Settings2, badge: 0 },
+  ].filter((it) => allowedSections.includes(it.id));
+  const mgmtActive = mgmtNavItems.some((it) => it.id === activeSection);
 
   const [identityMenuOpen, setIdentityMenuOpen] = useState(false);
   const [identityCoords, setIdentityCoords] = useState<{ top: number; right: number; maxHeight: number }>({
@@ -211,18 +282,19 @@ export function Header({
 
   return (
     <header
-      className="h-app-header h-14 min-h-[56px] bg-[var(--ms-surface)] text-[var(--ms-text)] border-b border-[var(--ms-border)] flex items-center justify-between gap-2 px-2 sm:px-3 lg:px-4 shrink-0 pt-[env(safe-area-inset-top,0px)] select-none overflow-visible relative z-[100]"
+      className="h-app-header bg-[var(--ms-surface)] text-[var(--ms-text)] border-b border-[var(--ms-border)] flex flex-col shrink-0 pt-[env(safe-area-inset-top,0px)] select-none overflow-visible relative z-[100] shadow-xs"
       role="banner"
     >
-      <h1 className="sr-only">{institutionName}</h1>
+      <div className="min-h-[48px] flex items-center justify-between gap-2 px-2 sm:px-3 lg:px-4">
+      <span className="sr-only">{institutionName}</span>
 
-      {/* Izquierda: Menú móvil (<768px) + BrandLogo móvil + Flechas < > + Breadcrumb contextual inline */}
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1 md:min-w-[196px]">
+      {/* Izquierda: Menú móvil (<768px) + BrandLogo + Flechas < > + Breadcrumb contextual inline */}
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
         {onOpenMobileNav && (
           <button
             type="button"
             onClick={onOpenMobileNav}
-            className={`md:hidden p-2 rounded-xl bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] border border-[var(--ms-border)] min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation ${FOCUS_RING}`}
+            className={`md:hidden p-2 rounded-[2px] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] border border-[var(--ms-border)] min-h-[40px] min-w-[40px] flex items-center justify-center shrink-0 cursor-pointer touch-manipulation ${FOCUS_RING}`}
             aria-label="Abrir menú de módulos"
             title="Menú lateral"
           >
@@ -230,24 +302,24 @@ export function Header({
           </button>
         )}
 
-        {/* Marca visible en cabecera únicamente en móvil (<768px); en desktop vive en AppSidebar */}
+        {/* Marca visible en cabecera en móvil (<768px) y escritorio (>=1024px) */}
         <button
           type="button"
           onClick={goHome}
-          className={`md:hidden flex items-center rounded-xl bg-transparent px-1 py-0.5 hover:bg-[var(--ms-surface-alt)] transition shrink-0 cursor-pointer min-h-[44px] ${FOCUS_RING}`}
+          className={`flex md:hidden lg:flex items-center rounded-[2px] bg-transparent px-1 py-0.5 hover:bg-[var(--ms-surface-alt)] transition shrink-0 cursor-pointer min-h-[34px] ${FOCUS_RING}`}
           aria-label={`${institutionName}: ir a Inicio`}
           title={`${institutionName} · Ir a Inicio`}
         >
-          <BrandLogo className="h-9 max-w-[150px] sm:max-w-[180px] shrink-0 object-contain" alt="" onDark={isDark} plain />
+          <BrandLogo className="h-8 max-w-[140px] xl:max-w-[168px] shrink-0 object-contain" alt="" onDark={isDark} plain />
         </button>
 
         {/* Flechas de navegación Atrás / Adelante */}
-        <div className="hidden sm:flex items-center gap-0.5 rounded-xl border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] p-0.5 shrink-0">
+        <div className="hidden sm:flex items-center gap-0.5 rounded-[2px] border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] p-0.5 shrink-0">
           <button
             type="button"
             onClick={onGoBack}
             disabled={!canGoBack}
-            className={`p-1.5 rounded-lg hover:bg-[var(--ms-surface-alt)] disabled:opacity-35 disabled:hover:bg-transparent text-[var(--ms-text)] transition cursor-pointer disabled:cursor-not-allowed min-h-[44px] min-w-[44px] lg:min-h-[34px] lg:min-w-[32px] flex items-center justify-center ${FOCUS_RING}`}
+            className={`p-1 rounded-[2px] hover:bg-[var(--ms-surface-alt)] disabled:opacity-35 disabled:hover:bg-transparent text-[var(--ms-text)] transition cursor-pointer disabled:cursor-not-allowed min-h-[28px] min-w-[28px] flex items-center justify-center ${FOCUS_RING}`}
             title="Atrás"
             aria-label="Atrás"
           >
@@ -257,7 +329,7 @@ export function Header({
             type="button"
             onClick={onGoForward}
             disabled={!canGoForward}
-            className={`p-1.5 rounded-lg hover:bg-[var(--ms-surface-alt)] disabled:opacity-35 disabled:hover:bg-transparent text-[var(--ms-text)] transition cursor-pointer disabled:cursor-not-allowed min-h-[44px] min-w-[44px] lg:min-h-[34px] lg:min-w-[32px] flex items-center justify-center ${FOCUS_RING}`}
+            className={`p-1 rounded-[2px] hover:bg-[var(--ms-surface-alt)] disabled:opacity-35 disabled:hover:bg-transparent text-[var(--ms-text)] transition cursor-pointer disabled:cursor-not-allowed min-h-[28px] min-w-[28px] flex items-center justify-center ${FOCUS_RING}`}
             title="Adelante"
             aria-label="Adelante"
           >
@@ -276,22 +348,19 @@ export function Header({
         />
       </div>
 
-      {/* Centro: Buscador global tipo píldora (Ctrl+K) en >= 1024px */}
+      {/* Centro: Buscador global recto (Ctrl+K) en >= 1024px */}
       {onOpenUniversalSearch && (
         <button
           type="button"
           onClick={onOpenUniversalSearch}
-          className={`hidden lg:flex flex-[1_1_160px] min-w-[120px] max-w-[220px] xl:max-w-[300px] 2xl:max-w-md h-9 px-3.5 rounded-full border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-muted)] hover:text-[var(--ms-text)] items-center gap-2 text-xs transition cursor-pointer ${FOCUS_RING}`}
+          className={`hidden lg:flex flex-[0_1_250px] xl:flex-[0_1_320px] min-w-[180px] h-8 px-3 rounded-[2px] border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-muted)] hover:text-[var(--ms-text)] items-center gap-2 text-xs transition cursor-pointer ${FOCUS_RING}`}
           title="Buscar pacientes o módulos (Ctrl+K)"
         >
           <Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate flex-1 text-left">
-            <span className="hidden xl:inline">Buscar paciente, folio o estudio…</span>
-            <span className="xl:hidden">Buscar paciente o folio…</span>
-          </span>
+          <span className="truncate flex-1 text-left">Buscar paciente, folio o estudio…</span>
           <kbd
             aria-hidden="true"
-            className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded-md border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[10px] font-mono text-[var(--ms-muted)] shrink-0"
+            className="inline-flex items-center px-1.5 py-0.5 rounded-[2px] border border-[var(--ms-border)] bg-[var(--ms-surface)] text-[10px] font-mono text-[var(--ms-muted)] shrink-0"
           >
             Ctrl+K
           </kbd>
@@ -478,6 +547,149 @@ export function Header({
           sectionAlerts={sectionAlerts}
         />
       </div>
+      </div>
+
+      {/* Barra de navegación horizontal desktop (>= 1024px) */}
+      <nav
+        aria-label="Navegación principal"
+        className="hidden lg:flex items-center justify-between gap-2 px-3 lg:px-4 py-1 border-t border-[var(--ms-border)] bg-[var(--ms-surface)]"
+      >
+        <div className="flex items-center gap-1 min-w-0 overflow-x-auto no-scrollbar">
+          {opNavItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeSection === item.id;
+            const alert = sectionAlerts[item.id];
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSectionChange(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[28px] rounded-[2px] text-[11px] uppercase tracking-wider font-semibold whitespace-nowrap transition cursor-pointer shrink-0 ${FOCUS_RING} ${
+                  isActive
+                    ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark,#6FB8A5)] dark:text-[var(--ms-on-primary-dark,#0D1F1B)]'
+                    : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{item.label}</span>
+                {item.badge > 0 && (
+                  <span className="px-1 rounded-[2px] bg-amber-500/20 text-amber-900 dark:bg-amber-400/25 dark:text-amber-200 text-[10px] font-mono tabular-nums">
+                    {item.badge > 99 ? '99+' : item.badge}
+                  </span>
+                )}
+                {alert && (
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${ATTENTION_DOT_CLASS[alert]}`}
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            );
+          })}
+
+          {mgmtNavItems.length > 0 && (
+            <div ref={gestionRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setGestionOpen((v) => !v)}
+                aria-expanded={gestionOpen}
+                aria-haspopup="menu"
+                className={`inline-flex items-center gap-1 px-2.5 py-1 min-h-[28px] rounded-[2px] text-[11px] uppercase tracking-wider font-semibold whitespace-nowrap transition cursor-pointer ${FOCUS_RING} ${
+                  mgmtActive
+                    ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark,#6FB8A5)] dark:text-[var(--ms-on-primary-dark,#0D1F1B)]'
+                    : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
+                }`}
+              >
+                <span>Gestión</span>
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </button>
+              {gestionOpen && (
+                <div
+                  role="menu"
+                  className="fixed z-[130] mt-1 w-52 rounded-[2px] border border-[var(--ms-border)] bg-[var(--ms-surface)] shadow-lg py-1"
+                >
+                  {mgmtNavItems.map((it) => {
+                    const Icon = it.icon;
+                    const active = activeSection === it.id;
+                    return (
+                      <button
+                        key={it.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setGestionOpen(false);
+                          onSectionChange(it.id);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 min-h-[32px] text-xs font-medium text-left cursor-pointer ${FOCUS_RING} ${
+                          active
+                            ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary-ink)] font-semibold'
+                            : 'text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2 truncate">
+                          <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{it.label}</span>
+                        </span>
+                        {it.badge > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-[2px] bg-amber-500/20 text-amber-900 dark:text-amber-200 text-[10px] font-mono tabular-nums">
+                            {it.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {canSwitchTenant && (
+          <div ref={tenantRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setTenantOpen((v) => !v)}
+              aria-expanded={tenantOpen}
+              aria-haspopup="menu"
+              title="Cambiar sede hospitalaria"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[28px] rounded-[2px] border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[11px] font-semibold text-[var(--ms-text)] whitespace-nowrap cursor-pointer ${FOCUS_RING}`}
+            >
+              <Building2 className="w-3.5 h-3.5 text-[var(--ms-muted)] shrink-0" aria-hidden="true" />
+              <span className="max-w-[160px] truncate">{activeTenant.name}</span>
+              <ChevronDown className="w-3 h-3 text-[var(--ms-muted)] shrink-0" aria-hidden="true" />
+            </button>
+            {tenantOpen && (
+              <div
+                role="menu"
+                className="fixed right-4 z-[130] mt-1 w-64 rounded-[2px] border border-[var(--ms-border)] bg-[var(--ms-surface)] shadow-lg py-1 max-h-72 overflow-y-auto"
+              >
+                {fleet.map((t) => {
+                  const selected = t.id === activeTenant.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setTenantOpen(false);
+                        switchTenant(t.id);
+                      }}
+                      className={`w-full flex flex-col items-start px-3 py-2 min-h-[34px] text-xs text-left cursor-pointer ${FOCUS_RING} ${
+                        selected
+                          ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary-ink)] font-semibold'
+                          : 'text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
+                      }`}
+                    >
+                      <span className="truncate w-full">{t.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </nav>
     </header>
   );
 }
