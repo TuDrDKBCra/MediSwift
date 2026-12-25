@@ -115,6 +115,10 @@ export interface AppMainContentProps {
   isDark: boolean;
   patients: Patient[];
   loadingPatients: boolean;
+  patientsSyncError?: string | null;
+  hasMorePatients?: boolean;
+  onLoadMorePatients?: () => void;
+  onRetryPatients?: () => void;
   medStock: Med[];
   medStockLoading: boolean;
   servicePrices: ServicePrice[];
@@ -174,6 +178,10 @@ export const AppMainContent = React.memo(function AppMainContent({
   isDark,
   patients,
   loadingPatients,
+  patientsSyncError,
+  hasMorePatients,
+  onLoadMorePatients,
+  onRetryPatients,
   medStock,
   medStockLoading,
   servicePrices,
@@ -447,6 +455,11 @@ export const AppMainContent = React.memo(function AppMainContent({
             <SuspenseWithRetry>
               <PatientsView
                   patients={patients}
+                  loading={loadingPatients}
+                  syncError={patientsSyncError}
+                  hasMorePatients={hasMorePatients}
+                  onLoadMorePatients={onLoadMorePatients}
+                  onRetry={onRetryPatients}
                   theme={theme}
                   canDelete={canDeletePatient}
                   onSelect={onSelectPatient}
@@ -590,13 +603,11 @@ export const AppMainContent = React.memo(function AppMainContent({
               {isSuperAdmin ? (
                 <SuperAdminConsoleView
                   theme={theme}
-                  isSuperAdmin={isSuperAdmin}
                   onNotify={triggerNotification}
                 />
               ) : (
                 <CeoMasterConsoleView
                   theme={theme}
-                  isSuperAdmin={isSuperAdmin}
                   onNotify={triggerNotification}
                 />
               )}

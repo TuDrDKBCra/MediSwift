@@ -40,18 +40,18 @@ export function prefixLabel(prefix: string): string {
   return 'Personalizado';
 }
 
-export function normalizeFolioPart(value?: string): string {
-  return (value || '').trim().toUpperCase().replace(/\s+/g, '');
+export function normalizeFolioPart(value?: string | number | null): string {
+  return String(value ?? '').trim().toUpperCase().replace(/\s+/g, '');
 }
 
-export function padFolioSerial(value?: string): string {
-  const raw = (value || '').trim();
+export function padFolioSerial(value?: string | number | null): string {
+  const raw = String(value ?? '').trim();
   if (!raw) return '';
   if (/^\d+$/.test(raw)) return raw.padStart(4, '0');
   return raw.toUpperCase();
 }
 
-export function composeFolio(prefix?: string, serial?: string): string {
+export function composeFolio(prefix?: string | number | null, serial?: string | number | null): string {
   const p = normalizeFolioPart(prefix);
   const n = padFolioSerial(serial);
   if (p && n) return `${p}${n}`;
@@ -59,8 +59,8 @@ export function composeFolio(prefix?: string, serial?: string): string {
 }
 
 export function displayFolio(patient: Pick<Patient, 'id'> & {
-  folioPrefijo?: string;
-  folioNumero?: string;
+  folioPrefijo?: string | number | null;
+  folioNumero?: string | number | null;
   folio?: unknown;
 }): string {
   const composed = composeFolio(patient.folioPrefijo, patient.folioNumero);

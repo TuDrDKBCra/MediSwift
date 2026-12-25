@@ -1,5 +1,20 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { collection, doc, setDoc, onSnapshot, writeBatch, serverTimestamp, deleteField, query, limit, type Firestore } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDocs,
+  setDoc,
+  onSnapshot,
+  orderBy,
+  writeBatch,
+  serverTimestamp,
+  deleteField,
+  query,
+  limit,
+  type Firestore,
+  type QuerySnapshot,
+  type DocumentData,
+} from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import type { Patient } from '../types';
 import type { SessionIdentity } from '../types/comms';
@@ -100,7 +115,98 @@ interface ScopedPatientState {
   items: Patient[];
 }
 
-const INITIAL_PATIENTS_LIMIT = 300;
+const INITIAL_PATIENTS_LIMIT = 800;
+const EXPANDED_PATIENTS_LIMIT = 3000;
+const CATALOG_CACHE_KEY = 'patients_catalog_v2';
+const FULL_IDB_CACHE_KEY = 'patients_cache_idb_v2';
+const LEGACY_LS_CACHE_KEY = 'patients_cache';
+const LOADING_CEILING_MS = 8000;
+
+function belongsToInstitution(rawData: Record<string, unknown>, expectedInstId: string): boolean {
+  const rawTenant = rawData.institutionId ?? rawData.tenantId ?? rawData.clinicId;
+  if (typeof rawTenant === 'string' && rawTenant.trim()) {
+    return normalizeInstitutionId(rawTenant) === expectedInstId;
+  }
+  return true;
+}
+
+function compactPatientCatalogStub(p: Patient, instId: string): Patient {
+  const hc = p.historiaClinicaNom004;
+  const acheAlergia = (p.acheSwift?.data as Record<string, unknown> | undefined)?.alergias_lista;
+  const compactHc =
+    hc || acheAlergia
+      ? {
+          ...(hc?.codigoCie10 ? { codigoCie10: hc.codigoCie10 } : {}),
+          ...(hc?.diagnostico ? { diagnostico: hc.diagnostico } : {}),
+          ...((hc?.alergias || acheAlergia)
+            ? { alergias: String(hc?.alergias || acheAlergia || '') }
+            : {}),
+          ...(hc?.tratamientoPlan
+            ? { tratamientoPlan: String(hc.tratamientoPlan).slice(0, 300) }
+            : {}),
+        }
+      : undefined;
+
+  const stub: Record<string, unknown> = {
+    id: p.id,
+    institutionId: instId,
+    folio: p.folio,
+    folioPrefijo: p.folioPrefijo,
+    folioNumero: p.folioNumero,
+    nombre: p.nombre,
+    apellidoPaterno: p.apellidoPaterno,
+    apellidoMaterno: p.apellidoMaterno,
+    edad: p.edad,
+    sexo: p.sexo,
+    fechaNacimiento: p.fechaNacimiento,
+    curp: p.curp,
+    telefono: p.telefono,
+    fechaIngreso: p.fechaIngreso,
+    horaRecepcion: p.horaRecepcion,
+    prioridad: p.prioridad,
+    estado: p.estado,
+    esAmbulatorio: p.esAmbulatorio,
+    hospitalizado: p.hospitalizado,
+    camaId: p.camaId,
+    camaLabel: p.camaLabel,
+    habitacion: p.habitacion,
+    aseguradora: p.aseguradora,
+    poliza: p.poliza,
+    siniestro: p.siniestro,
+    diagnostico: p.diagnostico,
+    medicoAtencion: p.medicoAtencion,
+    medicoTratante: p.medicoTratante,
+    enfermeraAtencion: p.enfermeraAtencion,
+    signosVitales: p.signosVitales,
+    finanzas: p.finanzas,
+    ...(compactHc ? { historiaClinicaNom004: compactHc } : {}),
+    anulado: Boolean(p.anulado),
+    papelera: Boolean(p.papelera),
+    deleted: Boolean(p.deleted),
+    purgado: Boolean(p.purgado),
+    anuladoAt: p.anuladoAt,
+    deletedAt: p.deletedAt,
+    anuladoPor: p.anuladoPor,
+    anuladoMotivo: p.anuladoMotivo,
+    lastModifiedAt: p.lastModifiedAt,
+    notaMedicaUpdatedAt: p.notaMedicaUpdatedAt,
+    rev: p.rev,
+  };
+  return stripUndefined(stub) as unknown as Patient;
+}
+
+function persistTenantPatientsSnapshot(rawTenantId: string, items: Patient[]): void {
+  const instId = normalizeInstitutionId(rawTenantId);
+  const storage = createTenantStorage(instId);
+  try {
+    storage.removeItem(LEGACY_LS_CACHE_KEY);
+    const catalogStubs = items.slice(0, EXPANDED_PATIENTS_LIMIT).map((p) => compactPatientCatalogStub(p, instId));
+    storage.setJSON(CATALOG_CACHE_KEY, catalogStubs);
+  } catch {
+    /* localStorage lleno o restringido */
+  }
+  void storage.idbSet(FULL_IDB_CACHE_KEY, items).catch(() => {});
+}
 
 export function usePatients(user: User | null) {
   const [scopedState, setScopedState] = useState<ScopedPatientState>({
@@ -111,14 +217,17 @@ export function usePatients(user: User | null) {
   const [loading, setLoading] = useState(true);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [patientsLimit, setPatientsLimit] = useState<number>(INITIAL_PATIENTS_LIMIT);
-  const [activeTenantId, setActiveTenantId] = useState<string>(() => tenantService.getActiveTenant().id);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [activeTenantId, setActiveTenantId] = useState<string>(() =>
+    normalizeInstitutionId(tenantService.getActiveTenant().id),
+  );
   const patientMapRef = useRef<Map<string, Patient>>(new Map());
-  const didReconcileRef = useRef<string>('');
+  const legacyCatchupDoneRef = useRef<string>('');
 
   // Escuchar cambios de hospital/marca seleccionada en el sistema
   useEffect(() => {
     return tenantService.subscribe((t) => {
-      setActiveTenantId(t.id);
+      setActiveTenantId(normalizeInstitutionId(t.id));
     });
   }, []);
 
@@ -127,16 +236,22 @@ export function usePatients(user: User | null) {
       patientMapRef.current.clear();
       setScopedState({ uid: '', tenantId: '', items: [] });
       setLoading(false);
-      didReconcileRef.current = '';
+      setSyncError(null);
+      legacyCatchupDoneRef.current = '';
       return;
     }
 
     const currentUid = user.uid;
     const tenant = tenantService.getActiveTenant();
-    const currentTenantId = tenant.id;
+    const resolvedInstitutionId = normalizeInstitutionId(tenantDatabaseBridge.getInstitutionId(tenant));
+    if (resolvedInstitutionId !== activeTenantId) {
+      setActiveTenantId(resolvedInstitutionId);
+    }
+    const currentTenantId = resolvedInstitutionId;
     const ns = getAcheClinicNamespace(currentTenantId);
-    const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
+    const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', currentTenantId);
     let cancelled = false;
+    const liveServerIds = new Set<string>();
 
     const commitScopedItems = (items: Patient[]) => {
       if (cancelled) return;
@@ -148,28 +263,52 @@ export function usePatients(user: User | null) {
       });
     };
 
-    const normalizeIncomingDoc = (docId: string, rawData: Record<string, unknown>): Patient => {
+    const normalizeIncomingDoc = (docId: string, rawData: Record<string, unknown>): Patient | null => {
+      if (!belongsToInstitution(rawData, currentTenantId)) {
+        return null;
+      }
       const purged = Boolean(rawData.purgado === true);
       const deleted = purged || isPatientDeletedOrPurged(rawData);
       const rev = getPatientEffectiveRev(rawData);
       return {
         id: docId,
         ...rawData,
+        institutionId: currentTenantId,
         rev: rev || Number(rawData.rev || 0),
         purgado: purged,
         anulado: deleted,
         papelera: deleted,
         deleted: deleted,
-      } as Patient;
+      } as unknown as Patient;
+    };
+
+    const applyTombstoneGuard = (p: Patient, tombstones: Record<string, ReturnType<typeof getPatientTombstones>[string]>): Patient | null => {
+      const tomb = tombstones[p.id];
+      if (tomb) {
+        if (tomb.purgado && getPatientEffectiveRev(p) <= tomb.rev) return null;
+        const pRev = getPatientEffectiveRev(p);
+        if (!p.anulado && pRev <= tomb.rev) {
+          return {
+            ...p,
+            anulado: true,
+            papelera: true,
+            deleted: true,
+            anuladoAt: tomb.deletedAt || p.anuladoAt,
+            rev: tomb.rev,
+          };
+        }
+      }
+      return p.purgado ? null : p;
     };
 
     setLoading(true);
+    setSyncError(null);
     patientMapRef.current.clear();
     setScopedState({ uid: currentUid, tenantId: currentTenantId, items: [] });
 
     let targetDb: Firestore;
     try {
-      targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
+      targetDb = tenantDatabaseBridge.getFirestoreForTenant(currentTenantId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'No se pudo inicializar la base de datos de la clínica.';
       console.error(`[usePatients] Error de aislamiento para ${currentTenantId}:`, err);
@@ -178,35 +317,62 @@ export function usePatients(user: User | null) {
       return;
     }
 
-    // 0. Cargar cache aislado de patients_cache respetando tombstones locales (sin leer historial legado)
+    // 0. Hidratación instantánea (0 ms) desde índice compacto particionado + hidratación completa desde IndexedDB
     const instId = normalizeInstitutionId(currentTenantId);
     const storage = createTenantStorage(instId);
     try {
       const tombstones = getPatientTombstones(instId);
-      const cachedPatients = storage.getJSON<Patient[]>('patients_cache');
-      if (Array.isArray(cachedPatients) && cachedPatients.length > 0) {
-        cachedPatients.forEach((rawP) => {
+      const cachedCatalog =
+        storage.getJSON<Patient[]>(CATALOG_CACHE_KEY) ||
+        storage.getJSON<Patient[]>(LEGACY_LS_CACHE_KEY);
+      if (Array.isArray(cachedCatalog) && cachedCatalog.length > 0) {
+        cachedCatalog.forEach((rawP) => {
           if (!rawP?.id) return;
-          const p = normalizeIncomingDoc(rawP.id, rawP as unknown as Record<string, unknown>);
-          const tomb = tombstones[p.id];
-          if (tomb) {
-            if (tomb.purgado) return;
-            const pRev = getPatientEffectiveRev(p);
-            if (!p.anulado && pRev <= tomb.rev) {
-              p.anulado = true;
-              p.papelera = true;
-              p.deleted = true;
-              p.anuladoAt = tomb.deletedAt || p.anuladoAt;
-              p.rev = tomb.rev;
-            }
-          }
-          if (!p.purgado) {
-            patientMapRef.current.set(p.id, p);
+          const normalized = normalizeIncomingDoc(rawP.id, rawP as unknown as Record<string, unknown>);
+          if (!normalized) return;
+          const guarded = applyTombstoneGuard(normalized, tombstones);
+          if (guarded) {
+            patientMapRef.current.set(guarded.id, guarded);
           }
         });
+        if (patientMapRef.current.size > 0) {
+          commitScopedItems(Array.from(patientMapRef.current.values()));
+          setLoading(false);
+        }
       }
-      commitScopedItems(Array.from(patientMapRef.current.values()));
     } catch {}
+
+    void storage
+      .idbGet<Patient[]>(FULL_IDB_CACHE_KEY)
+      .then((idbPatients) => {
+        if (cancelled || !Array.isArray(idbPatients) || idbPatients.length === 0) return;
+        const tombstones = getPatientTombstones(instId);
+        let hydratedAny = false;
+        for (const rawP of idbPatients) {
+          if (!rawP?.id || liveServerIds.has(rawP.id)) continue;
+          const normalized = normalizeIncomingDoc(rawP.id, rawP as unknown as Record<string, unknown>);
+          if (!normalized) continue;
+          const guarded = applyTombstoneGuard(normalized, tombstones);
+          if (!guarded) continue;
+          const cur = patientMapRef.current.get(guarded.id);
+          if (!cur || getPatientEffectiveRev(guarded) >= getPatientEffectiveRev(cur)) {
+            patientMapRef.current.set(guarded.id, guarded);
+            hydratedAny = true;
+          }
+        }
+        if (hydratedAny && !cancelled) {
+          commitScopedItems(Array.from(patientMapRef.current.values()));
+          setLoading(false);
+        }
+      })
+      .catch(() => {});
+
+    // Techo de seguridad para impedir que cualquier corte de red deje la interfaz bloqueada en carga
+    const loadingCeilingTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        setLoading(false);
+      }
+    }, LOADING_CEILING_MS);
 
     let cachePersistTimer: number | null = null;
     const schedulePersistPatientsCache = (items: Patient[]) => {
@@ -216,11 +382,7 @@ export function usePatients(user: User | null) {
         if (cancelled) return;
         const persist = () => {
           if (cancelled) return;
-          try {
-            storage.setJSON('patients_cache', items);
-          } catch {
-            /* localStorage lleno o no disponible */
-          }
+          persistTenantPatientsSnapshot(instId, items);
         };
         if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
           (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(
@@ -230,109 +392,185 @@ export function usePatients(user: User | null) {
         } else {
           persist();
         }
-      }, 900);
+      }, 700);
     };
 
-    // 1. Escuchar la colección correspondiente a la institución activa: /institutions/{institutionId}/patients (con límite seguro)
-    const patientsQuery = query(collection(targetDb, targetCollection), limit(patientsLimit));
-    const unsubPatients = onSnapshot(
-      patientsQuery,
-      (snapshot) => {
-        if (cancelled) return;
-        const isFromCache = Boolean(snapshot.metadata?.fromCache);
-        const changes = snapshot.docChanges();
-        if (changes.length === 0 && patientMapRef.current.size > 0) {
-          setSyncError(null);
-          setLoading(false);
+    const ingestFirestoreDoc = (
+      docId: string,
+      rawData: Record<string, unknown>,
+      tombstones: Record<string, ReturnType<typeof getPatientTombstones>[string]>,
+    ) => {
+      const nextP = normalizeIncomingDoc(docId, rawData);
+      if (!nextP) {
+        patientMapRef.current.delete(docId);
+        return;
+      }
+      const nextRev = getPatientEffectiveRev(nextP);
+      const tomb = tombstones[docId];
+
+      if (nextP.anulado || nextP.purgado) {
+        const existingT = tombstones[docId];
+        if (!existingT || nextRev >= existingT.rev || (nextP.purgado && !existingT.purgado)) {
+          recordPatientTombstone(
+            docId,
+            {
+              rev: nextRev || Date.now(),
+              purgado: Boolean(nextP.purgado),
+              deletedAt: nextP.anuladoAt || nextP.deletedAt,
+              purgedAt: nextP.purgedAt || null,
+              pendingSync: false,
+            },
+            currentTenantId,
+          );
+        }
+        if (nextP.purgado) {
+          patientMapRef.current.delete(docId);
           return;
         }
+        patientMapRef.current.set(docId, nextP);
+        return;
+      }
 
-        const tombstones = getPatientTombstones(currentTenantId);
-
-        changes.forEach((ch) => {
-          const d = ch.doc;
-          if (ch.type === 'removed') {
-            if (!isFromCache) {
-              recordPatientTombstone(
-                d.id,
-                { rev: Date.now(), purgado: true, purgedAt: new Date().toISOString(), pendingSync: false },
-                currentTenantId,
-              );
-              patientMapRef.current.delete(d.id);
-            }
-            return;
-          }
-
-          const nextP = normalizeIncomingDoc(d.id, d.data() as Record<string, unknown>);
-          const nextRev = getPatientEffectiveRev(nextP);
-          const tomb = tombstones[d.id];
-
-          if (nextP.anulado || nextP.purgado) {
-            const existingT = tombstones[d.id];
-            if (!existingT || nextRev >= existingT.rev || (nextP.purgado && !existingT.purgado)) {
-              recordPatientTombstone(
-                d.id,
-                {
-                  rev: nextRev || Date.now(),
-                  purgado: Boolean(nextP.purgado),
-                  deletedAt: nextP.anuladoAt || nextP.deletedAt,
-                  purgedAt: nextP.purgedAt || null,
-                  pendingSync: false,
-                },
-                currentTenantId,
-              );
-            }
-            if (nextP.purgado) {
-              patientMapRef.current.delete(d.id);
-              return;
-            }
-            patientMapRef.current.set(d.id, nextP);
-            return;
-          }
-
-          // Protección anti-resurrección si la copia remota es anterior o igual al tombstone local
-          if (tomb && nextRev <= tomb.rev) {
-            if (tomb.purgado) {
-              patientMapRef.current.delete(d.id);
-            } else {
-              const cur = patientMapRef.current.get(d.id) || nextP;
-              patientMapRef.current.set(d.id, {
-                ...cur,
-                anulado: true,
-                papelera: true,
-                deleted: true,
-                anuladoAt: tomb.deletedAt || cur.anuladoAt,
-                rev: tomb.rev,
-              });
-            }
-            return;
-          }
-
-          if (tomb && nextRev > tomb.rev) {
-            clearPatientTombstone(d.id, nextRev, currentTenantId);
-          }
-          patientMapRef.current.set(d.id, nextP);
-        });
-
-        const currentItems = Array.from(patientMapRef.current.values()).filter((p) => !p.purgado);
-        schedulePersistPatientsCache(currentItems);
-        commitScopedItems(currentItems);
-        setSyncError(null);
-        setLoading(false);
-        if (didReconcileRef.current !== currentTenantId) {
-          didReconcileRef.current = currentTenantId;
-          AcheSwiftSyncService.reconcileAllAcheSwiftPatients(targetDb, currentItems, currentTenantId).catch((err) => {
-            console.warn('Auto-reconcile AcheSwift:', err);
+      if (tomb && nextRev <= tomb.rev) {
+        if (tomb.purgado) {
+          patientMapRef.current.delete(docId);
+        } else {
+          const cur = patientMapRef.current.get(docId) || nextP;
+          patientMapRef.current.set(docId, {
+            ...cur,
+            anulado: true,
+            papelera: true,
+            deleted: true,
+            anuladoAt: tomb.deletedAt || cur.anuladoAt,
+            rev: tomb.rev,
           });
         }
-      },
+        return;
+      }
+
+      if (tomb && nextRev > tomb.rev) {
+        clearPatientTombstone(docId, nextRev, currentTenantId);
+      }
+      patientMapRef.current.set(docId, nextP);
+    };
+
+    const runLegacyGapFillAndPurgeStale = async () => {
+      const catchupKey = `${currentTenantId}:${patientsLimit}:${reloadNonce}`;
+      if (legacyCatchupDoneRef.current === catchupKey || cancelled) return;
+      legacyCatchupDoneRef.current = catchupKey;
+      try {
+        const fullSnap = await getDocs(query(collection(targetDb, targetCollection), limit(patientsLimit)));
+        if (cancelled) return;
+        const tombstones = getPatientTombstones(currentTenantId);
+        const authoritativeIds = new Set<string>();
+        let changed = false;
+
+        fullSnap.forEach((d) => {
+          authoritativeIds.add(d.id);
+          liveServerIds.add(d.id);
+          if (!patientMapRef.current.has(d.id)) {
+            ingestFirestoreDoc(d.id, d.data() as Record<string, unknown>, tombstones);
+            changed = true;
+          }
+        });
+
+        // Si la colección completa cupo dentro del límite, limpiar cualquier ID fantasma de caché local antiguo
+        if (!fullSnap.metadata?.fromCache && fullSnap.size < patientsLimit) {
+          for (const cachedId of Array.from(patientMapRef.current.keys())) {
+            if (!authoritativeIds.has(cachedId) && !liveServerIds.has(cachedId)) {
+              patientMapRef.current.delete(cachedId);
+              changed = true;
+            }
+          }
+        }
+
+        if (changed && !cancelled) {
+          const updatedItems = Array.from(patientMapRef.current.values()).filter((p) => !p.purgado);
+          schedulePersistPatientsCache(updatedItems);
+          commitScopedItems(updatedItems);
+        }
+      } catch {
+        /* catchup opcional sin bloquear catálogo principal */
+      }
+    };
+
+    const handleSnapshot = (snapshot: QuerySnapshot<DocumentData>) => {
+      if (cancelled) return;
+      const isFromCache = Boolean(snapshot.metadata?.fromCache);
+      const changes = snapshot.docChanges();
+      if (changes.length === 0 && patientMapRef.current.size > 0) {
+        setSyncError(null);
+        setLoading(false);
+        return;
+      }
+
+      const tombstones = getPatientTombstones(currentTenantId);
+
+      changes.forEach((ch) => {
+        const d = ch.doc;
+        if (ch.type === 'removed') {
+          if (!isFromCache) {
+            patientMapRef.current.delete(d.id);
+            liveServerIds.delete(d.id);
+          }
+          return;
+        }
+        if (!isFromCache) {
+          liveServerIds.add(d.id);
+        }
+        ingestFirestoreDoc(d.id, d.data() as Record<string, unknown>, tombstones);
+      });
+
+      const currentItems = Array.from(patientMapRef.current.values()).filter((p) => !p.purgado);
+      schedulePersistPatientsCache(currentItems);
+      commitScopedItems(currentItems);
+      setSyncError(null);
+      setLoading(false);
+
+      if (!isFromCache && snapshot.size < patientsLimit) {
+        void runLegacyGapFillAndPurgeStale();
+      }
+    };
+
+    // 1. Escuchar pacientes ordenados por revisión más reciente primero (/institutions/{institutionId}/patients)
+    // para que ningún paciente nuevo ni folio prefijado (MC-*, PAC-*) quede fuera del catálogo inicial.
+    let unsubFallback: (() => void) | null = null;
+    const orderedPatientsQuery = query(
+      collection(targetDb, targetCollection),
+      orderBy('rev', 'desc'),
+      limit(patientsLimit),
+    );
+
+    const unsubPatients = onSnapshot(
+      orderedPatientsQuery,
+      handleSnapshot,
       (err) => {
         if (cancelled) return;
+        const code = (err as { code?: string })?.code || '';
+        // Respaldo automático sin orderBy si una base dedicada externa carece de índice automático en `rev`
+        if (code === 'failed-precondition' && !unsubFallback) {
+          unsubFallback = onSnapshot(
+            query(collection(targetDb, targetCollection), limit(patientsLimit)),
+            handleSnapshot,
+            (fallbackErr) => {
+              if (cancelled) return;
+              console.error(`Firestore ${targetCollection}:`, fallbackErr);
+              setSyncError(
+                firestoreErrorMessage(
+                  fallbackErr,
+                  'No se pudo leer el catálogo de pacientes de esta clínica.',
+                ),
+              );
+              setLoading(false);
+            },
+          );
+          return;
+        }
         console.error(`Firestore ${targetCollection}:`, err);
         setSyncError(
           firestoreErrorMessage(
             err,
-            'No se pudo leer pacientes. Verifique las reglas de Firestore y la base de datos.',
+            'No se pudo leer pacientes. Verifique su conexión o permisos de la institución.',
           ),
         );
         setLoading(false);
@@ -408,14 +646,16 @@ export function usePatients(user: User | null) {
 
     return () => {
       cancelled = true;
+      window.clearTimeout(loadingCeilingTimer);
       if (cachePersistTimer !== null) window.clearTimeout(cachePersistTimer);
       if (cloudFlushTimer !== null) window.clearTimeout(cloudFlushTimer);
       unsubPatients();
+      unsubFallback?.();
       unsubHcGlobal?.();
       unsubAcheCloud();
       unsubGlobalSync();
     };
-  }, [user, activeTenantId, patientsLimit]);
+  }, [user, activeTenantId, patientsLimit, reloadNonce]);
 
   const savePatient = useCallback(
     async (
@@ -465,11 +705,16 @@ export function usePatients(user: User | null) {
       } as Record<string, unknown>);
 
       const tenant = tenantService.getActiveTenant();
-      const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', tenant);
-      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenant);
+      const targetTenantId = normalizeInstitutionId(tenantDatabaseBridge.getInstitutionId(tenant));
+      const targetCollection = tenantDatabaseBridge.getCollectionNamespace('patients', targetTenantId);
+      const targetDb = tenantDatabaseBridge.getFirestoreForTenant(targetTenantId);
+      const stampedPayload = {
+        ...payload,
+        institutionId: targetTenantId,
+      };
 
       try {
-        await setDoc(doc(targetDb, targetCollection, updatedPatient.id), payload, { merge: true });
+        await setDoc(doc(targetDb, targetCollection, updatedPatient.id), stampedPayload, { merge: true });
         
         // Si el estado es Alta y el paciente tenía cama asignada o estaba hospitalizado, liberar la cama
         if (updatedPatient.estado === 'Alta') {
@@ -489,10 +734,11 @@ export function usePatients(user: User | null) {
           ...updatedPatient,
           ...auditFields,
           ...(bitacora ? { bitacora } : {}),
+          institutionId: targetTenantId,
           rev,
         } as Patient;
         void enqueuePatientSyncOp({
-          institutionId: tenant.id,
+          institutionId: targetTenantId,
           patientId: updatedPatient.id,
           rev,
           opType: 'upsert_patient',
@@ -501,9 +747,9 @@ export function usePatients(user: User | null) {
           console.warn('[usePatients] Error encolando sincronización durable:', errSync);
         });
         if (!AcheSwiftSyncService.isEmbedPatient(updatedPatient.id)) {
-          AcheSwiftSyncService.broadcastPatientToAcheSwift(fullMerged, rev, tenant.id);
+          AcheSwiftSyncService.broadcastPatientToAcheSwift(fullMerged, rev, targetTenantId);
         }
-        syncPatientToLocalStorageHistorial(fullMerged, tenant.id, rev);
+        syncPatientToLocalStorageHistorial(fullMerged, targetTenantId, rev);
 
         const isNew = !existing;
         void logClinicalEvent(
@@ -527,18 +773,21 @@ export function usePatients(user: User | null) {
         ...(existing || {}),
         ...updatedPatient,
         ...(bitacora ? { bitacora } : {}),
+        institutionId: targetTenantId,
         rev,
       } as Patient;
       patientMapRef.current.set(updatedPatient.id, optimistic);
+      const nextAll = sortPatients(Array.from(patientMapRef.current.values()).filter((p) => !p.purgado));
+      persistTenantPatientsSnapshot(targetTenantId, nextAll);
       setScopedState((prev) => {
-        if (prev.uid !== user.uid || prev.tenantId !== tenant.id) {
-          return { uid: user.uid, tenantId: tenant.id, items: [optimistic] };
+        if (prev.uid !== user.uid || prev.tenantId !== targetTenantId) {
+          return { uid: user.uid, tenantId: targetTenantId, items: [optimistic] };
         }
         const has = prev.items.some((p) => p.id === updatedPatient.id);
         const next = has
           ? prev.items.map((p) => (p.id === updatedPatient.id ? optimistic : p))
           : [...prev.items, optimistic];
-        return { uid: user.uid, tenantId: tenant.id, items: sortPatients(next) };
+        return { uid: user.uid, tenantId: targetTenantId, items: sortPatients(next) };
       });
     },
     [user],
@@ -586,10 +835,11 @@ export function usePatients(user: User | null) {
         const merged = { ...existing, ...patch } as Patient;
         patientMapRef.current.set(id, merged);
         const nextItems = sortPatients(Array.from(patientMapRef.current.values()).filter((p) => !p.purgado));
-        createTenantStorage(tenant.id).setJSON('patients_cache', nextItems);
-        syncPatientToLocalStorageHistorial(merged, tenant.id, rev);
+        const normTid = normalizeInstitutionId(tenant.id);
+        persistTenantPatientsSnapshot(normTid, nextItems);
+        syncPatientToLocalStorageHistorial(merged, normTid, rev);
         setScopedState((prev) =>
-          prev.uid === user.uid && prev.tenantId === tenant.id
+          prev.uid === user.uid && prev.tenantId === normTid
             ? { ...prev, items: nextItems }
             : prev,
         );
@@ -607,7 +857,7 @@ export function usePatients(user: User | null) {
         });
 
         void logClinicalEvent(
-          'delete_attempt_blocked',
+          'soft_delete',
           'expediente',
           id,
           {
@@ -615,7 +865,7 @@ export function usePatients(user: User | null) {
             motivo: meta?.motivo || 'Anulación lógica de expediente',
             actor: actorNombre,
           },
-          undefined,
+          { uid: user.uid, nombre: actorNombre },
         );
       } catch (err) {
         console.error('deletePatient (anular) failed:', err);
@@ -683,10 +933,11 @@ export function usePatients(user: User | null) {
       delete merged.anuladoMotivo;
       patientMapRef.current.set(id, merged);
       const nextItems = sortPatients(Array.from(patientMapRef.current.values()).filter((p) => !p.purgado));
-      createTenantStorage(tenant.id).setJSON('patients_cache', nextItems);
-      syncPatientToLocalStorageHistorial(merged, tenant.id, rev);
+      const normTid = normalizeInstitutionId(tenant.id);
+      persistTenantPatientsSnapshot(normTid, nextItems);
+      syncPatientToLocalStorageHistorial(merged, normTid, rev);
       setScopedState((prev) =>
-        prev.uid === user.uid && prev.tenantId === tenant.id
+        prev.uid === user.uid && prev.tenantId === normTid
           ? { ...prev, items: nextItems }
           : prev,
       );
@@ -805,10 +1056,11 @@ export function usePatients(user: User | null) {
         syncPatientToLocalStorageHistorial(merged, tenant.id, rev);
       });
       const nextItems = sortPatients(Array.from(patientMapRef.current.values()).filter((p) => !p.purgado));
-      createTenantStorage(tenant.id).setJSON('patients_cache', nextItems);
+      const normTid = normalizeInstitutionId(tenant.id);
+      persistTenantPatientsSnapshot(normTid, nextItems);
       setScopedState({
         uid: user.uid,
-        tenantId: tenant.id,
+        tenantId: normTid,
         items: nextItems,
       });
     },
@@ -866,18 +1118,19 @@ export function usePatients(user: User | null) {
 
       patientMapRef.current.delete(id);
       const nextItems = sortPatients(Array.from(patientMapRef.current.values()).filter((p) => !p.purgado));
-      createTenantStorage(tenant.id).setJSON('patients_cache', nextItems);
+      const normTid = normalizeInstitutionId(tenant.id);
+      persistTenantPatientsSnapshot(normTid, nextItems);
       syncPatientToLocalStorageHistorial(
         {
           ...(existing || { id, nombre: '', fechaIngreso: at, prioridad: 'Verde', estado: 'Ambulatorio', aseguradora: 'Particular', edad: 0 }),
           id,
           purgado: true,
         } as Patient,
-        tenant.id,
+        normTid,
         rev,
       );
       setScopedState((prev) =>
-        prev.uid === user.uid && prev.tenantId === tenant.id
+        prev.uid === user.uid && prev.tenantId === normTid
           ? { ...prev, items: nextItems }
           : prev,
       );
@@ -896,7 +1149,7 @@ export function usePatients(user: User | null) {
       });
 
       void logClinicalEvent(
-        'delete_attempt_blocked',
+        'soft_delete',
         'expediente',
         id,
         {
@@ -905,7 +1158,7 @@ export function usePatients(user: User | null) {
           motivo: meta?.motivo || 'Eliminado definitivamente desde Papelera',
           actor: actorNombre,
         },
-        undefined,
+        { uid: user.uid, nombre: actorNombre },
       );
     },
     [user],
@@ -923,7 +1176,12 @@ export function usePatients(user: User | null) {
   );
 
   const loadAllPatients = useCallback(() => {
-    setPatientsLimit(2000);
+    setPatientsLimit(EXPANDED_PATIENTS_LIMIT);
+  }, []);
+
+  const retrySync = useCallback(() => {
+    legacyCatchupDoneRef.current = '';
+    setReloadNonce((n) => n + 1);
   }, []);
 
   return {
@@ -932,6 +1190,7 @@ export function usePatients(user: User | null) {
     syncError,
     hasMorePatients: isolatedPatients.length >= patientsLimit,
     loadAllPatients,
+    retrySync,
     savePatient,
     deletePatient,
     deletePatientsBulk,

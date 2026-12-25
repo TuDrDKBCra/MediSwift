@@ -102,7 +102,19 @@ export default function App() {
   const verifiedUser = !isLoadingSession && isAuthenticated && profile ? user : null;
 
   const { activePrices } = useServicePrices(!!verifiedUser);
-  const { patients, loading: loadingPatients, syncError, savePatient, deletePatient, deletePatientsBulk, restorePatient, purgePatient } = usePatients(verifiedUser);
+  const {
+    patients,
+    loading: loadingPatients,
+    syncError,
+    hasMorePatients,
+    loadAllPatients,
+    retrySync,
+    savePatient,
+    deletePatient,
+    deletePatientsBulk,
+    restorePatient,
+    purgePatient,
+  } = usePatients(verifiedUser);
 
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(() => {
@@ -857,6 +869,7 @@ export default function App() {
               connectionStatus={status}
               connectionError={connectionError}
               patientCount={activePatientCount}
+              loadingPatients={loadingPatients}
               themeMode={mode}
               activeSection={activeSection}
               allowedSections={allowedSections}
@@ -941,6 +954,10 @@ export default function App() {
             onSegurosTabChange={handleSegurosTabChange}
             patients={patients}
             loadingPatients={loadingPatients}
+            patientsSyncError={syncError}
+            hasMorePatients={hasMorePatients}
+            onLoadMorePatients={loadAllPatients}
+            onRetryPatients={retrySync}
             medStock={medStock}
             medStockLoading={medStockLoading}
             servicePrices={activePrices}

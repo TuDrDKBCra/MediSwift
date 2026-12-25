@@ -54,6 +54,7 @@ export function useAcheSwiftSyncStatus(
     retryError: null,
   });
   const [isRetrying, setIsRetrying] = useState(false);
+  const [clockTick, setClockTick] = useState(() => Date.now());
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -99,6 +100,12 @@ export function useAcheSwiftSyncStatus(
         (err) => {
           if (!disposed) {
             console.warn('[useAcheSwiftSyncStatus] outbox listener:', err);
+            setScopedState((prev) => ({
+              tenantId: currentInstId,
+              ops: [],
+              metrics: prev.tenantId === currentInstId ? prev.metrics : null,
+              retryError: null,
+            }));
           }
         },
       );
@@ -172,7 +179,16 @@ export function useAcheSwiftSyncStatus(
   const metrics = activeMatch ? scopedState.metrics : null;
   const retryError = activeMatch ? scopedState.retryError : null;
 
-  const derived = enabled ? deriveSyncUiStatus(ops, metrics) : INITIAL_STATUS;
+  const derived = enabled ? deriveSyncUiStatus(ops, metrics, clockTick) : INITIAL_STATUS;
+
+  useEffect(() => {
+    if (!enabled || derived.status !== 'pending') return;
+    const timer = window.setInterval(() => {
+      setClockTick(Date.now());
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [enabled, derived.status]);
+
   const failedOps = activeMatch
     ? ops.filter((o) => o.status === 'dead_letter' || o.status === 'retrying')
     : [];

@@ -60,10 +60,19 @@ function applyProfileTenantIsolation(profile: UserProfile): void {
     tenantService.setActiveTenant('mediswift-flagship');
     return;
   }
+  const targetInstitutionId = normalizeInstitutionId(profile.institutionId || profile.tenantId);
   if (profile.isSuperAdmin) {
+    const currentId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+    if (
+      !tenantService.getExplicitUserSelection() &&
+      targetInstitutionId &&
+      currentId === 'mediswift-flagship' &&
+      targetInstitutionId !== 'mediswift-flagship'
+    ) {
+      tenantService.setActiveTenant(targetInstitutionId);
+    }
     return;
   }
-  const targetInstitutionId = normalizeInstitutionId(profile.institutionId || profile.tenantId);
   if (targetInstitutionId) {
     const currentId = normalizeInstitutionId(tenantService.getActiveTenant().id);
     if (currentId !== targetInstitutionId) {
@@ -224,8 +233,33 @@ async function loadVerifiedEmployeeProfile(firebaseUser: User): Promise<UserProf
     console.warn('[useAuth] Acceso bloqueado: el usuario pertenece a otra institución distinta a esta URL exclusiva.');
     return null;
   }
+  if (!lockedOriginId && !claims.claimInstitutionId) {
+    await tenantService.waitForHydration(1500);
+  }
   const activeTenantId = normalizeInstitutionId(lockedOriginId || tenantService.getActiveTenant().id);
-  const candidateInstitutionId = lockedOriginId || claims.claimInstitutionId || activeTenantId;
+  let candidateInstitutionId = lockedOriginId || claims.claimInstitutionId || activeTenantId;
+
+  // Si en arranque frío la sede aún apunta al neutral por defecto sin elección explícita, verificar la institución asignada en /users/{uid}
+  if (
+    !lockedOriginId &&
+    !claims.claimInstitutionId &&
+    !tenantService.getExplicitUserSelection() &&
+    candidateInstitutionId === 'mediswift-flagship'
+  ) {
+    try {
+      const usersDb = tenantDatabaseBridge.getGlobalPlatformFirestore('users');
+      const userHintSnap = await getDoc(doc(usersDb, 'users', firebaseUser.uid));
+      if (userHintSnap.exists()) {
+        const hintData = userHintSnap.data() as Partial<UserProfile>;
+        const hintedInst = normalizeInstitutionId(hintData.institutionId || hintData.tenantId || '');
+        if (hintedInst && hintedInst !== 'mediswift-flagship' && hintData.activo !== false) {
+          candidateInstitutionId = hintedInst;
+        }
+      }
+    } catch {
+      /* continuar con candidateInstitutionId actual */
+    }
+  }
 
   // 1. Ruta canónica: `/institutions/{institutionId}/employees/{uid}`
   const canonicalData = await readCanonicalEmployeeDoc(candidateInstitutionId, firebaseUser.uid);

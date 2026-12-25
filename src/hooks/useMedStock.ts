@@ -125,6 +125,10 @@ export function useMedStock(user: User | null, enabled = true) {
       mirrorDebounceRef.current = window.setTimeout(() => {
         void publishPharmacyStockMirror(instId, list);
       }, 900);
+    }, (err) => {
+      if (cancelled) return;
+      console.warn(`[useMedStock] Error leyendo ${medsCol}:`, err);
+      setLoading(false);
     });
 
     return () => {

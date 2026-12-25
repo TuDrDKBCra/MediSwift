@@ -2259,8 +2259,26 @@ dialog.ms-native-dialog::backdrop {
   gap: 0.25rem;
 }
 
-/* Rendimiento en listas largas */
-.ms-list-item-cv {
+/* Rendimiento en listas largas y catálogo clínico (Modern Web Guidance CSS Containment) */
+.ms-list-item-cv,
+.ms-queue-card {
   content-visibility: auto;
   contain-intrinsic-size: auto 72px;
+}
+
+.ms-catalog-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 184px;
+}
+
+.ms-catalog-row {
+  contain: style paint;
+}
+
+@supports not (content-visibility: auto) {
+  .ms-list-item-cv,
+  .ms-queue-card,
+  .ms-catalog-card {
+    contain: layout style paint;
+  }
 }

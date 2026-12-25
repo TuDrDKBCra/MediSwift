@@ -140,7 +140,6 @@ export const MEDICA_CIUDAD_TENANT: TenantProfile = {
 
 const STORAGE_KEY_REGISTRY = 'mediswift_tenant_fleet_registry_v1';
 const STORAGE_KEY_ACTIVE_ID = 'mediswift_active_tenant_id';
-const FIRESTORE_FLEET_DOC_ID = 'tenant_fleet_registry';
 
 export function tenantToDesignConfig(tenant: TenantProfile): TenantDesignConfig {
   return cleanFirestoreData({
@@ -293,6 +292,17 @@ class TenantService {
   private activeTenant: TenantProfile | null = null;
   private listeners: Array<(tenant: TenantProfile) => void> = [];
   private hydrationListeners: Array<() => void> = [];
+  private configSnapshotListeners: Array<
+    (payload: {
+      institutionId: string;
+      design: Record<string, unknown> | null;
+      operations: Record<string, unknown> | null;
+    }) => void
+  > = [];
+  private latestConfigSnapshots: Map<
+    string,
+    { design: Record<string, unknown> | null; operations: Record<string, unknown> | null }
+  > = new Map();
   private hydrated = false;
   private cloudInitStarted = false;
   private subscribedConfigTenantId: string | null = null;
@@ -300,6 +310,7 @@ class TenantService {
   private configUnsubDesign: (() => void) | null = null;
   private configUnsubOps: (() => void) | null = null;
   private configUnsubAgent: (() => void) | null = null;
+  private explicitUserTenantSelection: string | null = null;
 
   constructor() {
     this.ensureDefaults();
@@ -310,11 +321,92 @@ class TenantService {
     return this.hydrated;
   }
 
+  public getExplicitUserSelection(): string | null {
+    return this.explicitUserTenantSelection;
+  }
+
+  public waitForHydration(timeoutMs = 1500): Promise<void> {
+    if (this.hydrated || typeof window === 'undefined') {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        unsub();
+        window.clearTimeout(timer);
+        resolve();
+      };
+      const unsub = this.subscribeHydration(finish);
+      const timer = window.setTimeout(finish, timeoutMs);
+    });
+  }
+
   public subscribeHydration(callback: () => void): () => void {
     this.hydrationListeners.push(callback);
     return () => {
       this.hydrationListeners = this.hydrationListeners.filter((cb) => cb !== callback);
     };
+  }
+
+  /**
+   * Permite que `useAppConfig` consuma el único par de listeners `onSnapshot`
+   * abiertos por `TenantService` para `/institutions/{id}/config/{design,operations}`,
+   * evitando duplicar suscripciones en Firestore.
+   */
+  public subscribeConfigSnapshots(
+    institutionId: string,
+    callback: (payload: {
+      institutionId: string;
+      design: Record<string, unknown> | null;
+      operations: Record<string, unknown> | null;
+    }) => void,
+  ): () => void {
+    const id = normalizeInstitutionId(institutionId);
+    this.subscribeToActiveInstitutionConfig(id);
+    const wrapped = (payload: {
+      institutionId: string;
+      design: Record<string, unknown> | null;
+      operations: Record<string, unknown> | null;
+    }) => {
+      if (normalizeInstitutionId(payload.institutionId) === id) {
+        callback(payload);
+      }
+    };
+    this.configSnapshotListeners.push(wrapped);
+    const cached = this.latestConfigSnapshots.get(id);
+    if (cached && (cached.design || cached.operations)) {
+      try {
+        callback({ institutionId: id, ...cached });
+      } catch {
+        /* ignore */
+      }
+    }
+    return () => {
+      this.configSnapshotListeners = this.configSnapshotListeners.filter((cb) => cb !== wrapped);
+    };
+  }
+
+  private emitConfigSnapshot(
+    institutionId: string,
+    patch: { design?: Record<string, unknown> | null; operations?: Record<string, unknown> | null },
+  ): void {
+    const id = normalizeInstitutionId(institutionId);
+    const prev = this.latestConfigSnapshots.get(id) || { design: null, operations: null };
+    const next = {
+      design: patch.design !== undefined ? patch.design : prev.design,
+      operations: patch.operations !== undefined ? patch.operations : prev.operations,
+    };
+    this.latestConfigSnapshots.set(id, next);
+    const payload = { institutionId: id, ...next };
+    this.configSnapshotListeners.forEach((cb) => {
+      try {
+        cb(payload);
+      } catch {
+        /* ignore listener error */
+      }
+    });
   }
 
   private markHydrated(): void {
@@ -526,14 +618,20 @@ class TenantService {
       this.configUnsubDesign = onSnapshot(
         designRef,
         (snap) => {
-          if (!snap.exists()) return;
+          if (!snap.exists()) {
+            this.emitConfigSnapshot(id, { design: null });
+            return;
+          }
           const design = snap.data() as TenantDesignConfig;
           storage.setJSON('config/design', design);
+          storage.setJSON('config_design', design);
           void storage.idbSet('config/design', design);
           this.applyCloudConfigUpdate(id, design, null);
+          this.emitConfigSnapshot(id, { design: design as unknown as Record<string, unknown> });
         },
         () => {
           // Mantener caché local particionado si aún no hay permisos o red
+          this.emitConfigSnapshot(id, {});
         },
       );
 
@@ -541,14 +639,20 @@ class TenantService {
       this.configUnsubOps = onSnapshot(
         opsRef,
         (snap) => {
-          if (!snap.exists()) return;
+          if (!snap.exists()) {
+            this.emitConfigSnapshot(id, { operations: null });
+            return;
+          }
           const ops = snap.data() as TenantOperationalConfig;
           storage.setJSON('config/operations', ops);
+          storage.setJSON('config_operations', ops);
           void storage.idbSet('config/operations', ops);
           this.applyCloudConfigUpdate(id, null, ops);
+          this.emitConfigSnapshot(id, { operations: ops as unknown as Record<string, unknown> });
         },
         () => {
           // Mantener caché local particionado si aún no hay permisos o red
+          this.emitConfigSnapshot(id, {});
         },
       );
     } catch {
@@ -601,6 +705,20 @@ class TenantService {
           this.createFallbackTenantShell(resolvedId),
         );
         this.upsertRegistryEntry(resolvedTenant);
+
+        const lockedId = getLockedOriginTenantId();
+        const verified = tenantDatabaseBridge.getVerifiedSessionContext();
+        const lockedToDifferentNonAdmin = Boolean(
+          verified && !verified.isSuperAdmin && normalizeInstitutionId(verified.institutionId) !== resolvedId,
+        );
+        const blockedByExplicitOriginOrSelection = Boolean(
+          (lockedId && normalizeInstitutionId(lockedId) !== resolvedId) ||
+            (this.explicitUserTenantSelection && this.explicitUserTenantSelection !== resolvedId),
+        );
+
+        if (lockedToDifferentNonAdmin || blockedByExplicitOriginOrSelection) {
+          return normalizeInstitutionId(this.getActiveTenant().id);
+        }
 
         if (normalizeInstitutionId(this.activeTenant?.id) !== resolvedId) {
           this.activeTenant = resolvedTenant;
@@ -659,7 +777,11 @@ class TenantService {
           sessionStorage.setItem(SESSION_TENANT_STORAGE_KEY, normalizeSwiftTenantId(idbActiveId));
         }
 
-        const refreshed = this.resolveActiveFromStorage();
+        const verified = tenantDatabaseBridge.getVerifiedSessionContext();
+        const refreshed =
+          verified && !verified.isSuperAdmin
+            ? this.createFallbackTenantShell(verified.institutionId)
+            : this.resolveActiveFromStorage();
         if (refreshed) {
           const withScoped = this.hydrateTenantWithPartitionedStorage(refreshed);
           this.activeTenant = withScoped;
@@ -678,108 +800,6 @@ class TenantService {
       this.subscribeToActiveInstitutionConfig(targetId);
       this.markHydrated();
     })();
-
-    // 3. Listener de flota legado: JAMÁS suscribir en URLs exclusivas de un solo hospital
-    if (isOriginLockedToSingleTenant()) {
-      return;
-    }
-    try {
-      const settingsDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
-      const ref = doc(settingsDb, 'settings', FIRESTORE_FLEET_DOC_ID);
-      onSnapshot(
-        ref,
-        (snap) => {
-          if (!snap.exists()) {
-            this.markHydrated();
-            return;
-          }
-          const data = snap.data() as {
-            registry?: TenantProfile[];
-            lastActiveId?: string;
-          };
-          if (Array.isArray(data.registry) && data.registry.length > 0) {
-            const localReg = this.getRegistry();
-            const map = new Map<string, TenantProfile>();
-            for (const item of localReg) map.set(item.id, item);
-            for (const rawCloudItem of data.registry) {
-              if (!rawCloudItem?.id) continue;
-              const normId = normalizeInstitutionId(rawCloudItem.id);
-              const isFlag = normId === 'mediswift-flagship';
-              const cloudItem: TenantProfile = {
-                ...rawCloudItem,
-                logoUrl:
-                  rawCloudItem.logoUrl && rawCloudItem.logoUrl.includes('logo-medicaciudad')
-                    ? isFlag
-                      ? '/mediswift-logo.png'
-                      : ''
-                    : !isFlag &&
-                        (rawCloudItem.logoUrl === '/logo-mediswift.png' ||
-                          rawCloudItem.logoUrl === '/mediswift-logo.png')
-                      ? ''
-                      : rawCloudItem.logoUrl || '',
-                name: rawCloudItem.name || (isFlag ? 'MediSwift Clinical Platform' : rawCloudItem.shortName || normId),
-                shortName: rawCloudItem.shortName || (isFlag ? 'MediSwift' : rawCloudItem.name || normId),
-              };
-              const existing = map.get(rawCloudItem.id) || map.get(normId);
-              if (!existing) {
-                map.set(cloudItem.id, cloudItem);
-              } else {
-                const cloudTime = cloudItem.updatedAt ? new Date(cloudItem.updatedAt).getTime() : 0;
-                const localTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
-                const localDesign = createTenantStorage(normId).getJSON<TenantDesignConfig>('config/design');
-                const designTime = localDesign?.updatedAt ? new Date(localDesign.updatedAt).getTime() : 0;
-                const effectiveLocalTime = Math.max(localTime, designTime);
-                if (cloudTime > effectiveLocalTime) {
-                  map.set(existing.id, { ...existing, ...cloudItem });
-                }
-              }
-            }
-            const merged = Array.from(map.values());
-            try {
-              localStorage.setItem(STORAGE_KEY_REGISTRY, JSON.stringify(merged));
-            } catch {
-              /* ignore storage quota */
-            }
-            void idbSetSetting(STORAGE_KEY_REGISTRY, merged);
-
-            const sessionId =
-              getLockedOriginTenantId() ||
-              getCachedInstitutionForHostname() ||
-              (typeof sessionStorage !== 'undefined' &&
-                sessionStorage.getItem(SESSION_TENANT_STORAGE_KEY)) ||
-              this.activeTenant?.id ||
-              localStorage.getItem(STORAGE_KEY_ACTIVE_ID) ||
-              'mediswift-flagship';
-            const updatedActive = this.hydrateTenantWithPartitionedStorage(
-              merged.find((t) => normalizeInstitutionId(t.id) === normalizeInstitutionId(sessionId)) ||
-                this.activeTenant ||
-                FLAGSHIP_TENANT,
-            );
-            this.activeTenant = updatedActive;
-            this.applyThemeToDOM(updatedActive);
-            this.notify(updatedActive);
-
-            if (typeof window !== 'undefined') {
-              try {
-                window.dispatchEvent(
-                  new CustomEvent('mediswift_tenant_registry_updated', {
-                    detail: { registry: merged, activeId: updatedActive.id, timestamp: Date.now() },
-                  }),
-                );
-              } catch {
-                /* ignore event dispatch error */
-              }
-            }
-          }
-          this.markHydrated();
-        },
-        () => {
-          this.markHydrated();
-        },
-      );
-    } catch {
-      this.markHydrated();
-    }
   }
 
   private resolveActiveFromStorage(): TenantProfile | null {
@@ -823,21 +843,6 @@ class TenantService {
       }
     } catch (err) {
       console.warn('[TenantService] Error guardando inquilinos en IndexedDB:', err);
-    }
-
-    try {
-      const settingsDb = tenantDatabaseBridge.getGlobalPlatformFirestore('settings');
-      const ref = doc(settingsDb, 'settings', FIRESTORE_FLEET_DOC_ID);
-      const payload: Record<string, unknown> = {
-        registry: cleanedRegistry,
-        updatedAt: new Date().toISOString(),
-      };
-      if (activeId) {
-        payload.lastActiveId = activeId;
-      }
-      await setDoc(ref, cleanFirestoreData(payload), { merge: true });
-    } catch (err) {
-      console.warn('[TenantService] Error sincronizando flota en Firestore:', err);
     }
 
     if (typeof window !== 'undefined') {
@@ -1018,6 +1023,7 @@ class TenantService {
   }
 
   public switchTenant(tenantId: string): TenantProfile {
+    this.explicitUserTenantSelection = normalizeSwiftTenantId(tenantId);
     return this.setActiveTenant(tenantId);
   }
 
@@ -1025,6 +1031,14 @@ class TenantService {
     const normalized = normalizeSwiftTenantId(tenantId);
     const lockedId = getLockedOriginTenantId();
     if (lockedId && isOriginLockedToSingleTenant() && normalized !== lockedId) {
+      return this.getActiveTenant();
+    }
+    const verified = tenantDatabaseBridge.getVerifiedSessionContext();
+    if (
+      verified &&
+      !verified.isSuperAdmin &&
+      normalizeInstitutionId(verified.institutionId) !== normalized
+    ) {
       return this.getActiveTenant();
     }
     const registry = this.getRegistry();

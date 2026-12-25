@@ -210,8 +210,23 @@ export function PatientSidebar({
         </select>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-24 md:pb-4 space-y-1.5">
-        {loading && <p className={`text-xs text-center py-6 ${theme.muted}`}>Cargando…</p>}
+      <div
+        className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 pb-24 md:pb-4 space-y-1.5"
+        aria-busy={loading && patients.length === 0}
+      >
+        {loading && patients.length === 0 && (
+          <div className="space-y-1.5 py-1" role="status" aria-label="Cargando cola de pacientes">
+            {[0, 1, 2, 3].map((idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-2.5 space-y-2 animate-pulse"
+              >
+                <div className="h-3 w-3/4 rounded bg-[var(--ms-surface-alt)]" />
+                <div className="h-2.5 w-1/2 rounded bg-[var(--ms-surface-alt)]" />
+              </div>
+            ))}
+          </div>
+        )}
         {!loading && patients.length === 0 && (
           <p className={`text-xs text-center py-6 ${theme.muted}`}>Sin pacientes</p>
         )}
@@ -234,7 +249,7 @@ export function PatientSidebar({
                   setIsHovered(false);
                 }
               }}
-              className={`w-full text-left rounded-xl border p-2.5 transition min-h-[52px] touch-manipulation cursor-pointer ${
+              className={`ms-queue-card w-full text-left rounded-xl border p-2.5 transition min-h-[52px] touch-manipulation cursor-pointer ${
                 active
                   ? 'border-[var(--ms-primary)] dark:border-[var(--ms-primary-dark)] bg-[var(--ms-brand-soft)] dark:bg-sky-500/15'
                   : 'border-[var(--ms-border)] bg-[var(--ms-surface)] hover:bg-[var(--ms-surface-alt)]'

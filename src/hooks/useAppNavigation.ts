@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef, useDeferredValue } from 'react';
 import type { Patient } from '../types';
 import { isAppSection, type AppSection } from '../constants/navigation';
 import type { ClinicalTabId, UserRole } from '../types/auth';
@@ -15,6 +15,7 @@ import {
 } from '../utils/navigationGuard';
 import { isAnulado } from '../utils/auditLog';
 import { isInUrgenciasQueue } from '../constants/patientStatus';
+import { matchesPatientTokens, tokenizeSearchQuery } from '../utils/patientSearch';
 
 const PATIENT_SCOPED_SECTIONS = new Set<AppSection>(['urgencias', 'pacientes', 'aseguradoras']);
 
@@ -394,26 +395,28 @@ export function useAppNavigation({
     [patients, selectedPatientId],
   );
 
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
   const filteredPatients = useMemo(() => {
-    const q = searchQuery.toLowerCase();
+    const tokens = tokenizeSearchQuery(deferredSearchQuery);
     return patients.filter((p) => {
       if (isAnulado(p)) return false;
       if (!isInUrgenciasQueue(p)) return false;
-      const folio = `${p.folioPrefijo || ''}${p.folioNumero || ''}`.toLowerCase();
-      const match =
-        (p.nombre || '').toLowerCase().includes(q) ||
-        (p.id || '').toLowerCase().includes(q) ||
-        folio.includes(q) ||
-        (p.aseguradora || '').toLowerCase().includes(q);
       const statusMatch =
         statusFilter === 'Todos' ||
         p.estado === statusFilter ||
-        (statusFilter === 'Urgencias' && (p.estado === 'Registrado' || p.estado === 'En toma de signos vitales' || p.estado === 'Pendiente de autorización' || p.prioridad === 'Rojo')) ||
+        (statusFilter === 'Urgencias' &&
+          (p.estado === 'Registrado' ||
+            p.estado === 'En toma de signos vitales' ||
+            p.estado === 'Pendiente de autorización' ||
+            p.prioridad === 'Rojo' ||
+            p.prioridad === 'Naranja')) ||
         (statusFilter === 'Hospitalizados' && (p.estado === 'Hospitalizado' || p.hospitalizado)) ||
         (statusFilter === 'Espera consulta' && (p.estado === 'En consulta' || p.estado === 'En sala de espera'));
-      return statusMatch && match;
+      if (!statusMatch) return false;
+      return matchesPatientTokens(p, tokens);
     });
-  }, [patients, searchQuery, statusFilter]);
+  }, [patients, deferredSearchQuery, statusFilter]);
 
   const resolvedTab = (normalizeClinicalTab(activeTab) ?? activeTab) as ClinicalTabId;
   const tabReadOnly =

@@ -21,6 +21,37 @@ export const ACHE_SWIFT_CHANNEL_NAME = 'ache_swift_mediswift_bridge';
 export const ACHE_SWIFT_LAN_CHANNEL_NAME = 'hc_medica_ciudad_lan';
 export const ACHE_SWIFT_LEGACY_CHANNEL_NAME = 'ache_swift_channel';
 
+const TRUSTED_EXACT_ORIGINS = new Set([
+  'https://mediswift-hospital.web.app',
+  'https://mediswift-hospital.firebaseapp.com',
+  'https://ache-swift.web.app',
+  'https://ache-swift.firebaseapp.com',
+]);
+
+/**
+ * Valida que el origen de un evento `window.postMessage` pertenezca al mismo origen
+ * o a un host oficial de MediSwift / AcheSwift (prevención de inyección cross-origin).
+ */
+export function isTrustedSyncOrigin(origin: string, currentOrigin?: string): boolean {
+  if (!origin) return false;
+  const selfOrigin = currentOrigin || (typeof window !== 'undefined' ? window.location.origin : '');
+  if (selfOrigin && origin === selfOrigin) return true;
+  if (TRUSTED_EXACT_ORIGINS.has(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol === 'https:' && parsed.hostname.endsWith('.mediswift.app')) return true;
+    if (
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 export interface AcheSwiftSyncMessage {
   type: 'ACHE_SWIFT_DATA_SAVED' | 'MEDISWIFT_PATIENT_UPDATED' | 'REQUEST_PATIENT_SYNC' | 'RECONCILE_DATABASE' | 'SYNC_PATIENT_ENTRY';
   patientId: string;
@@ -192,6 +223,8 @@ export class AcheSwiftSyncService {
   private static channel: BroadcastChannel | null = null;
   private static lanChannel: BroadcastChannel | null = null;
   private static altChannel: BroadcastChannel | null = null;
+  private static boundChannelTenantId: string | null = null;
+  private static tenantListenerAttached = false;
   private static listeners: ((msg: AcheSwiftSyncMessage) => void)[] = [];
   /** Folio cuya hoja está abierta en MediSwift; el persistido lo hace NotaMedicaTab. */
   private static embedPatientId: string | null = null;
@@ -295,15 +328,18 @@ export class AcheSwiftSyncService {
   public static initChannel(): void {
     if (typeof window === 'undefined') return;
 
-    const handleIncomingMessage = (rawMsg: any) => {
+    const handleIncomingMessage = (rawMsg: any, requireExplicitTenant = false) => {
       if (!rawMsg) return;
+      const activeInstId = normalizeInstitutionId(tenantService.getActiveTenant().id);
       let msg: AcheSwiftSyncMessage | null = null;
 
       if (rawMsg.type === 'SYNC_PATIENT_ENTRY') {
         const payload = rawMsg.payload || rawMsg.entry || rawMsg.data || rawMsg;
         const patientId = String(rawMsg.folio || rawMsg.patientId || payload?.folio || payload?.id || '').trim();
         const rawClinic = rawMsg.institutionId || rawMsg.tenantId || rawMsg.clinicId || payload?.institutionId || payload?.clinicId || '';
-        const targetTenant = rawClinic ? normalizeInstitutionId(String(rawClinic)) : normalizeInstitutionId(tenantService.getActiveTenant().id);
+        if (requireExplicitTenant && !rawClinic) return;
+        const targetTenant = rawClinic ? normalizeInstitutionId(String(rawClinic)) : activeInstId;
+        if (targetTenant !== activeInstId) return;
         msg = {
           type: 'ACHE_SWIFT_DATA_SAVED',
           patientId,
@@ -320,11 +356,10 @@ export class AcheSwiftSyncService {
           msg.patientId = String(p.folio || p.id || '').trim();
         }
         const rawClinic = (rawMsg as any).institutionId || rawMsg.tenantId || rawMsg.clinicId || (rawMsg.payload as any)?.institutionId || (rawMsg.payload as any)?.clinicId || '';
-        if (rawClinic) {
-          msg.tenantId = normalizeInstitutionId(String(rawClinic));
-        } else {
-          msg.tenantId = normalizeInstitutionId(tenantService.getActiveTenant().id);
-        }
+        if (requireExplicitTenant && !rawClinic) return;
+        const targetTenant = rawClinic ? normalizeInstitutionId(String(rawClinic)) : activeInstId;
+        if (targetTenant !== activeInstId) return;
+        msg.tenantId = targetTenant;
       }
 
       if (msg && msg.type) {
@@ -334,35 +369,57 @@ export class AcheSwiftSyncService {
     };
 
     if ('BroadcastChannel' in window) {
+      const activeInstId = normalizeInstitutionId(tenantService.getActiveTenant().id);
+      if (this.boundChannelTenantId && this.boundChannelTenantId !== activeInstId) {
+        try { this.channel?.close(); } catch {}
+        try { this.lanChannel?.close(); } catch {}
+        try { this.altChannel?.close(); } catch {}
+        this.channel = null;
+        this.lanChannel = null;
+        this.altChannel = null;
+      }
+      this.boundChannelTenantId = activeInstId;
+
       if (!this.channel) {
         try {
-          this.channel = new BroadcastChannel(ACHE_SWIFT_CHANNEL_NAME);
-          this.channel.onmessage = (event) => handleIncomingMessage(event.data);
+          this.channel = new BroadcastChannel(`ms:v2:${activeInstId}:${ACHE_SWIFT_CHANNEL_NAME}`);
+          this.channel.onmessage = (event) => handleIncomingMessage(event.data, false);
         } catch {}
       }
 
       if (!this.lanChannel) {
         try {
-          this.lanChannel = new BroadcastChannel(ACHE_SWIFT_LAN_CHANNEL_NAME);
-          this.lanChannel.onmessage = (event) => handleIncomingMessage(event.data);
+          this.lanChannel = new BroadcastChannel(`ms:v2:${activeInstId}:${ACHE_SWIFT_LAN_CHANNEL_NAME}`);
+          this.lanChannel.onmessage = (event) => handleIncomingMessage(event.data, true);
         } catch {}
       }
 
       if (!this.altChannel) {
         try {
-          this.altChannel = new BroadcastChannel(ACHE_SWIFT_LEGACY_CHANNEL_NAME);
-          this.altChannel.onmessage = (event) => handleIncomingMessage(event.data);
+          this.altChannel = new BroadcastChannel(`ms:v2:${activeInstId}:${ACHE_SWIFT_LEGACY_CHANNEL_NAME}`);
+          this.altChannel.onmessage = (event) => handleIncomingMessage(event.data, true);
         } catch {}
+      }
+
+      if (!this.tenantListenerAttached) {
+        this.tenantListenerAttached = true;
+        tenantService.subscribe((nextTenant) => {
+          const nextInstId = normalizeInstitutionId(nextTenant.id);
+          if (nextInstId !== this.boundChannelTenantId) {
+            this.initChannel();
+          }
+        });
       }
     }
 
     if (!this.messageListenerAttached) {
       this.messageListenerAttached = true;
       window.addEventListener('message', (event) => {
+        if (!isTrustedSyncOrigin(event.origin)) return;
         try {
           const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
           if (data && data.type && (data.type.startsWith('ACHE_SWIFT_') || data.type === 'SYNC_PATIENT_ENTRY')) {
-            handleIncomingMessage(data);
+            handleIncomingMessage(data, true);
           }
         } catch {}
       });
@@ -444,24 +501,28 @@ export class AcheSwiftSyncService {
       syncedFrom: 'medi-swift',
     };
 
-    // Emitir una sola vez por el canal canónico (ache_swift_mediswift_bridge) que escuchan
-    // AcheSwift y MediSwift; solo caer a canales legacy o localStorage si el canal principal no está disponible.
+    // Emitir una sola vez por el canal canónico particionado por tenant (ms:v2:{id}:ache_swift_mediswift_bridge)
+    // asegurando que los canales correspondan al tenant del mensaje para evitar fugas entre clínicas.
+    if (this.boundChannelTenantId !== ns.tenantId) {
+      this.initChannel();
+    }
+    const channelMatchesTenant = this.boundChannelTenantId === ns.tenantId;
     let deliveredViaChannel = false;
-    if (this.channel) {
+    if (channelMatchesTenant && this.channel) {
       try {
         this.channel.postMessage(msg);
         deliveredViaChannel = true;
       } catch {}
     }
 
-    if (!deliveredViaChannel && this.altChannel) {
+    if (channelMatchesTenant && !deliveredViaChannel && this.altChannel) {
       try {
         this.altChannel.postMessage(msg);
         deliveredViaChannel = true;
       } catch {}
     }
 
-    if (!deliveredViaChannel && this.lanChannel) {
+    if (channelMatchesTenant && !deliveredViaChannel && this.lanChannel) {
       try {
         this.lanChannel.postMessage({
           type: 'SYNC_PATIENT_ENTRY',
@@ -736,22 +797,26 @@ export class AcheSwiftSyncService {
         syncedFrom: 'medi-swift',
       };
 
+      if (this.boundChannelTenantId !== ns.tenantId) {
+        this.initChannel();
+      }
+      const channelMatchesTenant = this.boundChannelTenantId === ns.tenantId;
       let deliveredViaChannel = false;
-      if (this.channel) {
+      if (channelMatchesTenant && this.channel) {
         try {
           this.channel.postMessage(msgMediUpdated);
           deliveredViaChannel = true;
         } catch {}
       }
 
-      if (!deliveredViaChannel && this.altChannel) {
+      if (channelMatchesTenant && !deliveredViaChannel && this.altChannel) {
         try {
           this.altChannel.postMessage(msgMediUpdated);
           deliveredViaChannel = true;
         } catch {}
       }
 
-      if (!deliveredViaChannel && this.lanChannel) {
+      if (channelMatchesTenant && !deliveredViaChannel && this.lanChannel) {
         try {
           this.lanChannel.postMessage({
             type: 'SYNC_PATIENT_ENTRY',
@@ -1200,8 +1265,9 @@ export class AcheSwiftSyncService {
       for (const entry of docsList) {
         const dId = entry.id;
         const raw = entry.raw;
-        if (typeof raw.clinicId === 'string' && raw.clinicId.trim()) {
-          if (normalizeSwiftTenantId(raw.clinicId) !== ns.tenantId) continue;
+        const docTenantRaw = raw.institutionId || raw.tenantId || raw.clinicId;
+        if (typeof docTenantRaw === 'string' && docTenantRaw.trim()) {
+          if (normalizeSwiftTenantId(docTenantRaw) !== ns.tenantId) continue;
         }
         if (isPatientDeletedOrPurged(raw)) {
           const delRev = getPatientEffectiveRev(raw);
@@ -1258,9 +1324,33 @@ export class AcheSwiftSyncService {
       }
     };
 
-    // Reutilizar los documentos ya descargados de db/patientsCol cuando la colección es unificada
+    // Cuando la colección es unificada (/institutions/{id}/patients), solo importar entradas locales nuevas del historial particionado de esa misma clínica (evitando reconciliar la colección remota contra sí misma ni inundar sync_outbox)
     if (ns.pacientesGlobalCol === ns.patientsCol) {
-      await processRemoteDocs(liveRawDocs);
+      try {
+        const scopedStorage = createTenantStorage(ns.tenantId);
+        const localHist = scopedStorage.getJSON<Array<Record<string, unknown>>>('historial') || [];
+        const localOnlyDocs: Array<{ id: string; raw: Record<string, unknown> }> = [];
+        for (const item of localHist) {
+          if (!item || typeof item !== 'object') continue;
+          const itemId = String(item.id || item.folio || '').trim();
+          if (!itemId) continue;
+          const itemTenant = item.institutionId || item.tenantId || item.clinicId;
+          if (typeof itemTenant === 'string' && itemTenant.trim() && normalizeSwiftTenantId(itemTenant) !== ns.tenantId) {
+            continue;
+          }
+          const remoteP = patientMap.get(itemId);
+          const localRev = getPatientEffectiveRev(item);
+          const remoteRev = getPatientEffectiveRev(remoteP);
+          if (!remoteP || (localRev > 0 && localRev > remoteRev)) {
+            localOnlyDocs.push({ id: itemId, raw: item });
+          }
+        }
+        if (localOnlyDocs.length > 0) {
+          await processRemoteDocs(localOnlyDocs);
+        }
+      } catch {
+        /* historial local opcional */
+      }
     } else {
       await pullHcGlobal(db);
     }
@@ -1270,7 +1360,7 @@ export class AcheSwiftSyncService {
     for (const t of Object.values(freshTombs)) {
       if (!t || !t.id) continue;
       const remDel = remoteDeletedById.get(t.id);
-      if (t.pendingSync || !remDel || (t.purgado && !remDel.purgado) || t.rev > remDel.rev) {
+      if (t.pendingSync || (!remDel && t.purgado)) {
         try {
           await this.syncPatientPapeleraToAcheSwiftCloud(db, t.id, true, ns.tenantId, {
             rev: t.rev,
@@ -1288,38 +1378,44 @@ export class AcheSwiftSyncService {
       await ingest(latest, String(latest.id || latest.folio || ''));
     }
 
-    // Reconciliación inversa: solo pacientes activos reales no presentes en tombstones
-    const latestTombsAfter = getPatientTombstones(ns.tenantId);
-    const toPush: Patient[] = [];
-    for (const p of patientMap.values()) {
-      if (!p || !p.id || isPatientDeletedOrPurged(p)) continue;
-      const pRev = getPatientEffectiveRev(p);
-      const t = latestTombsAfter[p.id];
-      if (t && (t.purgado || pRev <= t.rev)) continue;
-      const remDel = remoteDeletedById.get(p.id);
-      if (remDel && (remDel.purgado || pRev <= remDel.rev)) continue;
+    // Reconciliación inversa solo aplica cuando existen dos colecciones distintas
+    if (ns.pacientesGlobalCol !== ns.patientsCol) {
+      const latestTombsAfter = getPatientTombstones(ns.tenantId);
+      const toPush: Patient[] = [];
+      for (const p of patientMap.values()) {
+        if (!p || !p.id || isPatientDeletedOrPurged(p)) continue;
+        const pTenant = (p as unknown as Record<string, unknown>).institutionId || p.clinicId || p.tenantId;
+        if (typeof pTenant === 'string' && pTenant.trim() && normalizeSwiftTenantId(pTenant) !== ns.tenantId) {
+          continue;
+        }
+        const pRev = getPatientEffectiveRev(p);
+        const t = latestTombsAfter[p.id];
+        if (t && (t.purgado || pRev <= t.rev)) continue;
+        const remDel = remoteDeletedById.get(p.id);
+        if (remDel && (remDel.purgado || pRev <= remDel.rev)) continue;
 
-      const dob = String(p.fechaNacimiento || '').slice(0, 10);
-      const normName = normalizePersonName(p.nombre);
-      const compositeKey = normName && dob ? `${normName}|${dob}` : p.id;
-      const bucketList =
-        buckets.get(compositeKey) ||
-        buckets.get(p.id) ||
-        (normName ? buckets.get(normName) : undefined);
-      const bucketMaxRev = bucketList?.length
-        ? Math.max(...bucketList.map((b) => Number(b.rev || 0)))
-        : 0;
-      if (!bucketList?.length || (pRev && pRev > bucketMaxRev)) {
-        toPush.push(p);
+        const dob = String(p.fechaNacimiento || '').slice(0, 10);
+        const normName = normalizePersonName(p.nombre);
+        const compositeKey = normName && dob ? `${normName}|${dob}` : p.id;
+        const bucketList =
+          buckets.get(compositeKey) ||
+          buckets.get(p.id) ||
+          (normName ? buckets.get(normName) : undefined);
+        const bucketMaxRev = bucketList?.length
+          ? Math.max(...bucketList.map((b) => Number(b.rev || 0)))
+          : 0;
+        if (!bucketList?.length || (pRev && pRev > bucketMaxRev)) {
+          toPush.push(p);
+        }
       }
-    }
 
-    if (toPush.length > 0) {
-      for (const p of toPush) {
-        try {
-          const pRev = getPatientEffectiveRev(p) || Date.now();
-          await this.syncPatientToAcheSwiftCloud(db, p, pRev, ns.tenantId);
-        } catch {}
+      if (toPush.length > 0) {
+        for (const p of toPush) {
+          try {
+            const pRev = getPatientEffectiveRev(p) || Date.now();
+            await this.syncPatientToAcheSwiftCloud(db, p, pRev, ns.tenantId);
+          } catch {}
+        }
       }
     }
 

@@ -672,20 +672,30 @@ export async function processSyncOutboxOperation(
   };
 }
 
+export const STALE_PENDING_OUTBOX_MS = 90_000;
+
 export function deriveSyncUiStatus(
   ops: SyncOutboxRecord[],
   metrics: SyncMetricsSummary | null = null,
+  nowMs?: number,
 ): SyncUiStatus {
   let pendingCount = 0;
   let retryingCount = 0;
   let deadLetterCount = 0;
   let lastDeliveredAtMs = metrics?.lastDeliveredAtMs ?? null;
   let lastErrorCode = metrics?.lastErrorCode ?? null;
+  const checkWallClockStale = typeof nowMs === 'number' && nowMs > 1_000_000_000_000;
 
   let opsDeliveredCount = 0;
   for (const op of ops) {
-    if (op.status === 'pending' || op.status === 'processing') pendingCount += 1;
-    else if (op.status === 'retrying') {
+    if (op.status === 'pending' || op.status === 'processing') {
+      const opTs = Number(op.updatedAtMs || op.createdAtMs || 0);
+      const isStaleWallClock =
+        checkWallClockStale && opTs > 1_000_000_000_000 && nowMs - opTs > STALE_PENDING_OUTBOX_MS;
+      if (!isStaleWallClock) {
+        pendingCount += 1;
+      }
+    } else if (op.status === 'retrying') {
       retryingCount += 1;
       if (op.lastErrorCode) lastErrorCode = op.lastErrorCode;
     } else if (op.status === 'dead_letter') {

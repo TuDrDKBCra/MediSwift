@@ -54,6 +54,7 @@ interface Props {
   connectionStatus: ConnectionStatus;
   connectionError: string | null;
   patientCount: number;
+  loadingPatients?: boolean;
   themeMode: ThemeMode;
   activeSection: AppSection;
   allowedSections: AppSection[];
@@ -124,6 +125,7 @@ export function Header({
   connectionStatus,
   connectionError,
   patientCount,
+  loadingPatients = false,
   themeMode,
   activeSection,
   allowedSections,
@@ -170,7 +172,7 @@ export function Header({
   const { activeTenant, fleet, switchTenant } = useTenant();
   const { isDark } = useTheme();
   const originLocked = isOriginLockedToSingleTenant();
-  const canSwitchTenant = !originLocked && fleet.length > 1;
+  const canSwitchTenant = Boolean(profile.isSuperAdmin) && !originLocked && fleet.length > 1;
   const [gestionOpen, setGestionOpen] = useState(false);
   const [tenantOpen, setTenantOpen] = useState(false);
   const gestionRef = useRef<HTMLDivElement>(null);
@@ -469,8 +471,9 @@ export function Header({
             aria-hidden="true"
           />
           <span className="whitespace-nowrap font-medium">
-            {connectionStatus === 'connected' ? 'En vivo' : 'Local'}
-            {showPatientCount ? ` · ${patientCount} pac.` : ''}
+            {loadingPatients && patientCount === 0
+              ? 'Cargando catálogo…'
+              : `${connectionStatus === 'connected' ? 'En vivo' : 'Local'}${showPatientCount ? ` · ${patientCount} pac.` : ''}`}
           </span>
         </div>
 

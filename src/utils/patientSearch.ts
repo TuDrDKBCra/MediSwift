@@ -88,14 +88,17 @@ export function extractPositivePatientAllergy(p: Patient): string {
   return raw;
 }
 
-function haystack(p: Patient): string {
+function buildHaystack(p: Patient): string {
   const f = p.finanzas;
   const folio = displayFolio(p);
   const alergia = extractPositivePatientAllergy(p);
   return normalizeSearchText(
     [
       folio === '—' ? '' : folio,
+      p.folio,
       p.nombre,
+      p.apellidoPaterno,
+      p.apellidoMaterno,
       p.id,
       p.folioPrefijo,
       p.folioNumero,
@@ -124,13 +127,50 @@ function haystack(p: Patient): string {
   );
 }
 
-export function matchesPatientQuery(p: Patient, query: string): boolean {
+interface CachedHaystackEntry {
+  sig: string;
+  text: string;
+}
+
+const HAYSTACK_CACHE = new WeakMap<Patient, CachedHaystackEntry>();
+
+function patientCacheSignature(p: Patient): string {
+  return `${p.rev ?? 0}|${p.lastModifiedAt ?? ''}|${p.nombre ?? ''}|${p.folio ?? ''}|${p.folioPrefijo ?? ''}${p.folioNumero ?? ''}|${p.estado ?? ''}|${p.aseguradora ?? ''}|${p.diagnostico ?? ''}|${p.camaLabel ?? ''}`;
+}
+
+export function getPatientSearchHaystack(p: Patient): string {
+  const sig = patientCacheSignature(p);
+  const cached = HAYSTACK_CACHE.get(p);
+  if (cached && cached.sig === sig) {
+    return cached.text;
+  }
+  const text = buildHaystack(p);
+  HAYSTACK_CACHE.set(p, { sig, text });
+  return text;
+}
+
+export function getPatientInitialLetter(p: Patient): string {
+  const norm = normalizeSearchText(p.nombre || '');
+  const match = norm.match(/[a-z]/);
+  return match ? match[0].toUpperCase() : '#';
+}
+
+export function tokenizeSearchQuery(query: string): string[] {
   const q = normalizeSearchText(query);
-  if (!q) return true;
-  const tokens = q.split(/\s+/).filter(Boolean);
+  if (!q) return [];
+  return q.split(/\s+/).filter(Boolean);
+}
+
+export function matchesPatientTokens(p: Patient, tokens: readonly string[]): boolean {
   if (tokens.length === 0) return true;
-  const hay = haystack(p);
+  const hay = getPatientSearchHaystack(p);
   return tokens.every((t) => hay.includes(t));
+}
+
+export function matchesPatientQuery(p: Patient, query: string): boolean {
+  const tokens = tokenizeSearchQuery(query);
+  if (tokens.length === 0) return true;
+  return matchesPatientTokens(p, tokens);
 }
 
 export function matchesCobro(p: Patient, cobro: CobroFilter): boolean {
@@ -150,16 +190,17 @@ export function applyPatientFilters(
   opts?: { includeAnulados?: boolean },
 ): Patient[] {
   const includeAnulados = opts?.includeAnulados === true;
+  const queryTokens = tokenizeSearchQuery(filters.query);
+  const targetInsurerCanonical =
+    filters.aseguradora !== 'all' ? insurerDisplayName(filters.aseguradora).toLowerCase() : '';
+
   return patients.filter((p) => {
     if (!includeAnulados && p.anulado) return false;
-    if (!matchesPatientQuery(p, filters.query)) return false;
+    if (queryTokens.length > 0 && !matchesPatientTokens(p, queryTokens)) return false;
     if (filters.estado !== 'all' && p.estado !== filters.estado) return false;
     if (filters.aseguradora !== 'all') {
       const a = (p.aseguradora || 'Particular').trim() || 'Particular';
-      if (
-        a !== filters.aseguradora &&
-        insurerDisplayName(a).toLowerCase() !== insurerDisplayName(filters.aseguradora).toLowerCase()
-      ) {
+      if (a !== filters.aseguradora && insurerDisplayName(a).toLowerCase() !== targetInsurerCanonical) {
         return false;
       }
     }

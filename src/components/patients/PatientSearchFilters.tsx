@@ -95,8 +95,10 @@ export function PatientSearchFilters({ theme, filters, insurers, onChange, compa
           >
             <option value="all">Todas</option>
             <option value="Rojo">Rojo</option>
+            <option value="Naranja">Naranja</option>
             <option value="Amarillo">Amarillo</option>
             <option value="Verde">Verde</option>
+            <option value="Azul">Azul</option>
           </select>
         </label>
         <label className="block">

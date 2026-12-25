@@ -5,6 +5,7 @@ import type { AppSection } from '../constants/navigation';
 import { APP_SECTIONS, ACCOUNT_SECTIONS } from '../constants/navigation';
 import { displayFolio } from '../utils/patientFolio';
 import { ageLabel } from '../utils/patientAge';
+import { matchesPatientTokens, normalizeSearchText, tokenizeSearchQuery } from '../utils/patientSearch';
 import { prioridadStyles } from '../theme/hospitalTheme';
 import { FOCUS_RING } from './insurance/engine/focus';
 import type { SegurosShortcut, SegurosShortcutTab } from '../utils/segurosShortcuts';
@@ -196,22 +197,16 @@ export function CommandPalette({
 
   // Filtrado reactivo de elementos
   const filteredItems = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const qNorm = normalizeSearchText(query);
+    const tokens = tokenizeSearchQuery(query);
 
     const matchesQuery = (item: PaletteItem) => {
-      if (!q) return true;
-      if (item.title.toLowerCase().includes(q)) return true;
-      if (item.subtitle && item.subtitle.toLowerCase().includes(q)) return true;
-      if (item.keywords && item.keywords.toLowerCase().includes(q)) return true;
+      if (!qNorm) return true;
       if (item.patient) {
-        const p = item.patient;
-        const curp = ((p as { curp?: string }).curp || '').toLowerCase();
-        const folio = displayFolio(p).toLowerCase();
-        const idMatch = (p.id || '').toLowerCase();
-        const diag = (typeof p.diagnostico === 'string' ? p.diagnostico : '').toLowerCase();
-        if (curp.includes(q) || folio.includes(q) || idMatch.includes(q) || diag.includes(q)) return true;
+        return matchesPatientTokens(item.patient, tokens);
       }
-      return false;
+      const hay = normalizeSearchText(`${item.title} ${item.subtitle || ''} ${item.keywords || ''}`);
+      return tokens.every((t) => hay.includes(t));
     };
 
     let items: PaletteItem[] = [];
@@ -221,7 +216,7 @@ export function CommandPalette({
       const matchedModules = allModules.filter(matchesQuery);
       const matchedActions = quickActions.filter(matchesQuery);
 
-      if (q) {
+      if (qNorm) {
         items = [...matchedPatients.slice(0, 8), ...matchedModules.slice(0, 4), ...matchedActions.slice(0, 3)];
       } else {
         items = [

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useLayoutEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useLayoutEffect, useRef, useDeferredValue } from 'react';
 import { OverlayPortal } from '../components/ui/OverlayPortal';
 import { useExclusiveOverlay } from '../hooks/useExclusiveOverlay';
 import { useFocusTrap } from '../hooks/useFocusTrap';
@@ -18,13 +18,14 @@ import {
   ArrowRight,
   MoreHorizontal,
 } from '../constants/icons';
-import { CheckSquare, Square } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, CheckSquare, RefreshCw, Square } from 'lucide-react';
 import { insurerDisplayName, insurerBadgeCssVars } from '../utils/insurerDisplay';
 import { HospitalBedMap } from '../components/census/HospitalBedMap';
 import { PatientSearchFilters } from '../components/patients/PatientSearchFilters';
 import {
   applyPatientFilters,
   extractPositivePatientAllergy,
+  getPatientInitialLetter,
   uniqueInsurers,
   financeSnapshot,
   formatMoneyMx,
@@ -35,7 +36,38 @@ import { displayFolio } from '../utils/patientFolio';
 import { useAuth } from '../hooks/useAuth';
 import { useDeviceProfile } from '../hooks/useDeviceProfile';
 
-const PATIENTS_PAGE_SIZE = 50;
+const PATIENTS_PAGE_SIZE = 60;
+const ALPHABET_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+type DirectoryScope =
+  | 'todos'
+  | 'hoy'
+  | 'recientes_7d'
+  | 'mis_pacientes'
+  | 'con_seguro'
+  | 'hospitalizados'
+  | 'con_alergias';
+
+function parsePatientIngresoMs(patient: Patient): number {
+  const rawVal = patient.fechaIngreso || patient.lastModifiedAt;
+  const raw = typeof rawVal === 'string' ? rawVal.trim() : '';
+  if (!raw) return 0;
+  const direct = new Date(raw).getTime();
+  if (!Number.isNaN(direct)) return direct;
+  const dmy = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (dmy) {
+    const [, d, m, y] = dmy;
+    return new Date(Number(y), Number(m) - 1, Number(d)).getTime();
+  }
+  return 0;
+}
+
+function esReciente7Dias(patient: Patient, nowMs: number): boolean {
+  const ts = parsePatientIngresoMs(patient);
+  if (!ts) return esDeHoy(patient);
+  const diff = nowMs - ts;
+  return diff >= -86_400_000 && diff <= 7 * 86_400_000;
+}
 
 const EN_CURSO = new Set([
   'Registrado',
@@ -121,6 +153,11 @@ function esDeHoy(patient: Patient): boolean {
 
 interface Props {
   patients: Patient[];
+  loading?: boolean;
+  syncError?: string | null;
+  hasMorePatients?: boolean;
+  onLoadMorePatients?: () => void;
+  onRetry?: () => void;
   theme: Theme;
   canDelete?: boolean;
   onSelect: (id: string) => void;
@@ -133,6 +170,11 @@ interface Props {
 
 export function PatientsView({
   patients,
+  loading = false,
+  syncError = null,
+  hasMorePatients = false,
+  onLoadMorePatients,
+  onRetry,
   theme,
   canDelete = false,
   onSelect,
@@ -161,13 +203,17 @@ export function PatientsView({
   }, []);
 
   const [filters, setFilters] = useState<PatientFilterState>(EMPTY_PATIENT_FILTERS);
+  const deferredQuery = useDeferredValue(filters.query);
+  const effectiveFilters = useMemo(
+    () => (deferredQuery === filters.query ? filters : { ...filters, query: deferredQuery }),
+    [filters, deferredQuery],
+  );
   const { profile } = useAuth();
   const device = useDeviceProfile();
   const isDesktopTable = device.viewportWidth >= 768;
   const [visibleCount, setVisibleCount] = useState(PATIENTS_PAGE_SIZE);
-  const [filterScope, setFilterScope] = useState<
-    'todos' | 'hoy' | 'mis_pacientes' | 'con_seguro' | 'hospitalizados' | 'con_alergias'
-  >('todos');
+  const [filterScope, setFilterScope] = useState<DirectoryScope>('todos');
+  const [initialLetter, setInitialLetter] = useState<string>('all');
   const [sortKey, setSortKey] = useState<'fecha' | 'folio' | 'nombre' | 'aseguradora'>('fecha');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [quickPeekPatient, setQuickPeekPatient] = useState<Patient | null>(null);
@@ -244,42 +290,81 @@ export function PatientsView({
 
   const insurers = useMemo(() => uniqueInsurers(patients), [patients]);
 
-  const filteredPatients = useMemo(() => {
-    const nonPurged = patients.filter((p) => !p.purgado);
-    if (viewMode === 'papelera') {
-      return applyPatientFilters(
-        nonPurged.filter((p) => p.anulado || p.papelera || p.deleted),
-        { ...filters, estado: 'all' },
-        { includeAnulados: true },
-      );
-    }
-    const baseList = applyPatientFilters(nonPurged, filters);
-    let scoped = baseList;
-    if (filterScope === 'hoy') {
-      scoped = baseList.filter((p) => EN_CURSO.has(p.estado) && esDeHoy(p));
-    } else if (filterScope === 'mis_pacientes') {
-      const myName = (profile?.nombre || '').toLowerCase().trim();
-      scoped = baseList.filter((p) => {
+  const matchScope = useCallback(
+    (p: Patient, scope: DirectoryScope, myName: string, nowMs: number): boolean => {
+      if (scope === 'todos') return true;
+      if (scope === 'hoy') return EN_CURSO.has(p.estado) && esDeHoy(p);
+      if (scope === 'recientes_7d') return esReciente7Dias(p, nowMs);
+      if (scope === 'mis_pacientes') {
         const docName = (p.medicoAtencion || '').toLowerCase();
         const enfName = (p.enfermeraAtencion || '').toLowerCase();
-        return (
+        return Boolean(
           (myName && (docName.includes(myName) || enfName.includes(myName))) ||
-          (!p.medicoAtencion && EN_CURSO.has(p.estado))
+            (!p.medicoAtencion && EN_CURSO.has(p.estado)),
         );
-      });
-    } else if (filterScope === 'con_seguro') {
-      scoped = baseList.filter((p) => {
+      }
+      if (scope === 'con_seguro') {
         const label = insurerDisplayName(p.aseguradora || 'Particular').toLowerCase();
         return label !== 'particular' && label !== 'consulta privada';
-      });
-    } else if (filterScope === 'hospitalizados') {
-      scoped = baseList.filter((p) => p.hospitalizado === true || p.estado === 'Hospitalizado');
-    } else if (filterScope === 'con_alergias') {
-      scoped = baseList.filter((p) => Boolean(extractPositivePatientAllergy(p)));
+      }
+      if (scope === 'hospitalizados') {
+        return p.hospitalizado === true || p.estado === 'Hospitalizado';
+      }
+      if (scope === 'con_alergias') {
+        return Boolean(extractPositivePatientAllergy(p));
+      }
+      return true;
+    },
+    [],
+  );
+
+  const { filteredPatients, scopeCounts, letterCounts } = useMemo(() => {
+    const nonPurged = patients.filter((p) => !p.purgado);
+    const counts: Record<DirectoryScope, number> = {
+      todos: 0,
+      hoy: 0,
+      recientes_7d: 0,
+      mis_pacientes: 0,
+      con_seguro: 0,
+      hospitalizados: 0,
+      con_alergias: 0,
+    };
+    const letters = new Map<string, number>();
+
+    if (viewMode === 'papelera') {
+      const trashList = applyPatientFilters(
+        nonPurged.filter((p) => p.anulado || p.papelera || p.deleted),
+        { ...effectiveFilters, estado: 'all' },
+        { includeAnulados: true },
+      );
+      return { filteredPatients: trashList, scopeCounts: counts, letterCounts: letters };
+    }
+
+    const baseList = applyPatientFilters(nonPurged, effectiveFilters);
+    const myName = (profile?.nombre || '').toLowerCase().trim();
+    const nowMs = Date.now();
+    const scoped: Patient[] = [];
+
+    for (const p of baseList) {
+      counts.todos += 1;
+      if (matchScope(p, 'hoy', myName, nowMs)) counts.hoy += 1;
+      if (matchScope(p, 'recientes_7d', myName, nowMs)) counts.recientes_7d += 1;
+      if (matchScope(p, 'mis_pacientes', myName, nowMs)) counts.mis_pacientes += 1;
+      if (matchScope(p, 'con_seguro', myName, nowMs)) counts.con_seguro += 1;
+      if (matchScope(p, 'hospitalizados', myName, nowMs)) counts.hospitalizados += 1;
+      if (matchScope(p, 'con_alergias', myName, nowMs)) counts.con_alergias += 1;
+
+      if (matchScope(p, filterScope, myName, nowMs)) {
+        const init = getPatientInitialLetter(p);
+        letters.set(init, (letters.get(init) || 0) + 1);
+        if (initialLetter === 'all' || init === initialLetter) {
+          scoped.push(p);
+        }
+      }
     }
 
     const dir = sortDir === 'asc' ? 1 : -1;
-    return [...scoped].sort((a, b) => {
+    const sorted = [...scoped].sort((a, b) => {
       if (sortKey === 'nombre') {
         const cmp = a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' });
         if (cmp !== 0) return cmp * dir;
@@ -300,11 +385,19 @@ export function PatientsView({
       const tb = String(b.fechaIngreso || '') + ' ' + String(b.horaRecepcion || '');
       return ta.localeCompare(tb) * dir;
     });
-  }, [patients, filters, viewMode, filterScope, profile, sortKey, sortDir]);
+
+    return { filteredPatients: sorted, scopeCounts: counts, letterCounts: letters };
+  }, [patients, effectiveFilters, viewMode, filterScope, initialLetter, profile, sortKey, sortDir, matchScope]);
 
   useEffect(() => {
     setVisibleCount(PATIENTS_PAGE_SIZE);
-  }, [filters, viewMode, filterScope, sortKey, sortDir]);
+  }, [effectiveFilters, viewMode, filterScope, initialLetter, sortKey, sortDir]);
+
+  useEffect(() => {
+    if (viewMode !== 'directorio' && initialLetter !== 'all') {
+      setInitialLetter('all');
+    }
+  }, [viewMode, initialLetter]);
 
   const visiblePatients = useMemo(
     () => filteredPatients.slice(0, visibleCount),
@@ -377,20 +470,50 @@ export function PatientsView({
     onSelect(id);
   };
 
-  const scopeCountLabel =
-    viewMode === 'papelera'
+  const isInitialLoading = loading && patients.length === 0;
+
+  const sortHumanLabel =
+    sortKey === 'nombre'
+      ? 'nombre'
+      : sortKey === 'folio'
+        ? 'folio'
+        : sortKey === 'aseguradora'
+          ? 'aseguradora'
+          : 'fecha de recepción';
+
+  const scopeCountLabel = isInitialLoading
+    ? 'Sincronizando catálogo clínico…'
+    : viewMode === 'papelera'
       ? `${filteredPatients.length} en papelera`
       : filterScope === 'hoy'
         ? `${filteredPatients.length} pacientes de hoy, en atención`
-        : filterScope === 'mis_pacientes'
-          ? `${filteredPatients.length} pacientes de tu guardia`
-          : filterScope === 'con_seguro'
-            ? `${filteredPatients.length} con aseguradora`
-            : filterScope === 'hospitalizados'
-              ? `${filteredPatients.length} hospitalizados`
-              : filterScope === 'con_alergias'
-                ? `${filteredPatients.length} con alergia registrada`
-                : `${filteredPatients.length} expedientes registrados`;
+        : filterScope === 'recientes_7d'
+          ? `${filteredPatients.length} expedientes de los últimos 7 días`
+          : filterScope === 'mis_pacientes'
+            ? `${filteredPatients.length} pacientes de tu guardia`
+            : filterScope === 'con_seguro'
+              ? `${filteredPatients.length} con aseguradora`
+              : filterScope === 'hospitalizados'
+                ? `${filteredPatients.length} hospitalizados`
+                : filterScope === 'con_alergias'
+                  ? `${filteredPatients.length} con alergia registrada`
+                  : `${filteredPatients.length} expedientes en catálogo${initialLetter !== 'all' ? ` · Inicial ${initialLetter}` : ''}`;
+
+  const renderSortIcon = (col: 'fecha' | 'folio' | 'nombre' | 'aseguradora') => {
+    if (sortKey !== col) {
+      return <ArrowUpDown className="w-3 h-3 opacity-55 shrink-0" aria-hidden="true" />;
+    }
+    return sortDir === 'asc' ? (
+      <ArrowUp className="w-3 h-3 text-[var(--ms-text)] shrink-0" aria-hidden="true" />
+    ) : (
+      <ArrowDown className="w-3 h-3 text-[var(--ms-text)] shrink-0" aria-hidden="true" />
+    );
+  };
+
+  const getAriaSort = (col: 'fecha' | 'folio' | 'nombre' | 'aseguradora'): 'ascending' | 'descending' | 'none' => {
+    if (sortKey !== col) return 'none';
+    return sortDir === 'asc' ? 'ascending' : 'descending';
+  };
 
   return (
     <div className="space-y-4">
@@ -465,6 +588,34 @@ export function PatientsView({
         </div>
       </header>
 
+      <p role="status" aria-live="polite" className="sr-only">
+        {isInitialLoading
+          ? 'Cargando catálogo de pacientes de la clínica.'
+          : `${scopeCountLabel}. Ordenado por ${sortHumanLabel} (${sortDir === 'asc' ? 'ascendente' : 'descendente'}).`}
+      </p>
+
+      {syncError && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-300 shrink-0" aria-hidden="true" />
+            <span className="text-[var(--ms-text)] font-medium">{syncError}</span>
+          </div>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-semibold border border-[var(--ms-border)] bg-[var(--ms-surface)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] transition cursor-pointer shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Reintentar carga</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {viewMode === 'camas' ? (
         <HospitalBedMap
           patients={patients.filter((p) => !p.anulado && !p.purgado)}
@@ -487,18 +638,19 @@ export function PatientsView({
               <div className="flex flex-wrap items-center gap-2">
                 {viewMode === 'directorio' && (
                   <div
-                    className="inline-flex rounded-full bg-[var(--ms-bg-canvas)] p-0.5 border border-[var(--ms-border)] text-xs"
+                    className="inline-flex flex-wrap rounded-2xl bg-[var(--ms-bg-canvas)] p-0.5 border border-[var(--ms-border)] text-xs"
                     role="group"
                     aria-label="Alcance del directorio"
                   >
                     {(
                       [
-                        { id: 'todos', label: 'Todos' },
-                        { id: 'hoy', label: 'Hoy' },
-                        { id: 'mis_pacientes', label: 'Mis Pacientes' },
-                        { id: 'con_seguro', label: 'Con seguro' },
-                        { id: 'hospitalizados', label: 'Hospitalizados' },
-                        { id: 'con_alergias', label: 'Con alergias' },
+                        { id: 'todos', label: 'Todos', count: scopeCounts.todos },
+                        { id: 'hoy', label: 'Hoy', count: scopeCounts.hoy },
+                        { id: 'recientes_7d', label: 'Recientes 7d', count: scopeCounts.recientes_7d },
+                        { id: 'mis_pacientes', label: 'Mis Pacientes', count: scopeCounts.mis_pacientes },
+                        { id: 'con_seguro', label: 'Con seguro', count: scopeCounts.con_seguro },
+                        { id: 'hospitalizados', label: 'Hospitalizados', count: scopeCounts.hospitalizados },
+                        { id: 'con_alergias', label: 'Con alergias', count: scopeCounts.con_alergias },
                       ] as const
                     ).map((sc) => {
                       const active = filterScope === sc.id;
@@ -507,13 +659,23 @@ export function PatientsView({
                           key={sc.id}
                           type="button"
                           onClick={() => setFilterScope(sc.id)}
-                          className={`px-3 py-1 min-h-[44px] lg:min-h-[32px] rounded-full text-xs font-medium transition cursor-pointer ${
+                          aria-pressed={active}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[40px] lg:min-h-[30px] rounded-full text-xs font-medium transition cursor-pointer ${
                             active
                               ? 'bg-[var(--ms-surface)] text-[var(--ms-text)] border border-[var(--ms-border)] font-semibold'
                               : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)]'
                           }`}
                         >
-                          {sc.label}
+                          <span>{sc.label}</span>
+                          <span
+                            className={`text-[10px] font-mono tabular-nums px-1.5 py-0.2 rounded-full ${
+                              active
+                                ? 'bg-[var(--ms-brand-soft)] text-[var(--ms-primary-ink)]'
+                                : 'bg-[var(--ms-surface-alt)] text-[var(--ms-muted)]'
+                            }`}
+                          >
+                            {sc.count}
+                          </span>
                         </button>
                       );
                     })}
@@ -550,6 +712,51 @@ export function PatientsView({
               onChange={setFilters}
               searchInputRef={searchInputRef}
             />
+
+            {viewMode === 'directorio' && !isInitialLoading && patients.length > 12 && (
+              <div
+                className="flex items-center gap-1 overflow-x-auto no-scrollbar pt-1 border-t border-[var(--ms-border)]"
+                role="toolbar"
+                aria-label="Índice alfabético del catálogo de pacientes"
+              >
+                <button
+                  type="button"
+                  onClick={() => setInitialLetter('all')}
+                  aria-pressed={initialLetter === 'all'}
+                  className={`px-2.5 py-1 min-h-[30px] lg:min-h-[26px] rounded-md text-[11px] font-semibold shrink-0 transition cursor-pointer ${
+                    initialLetter === 'all'
+                      ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark,#38BDF8)] dark:text-[var(--ms-on-primary-dark,#082F49)]'
+                      : 'text-[var(--ms-muted)] hover:text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)]'
+                  }`}
+                >
+                  Todas
+                </button>
+                {ALPHABET_LETTERS.map((letter) => {
+                  const count = letterCounts.get(letter) || 0;
+                  const active = initialLetter === letter;
+                  const disabled = count === 0 && !active;
+                  return (
+                    <button
+                      key={letter}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => setInitialLetter((prev) => (prev === letter ? 'all' : letter))}
+                      aria-pressed={active}
+                      title={count > 0 ? `${count} expediente(s) con inicial ${letter}` : `Sin expedientes con ${letter}`}
+                      className={`min-w-[26px] px-1.5 py-1 min-h-[30px] lg:min-h-[26px] rounded-md text-[11px] font-semibold tabular-nums shrink-0 transition ${
+                        active
+                          ? 'bg-[var(--ms-primary)] text-[var(--ms-on-primary,#ffffff)] dark:bg-[var(--ms-primary-dark,#38BDF8)] dark:text-[var(--ms-on-primary-dark,#082F49)] cursor-pointer'
+                          : disabled
+                            ? 'text-[var(--ms-muted)] opacity-30 cursor-not-allowed'
+                            : 'text-[var(--ms-text)] hover:bg-[var(--ms-surface-alt)] cursor-pointer'
+                      }`}
+                    >
+                      {letter}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           {/* Barra de Acciones en Lote (Multiselección) */}
@@ -589,8 +796,31 @@ export function PatientsView({
             </div>
           )}
 
-          {/* Vista de Tarjetas Planas para Móvil (< 768px) o Tabla Limpia para Escritorio/Tablet (>= 768px) — sin doble DOM */}
-          {!isDesktopTable ? (
+          {/* Estado inicial de carga semántico (evita falso "No se encontraron pacientes") */}
+          {isInitialLoading ? (
+            <div
+              role="status"
+              aria-busy="true"
+              aria-label="Cargando catálogo de pacientes"
+              className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] p-4 space-y-2.5"
+            >
+              {[0, 1, 2, 3, 4, 5].map((idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between gap-3 py-2.5 px-3 rounded-xl bg-[var(--ms-bg-canvas)] border border-[var(--ms-border)] animate-pulse"
+                >
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="h-3.5 w-16 rounded bg-[var(--ms-surface-alt)] shrink-0" />
+                    <div className="h-3.5 w-48 max-w-[55%] rounded bg-[var(--ms-surface-alt)]" />
+                  </div>
+                  <div className="hidden sm:flex items-center gap-2 shrink-0">
+                    <div className="h-5 w-20 rounded-full bg-[var(--ms-surface-alt)]" />
+                    <div className="h-5 w-24 rounded-full bg-[var(--ms-surface-alt)]" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : !isDesktopTable ? (
           <div className="space-y-2.5">
             {visiblePatients.map((p) => {
                   const { hora, fecha } = formatReceptionDateTime(p.fechaIngreso, p.horaRecepcion);
@@ -603,7 +833,7 @@ export function PatientsView({
                 <article
                   key={p.id}
                   onClick={() => openFromList(p.id)}
-                  className={`p-4 rounded-2xl border bg-[var(--ms-surface)] transition cursor-pointer space-y-3 ${
+                  className={`ms-catalog-card p-4 rounded-2xl border bg-[var(--ms-surface)] transition cursor-pointer space-y-3 ${
                     isSelected
                       ? 'border-rose-500 ring-1 ring-rose-500/40'
                       : 'border-[var(--ms-border)] hover:border-[var(--ms-border-strong)]'
@@ -802,7 +1032,7 @@ export function PatientsView({
                       />
                     </th>
                   )}
-                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap">
+                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap" aria-sort={getAriaSort('folio')}>
                     <button
                       type="button"
                       onClick={() => toggleSort('folio')}
@@ -810,12 +1040,10 @@ export function PatientsView({
                       title="Ordenar por folio"
                     >
                       <span>Folio</span>
-                      <span className="text-[10px] opacity-75">
-                        {sortKey === 'folio' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
-                      </span>
+                      {renderSortIcon('folio')}
                     </button>
                   </th>
-                  <th className="py-1.5 px-2 font-semibold">
+                  <th className="py-1.5 px-2 font-semibold" aria-sort={getAriaSort('nombre')}>
                     <button
                       type="button"
                       onClick={() => toggleSort('nombre')}
@@ -823,14 +1051,12 @@ export function PatientsView({
                       title="Ordenar por nombre del paciente"
                     >
                       <span>Paciente</span>
-                      <span className="text-[10px] opacity-75">
-                        {sortKey === 'nombre' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
-                      </span>
+                      {renderSortIcon('nombre')}
                     </button>
                   </th>
                   <th className="py-1.5 px-2 font-semibold whitespace-nowrap">Edad</th>
                   <th className="py-1.5 px-2 font-semibold hidden xl:table-cell whitespace-nowrap">Nacimiento</th>
-                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap">
+                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap" aria-sort={getAriaSort('fecha')}>
                     <button
                       type="button"
                       onClick={() => toggleSort('fecha')}
@@ -838,15 +1064,13 @@ export function PatientsView({
                       title="Ordenar por fecha de recepción"
                     >
                       <span>Recepción</span>
-                      <span className="text-[10px] opacity-75">
-                        {sortKey === 'fecha' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
-                      </span>
+                      {renderSortIcon('fecha')}
                     </button>
                   </th>
                   <th className="py-1.5 px-2 font-semibold whitespace-nowrap">Triage</th>
                   <th className="py-1.5 px-2 font-semibold hidden lg:table-cell whitespace-nowrap">Cama</th>
                   <th className="py-1.5 px-2 font-semibold whitespace-nowrap">Estado</th>
-                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap">
+                  <th className="py-1.5 px-2 font-semibold whitespace-nowrap" aria-sort={getAriaSort('aseguradora')}>
                     <button
                       type="button"
                       onClick={() => toggleSort('aseguradora')}
@@ -854,9 +1078,7 @@ export function PatientsView({
                       title="Ordenar por aseguradora"
                     >
                       <span>Aseguradora</span>
-                      <span className="text-[10px] opacity-75">
-                        {sortKey === 'aseguradora' ? (sortDir === 'asc' ? '↑' : '↓') : '↕'}
-                      </span>
+                      {renderSortIcon('aseguradora')}
                     </button>
                   </th>
                   <th className="py-1.5 px-2 font-semibold whitespace-nowrap">Cobro</th>
@@ -874,7 +1096,7 @@ export function PatientsView({
                   return (
                     <tr
                       key={p.id}
-                      className={`border-b border-[var(--ms-border)] last:border-b-0 hover:bg-[var(--ms-surface-alt)] transition ${
+                      className={`ms-catalog-row border-b border-[var(--ms-border)] last:border-b-0 hover:bg-[var(--ms-surface-alt)] transition ${
                         isSelected ? 'bg-rose-500/10' : ''
                       }`}
                     >
@@ -1089,37 +1311,73 @@ export function PatientsView({
           </div>
           )}
 
-          {filteredPatients.length > visiblePatients.length && (
+          {!isInitialLoading && (filteredPatients.length > visiblePatients.length || (hasMorePatients && onLoadMorePatients)) && (
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-xs">
               <span className="text-[var(--ms-muted)] tabular-nums">
                 Mostrando <strong className="text-[var(--ms-text)]">{visiblePatients.length}</strong> de{' '}
                 <strong className="text-[var(--ms-text)]">{filteredPatients.length}</strong> expedientes
               </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setVisibleCount((prev) => prev + PATIENTS_PAGE_SIZE)}
-                  className="px-3 py-1.5 min-h-[38px] rounded-xl text-xs font-semibold border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] transition-colors cursor-pointer"
-                >
-                  Mostrar {Math.min(PATIENTS_PAGE_SIZE, filteredPatients.length - visiblePatients.length)} más
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setVisibleCount(filteredPatients.length)}
-                  className="px-3 py-1.5 min-h-[38px] rounded-xl text-xs font-medium text-[var(--ms-muted)] hover:text-[var(--ms-text)] transition-colors cursor-pointer"
-                >
-                  Ver todos
-                </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {filteredPatients.length > visiblePatients.length && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount((prev) => prev + PATIENTS_PAGE_SIZE)}
+                      className="px-3 py-1.5 min-h-[38px] rounded-xl text-xs font-semibold border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] transition-colors cursor-pointer"
+                    >
+                      Mostrar {Math.min(PATIENTS_PAGE_SIZE, filteredPatients.length - visiblePatients.length)} más
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVisibleCount(filteredPatients.length)}
+                      className="px-3 py-1.5 min-h-[38px] rounded-xl text-xs font-medium text-[var(--ms-muted)] hover:text-[var(--ms-text)] transition-colors cursor-pointer"
+                    >
+                      Ver todos ({filteredPatients.length})
+                    </button>
+                  </>
+                )}
+                {hasMorePatients && onLoadMorePatients && (
+                  <button
+                    type="button"
+                    onClick={onLoadMorePatients}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl text-xs font-semibold border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] transition-colors cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Cargar catálogo histórico completo</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
 
-          {filteredPatients.length === 0 && (
-            <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-center py-10 px-4">
-              <Users className="w-9 h-9 mx-auto mb-2 text-[var(--ms-muted)] opacity-50" aria-hidden />
+          {!isInitialLoading && filteredPatients.length === 0 && (
+            <div className="rounded-2xl border border-[var(--ms-border)] bg-[var(--ms-surface)] text-center py-10 px-4 space-y-3">
+              <Users className="w-9 h-9 mx-auto text-[var(--ms-muted)] opacity-50" aria-hidden />
               <p className="text-sm font-medium text-[var(--ms-text)]">
-                No se encontraron pacientes que coincidan con la búsqueda o filtro.
+                {patients.length === 0
+                  ? 'Esta clínica aún no tiene pacientes registrados.'
+                  : 'No se encontraron pacientes que coincidan con la búsqueda o filtro activo.'}
               </p>
+              {(filters.query ||
+                filters.estado !== 'all' ||
+                filters.aseguradora !== 'all' ||
+                filters.prioridad !== 'all' ||
+                filters.cobro !== 'all' ||
+                filterScope !== 'todos' ||
+                initialLetter !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilters(EMPTY_PATIENT_FILTERS);
+                    setFilterScope('todos');
+                    setInitialLetter('all');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl text-xs font-semibold border border-[var(--ms-border)] bg-[var(--ms-bg-canvas)] hover:bg-[var(--ms-surface-alt)] text-[var(--ms-text)] transition cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Restablecer catálogo completo</span>
+                </button>
+              )}
             </div>
           )}
         </div>
