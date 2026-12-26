@@ -129,7 +129,7 @@ export function isGeneralMedicineStay(patient: { especialidad?: string }): boole
   return GENERAL_MEDICINE_SPEC.test(spec);
 }
 
-/** Alta directa: ambulatorio o consulta de medicina general. Hospitalizados van con nota. */
+/** Alta directa: cualquier paciente ambulatorio / no hospitalizado puede finalizar consulta. Hospitalizados requieren Nota de Egreso. */
 export function canQuickAlta(patient: {
   estado?: string;
   esAmbulatorio?: boolean;
@@ -139,10 +139,7 @@ export function canQuickAlta(patient: {
 }): boolean {
   if (patient.anulado || patient.estado === 'Alta') return false;
   if (requiresAltaNote(patient)) return false;
-  const st = patient.estado;
-  if (st === 'Ambulatorio' || st === 'En espera de medicamentos') return true;
-  if (st === 'En consulta' || st === 'En Consulta') return isGeneralMedicineStay(patient);
-  return false;
+  return true;
 }
 
 export type DischargeAction =

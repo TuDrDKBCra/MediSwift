@@ -1022,6 +1022,11 @@ export function openAsDocWin(
   const pid = options?.patientId || '';
   const dt = options?.docType || 'general';
   const enableEdit = options?.enableInlineEdit !== false;
+  const initialFolioRaw = String(
+    (options?.patient as any)?.folio ||
+      (((options?.patient as any)?.folioPrefijo || '') + ((options?.patient as any)?.folioNumero || '')) ||
+      '',
+  ).trim();
   const rawCreated = options?.createdAt;
   let createdAtMs = Date.now();
   if (typeof rawCreated === 'number' && !isNaN(rawCreated) && rawCreated > 1577836800000) {
@@ -1214,6 +1219,11 @@ export function openAsDocWin(
         ${enableEdit ? `<button type="button" onclick="insertIntercalatedNotePrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">+ Nota aclaratoria</button>` : ''}
         <button type="button" onclick="toggleBlockPageBreakPrompt()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;">Salto de Página</button>
       </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <label for="printFolioInput" style="color:#94a3b8;font-weight:600;">Folio:</label>
+        <input id="printFolioInput" type="text" value="${escapeHtml(initialFolioRaw)}" placeholder="Sin folio" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();applyPrintFolioChange();}" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:4px;padding:2px 7px;font-size:11px;font-weight:700;width:118px;font-family:ui-monospace,monospace;" />
+        <button type="button" onclick="applyPrintFolioChange()" style="background:#1e293b;color:#94a3b8;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;cursor:pointer;font-weight:600;" title="Actualizar folio en este documento y en el expediente">Aplicar folio</button>
+      </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <label style="color:#94a3b8;font-weight:600;">Densidad:</label>
         <select id="templatePresetSelect" onchange="applyTemplatePreset(this.value)" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:4px;padding:2px 6px;font-size:11px;font-weight:600;">
@@ -1373,8 +1383,99 @@ export function openAsDocWin(
       } catch (eLogo) {
         applyPrintLogoSize(${b.logoHeightPx}, false);
       }
+      detectInitialPrintFolio();
     }
     setTimeout(initPrintSuite, 20);
+
+    function detectInitialPrintFolio() {
+      var inp = document.getElementById('printFolioInput');
+      if (!inp || inp.value.trim()) return;
+      var found = '';
+      var explicit = document.querySelector('[data-fk="folio"], [data-folio-target], .as-folio-val, [name="folio"]');
+      if (explicit) {
+        found = (explicit.tagName === 'INPUT' || explicit.tagName === 'TEXTAREA') ? (explicit.value || '') : (explicit.textContent || '');
+        found = String(found).trim();
+      }
+      if (!found || found === '—' || found === '-') {
+        var labels = document.querySelectorAll('.as-field .lbl, .as-field label, .field label, .id-item label, .meta-lbl, th, td');
+        for (var i = 0; i < labels.length; i++) {
+          var txt = String(labels[i].textContent || '').trim().toLowerCase();
+          if (/^(folio|no\.?\s*expediente|n[úu]m\.?\s*expediente|expediente\s*\/\s*folio|folio\s*\/\s*expediente)\s*:?$/i.test(txt)) {
+            var sib = labels[i].nextElementSibling;
+            if (sib) {
+              var val = (sib.tagName === 'INPUT' || sib.tagName === 'TEXTAREA') ? (sib.value || '') : (sib.textContent || '');
+              val = String(val).trim();
+              if (val && val !== '—' && val !== '-') { found = val; break; }
+            }
+          }
+        }
+      }
+      if (found && found !== '—' && found !== '-') {
+        inp.value = found;
+      }
+    }
+
+    function applyPrintFolioChange() {
+      var inp = document.getElementById('printFolioInput');
+      if (!inp) return;
+      var nextFolio = String(inp.value || '').trim().toUpperCase();
+      inp.value = nextFolio;
+      var displayVal = nextFolio || '—';
+
+      document.querySelectorAll('[data-fk="folio"], [data-folio-target], .as-folio-val, [name="folio"], #print_folio_val').forEach(function(el) {
+        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+          el.value = nextFolio;
+          el.setAttribute('value', nextFolio);
+        } else {
+          el.textContent = displayVal;
+        }
+      });
+
+      document.querySelectorAll('.as-field, .field, .id-item, tr').forEach(function(box) {
+        var lbl = box.querySelector('.lbl, label, th, .meta-lbl');
+        if (!lbl) return;
+        var txt = String(lbl.textContent || '').trim().toLowerCase();
+        if (/^(folio|no\.?\s*expediente|n[úu]m\.?\s*expediente|expediente\s*\/\s*folio|folio\s*\/\s*expediente)\s*:?$/i.test(txt)) {
+          var target = box.querySelector('.val, input, .as-val, td:last-child, span:last-child');
+          if (target && target !== lbl) {
+            if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+              target.value = nextFolio;
+              target.setAttribute('value', nextFolio);
+            } else {
+              target.textContent = displayVal;
+            }
+          }
+        }
+      });
+
+      document.querySelectorAll('.as-header-meta, .as-doc-meta, .header-meta, .doc-meta, .as-folio-badge').forEach(function(el) {
+        if (el.children.length === 0 && /folio\s*:/i.test(el.textContent || '')) {
+          el.textContent = String(el.textContent || '').replace(/(folio\s*:\s*)([^|·\n]*)/i, '$1' + displayVal);
+        }
+      });
+
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage({
+            type: 'SWIFTS_PRINT_FOLIO_UPDATED',
+            patientId: patientId,
+            folio: nextFolio,
+            docType: docType,
+            clinicId: instId
+          }, window.location.origin);
+        }
+      } catch (eOpener) {}
+
+      var okBox = document.getElementById('saveAlert');
+      if (okBox) {
+        okBox.textContent = 'Folio actualizado en el formato de impresión: ' + displayVal;
+        okBox.style.display = 'block';
+        clearTimeout(window._folioToastTimer);
+        window._folioToastTimer = setTimeout(function() {
+          okBox.style.display = 'none';
+        }, 3200);
+      }
+    }
 
     function toggleDocumentEditing(forceLock) {
       var canEdit = updateGraceTimer();

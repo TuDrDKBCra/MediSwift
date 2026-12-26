@@ -75,16 +75,29 @@ export function usePatientWorkflows({
       const current = patients.find((p) => p.id === updatedPatient.id);
       let payload = { ...updatedPatient };
 
-      // Al pasar a Alta desde hospitalización (no ambulatorio) exigir nota de alta en eventos
+      // Al pasar a Alta desde hospitalización (no ambulatorio) exigir nota de egreso / alta (NOM-004 y NOM-024)
+      const hasNotaEgreso = (p?: Partial<Patient>) => {
+        const notasRaw = (p as any)?.notasClinicas;
+        const notasList = Array.isArray(notasRaw)
+          ? notasRaw
+          : (notasRaw && typeof notasRaw === 'object' ? Object.values(notasRaw) : []);
+        return Boolean(
+          (p?.eventosClinicos ?? []).some((e) => e.type === 'nota_alta' || (e.type as string) === 'nota_egreso') ||
+          notasList.some((n: any) =>
+            String(n?.tipo || n?.docType || '').toLowerCase().includes('egreso') ||
+            String(n?.tipo || n?.docType || '').toLowerCase().includes('alta'),
+          ),
+        );
+      };
       if (
         payload.estado === 'Alta' &&
         current &&
         requiresAltaNote(current) &&
-        !(current.eventosClinicos ?? []).some((e) => e.type === 'nota_alta') &&
-        !(payload.eventosClinicos ?? []).some((e) => e.type === 'nota_alta')
+        !hasNotaEgreso(current) &&
+        !hasNotaEgreso(payload)
       ) {
         const msg =
-          'Para dar de alta a un hospitalizado debe registrar la nota de alta con motivo (panel del paciente > Solicitudes / notas).';
+          'Para dar de alta a un paciente hospitalizado por cualquier motivo es obligatorio registrar primero la Nota de Egreso (NOM-004-SSA3-2012).';
         triggerNotification(msg, 'warning');
         throw new Error(msg);
       }

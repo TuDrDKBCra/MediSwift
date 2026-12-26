@@ -261,6 +261,16 @@
       createdAtMs = Date.now();
     }
     var enableEdit = options.enableInlineEdit !== false;
+    var initialFolioRaw = '';
+    try {
+      initialFolioRaw = String(
+        options.folio ||
+        (options.data && (options.data.folio || ((options.data.folioPrefijo || '') + (options.data.folioNumero || '')))) ||
+        (options.patient && (options.patient.folio || ((options.patient.folioPrefijo || '') + (options.patient.folioNumero || '')))) ||
+        ''
+      ).trim();
+    } catch (eFol) {}
+    var initialFolioEsc = esc(initialFolioRaw);
 
     return `
     <style>
@@ -500,6 +510,11 @@
           <button type="button" class="subbar-btn" onclick="toggleBlockPageBreakPrompt()">Salto de Página</button>
         </div>
         <div class="subbar-group">
+          <label for="printFolioInput" style="color:#94a3b8;font-weight:600;">Folio:</label>
+          <input id="printFolioInput" type="text" value="${initialFolioEsc}" placeholder="Sin folio" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();applyPrintFolioChange();}" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:4px;padding:3px 8px;font-size:11px;font-weight:700;width:118px;font-family:ui-monospace,monospace;">
+          <button type="button" class="subbar-btn" onclick="applyPrintFolioChange()" title="Actualizar folio en este documento y en el expediente">Aplicar folio</button>
+        </div>
+        <div class="subbar-group">
           <label style="color:#94a3b8;font-weight:600;">Densidad:</label>
           <select id="templatePresetSelect" class="subbar-select" onchange="applyTemplatePreset(this.value)">
             <option value="oficial" selected>Estándar Oficial</option>
@@ -720,8 +735,104 @@
         } catch (eLogo) {
           applyPrintLogoSize(${initialLogoH}, false);
         }
+        detectInitialPrintFolio();
       }
       setTimeout(initPrintSuite, 20);
+
+      function detectInitialPrintFolio() {
+        var inp = document.getElementById('printFolioInput');
+        if (!inp || inp.value.trim()) return;
+        var found = '';
+        var explicit = document.querySelector('[data-fk="folio"], [data-folio-target], .as-folio-val, [name="folio"]');
+        if (explicit) {
+          found = (explicit.tagName === 'INPUT' || explicit.tagName === 'TEXTAREA') ? (explicit.value || '') : (explicit.textContent || '');
+          found = String(found).trim();
+        }
+        if (!found || found === '—' || found === '-') {
+          var labels = document.querySelectorAll('.as-field .lbl, .as-field label, .field label, .id-item label, .meta-lbl, th, td');
+          for (var i = 0; i < labels.length; i++) {
+            var txt = String(labels[i].textContent || '').trim().toLowerCase();
+            if (/^(folio|no\.?\s*expediente|n[úu]m\.?\s*expediente|expediente\s*\/\s*folio|folio\s*\/\s*expediente)\s*:?$/i.test(txt)) {
+              var sib = labels[i].nextElementSibling;
+              if (sib) {
+                var val = (sib.tagName === 'INPUT' || sib.tagName === 'TEXTAREA') ? (sib.value || '') : (sib.textContent || '');
+                val = String(val).trim();
+                if (val && val !== '—' && val !== '-') { found = val; break; }
+              }
+            }
+          }
+        }
+        if (found && found !== '—' && found !== '-') {
+          inp.value = found;
+        }
+      }
+
+      function applyPrintFolioChange() {
+        var inp = document.getElementById('printFolioInput');
+        if (!inp) return;
+        var nextFolio = String(inp.value || '').trim().toUpperCase();
+        inp.value = nextFolio;
+        var displayVal = nextFolio || '—';
+        var updatedCount = 0;
+
+        document.querySelectorAll('[data-fk="folio"], [data-folio-target], .as-folio-val, [name="folio"], #print_folio_val').forEach(function(el) {
+          if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+            el.value = nextFolio;
+            el.setAttribute('value', nextFolio);
+          } else {
+            el.textContent = displayVal;
+          }
+          updatedCount++;
+        });
+
+        document.querySelectorAll('.as-field, .field, .id-item, tr').forEach(function(box) {
+          var lbl = box.querySelector('.lbl, label, th, .meta-lbl');
+          if (!lbl) return;
+          var txt = String(lbl.textContent || '').trim().toLowerCase();
+          if (/^(folio|no\.?\s*expediente|n[úu]m\.?\s*expediente|expediente\s*\/\s*folio|folio\s*\/\s*expediente)\s*:?$/i.test(txt)) {
+            var target = box.querySelector('.val, input, .as-val, td:last-child, span:last-child');
+            if (target && target !== lbl) {
+              if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+                target.value = nextFolio;
+                target.setAttribute('value', nextFolio);
+              } else {
+                target.textContent = displayVal;
+              }
+              updatedCount++;
+            }
+          }
+        });
+
+        // Actualizar también nodos inline tipo "Folio: XXX" o "Expediente: XXX" dentro de encabezados
+        document.querySelectorAll('.as-header-meta, .as-doc-meta, .header-meta, .doc-meta, .as-folio-badge').forEach(function(el) {
+          if (el.children.length === 0 && /folio\s*:/i.test(el.textContent || '')) {
+            el.textContent = String(el.textContent || '').replace(/(folio\s*:\s*)([^|·\n]*)/i, '$1' + displayVal);
+            updatedCount++;
+          }
+        });
+
+        try {
+          if (window.opener && !window.opener.closed) {
+            window.opener.postMessage({
+              type: 'SWIFTS_PRINT_FOLIO_UPDATED',
+              patientId: patientId,
+              folio: nextFolio,
+              docType: docType,
+              clinicId: clinicId
+            }, window.location.origin);
+          }
+        } catch (eOpener) {}
+
+        var okBox = document.getElementById('saveSuccessAlert');
+        if (okBox) {
+          okBox.innerHTML = '<strong>Folio actualizado en el formato de impresión:</strong> ' + escapeNoteHtml(displayVal);
+          okBox.style.display = 'block';
+          clearTimeout(window._folioToastTimer);
+          window._folioToastTimer = setTimeout(function() {
+            okBox.style.display = 'none';
+          }, 3200);
+        }
+      }
 
       function toggleDocumentEditing(forceLock) {
         var canEdit = updateGraceTimer();

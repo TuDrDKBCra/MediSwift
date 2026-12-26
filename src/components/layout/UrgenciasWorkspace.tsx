@@ -222,6 +222,36 @@ export function UrgenciasWorkspace({
     }
   };
 
+  // Sincronizar edición de folio hecha directamente desde la ventana de impresión (openAsDocWin)
+  useEffect(() => {
+    const onPrintFolioMessage = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return;
+      const msg = ev.data;
+      if (!msg || msg.type !== 'SWIFTS_PRINT_FOLIO_UPDATED') return;
+      const targetId = String(msg.patientId || activePatient?.id || '').trim();
+      if (!targetId) return;
+      const rawFolio = String(msg.folio || '').trim().toUpperCase();
+      let folioPrefijo = '';
+      let folioNumero = '';
+      if (rawFolio) {
+        const m = rawFolio.match(/^([A-Z-]+?)(\d+)$/);
+        if (m) {
+          folioPrefijo = m[1];
+          folioNumero = m[2];
+        } else {
+          folioPrefijo = rawFolio;
+        }
+      }
+      void onSavePatient({
+        id: targetId,
+        folioPrefijo,
+        folioNumero,
+      });
+    };
+    window.addEventListener('message', onPrintFolioMessage);
+    return () => window.removeEventListener('message', onPrintFolioMessage);
+  }, [activePatient?.id, onSavePatient]);
+
   const handlePharmacyRequest = _onPharmacyRequest
     ? async (items: PharmacyRequestItem[]) => {
         if (!activePatient) return;
@@ -332,6 +362,33 @@ export function UrgenciasWorkspace({
                     window.dispatchEvent(
                       new CustomEvent('mediswift:open-format', {
                         detail: { patientId: activePatient.id, formatId: 'nota_egreso' },
+                      }),
+                    );
+                    onTabChange('nota');
+                  }}
+                  onFinalizeConsult={() => {
+                    void handleSavePatient({
+                      id: activePatient.id,
+                      estado: 'Alta',
+                      esAmbulatorio: true,
+                      hospitalizado: false,
+                    });
+                  }}
+                  onHospitalize={() => {
+                    void handleSavePatient({
+                      id: activePatient.id,
+                      estado: 'Hospitalizado',
+                      hospitalizado: true,
+                      esAmbulatorio: false,
+                    });
+                    try {
+                      localStorage.setItem(`mediswift_active_format_${activePatient.id}`, 'nota_ingreso');
+                    } catch {
+                      // Ignorar errores de localStorage
+                    }
+                    window.dispatchEvent(
+                      new CustomEvent('mediswift:open-format', {
+                        detail: { patientId: activePatient.id, formatId: 'nota_ingreso' },
                       }),
                     );
                     onTabChange('nota');

@@ -33,6 +33,10 @@ interface Props {
   onStatusChange: (estado: Patient['estado']) => void;
   /** Hospitalizados: abre la nota de egreso. Ambulatorio / consulta general usan Alta directa. */
   onOpenAltaNote?: () => void;
+  /** Finalizar consulta ambulatoria: actualiza automáticamente a Alta por consulta ambulatoria. */
+  onFinalizeConsult?: () => void;
+  /** Hospitalizar paciente y abrir Nota de ingreso a hospitalización. */
+  onHospitalize?: () => void;
   onDelete?: () => void;
   onEditDemographics?: () => void;
   onClosePatient?: () => void;
@@ -96,6 +100,8 @@ export function PatientBanner({
   canChangeStatus,
   onStatusChange,
   onOpenAltaNote,
+  onFinalizeConsult,
+  onHospitalize,
   onClosePatient,
   onToggleQueue,
   queueOpen = false,
@@ -246,12 +252,24 @@ export function PatientBanner({
         {canChangeStatus && discharge?.kind === 'quick' && (
           <button
             type="button"
-            onClick={() => onStatusChange('Alta')}
+            onClick={() => (onFinalizeConsult ? onFinalizeConsult() : onStatusChange('Alta'))}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-white px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 shrink-0 transition cursor-pointer min-h-[44px] lg:min-h-[34px]"
-            title="Dar de alta al paciente"
+            title="Finalizar consulta y actualizar a Alta por consulta ambulatoria"
           >
             <CheckCircle className="w-3.5 h-3.5" aria-hidden />
-            <span>Alta</span>
+            <span>Finalizar consulta</span>
+          </button>
+        )}
+
+        {canChangeStatus && !patient.anulado && patient.estado !== 'Alta' && discharge?.kind !== 'withNote' && onHospitalize && (
+          <button
+            type="button"
+            onClick={onHospitalize}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-xl border border-sky-300 dark:border-sky-700 bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 hover:bg-sky-100 dark:hover:bg-sky-900/70 shrink-0 transition cursor-pointer min-h-[44px] lg:min-h-[34px]"
+            title="Hospitalizar paciente y abrir Nota de ingreso a hospitalización"
+          >
+            <Bed className="w-3.5 h-3.5" aria-hidden />
+            <span className="hidden sm:inline">Hospitalizar</span>
           </button>
         )}
 
@@ -261,7 +279,7 @@ export function PatientBanner({
             onClick={() => onOpenAltaNote?.()}
             disabled={!onOpenAltaNote}
             className="his-btn-primary !py-1 !px-3 !text-xs !min-h-[44px] lg:!min-h-[34px] shrink-0 disabled:opacity-50"
-            title="Alta hospitalaria: abrir nota de egreso"
+            title="Alta hospitalaria: requiere Nota de egreso"
           >
             <FileText className="w-3.5 h-3.5" aria-hidden />
             <span>Alta con nota</span>

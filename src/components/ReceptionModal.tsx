@@ -41,6 +41,8 @@ import {
   ESTADOS_MEXICO_OPTIONS,
 } from '../utils/curpValidator';
 import { CheckCircle2, Calculator, Globe } from 'lucide-react';
+import { useAppConfig, saveAppConfig } from '../hooks/useAppConfig';
+import { tenantService } from '../services/tenantService';
 
 export interface ReceptionSubmitPayload {
   patient: Patient;
@@ -161,13 +163,56 @@ export const ReceptionModal: FC<Props> = ({
     handleCurpChange(generated);
   };
 
-  const initialPrefix = prefixForInsurer(aseguradora || 'Particular');
-  const [hasFolio, setHasFolio] = useState(false);
-  const [folioPrefix, setFolioPrefix] = useState<string>(initialPrefix);
-  // Folio no se asigna automáticamente si el usuario no lo pide
-  const [folioSerial, setFolioSerial] = useState('');
+  const { config: appConfig } = useAppConfig();
+  const activeTenantId = tenantService.getActiveTenant().id || 'mediswift-flagship';
+  const readAutoFolioLocal = (): { enabled: boolean; prefix: string } => {
+    try {
+      const raw = localStorage.getItem(`ms:v2:${activeTenantId}:auto_folio_cfg`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            enabled: parsed.enabled === true,
+            prefix: String(parsed.prefix || '').trim().toUpperCase().replace(/\s+/g, ''),
+          };
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    return {
+      enabled: appConfig.autoFolioEnabled === true,
+      prefix: String(appConfig.autoFolioPrefix || '').trim().toUpperCase().replace(/\s+/g, ''),
+    };
+  };
+
+  const initialAutoCfg = useMemo(() => readAutoFolioLocal(), []);
+  const initialPrefix = initialAutoCfg.prefix || prefixForInsurer(aseguradora || 'Particular');
+  const [autoFolioEnabled, setAutoFolioEnabled] = useState<boolean>(initialAutoCfg.enabled);
+  const [autoFolioPrefix, setAutoFolioPrefix] = useState<string>(initialAutoCfg.prefix);
+  const [hasFolio, setHasFolio] = useState<boolean>(initialAutoCfg.enabled);
+  const [folioPrefix, setFolioPrefix] = useState<string>(initialAutoCfg.enabled ? initialPrefix : '');
+  // Folio no se asigna automáticamente si el interruptor está apagado (por defecto)
+  const [folioSerial, setFolioSerial] = useState<string>(() =>
+    initialAutoCfg.enabled ? nextFolioSerial(patients, initialPrefix) : '',
+  );
   const [folioNotice, setFolioNotice] = useState<{ message: string; conflict: Patient | null } | null>(null);
   const [insurerCatalog, setInsurerCatalog] = useState<CanonicalInsurerEntry[]>(getAcheSwiftInsurerCatalog);
+
+  const persistAutoFolioCfg = (nextEnabled: boolean, nextPrefix: string) => {
+    const cleanPref = nextPrefix.trim().toUpperCase().replace(/\s+/g, '');
+    setAutoFolioEnabled(nextEnabled);
+    setAutoFolioPrefix(cleanPref);
+    try {
+      localStorage.setItem(
+        `ms:v2:${activeTenantId}:auto_folio_cfg`,
+        JSON.stringify({ enabled: nextEnabled, prefix: cleanPref }),
+      );
+    } catch {
+      /* ignore */
+    }
+    void saveAppConfig({ ...appConfig, autoFolioEnabled: nextEnabled, autoFolioPrefix: cleanPref }, activeTenantId).catch(() => {});
+  };
 
   const insurerSelect = useMemo(
     () => resolveSelectInsurerOptions(aseguradora, insurerCatalog, 'display'),
@@ -955,6 +1000,60 @@ export const ReceptionModal: FC<Props> = ({
                 + Agregar aseguradora o convenio
               </button>
             </div>
+          </div>
+
+          <div className={`rounded-xl border ${theme.border} bg-[var(--ms-bg-canvas)] p-3 space-y-2.5`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoFolioEnabled}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    persistAutoFolioCfg(checked, autoFolioPrefix);
+                    if (checked) {
+                      const pref = autoFolioPrefix || prefixForInsurer(aseguradora) || initialPrefix;
+                      setHasFolio(true);
+                      setFolioPrefix(pref);
+                      setFolioSerial(nextFolioSerial(patients, pref));
+                    } else {
+                      setHasFolio(false);
+                      setFolioPrefix('');
+                      setFolioSerial('');
+                    }
+                  }}
+                  className="w-4 h-4 accent-sky-600 cursor-pointer"
+                />
+                <span className={`text-xs font-bold ${theme.text}`}>
+                  Asignar folio / expediente automáticamente
+                </span>
+              </label>
+              <span className={`text-[11px] font-semibold ${autoFolioEnabled ? 'text-emerald-600 dark:text-emerald-400' : theme.muted}`}>
+                {autoFolioEnabled ? 'Automático activo' : 'Apagado (manual)'}
+              </span>
+            </div>
+            {autoFolioEnabled && (
+              <div className="flex items-center gap-2">
+                <label htmlFor="reception-auto-folio-prefix" className={`text-xs font-semibold ${theme.muted} whitespace-nowrap`}>
+                  Prefijo:
+                </label>
+                <input
+                  id="reception-auto-folio-prefix"
+                  type="text"
+                  value={autoFolioPrefix}
+                  onChange={(e) => {
+                    const clean = e.target.value.toUpperCase().replace(/\s+/g, '');
+                    persistAutoFolioCfg(true, clean);
+                    const pref = clean || prefixForInsurer(aseguradora) || initialPrefix;
+                    setHasFolio(true);
+                    setFolioPrefix(pref);
+                    setFolioSerial(nextFolioSerial(patients, pref));
+                  }}
+                  placeholder="Ej. EXP-, CLI, MDC"
+                  className={`flex-1 px-2.5 py-1.5 rounded-lg border text-xs font-mono font-bold uppercase ${theme.input}`}
+                />
+              </div>
+            )}
           </div>
 
           <FolioSerialFields

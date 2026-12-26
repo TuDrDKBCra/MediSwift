@@ -7150,7 +7150,17 @@
         </select>
       </div>
       <div style="grid-column:span 2;">
-        <label for="nd_folio" style="display:block;font-size:11px;font-weight:700;color:#1e293b;margin-bottom:2px;">Folio (opcional · editable, no se asigna solo)</label>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+          <label for="nd_folio" style="display:block;font-size:11px;font-weight:700;color:#1e293b;margin:0;">Folio / Expediente (manual por defecto)</label>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:#334155;cursor:pointer;user-select:none;">
+            <input type="checkbox" id="nd_auto_folio_toggle" onchange="onToggleAutoFolioInline(this.checked)" style="margin:0;cursor:pointer;">
+            <span>Folio automático</span>
+          </label>
+        </div>
+        <div id="nd_auto_folio_prefix_row" style="display:none;align-items:center;gap:6px;margin-bottom:6px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;">
+          <label for="nd_auto_folio_prefix" style="font-size:11px;font-weight:700;color:#475569;white-space:nowrap;">Prefijo:</label>
+          <input id="nd_auto_folio_prefix" type="text" autocomplete="off" placeholder="Ej. EXP-, CLI, MDC" oninput="onAutoFolioPrefixInlineChange(this.value)" style="flex:1;padding:4px 7px;border:1px solid #cbd5e1;border-radius:5px;font-size:11.5px;font-weight:700;text-transform:uppercase;box-sizing:border-box;">
+        </div>
         <div style="display:flex;gap:6px;">
           <input id="nd_folio" type="text" autocomplete="off" placeholder="Dejar en blanco o escribir folio" style="flex:1;padding:7px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;box-sizing:border-box;">
           <button type="button" class="btn-ui soft-blue" onclick="sugerirFolioNuevoDocModal()" style="padding:6px 10px;font-size:11.5px;font-weight:700;white-space:nowrap;">Sugerir folio</button>
@@ -7492,6 +7502,22 @@
           <p class="as-cfg-card-desc">Razón Social, CLUES, Licencia Sanitaria, RFC institucional y teléfonos de conmutador y urgencias 24h para recetas y notas.</p>
           <div class="as-cfg-btn-grid">
             <button type="button" class="as-cfg-btn primary" onclick="window.abrirCentroFormato&&window.abrirCentroFormato('logo')">Identidad y membrete oficial</button>
+          </div>
+        </article>
+
+        <article class="as-cfg-card" style="grid-column: 1 / -1;">
+          <div class="as-cfg-card-title">Foliado Automático de Pacientes y Expedientes</div>
+          <p class="as-cfg-card-desc">Por defecto los pacientes nuevos se registran sin folio ni número de expediente automático. Active este interruptor si desea asignarlo automáticamente con su prefijo personalizado.</p>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px;margin-top:6px;">
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#0f172a;cursor:pointer;">
+              <input type="checkbox" id="cfg_auto_folio_toggle" onchange="onToggleAutoFolioCfg(this.checked)" style="width:16px;height:16px;cursor:pointer;">
+              <span>Asignar folio / expediente automáticamente al agregar pacientes</span>
+            </label>
+            <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:210px;">
+              <label for="cfg_auto_folio_prefix" style="font-size:11.5px;font-weight:700;color:#475569;white-space:nowrap;">Prefijo:</label>
+              <input id="cfg_auto_folio_prefix" type="text" autocomplete="off" placeholder="Ej. EXP-, CLI, MDC" oninput="onAutoFolioPrefixCfgChange(this.value)" style="flex:1;max-width:190px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-weight:700;text-transform:uppercase;background:#fff;">
+              <span id="cfg_auto_folio_preview" style="font-size:11.5px;font-family:ui-monospace,monospace;color:#0284c7;font-weight:700;">Desactivado</span>
+            </div>
           </div>
         </article>
       </div>
@@ -9036,6 +9062,27 @@
       <div id="paciente_activo_meta" class="notes-empty" style="margin-top:4px;cursor:pointer;" onclick="verHistorialPacienteActivo()" title="Ver documentos del paciente">Sin paciente</div>
     </div>
 
+    <div class="sb-block" id="as_patient_flow_block" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:7px;margin-bottom:6px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;">
+        <h3 class="sb-section-title" style="margin:0;">Flujo de atención</h3>
+        <span id="as_patient_flow_badge" style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;">Ambulatorio</span>
+      </div>
+      <div class="sb-actions-grid" style="grid-template-columns:1fr 1fr;gap:4px;">
+        <button type="button" class="btn-ui soft-green sb-ico-btn" id="btn_finalizar_consulta_amb" onclick="finalizarConsultaPacienteAche()" title="Finalizar consulta ambulatoria y actualizar a Alta" style="grid-column:span 2;justify-content:center;">
+          <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          <span id="lbl_finalizar_consulta_amb">Finalizar consulta (Alta ambulatoria)</span>
+        </button>
+        <button type="button" class="btn-ui muted sb-ico-btn" onclick="cambiarEstadoFlujoPacienteAche('Ambulatorio')" title="Mantener como paciente ambulatorio">
+          <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Ambulatorio</span>
+        </button>
+        <button type="button" class="btn-ui soft-blue sb-ico-btn" onclick="hospitalizarPacienteAche()" title="Hospitalizar paciente y abrir Nota de ingreso">
+          <svg class="ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>
+          <span>Hospitalizar</span>
+        </button>
+      </div>
+    </div>
+
     <div class="sb-block">
       <h3 class="sb-section-title">Edición y clínica</h3>
       <div class="sb-actions-grid">
@@ -10001,6 +10048,9 @@ function updateNavChrome() {
       window.AcheHIS.renderPatientBar();
     }
   } catch (e) {}
+  try {
+    if (typeof actualizarPanelFlujoPaciente === 'function') actualizarPanelFlujoPaciente();
+  } catch (eFlow) {}
 }
 
 /* ===== Subinterfaz del Paciente: 5 Pestañas Unificadas (AcheSwift-First) ===== */
@@ -12439,6 +12489,9 @@ function setDocMode(mode, silent) {
     }
   } catch (e) {}
   try {
+    if (typeof actualizarPanelFlujoPaciente === 'function') actualizarPanelFlujoPaciente();
+  } catch (eFlow) {}
+  try {
     if (window.AcheMedicos && typeof AcheMedicos.ensureInjected === 'function') {
       AcheMedicos.ensureInjected({ preferSession: true });
     }
@@ -12740,8 +12793,10 @@ window.actualizarEdadNuevoDocModal = actualizarEdadNuevoDocModal;
 function sugerirFolioNuevoDocModal() {
   const aseg = document.getElementById('nd_aseg')?.value || 'particular';
   const fEl = document.getElementById('nd_folio');
+  const prefEl = document.getElementById('nd_auto_folio_prefix');
+  const customPref = (prefEl && prefEl.value ? prefEl.value : (typeof getAutoFolioConfig === 'function' ? getAutoFolioConfig().prefix : '')).trim();
   if (!fEl || typeof computeNextConsecutiveFolioAche !== 'function') return;
-  const next = computeNextConsecutiveFolioAche(aseg, typeof getHistorial === 'function' ? getHistorial() : []);
+  const next = computeNextConsecutiveFolioAche(aseg, typeof getHistorial === 'function' ? getHistorial() : [], customPref);
   if (next && next.folio) {
     fEl.value = next.folio;
     fEl.focus();
@@ -12812,6 +12867,16 @@ function abrirNuevoDocumento(opts) {
   const gen = document.getElementById('nd_genero');
   if (gen) gen.value = '';
   onNuevoDocExistingPatientChange();
+  if (typeof syncAutoFolioUi === 'function') syncAutoFolioUi();
+  const autoCfg = typeof getAutoFolioConfig === 'function' ? getAutoFolioConfig() : { enabled: false, prefix: '' };
+  if (autoCfg.enabled) {
+    const asegInit = document.getElementById('nd_aseg')?.value || 'particular';
+    const nextAuto = typeof computeNextConsecutiveFolioAche === 'function'
+      ? computeNextConsecutiveFolioAche(asegInit, typeof getHistorial === 'function' ? getHistorial() : [], autoCfg.prefix)
+      : null;
+    const fEl = document.getElementById('nd_folio');
+    if (fEl && nextAuto && nextAuto.folio) fEl.value = nextAuto.folio;
+  }
 
   const hcRadio = document.querySelector('#nuevo_doc_modal input[name="nuevo_doc_tipo"][value="hc"]');
   if (hcRadio) hcRadio.checked = true;
@@ -12852,7 +12917,12 @@ function confirmarCrearNuevoDocumento() {
   const fnac = (document.getElementById('nd_fnac')?.value || '').trim();
   const genero = (document.getElementById('nd_genero')?.value || '').trim();
   const aseg = (document.getElementById('nd_aseg')?.value || 'particular').trim();
-  const folio = (document.getElementById('nd_folio')?.value || '').trim();
+  let folio = (document.getElementById('nd_folio')?.value || '').trim();
+  const autoCfg = typeof getAutoFolioConfig === 'function' ? getAutoFolioConfig() : { enabled: false, prefix: '' };
+  if (!folio && autoCfg.enabled && typeof computeNextConsecutiveFolioAche === 'function') {
+    const nextAuto = computeNextConsecutiveFolioAche(aseg, typeof getHistorial === 'function' ? getHistorial() : [], autoCfg.prefix);
+    if (nextAuto && nextAuto.folio) folio = nextAuto.folio;
+  }
 
   if (!nombres && !ap) {
     toast('Capture el nombre del paciente para iniciar');
@@ -20158,11 +20228,125 @@ function hasMinimumIdentityForCloudSave(data, existingDocId) {
 }
 window.hasMinimumIdentityForCloudSave = hasMinimumIdentityForCloudSave;
 
-function computeNextConsecutiveFolioAche(aseguradora, existingHist) {
-  const pref = (typeof isParticularAsegVal === 'function' && isParticularAsegVal(aseguradora)) ? 'MDCXLA' : 'MDCXLS';
+function getAutoFolioConfigKey() {
+  var instId = 'mediswift-flagship';
+  try {
+    if (window.AcheInstituciones && typeof window.AcheInstituciones.getActiveId === 'function') {
+      instId = window.AcheInstituciones.getActiveId() || instId;
+    } else if (typeof getAcheClinicContext === 'function') {
+      var ctx = getAcheClinicContext();
+      instId = (ctx && (ctx.institutionId || ctx.clinicId)) || instId;
+    }
+  } catch (e) {}
+  return 'ms:v2:' + instId + ':auto_folio_cfg';
+}
+
+function getAutoFolioConfig() {
+  try {
+    var raw = localStorage.getItem(getAutoFolioConfigKey());
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return {
+          enabled: parsed.enabled === true,
+          prefix: String(parsed.prefix || '').trim().toUpperCase().replace(/\s+/g, '')
+        };
+      }
+    }
+  } catch (e) {}
+  return { enabled: false, prefix: '' };
+}
+window.getAutoFolioConfig = getAutoFolioConfig;
+
+function setAutoFolioConfig(patch) {
+  var cur = getAutoFolioConfig();
+  var next = {
+    enabled: patch && patch.enabled !== undefined ? Boolean(patch.enabled) : cur.enabled,
+    prefix: patch && patch.prefix !== undefined
+      ? String(patch.prefix || '').trim().toUpperCase().replace(/\s+/g, '')
+      : cur.prefix
+  };
+  try {
+    localStorage.setItem(getAutoFolioConfigKey(), JSON.stringify(next));
+  } catch (e) {}
+  syncAutoFolioUi();
+  return next;
+}
+window.setAutoFolioConfig = setAutoFolioConfig;
+
+function syncAutoFolioUi() {
+  var cfg = getAutoFolioConfig();
+  var cfgTgl = document.getElementById('cfg_auto_folio_toggle');
+  var cfgPref = document.getElementById('cfg_auto_folio_prefix');
+  var cfgPrev = document.getElementById('cfg_auto_folio_preview');
+  if (cfgTgl) cfgTgl.checked = cfg.enabled;
+  if (cfgPref && document.activeElement !== cfgPref) cfgPref.value = cfg.prefix;
+  if (cfgPrev) {
+    if (cfg.enabled) {
+      var sample = computeNextConsecutiveFolioAche('particular', typeof getHistorial === 'function' ? getHistorial() : [], cfg.prefix);
+      cfgPrev.textContent = 'Activo · Siguiente: ' + (sample ? sample.folio : (cfg.prefix + '0001'));
+      cfgPrev.style.color = '#059669';
+    } else {
+      cfgPrev.textContent = 'Desactivado (manual)';
+      cfgPrev.style.color = '#64748b';
+    }
+  }
+  var ndTgl = document.getElementById('nd_auto_folio_toggle');
+  var ndRow = document.getElementById('nd_auto_folio_prefix_row');
+  var ndPref = document.getElementById('nd_auto_folio_prefix');
+  if (ndTgl) ndTgl.checked = cfg.enabled;
+  if (ndRow) ndRow.style.display = cfg.enabled ? 'flex' : 'none';
+  if (ndPref && document.activeElement !== ndPref) ndPref.value = cfg.prefix;
+}
+window.syncAutoFolioUi = syncAutoFolioUi;
+
+function onToggleAutoFolioCfg(checked) {
+  var cfg = setAutoFolioConfig({ enabled: Boolean(checked) });
+  toast(cfg.enabled ? 'Folio automático activado' : 'Folio automático desactivado (solo manual)');
+}
+window.onToggleAutoFolioCfg = onToggleAutoFolioCfg;
+
+function onAutoFolioPrefixCfgChange(val) {
+  setAutoFolioConfig({ prefix: val });
+}
+window.onAutoFolioPrefixCfgChange = onAutoFolioPrefixCfgChange;
+
+function onToggleAutoFolioInline(checked) {
+  var cfg = setAutoFolioConfig({ enabled: Boolean(checked) });
+  var fEl = document.getElementById('nd_folio');
+  if (fEl) {
+    if (cfg.enabled) {
+      var aseg = document.getElementById('nd_aseg')?.value || 'particular';
+      var next = computeNextConsecutiveFolioAche(aseg, typeof getHistorial === 'function' ? getHistorial() : [], cfg.prefix);
+      if (next && next.folio) fEl.value = next.folio;
+    } else {
+      fEl.value = '';
+    }
+  }
+}
+window.onToggleAutoFolioInline = onToggleAutoFolioInline;
+
+function onAutoFolioPrefixInlineChange(val) {
+  var cfg = setAutoFolioConfig({ prefix: val });
+  if (cfg.enabled) {
+    var fEl = document.getElementById('nd_folio');
+    if (fEl) {
+      var aseg = document.getElementById('nd_aseg')?.value || 'particular';
+      var next = computeNextConsecutiveFolioAche(aseg, typeof getHistorial === 'function' ? getHistorial() : [], cfg.prefix);
+      if (next && next.folio) fEl.value = next.folio;
+    }
+  }
+}
+window.onAutoFolioPrefixInlineChange = onAutoFolioPrefixInlineChange;
+
+function computeNextConsecutiveFolioAche(aseguradora, existingHist, customPrefix) {
+  var cleanCustom = String(customPrefix != null ? customPrefix : (getAutoFolioConfig().prefix || '')).trim().toUpperCase().replace(/\s+/g, '');
+  const pref = cleanCustom || ((typeof isParticularAsegVal === 'function' && isParticularAsegVal(aseguradora)) ? 'MDCXLA' : 'MDCXLS');
   const hist = Array.isArray(existingHist) ? existingHist : (typeof getHistorial === 'function' ? getHistorial() : []);
   const taken = new Set();
   let maxSerial = 0;
+  const escapedPref = pref.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const prefRegex = new RegExp('^' + escapedPref + '(\\d+)$', 'i');
   for (let i = 0; i < hist.length; i++) {
     const h = hist[i];
     if (!h || h.papelera || h.anulado || h.deleted || h.purgado) continue;
@@ -20174,7 +20358,7 @@ function computeNextConsecutiveFolioAche(aseguradora, existingHist) {
     if (hPref === pref && /^\d+$/.test(hNum)) {
       serialNum = parseInt(hNum, 10);
     } else if (fullFolio) {
-      const m = fullFolio.match(new RegExp('^' + pref + '(\\d+)$', 'i'));
+      const m = fullFolio.match(prefRegex);
       if (m) serialNum = parseInt(m[1], 10);
     }
     if (Number.isFinite(serialNum) && serialNum > 0) {
@@ -20187,6 +20371,219 @@ function computeNextConsecutiveFolioAche(aseguradora, existingHist) {
   return { folioPrefijo: pref, folioNumero: padded, folio: pref + padded };
 }
 window.computeNextConsecutiveFolioAche = computeNextConsecutiveFolioAche;
+
+// Escuchar actualización de folio directamente desde el formato de impresión (openAsDocWin)
+window.addEventListener('message', function(ev) {
+  try {
+    if (!ev || ev.origin !== window.location.origin) return;
+    var msg = ev.data;
+    if (!msg || msg.type !== 'SWIFTS_PRINT_FOLIO_UPDATED') return;
+    var nextFolio = String(msg.folio || '').trim().toUpperCase();
+    document.querySelectorAll('#print-area [name="folio"], #doc_hc [name="folio"], #doc_evol [name="ne_folio"]').forEach(function(el) {
+      el.value = nextFolio;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    if (typeof saveToHistorial === 'function') {
+      var saved = saveToHistorial({ explicitConfirm: true });
+      if (saved && typeof guardarLocal === 'function') {
+        try { guardarLocal({ silent: true }); } catch (eS) {}
+      }
+    }
+    if (typeof refreshPatientPanel === 'function') refreshPatientPanel();
+    if (typeof toast === 'function') {
+      toast('Folio actualizado desde impresión: ' + (nextFolio || 'Sin folio'));
+    }
+  } catch (eMsg) {
+    console.warn('[AcheSwift] Error al aplicar folio desde impresión:', eMsg);
+  }
+});
+
+// Flujo cerrado de atención clínica (NOM-004-SSA3-2012 & NOM-024-SSA3-2012)
+function _getActivePatientRecordAche() {
+  const hist = typeof getHistorial === 'function' ? getHistorial() : [];
+  if (currentDocHistorialId != null) {
+    const byId = hist.find(h => h && !h.papelera && String(h.id) === String(currentDocHistorialId));
+    if (byId) return byId;
+  }
+  if (selectedPatientKey) {
+    const byKey = hist.find(h => h && !h.papelera && (h.patientKey === selectedPatientKey || computeCanonicalPatientGroupKey(h) === selectedPatientKey));
+    if (byKey) return byKey;
+  }
+  return null;
+}
+
+function _patientHasNotaEgresoAche(anchor) {
+  const hist = typeof getHistorial === 'function' ? getHistorial() : [];
+  const pKey = (anchor && (anchor.patientKey || computeCanonicalPatientGroupKey(anchor))) || selectedPatientKey || '';
+  const pUid = (anchor && anchor.patientUid) || '';
+  return hist.some(function(h) {
+    if (!h || h.papelera || h.anulado || h.deleted) return false;
+    const samePat = (pUid && h.patientUid === pUid) || (pKey && (h.patientKey === pKey || computeCanonicalPatientGroupKey(h) === pKey));
+    if (!samePat) return false;
+    const d = (h.data && typeof h.data === 'object') ? h.data : {};
+    const t = String(h.tipo || '').toLowerCase();
+    const dt = String(d._doc_tipo || '').toLowerCase();
+    return dt === 'nota_egreso' || dt === 'nota_alta' || /egreso|nota\s+de\s+alta/.test(t);
+  });
+}
+
+function actualizarPanelFlujoPaciente() {
+  const badge = document.getElementById('as_patient_flow_badge');
+  const lblFin = document.getElementById('lbl_finalizar_consulta_amb');
+  const rec = _getActivePatientRecordAche();
+  const d = (rec && rec.data) || {};
+  const rawEstado = String((rec && rec.estado) || d.estado || '').trim();
+  const isHosp = Boolean(d.hospitalizado === true || (rec && rec.hospitalizado === true) || /hospitaliz/i.test(rawEstado));
+  const isAlta = /alta/i.test(rawEstado);
+  const label = isHosp
+    ? 'Hospitalizado'
+    : (isAlta ? (d.tipoEgreso || rawEstado || 'Alta') : (rawEstado || 'Ambulatorio'));
+
+  if (badge) {
+    badge.textContent = label;
+    if (isHosp) {
+      badge.style.background = '#ffe4e6';
+      badge.style.color = '#be123c';
+      badge.style.borderColor = '#fda4af';
+    } else if (isAlta) {
+      badge.style.background = '#d1fae5';
+      badge.style.color = '#047857';
+      badge.style.borderColor = '#6ee7b7';
+    } else {
+      badge.style.background = '#e0f2fe';
+      badge.style.color = '#0369a1';
+      badge.style.borderColor = '#bae6fd';
+    }
+  }
+  if (lblFin) {
+    lblFin.textContent = isHosp
+      ? 'Alta hospitalaria (requiere Nota de egreso)'
+      : 'Finalizar consulta (Alta ambulatoria)';
+  }
+}
+window.actualizarPanelFlujoPaciente = actualizarPanelFlujoPaciente;
+
+function _applyPatientFlowUpdateAche(opts) {
+  const rec = _getActivePatientRecordAche();
+  const nombre = (typeof syncNombreCompleto === 'function' ? syncNombreCompleto() : '') || (rec && rec.nombre) || '';
+  if (!nombre) {
+    toast('Abra o capture un paciente antes de actualizar su estado');
+    return false;
+  }
+  const formData = typeof getFormData === 'function' ? getFormData() : {};
+  formData.estado = opts.estado;
+  formData.hospitalizado = Boolean(opts.hospitalizado);
+  formData.esAmbulatorio = !opts.hospitalizado;
+  if (opts.tipoEgreso) formData.tipoEgreso = opts.tipoEgreso;
+  if (opts.estado === 'Alta') formData.fechaEgreso = new Date().toISOString();
+
+  const saved = typeof saveToHistorial === 'function' ? saveToHistorial({ formData: formData, explicitConfirm: true }) : null;
+  if (saved) {
+    const hist = typeof getHistorial === 'function' ? getHistorial() : [];
+    const pKey = saved.patientKey || selectedPatientKey;
+    let changed = false;
+    hist.forEach(function(item) {
+      if (!item || item.papelera) return;
+      if (String(item.id) === String(saved.id) || (pKey && item.patientKey === pKey)) {
+        item.estado = opts.estado;
+        item.hospitalizado = Boolean(opts.hospitalizado);
+        item.esAmbulatorio = !opts.hospitalizado;
+        if (item.data && typeof item.data === 'object') {
+          item.data.estado = opts.estado;
+          item.data.hospitalizado = Boolean(opts.hospitalizado);
+          item.data.esAmbulatorio = !opts.hospitalizado;
+          if (opts.tipoEgreso) item.data.tipoEgreso = opts.tipoEgreso;
+          if (opts.estado === 'Alta') item.data.fechaEgreso = formData.fechaEgreso;
+        }
+        changed = true;
+      }
+    });
+    if (changed && typeof setHistorial === 'function') {
+      setHistorial(hist);
+    }
+    try {
+      if (typeof guardarLocal === 'function') guardarLocal({ silent: true });
+    } catch (eG) {}
+  }
+  actualizarPanelFlujoPaciente();
+  if (typeof renderHistorial === 'function') renderHistorial();
+  return true;
+}
+
+function cambiarEstadoFlujoPacienteAche(nuevoEstado) {
+  const rec = _getActivePatientRecordAche();
+  const d = (rec && rec.data) || {};
+  const isHosp = Boolean(d.hospitalizado === true || (rec && rec.hospitalizado === true) || /hospitaliz/i.test(String((rec && rec.estado) || d.estado || '')));
+
+  if (nuevoEstado === 'Alta' && isHosp && !_patientHasNotaEgresoAche(rec)) {
+    const openNow = confirm('Para dar de alta a un paciente hospitalizado es obligatorio contar con una Nota de Egreso registrada.\n\n¿Desea abrir la Nota de Egreso ahora?');
+    if (openNow && typeof onSidebarTipoNotaChange === 'function') {
+      const sel = document.getElementById('sel_tipo_nota');
+      if (sel) sel.value = 'nota_egreso';
+      onSidebarTipoNotaChange('nota_egreso');
+    }
+    return;
+  }
+  const ok = _applyPatientFlowUpdateAche({
+    estado: nuevoEstado,
+    hospitalizado: nuevoEstado === 'Hospitalizado',
+    tipoEgreso: nuevoEstado === 'Alta' ? (isHosp ? 'Alta hospitalaria con nota de egreso' : 'Alta por consulta ambulatoria') : ''
+  });
+  if (ok) toast('Estado actualizado: ' + nuevoEstado);
+}
+window.cambiarEstadoFlujoPacienteAche = cambiarEstadoFlujoPacienteAche;
+
+function finalizarConsultaPacienteAche() {
+  const rec = _getActivePatientRecordAche();
+  const d = (rec && rec.data) || {};
+  const isHosp = Boolean(d.hospitalizado === true || (rec && rec.hospitalizado === true) || /hospitaliz/i.test(String((rec && rec.estado) || d.estado || '')));
+  if (isHosp) {
+    if (!_patientHasNotaEgresoAche(rec)) {
+      const openNow = confirm('Este paciente está hospitalizado. Para darlo de alta por cualquier motivo debe registrar primero su Nota de Egreso.\n\n¿Desea crear la Nota de Egreso ahora?');
+      if (openNow && typeof onSidebarTipoNotaChange === 'function') {
+        const sel = document.getElementById('sel_tipo_nota');
+        if (sel) sel.value = 'nota_egreso';
+        onSidebarTipoNotaChange('nota_egreso');
+      }
+      return;
+    }
+    const okH = _applyPatientFlowUpdateAche({
+      estado: 'Alta',
+      hospitalizado: false,
+      tipoEgreso: 'Alta hospitalaria con nota de egreso'
+    });
+    if (okH) toast('Alta hospitalaria registrada con Nota de Egreso');
+    return;
+  }
+  const okA = _applyPatientFlowUpdateAche({
+    estado: 'Alta',
+    hospitalizado: false,
+    tipoEgreso: 'Alta por consulta ambulatoria'
+  });
+  if (okA) toast('Consulta finalizada: Alta por consulta ambulatoria');
+}
+window.finalizarConsultaPacienteAche = finalizarConsultaPacienteAche;
+
+function hospitalizarPacienteAche() {
+  const ok = _applyPatientFlowUpdateAche({
+    estado: 'Hospitalizado',
+    hospitalizado: true,
+    tipoEgreso: ''
+  });
+  if (!ok) return;
+  toast('Paciente actualizado a Hospitalizado · Abriendo Nota de ingreso');
+  if (typeof onSidebarTipoNotaChange === 'function') {
+    const sel = document.getElementById('sel_tipo_nota');
+    if (sel) sel.value = 'nota_ingreso';
+    onSidebarTipoNotaChange('nota_ingreso');
+  }
+}
+window.hospitalizarPacienteAche = hospitalizarPacienteAche;
+
+setTimeout(function() {
+  try { syncAutoFolioUi(); } catch (e) {}
+  try { actualizarPanelFlujoPaciente(); } catch (e) {}
+}, 400);
 
 function findSamePatientAnchorAche(data, existingHist, newKey, currentPrev) {
   if (currentPrev) return currentPrev;
@@ -20805,6 +21202,9 @@ function refreshPatientPanel() {
       window.AcheHIS.renderPatientBar();
     }
   } catch (e) {}
+  try {
+    if (typeof actualizarPanelFlujoPaciente === 'function') actualizarPanelFlujoPaciente();
+  } catch (eFlow) {}
   const meta = document.getElementById('paciente_activo_meta');
   if (!meta) return;
 

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useMemo, useRef } from 'react';
-import { doc, onSnapshot, setDoc, type Firestore } from 'firebase/firestore';
+import { doc, setDoc } from 'firebase/firestore';
 import { setRoleModuleOverlay, type RoleModuleMap } from '../constants/permissions';
 import type { AppSection } from '../constants/navigation';
 import type { UserRole } from '../types/auth';
@@ -78,6 +78,10 @@ export interface AppConfig {
   hospitalEmail?: string;
   hospitalEmergencyPhone?: string;
   recipeFolioPrefix?: string;
+  /** Interruptor para asignar folio/expediente automáticamente al agregar pacientes (apagado por defecto) */
+  autoFolioEnabled?: boolean;
+  /** Prefijo personalizado para foliado automático de pacientes */
+  autoFolioPrefix?: string;
   hospitalRentNotice?: string;
   defaultLanding: DefaultLanding;
   showPatientCounter: boolean;
@@ -251,6 +255,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   hospitalEmail: '',
   hospitalEmergencyPhone: '',
   recipeFolioPrefix: '',
+  autoFolioEnabled: false,
+  autoFolioPrefix: '',
   hospitalRentNotice: '',
   defaultLanding: 'inicio',
   showPatientCounter: true,
@@ -748,13 +754,21 @@ if (typeof window !== 'undefined') {
   }
 }
 
+export interface SaveAppConfigExtras {
+  shortName?: string;
+  hosting?: Record<string, unknown>;
+  nom004Defaults?: Record<string, unknown>;
+}
+
 /**
- * Guarda y persiste configuraciones visuales en /institutions/{id}/config/design
- * y operativas en /institutions/{id}/config/operations usando createTenantStorage.
+ * Servicio único de persistencia para Configuración General:
+ * guarda configuraciones visuales en `/institutions/{id}/config/design`
+ * y operativas en `/institutions/{id}/config/operations` usando `createTenantStorage` + IDB v2.
  */
 export async function saveAppConfig(
   partialConfig: Partial<AppConfig>,
   rawTenantId?: string,
+  extras?: SaveAppConfigExtras,
 ): Promise<void> {
   const tenantId = normalizeSwiftTenantId(rawTenantId || tenantService.getActiveTenant().id);
   const storage = createTenantStorage(tenantId);
@@ -767,6 +781,7 @@ export async function saveAppConfig(
     updatedAt: now,
   };
   if (partialConfig.hospitalDisplayName !== undefined) designPatch.displayName = partialConfig.hospitalDisplayName;
+  if (extras?.shortName !== undefined) designPatch.shortName = extras.shortName;
   if (partialConfig.hospitalTagline !== undefined) designPatch.tagline = partialConfig.hospitalTagline;
   if (partialConfig.hospitalLogoUrl !== undefined) designPatch.logoUrl = partialConfig.hospitalLogoUrl;
   if (partialConfig.hospitalFaviconUrl !== undefined) designPatch.faviconUrl = partialConfig.hospitalFaviconUrl;
@@ -774,6 +789,12 @@ export async function saveAppConfig(
   if (partialConfig.hospitalAppIcon192Url !== undefined) designPatch.appIcon192Url = partialConfig.hospitalAppIcon192Url;
   if (partialConfig.hospitalAppIcon512Url !== undefined) designPatch.appIcon512Url = partialConfig.hospitalAppIcon512Url;
   if (partialConfig.hospitalAppleTouchIconUrl !== undefined) designPatch.appleTouchIconUrl = partialConfig.hospitalAppleTouchIconUrl;
+  if (partialConfig.themePreset !== undefined) designPatch.themePreset = partialConfig.themePreset;
+  if (partialConfig.uiScale !== undefined) designPatch.uiScale = partialConfig.uiScale;
+  if (partialConfig.animationsEnabled !== undefined) designPatch.animationsEnabled = partialConfig.animationsEnabled;
+  if (partialConfig.iconWeight !== undefined) designPatch.iconWeight = partialConfig.iconWeight;
+  if (partialConfig.iconStyle !== undefined) designPatch.iconStyle = partialConfig.iconStyle;
+  if (partialConfig.enableVisualInspector !== undefined) designPatch.enableVisualInspector = partialConfig.enableVisualInspector;
   if (partialConfig.shellPrimary !== undefined) designPatch.primary = partialConfig.shellPrimary;
   if (partialConfig.shellNavy !== undefined) designPatch.navy = partialConfig.shellNavy;
   if (partialConfig.shellAccent !== undefined) designPatch.accent = partialConfig.shellAccent;
@@ -805,7 +826,10 @@ export async function saveAppConfig(
   if (partialConfig.hospitalRazonSocial !== undefined) opsPatch.razonSocial = partialConfig.hospitalRazonSocial;
   if (partialConfig.hospitalEmail !== undefined) opsPatch.emailContacto = partialConfig.hospitalEmail;
   if (partialConfig.hospitalEmergencyPhone !== undefined) opsPatch.emergencyPhone = partialConfig.hospitalEmergencyPhone;
-  if (partialConfig.recipeFolioPrefix !== undefined) opsPatch.recipeFolioPrefix = partialConfig.recipeFolioPrefix;
+  if (partialConfig.recipeFolioPrefix !== undefined) {
+    opsPatch.recipeFolioPrefix = partialConfig.recipeFolioPrefix;
+    opsPatch.folioPrefix = partialConfig.recipeFolioPrefix;
+  }
   if (partialConfig.hospitalRentNotice !== undefined) opsPatch.rentNotice = partialConfig.hospitalRentNotice;
   if (partialConfig.defaultLanding !== undefined) opsPatch.defaultLanding = partialConfig.defaultLanding;
   if (partialConfig.showPatientCounter !== undefined) opsPatch.showPatientCounter = partialConfig.showPatientCounter;
@@ -813,23 +837,31 @@ export async function saveAppConfig(
   if (partialConfig.soundNotifications !== undefined) opsPatch.soundNotifications = partialConfig.soundNotifications;
   if (partialConfig.autoLockReminders !== undefined) opsPatch.autoLockReminders = partialConfig.autoLockReminders;
   if (partialConfig.roleModules !== undefined) opsPatch.roleModules = partialConfig.roleModules;
+  if (extras?.hosting !== undefined) opsPatch.hosting = extras.hosting;
+  if (extras?.nom004Defaults !== undefined) {
+    opsPatch.nom004Defaults = extras.nom004Defaults;
+  }
 
   try {
     const targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenantId);
+    const globalInstDb = tenantDatabaseBridge.getGlobalPlatformFirestore('institutions');
     await Promise.all([
-      setDoc(doc(targetDb, designDocPath), designPatch, { merge: true }),
-      setDoc(doc(targetDb, opsDocPath), opsPatch, { merge: true }),
+      setDoc(doc(targetDb, designDocPath), stripUndefined(designPatch), { merge: true }),
+      setDoc(doc(targetDb, opsDocPath), stripUndefined(opsPatch), { merge: true }),
       setDoc(
-        doc(targetDb, 'institutions', tenantId),
+        doc(globalInstDb, 'institutions', tenantId),
         stripUndefined({
           id: tenantId,
           ...(partialConfig.hospitalDisplayName !== undefined ? { name: partialConfig.hospitalDisplayName } : {}),
+          ...(extras?.shortName !== undefined ? { shortName: extras.shortName } : {}),
+          ...(partialConfig.hospitalTagline !== undefined ? { tagline: partialConfig.hospitalTagline } : {}),
           ...(partialConfig.hospitalLogoUrl !== undefined ? { logoUrl: partialConfig.hospitalLogoUrl } : {}),
           ...(partialConfig.hospitalFaviconUrl !== undefined ? { faviconUrl: partialConfig.hospitalFaviconUrl } : {}),
           ...(partialConfig.hospitalAppIconUrl !== undefined ? { appIconUrl: partialConfig.hospitalAppIconUrl } : {}),
           ...(partialConfig.hospitalAppIcon192Url !== undefined ? { appIcon192Url: partialConfig.hospitalAppIcon192Url } : {}),
           ...(partialConfig.hospitalAppIcon512Url !== undefined ? { appIcon512Url: partialConfig.hospitalAppIcon512Url } : {}),
           ...(partialConfig.hospitalAppleTouchIconUrl !== undefined ? { appleTouchIconUrl: partialConfig.hospitalAppleTouchIconUrl } : {}),
+          ...(extras?.hosting !== undefined ? { hosting: extras.hosting } : {}),
           updatedAt: now,
         }),
         { merge: true },
@@ -842,10 +874,25 @@ export async function saveAppConfig(
   const current = loadCachedConfig(tenantId);
   const merged = normalizeAppConfig({ ...current, ...partialConfig }, tenantId);
   storage.setJSON('app_config', merged);
+  void storage.idbSet('app_config', merged);
   const existingDesign = storage.getJSON<Record<string, unknown>>('config/design') || storage.getJSON<Record<string, unknown>>('config_design') || {};
   const nextDesign = { ...existingDesign, ...designPatch };
   storage.setJSON('config/design', nextDesign);
   storage.setJSON('config_design', nextDesign);
+  void storage.idbSet('config/design', nextDesign);
+  const existingOps = storage.getJSON<Record<string, unknown>>('config/operations') || storage.getJSON<Record<string, unknown>>('config_operations') || {};
+  const nextOps = { ...existingOps, ...opsPatch };
+  storage.setJSON('config/operations', nextOps);
+  storage.setJSON('config_operations', nextOps);
+  void storage.idbSet('config/operations', nextOps);
+
+  try {
+    const ch = storage.createChannel('app_config_sync');
+    ch.postMessage({ type: 'APP_CONFIG_UPDATED', institutionId: tenantId, config: merged });
+    ch.close();
+  } catch {
+    /* ignore BroadcastChannel error */
+  }
 
   const activeId = normalizeSwiftTenantId(tenantService.getActiveTenant().id);
   if (activeId === tenantId) {
@@ -923,17 +970,15 @@ export function useAppConfigState() {
     };
   }, []);
 
-  // Suscripción canónica a /institutions/{tenantId}/config/design y /operations
+  // Suscripción única a /institutions/{tenantId}/config/design y /operations vía TenantService (sin listeners duplicados)
   useEffect(() => {
     lastAppliedSigRef.current = '';
-    const designDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('design', tenantId);
-    const opsDocPath = tenantDatabaseBridge.getInstitutionConfigDocPath('operations', tenantId);
-
     let isSubscribed = true;
-    let designData: Record<string, unknown> | null = null;
-    let opsData: Record<string, unknown> | null = null;
 
-    const mergeAndApply = () => {
+    const mergeAndApply = (
+      designData: Record<string, unknown> | null,
+      opsData: Record<string, unknown> | null,
+    ) => {
       if (!isSubscribed) return;
       const base = loadCachedConfig(tenantId);
       const combined = normalizeAppConfig(
@@ -943,12 +988,18 @@ export function useAppConfigState() {
             ? {
                 hospitalDisplayName: (designData.displayName as string) || (designData.name as string) || base.hospitalDisplayName,
                 hospitalTagline: (designData.tagline as string) ?? base.hospitalTagline,
-                hospitalLogoUrl: (designData.logoUrl as string) ?? base.hospitalLogoUrl,
-                hospitalFaviconUrl: (designData.faviconUrl as string) ?? base.hospitalFaviconUrl,
-                hospitalAppIconUrl: (designData.appIconUrl as string) ?? base.hospitalAppIconUrl,
-                hospitalAppIcon192Url: (designData.appIcon192Url as string) ?? base.hospitalAppIcon192Url,
-                hospitalAppIcon512Url: (designData.appIcon512Url as string) ?? base.hospitalAppIcon512Url,
-                hospitalAppleTouchIconUrl: (designData.appleTouchIconUrl as string) ?? base.hospitalAppleTouchIconUrl,
+                hospitalLogoUrl: designData.logoUrl !== undefined ? (designData.logoUrl as string) : base.hospitalLogoUrl,
+                hospitalFaviconUrl: designData.faviconUrl !== undefined ? (designData.faviconUrl as string) : base.hospitalFaviconUrl,
+                hospitalAppIconUrl: designData.appIconUrl !== undefined ? (designData.appIconUrl as string) : base.hospitalAppIconUrl,
+                hospitalAppIcon192Url: designData.appIcon192Url !== undefined ? (designData.appIcon192Url as string) : base.hospitalAppIcon192Url,
+                hospitalAppIcon512Url: designData.appIcon512Url !== undefined ? (designData.appIcon512Url as string) : base.hospitalAppIcon512Url,
+                hospitalAppleTouchIconUrl: designData.appleTouchIconUrl !== undefined ? (designData.appleTouchIconUrl as string) : base.hospitalAppleTouchIconUrl,
+                ...(designData.themePreset ? { themePreset: designData.themePreset as ThemePreset } : {}),
+                ...(designData.uiScale ? { uiScale: designData.uiScale as AppConfig['uiScale'] } : {}),
+                ...(typeof designData.animationsEnabled === 'boolean' ? { animationsEnabled: designData.animationsEnabled } : {}),
+                ...(designData.iconWeight ? { iconWeight: designData.iconWeight as IconWeight } : {}),
+                ...(designData.iconStyle ? { iconStyle: designData.iconStyle as IconStyle } : {}),
+                ...(typeof designData.enableVisualInspector === 'boolean' ? { enableVisualInspector: designData.enableVisualInspector } : {}),
                 shellPrimary: (designData.primary as string) ?? base.shellPrimary,
                 shellNavy: (designData.navy as string) ?? base.shellNavy,
                 shellAccent: (designData.accent as string) ?? base.shellAccent,
@@ -1004,49 +1055,41 @@ export function useAppConfigState() {
       setError(null);
     };
 
-    let targetDb: Firestore;
-    try {
-      targetDb = tenantDatabaseBridge.getFirestoreForTenant(tenantId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error inicializando base de datos institucional.');
-      setLoadedTenantId(tenantId);
-      return;
-    }
+    const unsubSnapshots = tenantService.subscribeConfigSnapshots(tenantId, ({ design, operations }) => {
+      mergeAndApply(design, operations);
+    });
 
-    const unsubDesign = onSnapshot(
-      doc(targetDb, designDocPath),
-      (snap) => {
-        if (snap.exists()) {
-          designData = snap.data();
-          storage.setJSON('config_design', designData);
+    // Sincronización multi-pestaña particionada
+    const ch = storage.createChannel('app_config_sync');
+    const unsubChannel = ch.subscribe((raw) => {
+      const msg = raw as { type?: string; institutionId?: string; config?: AppConfig } | null;
+      if (
+        msg?.type === 'APP_CONFIG_UPDATED' &&
+        msg.config &&
+        (!msg.institutionId || normalizeSwiftTenantId(msg.institutionId) === tenantId)
+      ) {
+        const normalized = normalizeAppConfig(msg.config, tenantId);
+        const nextSig = `${tenantId}:${JSON.stringify(normalized)}`;
+        if (lastAppliedSigRef.current !== nextSig) {
+          lastAppliedSigRef.current = nextSig;
+          setConfig(normalized);
+          storage.setJSON('app_config', normalized);
+          applyAppConfigToDom(normalized);
         }
-        mergeAndApply();
-      },
-      (err) => {
-        console.warn(`[useAppConfig] Error reading ${designDocPath}:`, err);
-        mergeAndApply();
-      },
-    );
+      }
+    });
 
-    const unsubOps = onSnapshot(
-      doc(targetDb, opsDocPath),
-      (snap) => {
-        if (snap.exists()) {
-          opsData = snap.data();
-          storage.setJSON('config_operations', opsData);
-        }
-        mergeAndApply();
-      },
-      (err) => {
-        console.warn(`[useAppConfig] Error reading ${opsDocPath}:`, err);
-        mergeAndApply();
-      },
-    );
+    // Garantizar que loading termine incluso si Firestore está offline
+    const fallbackTimer = setTimeout(() => {
+      if (isSubscribed) setLoadedTenantId(tenantId);
+    }, 1200);
 
     return () => {
       isSubscribed = false;
-      unsubDesign();
-      unsubOps();
+      clearTimeout(fallbackTimer);
+      unsubSnapshots();
+      unsubChannel();
+      ch.close();
     };
   }, [tenantId, storage]);
 
@@ -1068,7 +1111,32 @@ export function useAppConfigState() {
             hospitalAddress: detail.hospitalAddress ?? detail.address ?? prev.hospitalAddress,
             hospitalPhone: detail.hospitalPhone ?? detail.phone ?? prev.hospitalPhone,
             hospitalLocation: detail.hospitalLocation ?? detail.location ?? prev.hospitalLocation,
-            hospitalLogoUrl: detail.hospitalLogoUrl ?? detail.logoUrl ?? prev.hospitalLogoUrl,
+            hospitalLogoUrl:
+              detail.hospitalLogoUrl !== undefined
+                ? detail.hospitalLogoUrl
+                : detail.logoUrl !== undefined
+                  ? detail.logoUrl
+                  : prev.hospitalLogoUrl,
+            hospitalFaviconUrl:
+              detail.hospitalFaviconUrl !== undefined
+                ? detail.hospitalFaviconUrl
+                : (detail as { faviconUrl?: string }).faviconUrl ?? prev.hospitalFaviconUrl,
+            hospitalAppIconUrl:
+              detail.hospitalAppIconUrl !== undefined
+                ? detail.hospitalAppIconUrl
+                : (detail as { appIconUrl?: string }).appIconUrl ?? prev.hospitalAppIconUrl,
+            hospitalAppIcon192Url:
+              detail.hospitalAppIcon192Url !== undefined
+                ? detail.hospitalAppIcon192Url
+                : (detail as { appIcon192Url?: string }).appIcon192Url ?? prev.hospitalAppIcon192Url,
+            hospitalAppIcon512Url:
+              detail.hospitalAppIcon512Url !== undefined
+                ? detail.hospitalAppIcon512Url
+                : (detail as { appIcon512Url?: string }).appIcon512Url ?? prev.hospitalAppIcon512Url,
+            hospitalAppleTouchIconUrl:
+              detail.hospitalAppleTouchIconUrl !== undefined
+                ? detail.hospitalAppleTouchIconUrl
+                : (detail as { appleTouchIconUrl?: string }).appleTouchIconUrl ?? prev.hospitalAppleTouchIconUrl,
             hospitalClues: detail.hospitalClues ?? detail.clues ?? prev.hospitalClues,
             hospitalOid: detail.hospitalOid ?? detail.oid ?? prev.hospitalOid,
             hospitalLicenciaSanitaria: detail.hospitalLicenciaSanitaria ?? detail.licenciaSanitaria ?? prev.hospitalLicenciaSanitaria,
@@ -1080,6 +1148,18 @@ export function useAppConfigState() {
             hospitalEmergencyPhone: detail.hospitalEmergencyPhone ?? detail.emergencyPhone ?? prev.hospitalEmergencyPhone,
             recipeFolioPrefix: detail.recipeFolioPrefix ?? detail.folioPrefix ?? prev.recipeFolioPrefix,
             hospitalRentNotice: detail.hospitalRentNotice ?? detail.rentNotice ?? prev.hospitalRentNotice,
+            themePreset: detail.themePreset ?? prev.themePreset,
+            uiScale: detail.uiScale ?? prev.uiScale,
+            animationsEnabled: detail.animationsEnabled ?? prev.animationsEnabled,
+            iconWeight: detail.iconWeight ?? prev.iconWeight,
+            iconStyle: detail.iconStyle ?? prev.iconStyle,
+            enableVisualInspector: detail.enableVisualInspector ?? prev.enableVisualInspector,
+            defaultLanding: detail.defaultLanding ?? prev.defaultLanding,
+            showPatientCounter: detail.showPatientCounter ?? prev.showPatientCounter,
+            compactHeader: detail.compactHeader ?? prev.compactHeader,
+            soundNotifications: detail.soundNotifications ?? prev.soundNotifications,
+            autoLockReminders: detail.autoLockReminders ?? prev.autoLockReminders,
+            roleModules: detail.roleModules ?? prev.roleModules,
             shellPrimary: detail.theme?.primary ?? detail.shellPrimary ?? prev.shellPrimary,
             shellNavy: detail.theme?.navy ?? detail.shellNavy ?? prev.shellNavy,
             shellAccent: detail.theme?.accent ?? detail.shellAccent ?? prev.shellAccent,
